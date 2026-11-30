@@ -3063,5 +3063,9 @@
     "Tip the next matchday": "Typuj następną kolejkę",
     "See the results": "Zobacz wyniki",
     "Matchday summary by email": "Podsumowanie kolejki e-mailem",
-    ":league: :place. place of :teams.": ":league: :place. miejsce na :teams."
+    ":league: :place. place of :teams.": ":league: :place. miejsce na :teams.",
+    "Academy only": "Tylko wychowankowie",
+    "Who has :player?": "Kto ma: :player?",
+    "sorted by experience, then win %, then contribution": "kolejność: doświadczenie, potem % wygranych, potem dorobek",
+    "No team has fielded this player yet.": "Żadna drużyna jeszcze nie wystawiła tego zawodnika."
 }
