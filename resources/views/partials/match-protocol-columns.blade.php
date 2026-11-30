@@ -62,7 +62,9 @@
                                 @endif
                         </span>
                         @endif
-                        @if ($event->slot !== null)
+                        @if ($event->slot === \App\Support\MatchReport::SHOOTOUT)
+                            <span class="rounded bg-ui-raised px-1 text-[10px] font-bold text-ui-muted" title="{{ __('Penalty shootout') }}">{{ __('pens') }}</span>
+                        @elseif ($event->slot !== null)
                             <x-match-clock :to="$event->slot" :title="\App\Support\MatchReport::phase($event->slot, long: true)" />
                         @endif
                     </div>

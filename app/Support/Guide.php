@@ -117,6 +117,7 @@ class Guide
             [__('Season and matchdays'), __('A season has 9 matchdays, each with one real Lech Poznań match. You give one tip (Lech : opponent after 90 minutes) per matchday and it counts in every competition you play in. Tipping closes at kick-off.')],
             [__('Points for the tip'), __('1 point for the outcome, 1 for the goal difference and 1 for the exact score, up to 3 points. No tip means 0 points.')],
             [__('Team score'), __('Your score in a match is the points for the tip plus your offensive bonus minus the defensive bonus of your rival, never below 0.')],
+            ...self::squadRules(),
             [__('Competitions'), __('10 leagues of 10 teams (Ekstraklasa to C klasa), Liga podwórkowa in leagues of 10 (1.1–1.4, 2.1–2.16 …: the winner goes up, one team drops to each league below), Puchar Polski (512 teams, a fixed bracket of 9 rounds), Liga Mistrzów, Europy and Konferencji and Liga Legend.')],
             [__('League table'), __('A win gives 3 points, a draw 1 and a loss 0. Ties are decided by goal balance, goals, wins, draws, exact tips, hit differences, hit outcomes, bonuses, Hall of Fame points and the place on the list.')],
             [__('Puchar Polski'), __('The favourite plays on the left and the winner takes the better seed of the pair. A draw goes to the team whose fielded players have more experience in the club, then to the team whose tip was saved first (every save gets its own number; bots and missing tips come last, then the higher seed), shown as “after penalties”.')],
@@ -128,6 +129,19 @@ class Guide
             [__('Individual awards'), __('Season MVP: correct outcomes plus your players\' attack and defence points in league matches. Golden Ball: the most goals in the whole season from all competitions (points for the tip plus your players\' attack points, without the rival\'s own goals). Golden Boot: the most attack points of your players (goals and assists) from all competitions. Golden Gloves: the most defence points of your players (clean sheets) in league matches. On a tie the team with more trophies this season wins, then the higher league place. Top scorer of a league: the most goals in its table, on a tie the higher place. All awards give Hall of Fame points.')],
             [__('Inactivity and bots'), __('5 matchdays in a row without a tip (only matchdays in which you had a match; the series carries over to the next season) turn your team into a bot from the next season. Accounts with valid premium are not affected. Bots tip a random score from 0–3 : 0–3.')],
         ];
+    }
+
+    /**
+     * Zasada o punktach zawodników ze składu: gole (także z serii rzutów karnych) i asysty dają atak, czyste konto obronę.
+     *
+     * @return array<int, array{0: string, 1: string}>
+     */
+    public static function squadRules(?string $locale = null): array
+    {
+        return [[
+            self::text('Your Lech players', [], $locale),
+            self::text('What your fielded Lech players do in the real match adds to your team: +1 attack for every goal and every assist, +1 defence for a clean sheet of a goalkeeper or defender who played. Goals scored in a penalty shoot-out after extra time count like goals in the match: they are in the match report and give attack and experience.', [], $locale),
+        ]];
     }
 
     /** @return array<int, array{0: string, 1: string}> */

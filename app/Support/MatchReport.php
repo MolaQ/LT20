@@ -18,7 +18,7 @@ use Illuminate\Support\Collection;
  * część, gdy był w niej tylko przez chwilę.
  *
  * Doświadczenie (ustawienia Support\Designation): powołanie do wyjściowej jedenastki albo na ławkę (także bez wejścia), cała połowa i część połowy,
- * czyste konto (bramkarz, obrońca), gole (także w serii karnych) i asysty. Wychowanek Akademii Lecha dostaje go zawsze dwa razy więcej.
+ * czyste konto (bramkarz, obrońca), gole (także w serii karnych, punkt SHOOTOUT) i asysty. Wychowanek Akademii Lecha dostaje go zawsze dwa razy więcej.
  */
 class MatchReport
 {
@@ -32,6 +32,9 @@ class MatchReport
     public const END_REGULAR = 4;
 
     public const END_EXTRA = 8;
+
+    /** Gol w serii rzutów karnych (po dogrywce): liczy się do goli, ataku i doświadczenia jak gol w meczu, nie zmienia czasu gry. */
+    public const SHOOTOUT = 9;
 
     /** Przyciski wejścia z ławki (punkt osi => etykieta), 0 = od początku (wyjściowa jedenastka). */
     public const ON_LABELS = [1 => '>0', 2 => '45', 3 => '>45', 4 => '90', 5 => '>90', 6 => '105', 7 => '>105'];
@@ -47,6 +50,9 @@ class MatchReport
      */
     public static function phase(int $slot, bool $on = false, bool $long = false): string
     {
+        if ($slot === self::SHOOTOUT) {
+            return $long ? __('Penalty shootout') : __('pens');
+        }
         if ($long) {
             return match ($slot) {
                 0 => __('From the start'),

@@ -124,3 +124,19 @@ it('gives an academy graduate twice the experience', function () {
         ->and($academy['play_time'])->toBe($regular['play_time'])
         ->and($bench['experience'])->toBe(1.0);
 });
+
+it('counts a penalty shootout goal like a goal in the match', function () {
+    $events = [
+        ['type' => MatchReport::EVENT_GOAL, 'player' => 9, 'other' => null, 'card' => null, 'slot' => MatchReport::SHOOTOUT],
+    ];
+    $r = MatchReport::protocol([9 => true], $events, MatchReport::END_EXTRA);
+    $settings = reportSettings();
+    $without = MatchReport::compute([reportAppearance(9, PlayerPosition::Forward, off: MatchReport::END_EXTRA)], 1, true, $settings)[9];
+    $with = MatchReport::compute([reportAppearance(9, PlayerPosition::Forward, off: MatchReport::END_EXTRA, goals: 1)], 1, true, $settings)[9];
+
+    expect($r[9])->toMatchArray(['on' => 0, 'off' => MatchReport::END_EXTRA, 'goals' => 1])
+        ->and($with['goals'])->toBe(1)
+        ->and($with['experience'])->toBe($without['experience'] + ($settings['exp_goal'] ?? 1))
+        ->and($with['play_time'])->toBe($without['play_time'])
+        ->and(MatchReport::phase(MatchReport::SHOOTOUT))->toBe('pens');
+});

@@ -165,7 +165,7 @@ new #[Layout('layouts::public')] class extends Component {
         <div class="grid gap-4 md:grid-cols-3">
             {{-- Atak i obrona tymi samymi symbolami i kolorami co na stronie typowania (miecze, tarcza: --q-attack, --q-defense) --}}
             @foreach ([
-                ['swords', __('Goal or assist'), __('+1 attack for every goal and every assist of your player.'), 'background: var(--q-attack)', __('Attack')],
+                ['swords', __('Goal or assist'), __('+1 attack for every goal (also in a penalty shootout) and every assist of your player.'), 'background: var(--q-attack)', __('Attack')],
                 ['shield', __('Clean sheet'), __('A goalkeeper or defender who played in a match without a conceded goal: +1 defence, so your rival scores one goal less.'), 'background: var(--q-defense)', __('Defence')],
                 ['clock', __('Rest'), __('A player who played needs rest before you can pick him again. The longer he played, the longer the rest, so rotate your squad.'), 'background: #64748b', null],
             ] as [$icon, $title, $text, $style, $tag])
