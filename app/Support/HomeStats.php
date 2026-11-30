@@ -12,6 +12,7 @@ use App\Models\QuestionAnswer;
 use App\Models\Season;
 use App\Models\Tip;
 use App\Models\User;
+use Illuminate\Support\Collection;
 
 /**
  * Liczby na stronę główną (16.11.2026): puls bieżącej kolejki (odświeżany na żywo), ciekawostki sezonu
@@ -102,6 +103,173 @@ final class HomeStats
                 'percent' => (int) round($row['outcome'] * 100 / max(1, $row['tips'])),
             ])->all(),
         ];
+    }
+
+    /**
+     * Najskuteczniejsi typerzy: najwięcej trafionych rozstrzygnięć w procentach, przy remisie więcej typów.
+     * Liczą się tylko gracze, którzy typowali co najmniej w połowie rozliczonych kolejek. Bez sezonu: cała historia.
+     *
+     * @return array{matchdays: int, min: int, rows: array<int, array{team: string, user_id: int, tips: int, outcome: int, percent: int}>}|null
+     */
+    public static function accuracy(?Season $season, int $limit = 5): ?array
+    {
+        $played = self::played($season);
+        $rows = self::scoredTips($played);
+        if ($rows->isEmpty()) {
+            return null;
+        }
+
+        $min = (int) ceil($played->count() / 2);
+        $top = $rows->groupBy('user_id')
+            ->map(fn ($tips, $userId) => [
+                'user_id' => (int) $userId,
+                'tips' => $tips->count(),
+                'outcome' => $tips->where('outcome', true)->count(),
+            ])
+            ->filter(fn (array $row) => $row['tips'] >= $min)
+            ->map(fn (array $row) => $row + ['percent' => (int) round($row['outcome'] * 100 / max(1, $row['tips']))])
+            // Dokładny odsetek do sortowania, zaokrąglony tylko do wyświetlenia.
+            ->sortBy([
+                fn (array $a, array $b) => $b['outcome'] * $a['tips'] <=> $a['outcome'] * $b['tips'],
+                ['tips', 'desc'],
+                ['user_id', 'asc'],
+            ])
+            ->take($limit)->values();
+
+        if ($top->isEmpty()) {
+            return null;
+        }
+        $names = User::whereIn('id', $top->pluck('user_id'))->pluck('team_name', 'id');
+
+        return [
+            'matchdays' => $played->count(),
+            'min' => $min,
+            'rows' => $top->map(fn (array $row) => ['team' => (string) ($names[$row['user_id']] ?? '—')] + $row)->all(),
+        ];
+    }
+
+    /**
+     * Rotujące rankingi ciekawostek sezonu (strona główna): po pięć zespołów w każdym, puste rankingi pominięte.
+     *
+     * @return array<int, array{key: string, title: string, hint: string, rows: array<int, array{team: string, user_id: int, value: string, note: string}>}>
+     */
+    public static function boards(Season $season): array
+    {
+        $played = self::played($season);
+        if ($played->isEmpty()) {
+            return [];
+        }
+        $tips = self::scoredTips($played);
+        $order = $played->sortBy('number')->pluck('id')->values()->all();
+
+        /** @var array<int, array{key: string, title: string, hint: string, list: array<int, array{user_id: int, value: string, note: string}>}> $boards */
+        $boards = [];
+
+        // Idealnie trafione wyniki.
+        $boards[] = ['key' => 'exact', 'title' => __('Exact scores'), 'hint' => __('Most exact scores, then more right outcomes.'),
+            'list' => $tips->groupBy('user_id')
+                ->map(fn ($rows, $userId) => ['user_id' => (int) $userId, 'exact' => $rows->where('exact', true)->count(), 'outcome' => $rows->where('outcome', true)->count()])
+                ->filter(fn (array $row) => $row['exact'] > 0)
+                ->sortBy([['exact', 'desc'], ['outcome', 'desc'], ['user_id', 'asc']])->take(5)
+                ->map(fn (array $row) => ['user_id' => $row['user_id'], 'value' => (string) $row['exact'], 'note' => trans_choice(':count right outcome|:count right outcomes', $row['outcome'])])
+                ->values()->all()];
+
+        // Trafione rozstrzygnięcia w procentach (typ co najmniej w połowie kolejek).
+        $accuracy = self::accuracy($season);
+        $boards[] = ['key' => 'outcome', 'title' => __('Right outcomes'), 'hint' => __('Share of right outcomes, with a tip in at least :n matchdays.', ['n' => $accuracy['min'] ?? 1]),
+            'list' => array_map(fn (array $row) => ['user_id' => $row['user_id'], 'value' => $row['percent'].'%', 'note' => trans_choice(':count tip|:count tips', $row['tips'])], $accuracy['rows'] ?? [])];
+
+        // Najdłuższa seria trafionych rozstrzygnięć w kolejnych kolejkach.
+        $streaks = $tips->groupBy('user_id')->map(function ($rows, $userId) use ($order) {
+            $hit = $rows->where('outcome', true)->pluck('matchday_id')->flip();
+            [$best, $run] = [0, 0];
+            foreach ($order as $matchdayId) {
+                $run = isset($hit[$matchdayId]) ? $run + 1 : 0;
+                $best = max($best, $run);
+            }
+
+            return ['user_id' => (int) $userId, 'streak' => $best];
+        })->filter(fn (array $row) => $row['streak'] > 1);
+        $boards[] = ['key' => 'streak', 'title' => __('Longest run'), 'hint' => __('Right outcomes in a row, matchday after matchday.'),
+            'list' => $streaks->sortBy([['streak', 'desc'], ['user_id', 'asc']])->take(5)
+                ->map(fn (array $row) => ['user_id' => $row['user_id'], 'value' => (string) $row['streak'], 'note' => trans_choice(':count matchday|:count matchdays', $row['streak'])])
+                ->values()->all()];
+
+        // Gole i asysty oraz czyste konta zawodników ze składów (rozliczone wybory graczy).
+        $picks = DesignatedPlayer::whereIn('matchday_id', $played->keys())->whereNotNull('user_id')->where('counted', true)
+            ->selectRaw('user_id, SUM(goals) as goals, SUM(assists) as assists, SUM(CASE WHEN clean_sheet THEN 1 ELSE 0 END) as cleans')
+            ->groupBy('user_id')->get()
+            ->map(fn ($row) => ['user_id' => (int) $row->getAttribute('user_id'), 'goals' => (int) $row->getAttribute('goals'), 'assists' => (int) $row->getAttribute('assists'), 'cleans' => (int) $row->getAttribute('cleans')]);
+        $boards[] = ['key' => 'players', 'title' => __('Goals and assists'), 'hint' => __('Goals and assists of the Lech players fielded in the squads.'),
+            'list' => $picks->filter(fn (array $row) => $row['goals'] + $row['assists'] > 0)
+                ->sortBy([fn (array $a, array $b) => ($b['goals'] + $b['assists']) <=> ($a['goals'] + $a['assists']), ['goals', 'desc'], ['user_id', 'asc']])->take(5)
+                ->map(fn (array $row) => ['user_id' => $row['user_id'], 'value' => (string) ($row['goals'] + $row['assists']), 'note' => '⚽ '.$row['goals'].' · 🅰 '.$row['assists']])
+                ->values()->all()];
+        $boards[] = ['key' => 'clean', 'title' => __('Clean sheets'), 'hint' => __('Clean sheets of the goalkeepers and defenders fielded in the squads.'),
+            'list' => $picks->filter(fn (array $row) => $row['cleans'] > 0)
+                ->sortBy([['cleans', 'desc'], ['user_id', 'asc']])->take(5)
+                ->map(fn (array $row) => ['user_id' => $row['user_id'], 'value' => (string) $row['cleans'], 'note' => ''])
+                ->values()->all()];
+
+        // Bilans pytań: trafione odpowiedzi w rozstrzygniętych pytaniach (bez unieważnionych).
+        $answers = QuestionAnswer::query()
+            ->join('matchday_questions', 'matchday_questions.id', '=', 'question_answers.matchday_question_id')
+            ->whereIn('matchday_questions.matchday_id', $played->keys())
+            ->whereNotNull('matchday_questions.correct')->where('matchday_questions.voided', false)
+            ->selectRaw('question_answers.user_id as user_id, COUNT(*) as answers, SUM(CASE WHEN question_answers.answer = matchday_questions.correct THEN 1 ELSE 0 END) as hits')
+            ->groupBy('question_answers.user_id')->get()
+            ->map(fn ($row) => ['user_id' => (int) $row->getAttribute('user_id'), 'answers' => (int) $row->getAttribute('answers'), 'hits' => (int) $row->getAttribute('hits')]);
+        $boards[] = ['key' => 'questions', 'title' => __('Questions'), 'hint' => __('Most right answers to the matchday questions.'),
+            'list' => $answers->filter(fn (array $row) => $row['hits'] > 0)
+                ->sortBy([['hits', 'desc'], ['answers', 'asc'], ['user_id', 'asc']])->take(5)
+                ->map(fn (array $row) => ['user_id' => $row['user_id'], 'value' => (string) $row['hits'], 'note' => __(':hits of :answers', ['hits' => $row['hits'], 'answers' => $row['answers']])])
+                ->values()->all()];
+
+        $boards = array_values(array_filter($boards, fn (array $board) => $board['list'] !== []));
+        $ids = array_unique(array_merge(...array_map(fn (array $board) => array_column($board['list'], 'user_id'), $boards ?: [['list' => []]])));
+        $names = User::whereIn('id', $ids)->pluck('team_name', 'id');
+
+        return array_map(fn (array $board) => [
+            'key' => $board['key'],
+            'title' => $board['title'],
+            'hint' => $board['hint'],
+            'rows' => array_map(fn (array $row) => ['team' => (string) ($names[$row['user_id']] ?? '—')] + $row, $board['list']),
+        ], $boards);
+    }
+
+    /**
+     * Rozliczone kolejki z wynikiem: jednego sezonu albo wszystkich.
+     *
+     * @return Collection<int, Matchday>
+     */
+    private static function played(?Season $season)
+    {
+        return Matchday::query()
+            ->when($season, fn ($q) => $q->where('season_id', $season?->id))
+            ->where('status', MatchdayStatus::Played->value)
+            ->whereNotNull('lech_goals')->whereNotNull('opponent_goals')
+            ->get(['id', 'season_id', 'number', 'lech_goals', 'opponent_goals'])->keyBy('id');
+    }
+
+    /**
+     * Typy graczy w podanych kolejkach z rozstrzygnięciem (outcome, diff, exact, points).
+     *
+     * @param  Collection<int, Matchday>  $played
+     * @return Collection<int, array{user_id: int, matchday_id: int, points: int, outcome: bool, diff: bool, exact: bool}>
+     */
+    private static function scoredTips($played)
+    {
+        if ($played->isEmpty()) {
+            return collect();
+        }
+
+        return Tip::whereIn('matchday_id', $played->keys())->get(['matchday_id', 'user_id', 'lech_goals', 'opponent_goals'])
+            ->map(function (Tip $tip) use ($played) {
+                $real = $played[$tip->matchday_id];
+
+                return ['user_id' => (int) $tip->user_id, 'matchday_id' => (int) $tip->matchday_id]
+                    + Scoring::tip($tip->lech_goals, $tip->opponent_goals, (int) $real->lech_goals, (int) $real->opponent_goals);
+            });
     }
 
     /**
