@@ -47,6 +47,9 @@ new #[Layout('layouts::public')] class extends Component {
     /** Na żywo: wersja stanu z LiveScore (odświeżenie po zmianie admina) i pojedynek w oknie (id meczu kolejki). */
     public int $liveVersion = 0;
 
+    /** Etap meczu przy ostatnim odświeżeniu (zmienia się sam z zegarem, App\Support\LiveScore::phase). */
+    public string $livePhase = '';
+
     public ?int $liveFixtureId = null;
 
     /** Długie tabele (Liga Legend, podwórkowa): do wyboru liczba zespołów na stronie. */
@@ -394,12 +397,14 @@ new #[Layout('layouts::public')] class extends Component {
     {
         $matchday = $this->matchday;
         $version = $matchday ? LiveScore::version($matchday) : 0;
-        if ($version === $this->liveVersion) {
+        $phase = $matchday ? LiveScore::phase($matchday) : '';
+        if ($version === $this->liveVersion && $phase === $this->livePhase) {
             $this->skipRender();
 
             return;
         }
         $this->liveVersion = $version;
+        $this->livePhase = $phase;
     }
 
     /** Wpisy z meczem na żywo w tej kolejce: id wpisu => czy wynik jest już przesądzony. */
