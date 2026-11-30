@@ -1,0 +1,131 @@
+<?php
+
+use App\Enums\MatchdayStatus;
+use App\Enums\Permission;
+use App\Enums\RoleName;
+use App\Enums\SeasonStatus;
+use App\Models\Competition;
+use App\Models\CompetitionEntry;
+use App\Models\Fixture;
+use App\Models\LechMatch;
+use App\Models\Matchday;
+use App\Models\MatchdayQuestion;
+use App\Models\QuestionAnswer;
+use App\Models\Season;
+use App\Models\SeasonTeam;
+use App\Models\Tip;
+use App\Models\User;
+use App\Support\LiveScore;
+use App\Support\Standings;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission as PermissionModel;
+use Spatie\Permission\Models\Role;
+
+// Kolejka na żywo: wynik „gdyby teraz” z zakresem, tabele tylko w pamięci, odświeżenie po zmianie admina.
+
+/** @return array{0: Matchday, 1: Competition, 2: User, 3: User, 4: Fixture} */
+function liveSetup(int $lech = 2, int $opponent = 1): array
+{
+    Role::findOrCreate(RoleName::User->value, 'web');
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $matchday = Matchday::create([
+        'season_id' => $season->id, 'number' => 1, 'opponent' => 'GKS Katowice', 'is_home' => true,
+        'kickoff_at' => now()->subHour(), 'status' => MatchdayStatus::Planned->value,
+    ]);
+    $matchday->forceFill(['lech_goals' => $lech, 'opponent_goals' => $opponent])->save();
+    $league = Competition::create(['season_id' => $season->id, 'type' => 'league', 'tier' => 1, 'name' => 'Ekstraklasa']);
+    $entries = [];
+    $users = [];
+    foreach ([1, 2] as $position) {
+        $user = User::factory()->create(['team_name' => 'Drużyna '.$position]);
+        $user->assignRole(RoleName::User->value);
+        $team = SeasonTeam::create(['season_id' => $season->id, 'position' => $position, 'user_id' => $user->id]);
+        $entries[] = CompetitionEntry::create(['competition_id' => $league->id, 'season_team_id' => $team->id, 'seed' => $position]);
+        $users[] = $user;
+    }
+    $fixture = Fixture::create(['competition_id' => $league->id, 'round' => 1, 'home_entry_id' => $entries[0]->id, 'away_entry_id' => $entries[1]->id]);
+
+    return [$matchday, $league, $users[0], $users[1], $fixture];
+}
+
+test('a tip and open questions show the state now and the range', function () {
+    $finals = LiveScore::finals(2, 1);
+    $bonus = ['attack' => 0, 'defense' => 0, 'attack_missed' => false, 'defense_missed' => false, 'attack_open' => 3, 'defense_open' => 0];
+    $side = LiveScore::side([2, 0], null, $bonus, $finals, 1, false);
+
+    // Typ 2:0 przy wyniku 2:1: teraz 1 (rozstrzygnięcie), najwyżej 2 (np. 3:1), najmniej 0 (np. 2:2).
+    expect([$side['tip']['now'], $side['tip']['min'], $side['tip']['max']])->toBe([1, 0, 2])
+        ->and([$side['qa']['now'], $side['qa']['min'], $side['qa']['max'], $side['qa']['state']])->toBe([0, 0, 3, 'open'])
+        ->and([$side['attack']['now'], $side['attack']['min'], $side['attack']['max']])->toBe([1, 0, 5]);
+});
+
+test('a miss wipes the side and a lost clean sheet is final', function () {
+    $finals = LiveScore::finals(1, 1);
+    $bonus = ['attack' => 0, 'defense' => 0, 'attack_missed' => false, 'defense_missed' => true, 'attack_open' => 0, 'defense_open' => 2];
+    $side = LiveScore::side(null, ['attack' => 1, 'clean' => 0, 'own_goals' => 0, 'keepers' => 1, 'players' => []], $bonus, $finals, 1, false);
+
+    expect($side['qd']['state'])->toBe('lost')
+        ->and($side['clean']['state'])->toBe('lost')
+        ->and([$side['players']['now'], $side['players']['state']])->toBe([1, 'sure']);
+});
+
+test('the live table counts the duel as if the match ended now without saving it', function () {
+    [$matchday, $league, $home, $away, $fixture] = liveSetup(2, 1);
+    Tip::create(['matchday_id' => $matchday->id, 'user_id' => $home->id, 'lech_goals' => 2, 'opponent_goals' => 1, 'saved_at' => now()]);
+    Tip::create(['matchday_id' => $matchday->id, 'user_id' => $away->id, 'lech_goals' => 0, 'opponent_goals' => 2, 'saved_at' => now()]);
+
+    expect(LiveScore::isLive($matchday->fresh()))->toBeTrue();
+    $snapshot = LiveScore::snapshot($matchday->fresh());
+    $row = $snapshot['fixtures'][$fixture->id];
+
+    expect([$row['home']['now'], $row['away']['now']])->toBe([3, 0])
+        ->and($row['decided'])->toBeFalse();
+
+    $table = Standings::for($league, null, 1, LiveScore::tableFixtures($matchday->fresh(), $league));
+    expect($table->first()['team']->user_id)->toBe($home->id)
+        ->and($table->first()['points'])->toBe(3)
+        ->and($fixture->fresh()->home_goals)->toBeNull();
+});
+
+test('settling a question in the match report refreshes the live pages', function () {
+    [$matchday] = liveSetup();
+    $matchday->update(['lech_match_id' => LechMatch::create(['opponent' => 'GKS Katowice', 'is_home' => true, 'kickoff_at' => $matchday->kickoff_at])->id]);
+    $question = MatchdayQuestion::create(['matchday_id' => $matchday->id, 'score_set' => 'league', 'position' => 1, 'text' => 'Lech strzeli 2+ gole?']);
+    PermissionModel::findOrCreate(Permission::SeasonEdit->value, 'web');
+    $admin = User::factory()->create();
+    $admin->givePermissionTo(Permission::SeasonEdit->value);
+    $before = LiveScore::version($matchday);
+
+    Livewire::actingAs($admin)->test('pages::dashboard.match-report', ['lechMatchId' => $matchday->lech_match_id, 'matchdayId' => $matchday->id])
+        ->call('settleQuestion', $question->id, 'yes')
+        ->call('setPhase', 'half_time');
+
+    expect($question->fresh()->correct)->toBeTrue()
+        ->and($matchday->fresh()->live_phase)->toBe('half_time')
+        ->and(LiveScore::version($matchday))->toBeGreaterThan($before);
+});
+
+test('an answered open question widens the range of the duel', function () {
+    [$matchday, , $home, , $fixture] = liveSetup(1, 0);
+    $question = MatchdayQuestion::create(['matchday_id' => $matchday->id, 'score_set' => 'league', 'position' => 1, 'text' => 'Pytanie']);
+    QuestionAnswer::create(['matchday_question_id' => $question->id, 'user_id' => $home->id, 'score_set' => 'league', 'answer' => true, 'side' => 'attack']);
+
+    $before = LiveScore::snapshot($matchday->fresh())['fixtures'][$fixture->id]['home'];
+    $question->update(['correct' => true]);
+    LiveScore::touch($matchday);
+    $after = LiveScore::snapshot($matchday->fresh())['fixtures'][$fixture->id]['home'];
+
+    expect($before['max'])->toBeGreaterThan($before['now'])
+        ->and($after['now'])->toBe($before['now'] + 1);
+});
+
+test('the results page shows the live banner during the match', function () {
+    [$matchday, $league] = liveSetup();
+
+    Livewire::test('pages::results', ['season_slug' => 'sezon-1', 'competition_slug' => $league->slug(), 'round_slug' => 'kolejka-1'])
+        ->assertSee(__('LIVE'))
+        ->assertSee('Drużyna 1');
+
+    $matchday->update(['status' => MatchdayStatus::Played->value]);
+    expect(LiveScore::isLive($matchday->fresh()))->toBeFalse();
+});

@@ -687,3 +687,44 @@
     }
     .tip-sweep { display: none; }
 }
+
+/* Na żywo (App\Support\LiveScore): przesuwające się światło na pasku NA ŻYWO, pulsująca kropka i przerywana ramka
+   wyniku, który może się jeszcze zmienić. Bez animacji dla osób, które ich nie chcą. */
+.live-sweep {
+    background: linear-gradient(110deg, var(--color-lech-950), var(--club-primary) 45%, var(--color-lech-950));
+    background-size: 220% 100%;
+    animation: live-sweep 3.5s linear infinite;
+}
+
+.live-dot {
+    box-shadow: 0 0 0 0 rgb(239 68 68 / 0.7);
+    animation: live-ping 1.4s ease-out infinite;
+}
+
+.live-dash {
+    outline: 1.5px dashed color-mix(in srgb, var(--ui-club) 55%, transparent);
+    outline-offset: -1.5px;
+}
+
+@keyframes live-sweep {
+    to {
+        background-position: -220% 0;
+    }
+}
+
+@keyframes live-ping {
+    70% {
+        box-shadow: 0 0 0 10px rgb(239 68 68 / 0);
+    }
+
+    100% {
+        box-shadow: 0 0 0 0 rgb(239 68 68 / 0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .live-sweep,
+    .live-dot {
+        animation: none;
+    }
+}

@@ -260,12 +260,7 @@ new class extends Component {
         $this->authorizeEdit();
 
         $question = MatchdayQuestion::where('matchday_id', $this->matchday?->id)->findOrFail($questionId);
-        $old = ['correct' => $question->correct, 'voided' => $question->voided];
-        $question->update([
-            'correct' => match ($value) { 'yes' => true, 'no' => false, default => null },
-            'voided' => $value === 'void',
-        ]);
-        Audit::log('questions.settled', null, $old, ['correct' => $question->correct, 'voided' => $question->voided], $question->text);
+        Questions::settle($question, $value);
         unset($this->allQuestions, $this->questions);
     }
 
