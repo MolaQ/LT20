@@ -140,7 +140,7 @@ new #[Layout('layouts::public')] class extends Component {
             ->where('s.lech_player_id', $this->ownersOf)
             ->orderByDesc('s.experience')
             ->orderByRaw('CASE WHEN s.win_pct IS NULL THEN 1 ELSE 0 END')
-            ->orderByDesc('s.win_pct')->orderByDesc('s.contribution')->orderByDesc('s.fielded')
+            ->orderByDesc('s.win_pct')->orderByDesc('s.contribution')->orderBy('s.fielded')
             ->limit(100)->get()
             ->values()->map(fn ($row, $i) => $this->decorate($row, $i + 1))->all();
     }
@@ -257,12 +257,12 @@ new #[Layout('layouts::public')] class extends Component {
             ->when($this->academy === 1, fn ($q) => $q->where('lp.is_academy', true))
             ->when(mb_strlen($needle) >= 2, fn ($q) => $q->where(fn ($w) => $w->whereRaw('LOWER(lp.name) LIKE ?', ['%'.$needle.'%'])
                 ->orWhereRaw('LOWER(u.team_name) LIKE ?', ['%'.$needle.'%'])))
-            // Brak procentu (bez meczów) zawsze na końcu; remisy: doświadczenie, % wygranych, dorobek, występy, nazwisko.
+            // Brak procentu (bez meczów) zawsze na końcu; remisy: doświadczenie, % wygranych, dorobek (malejąco), występy (rosnąco), nazwisko.
             ->when($sortKey === 'win_pct', fn ($q) => $q->orderByRaw('CASE WHEN s.win_pct IS NULL THEN 1 ELSE 0 END'))
             ->orderBy(self::SORTS[$sortKey], $dir)
             ->when($sortKey !== 'experience', fn ($q) => $q->orderByDesc('s.experience'))
             ->when($sortKey !== 'win_pct', fn ($q) => $q->orderByRaw('CASE WHEN s.win_pct IS NULL THEN 1 ELSE 0 END')->orderByDesc('s.win_pct'))
-            ->orderByDesc('s.contribution')->orderByDesc('s.fielded')->orderBy('lp.name');
+            ->orderByDesc('s.contribution')->orderBy('s.fielded')->orderBy('lp.name');
 
         $paginator = $query->paginate($this->perPage, ['*'], self::PAGE);
         $offset = ($paginator->currentPage() - 1) * $paginator->perPage();

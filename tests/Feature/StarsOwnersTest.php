@@ -7,10 +7,10 @@ use Livewire\Livewire;
 
 // Gwiazdy gry: klik w zawodnika pokazuje drużyny, które go wystawiały, a filtr „tylko wychowankowie” zawęża tabelę.
 
-function starRow(User $user, LechPlayer $player, float $experience, ?float $winPct, float $contribution): void
+function starRow(User $user, LechPlayer $player, float $experience, ?float $winPct, float $contribution, int $fielded = 5): void
 {
     DB::table('star_stats')->insert(['season_id' => 0, 'user_id' => $user->id, 'lech_player_id' => $player->id,
-        'position' => $player->position->value, 'fielded' => 5, 'experience' => $experience, 'win_pct' => $winPct,
+        'position' => $player->position->value, 'fielded' => $fielded, 'experience' => $experience, 'win_pct' => $winPct,
         'won' => 2, 'games' => 5, 'contribution' => $contribution]);
 }
 
@@ -47,4 +47,15 @@ test('the table starts sorted by experience, then win rate, then contribution', 
     $clubs = collect(Livewire::test('pages::stars')->instance()->pageItems->items())->pluck('club')->all();
 
     expect($clubs)->toBe(['Doświadczeni', 'Wygrani', 'Dorobkowi']);
+});
+
+test('equal teams with fewer appearances come first', function () {
+    $player = LechPlayer::create(['name' => 'Palma', 'number' => 77, 'position' => 'midfielder']);
+    [$a, $b] = [User::factory()->create(['team_name' => 'Częsci']), User::factory()->create(['team_name' => 'Rzadcy'])];
+    starRow($a, $player, 10, 50, 4, 4);
+    starRow($b, $player, 10, 50, 4, 2);
+
+    $clubs = collect(Livewire::test('pages::stars')->instance()->pageItems->items())->pluck('club')->all();
+
+    expect($clubs)->toBe(['Rzadcy', 'Częsci']);
 });
