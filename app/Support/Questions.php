@@ -153,26 +153,53 @@ final class Questions
     }
 
     /**
+     * Prawidłowa odpowiedź pytania (panel pytań i protokół meczu na żywo): 'yes', 'no', 'void' albo '' (jeszcze nie wiadomo).
+     * Każda zmiana odświeża kolejkę na żywo (LiveScore::touch).
+     */
+    public static function settle(MatchdayQuestion $question, string $value): void
+    {
+        $old = ['correct' => $question->correct, 'voided' => $question->voided];
+        $question->update([
+            'correct' => match ($value) {
+                'yes' => true,
+                'no' => false,
+                default => null,
+            },
+            'voided' => $value === 'void',
+        ]);
+        Audit::log('questions.settled', null, $old, ['correct' => $question->correct, 'voided' => $question->voided], $question->text);
+        LiveScore::touch($question->matchday_id);
+    }
+
+    /**
      * Bonus z pytań osobno dla ataku i obrony: trafienia danej strony, a przy choćby jednym pudle tej strony zero.
      * Pudło w pytaniu ataku nie rusza obrony i odwrotnie. Pytania bez wpisanej odpowiedzi admina na razie się nie liczą.
      *
      * @param  Collection<int, MatchdayQuestion>  $questions
      * @param  Collection<int, QuestionAnswer>  $answers  id pytania => odpowiedź gracza
-     * @return array{attack: int, defense: int, attack_missed: bool, defense_missed: bool}
+     *                                                    attack_open / defense_open: odpowiedzi gracza na pytania jeszcze bez rozstrzygnięcia (podgląd na żywo, LiveScore).
+     * @return array{attack: int, defense: int, attack_missed: bool, defense_missed: bool, attack_open: int, defense_open: int}
      */
     public static function bonus(Collection $questions, Collection $answers): array
     {
         $hits = ['attack' => 0, 'defense' => 0];
         $missed = ['attack' => false, 'defense' => false];
+        $open = ['attack' => 0, 'defense' => 0];
 
         foreach ($questions as $question) {
             $answer = $answers->get($question->id);
 
-            if ($answer === null || $question->voided || $question->correct === null) {
+            if ($answer === null || $question->voided) {
                 continue;
             }
 
             $side = $answer->side === 'defense' ? 'defense' : 'attack';
+
+            if ($question->correct === null) {
+                $open[$side]++;
+
+                continue;
+            }
 
             if ($answer->answer !== $question->correct) {
                 $missed[$side] = true;
@@ -186,13 +213,15 @@ final class Questions
             'defense' => $missed['defense'] ? 0 : $hits['defense'],
             'attack_missed' => $missed['attack'],
             'defense_missed' => $missed['defense'],
+            'attack_open' => $open['attack'],
+            'defense_open' => $open['defense'],
         ];
     }
 
     /**
      * Bonusy z pytań wszystkich graczy kolejki naraz (rozliczenie): user_id => typ rozgrywek => bonus z jego zestawu.
      *
-     * @return array<int, array<int|string, array{attack: int, defense: int, attack_missed: bool, defense_missed: bool}>>
+     * @return array<int, array<int|string, array{attack: int, defense: int, attack_missed: bool, defense_missed: bool, attack_open: int, defense_open: int}>>
      */
     public static function bonusesFor(Matchday $matchday): array
     {
@@ -204,7 +233,7 @@ final class Questions
 
         $bySet = $questions->groupBy('score_set');
 
-        /** @var array<int, array<int|string, array{attack: int, defense: int, attack_missed: bool, defense_missed: bool}>> $out */
+        /** @var array<int, array<int|string, array{attack: int, defense: int, attack_missed: bool, defense_missed: bool, attack_open: int, defense_open: int}>> $out */
         $out = [];
         foreach (QuestionAnswer::whereIn('matchday_question_id', $questions->pluck('id'))->get()->groupBy(['user_id', 'score_set']) as $userId => $answersBySet) {
             foreach ($answersBySet as $set => $answers) {

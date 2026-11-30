@@ -162,16 +162,17 @@ final class EuropeanCup
     /**
      * Tabele grup po meczach fazy grupowej: litera => wiersze Standings (od pierwszego miejsca).
      *
+     * @param  list<array{round: int, home_entry_id: int, away_entry_id: int|null, home_goals: int, away_goals: int}>  $live  wyniki kolejki na żywo
      * @return array<string, Collection<int, array{entry_id: int, team: SeasonTeam, played: int, won: int, drawn: int, lost: int, for: int, against: int, diff: int, points: int, exact: int, diff_hits: int, outcome_hits: int, bonus: int, red: int, yellow: int, hof: int}>>
      */
-    public static function groupTables(Competition $competition): array
+    public static function groupTables(Competition $competition, array $live = []): array
     {
         $seeds = CompetitionEntry::where('competition_id', $competition->id)->pluck('seed', 'id');
         $tables = [];
 
         foreach (self::GROUPS as $group) {
             $ids = $seeds->filter(fn (int $seed) => self::groupOf($seed) === $group)->keys()->all();
-            $tables[$group] = Standings::for($competition, $ids, self::GROUP_ROUNDS);
+            $tables[$group] = Standings::for($competition, $ids, self::GROUP_ROUNDS, $live);
         }
 
         return $tables;
