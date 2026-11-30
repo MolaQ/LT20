@@ -132,6 +132,7 @@ test('the results page shows the live banner during the match', function () {
 
 test('without a stage from the admin the stage follows the clock', function () {
     [$matchday] = liveSetup();
+    $matchday->update(['kickoff_at' => now()->subMinutes(70)]);
 
     expect(LiveScore::phase($matchday->fresh()))->toBe('second_half');
 
