@@ -15,6 +15,7 @@ use App\Models\MatchAppearance;
 use App\Models\Matchday;
 use App\Models\MatchdayQuestion;
 use App\Models\MatchEvent;
+use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\Tip;
 use Illuminate\Support\Carbon;
@@ -51,7 +52,8 @@ final class LiveScore
             && $matchday->status === MatchdayStatus::Planned
             && $matchday->kickoff_at !== null
             && $matchday->kickoff_at->lte(now())
-            && $matchday->season?->status === SeasonStatus::Active;
+            && $matchday->season instanceof Season
+            && $matchday->season->status === SeasonStatus::Active;
     }
 
     /** Kolejka sezonu, która jest teraz na żywo (pierwsza po gwizdku i bez przeliczenia). */
@@ -519,7 +521,10 @@ final class LiveScore
      */
     private static function range(array $now, ?array $mins = null, ?array $maxes = null): array
     {
-        return ['now' => (int) ($now[0] ?? 0), 'min' => (int) min($mins ?? $now), 'max' => (int) max($maxes ?? $now)];
+        $mins = ($mins ?? $now) ?: [0];
+        $maxes = ($maxes ?? $now) ?: [0];
+
+        return ['now' => (int) ($now[0] ?? 0), 'min' => (int) min($mins), 'max' => (int) max($maxes)];
     }
 
     private static function key(Matchday|int $matchday, string $suffix): string
