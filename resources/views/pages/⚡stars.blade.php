@@ -68,7 +68,8 @@ new #[Layout('layouts::public')] class extends Component {
 
     public string $search = '';
 
-    public string $sort = 'contribution';
+    /** Domyślnie: doświadczenie, potem % wygranych, potem dorobek (prośba z 30.11.2026). */
+    public string $sort = 'experience';
 
     public string $dir = 'desc';
 
@@ -244,7 +245,7 @@ new #[Layout('layouts::public')] class extends Component {
     {
         $me = (int) auth()->id();
         $needle = mb_strtolower(trim($this->search));
-        $sortKey = isset(self::SORTS[$this->sort]) ? $this->sort : 'contribution';
+        $sortKey = isset(self::SORTS[$this->sort]) ? $this->sort : 'experience';
         $dir = $this->dir === 'asc' ? 'asc' : 'desc';
 
         $query = GameStars::query($this->season ?: null)
@@ -256,9 +257,11 @@ new #[Layout('layouts::public')] class extends Component {
             ->when($this->academy === 1, fn ($q) => $q->where('lp.is_academy', true))
             ->when(mb_strlen($needle) >= 2, fn ($q) => $q->where(fn ($w) => $w->whereRaw('LOWER(lp.name) LIKE ?', ['%'.$needle.'%'])
                 ->orWhereRaw('LOWER(u.team_name) LIKE ?', ['%'.$needle.'%'])))
-            // Brak procentu (bez meczów) zawsze na końcu; remisy: dorobek, występy, nazwisko.
+            // Brak procentu (bez meczów) zawsze na końcu; remisy: doświadczenie, % wygranych, dorobek, występy, nazwisko.
             ->when($sortKey === 'win_pct', fn ($q) => $q->orderByRaw('CASE WHEN s.win_pct IS NULL THEN 1 ELSE 0 END'))
             ->orderBy(self::SORTS[$sortKey], $dir)
+            ->when($sortKey !== 'experience', fn ($q) => $q->orderByDesc('s.experience'))
+            ->when($sortKey !== 'win_pct', fn ($q) => $q->orderByRaw('CASE WHEN s.win_pct IS NULL THEN 1 ELSE 0 END')->orderByDesc('s.win_pct'))
             ->orderByDesc('s.contribution')->orderByDesc('s.fielded')->orderBy('lp.name');
 
         $paginator = $query->paginate($this->perPage, ['*'], self::PAGE);

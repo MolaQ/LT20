@@ -36,3 +36,15 @@ test('the academy filter keeps only academy players', function () {
 
     expect($names)->toBe(['Wychowanek Testowy']);
 });
+
+test('the table starts sorted by experience, then win rate, then contribution', function () {
+    $player = LechPlayer::create(['name' => 'Palma', 'number' => 77, 'position' => 'midfielder']);
+    [$a, $b, $c] = [User::factory()->create(['team_name' => 'Dorobkowi']), User::factory()->create(['team_name' => 'Wygrani']), User::factory()->create(['team_name' => 'Doświadczeni'])];
+    starRow($a, $player, 10, 40, 9);
+    starRow($b, $player, 10, 80, 3);
+    starRow($c, $player, 20, null, 1);
+
+    $clubs = collect(Livewire::test('pages::stars')->instance()->pageItems->items())->pluck('club')->all();
+
+    expect($clubs)->toBe(['Doświadczeni', 'Wygrani', 'Dorobkowi']);
+});
