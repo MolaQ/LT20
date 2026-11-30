@@ -22,7 +22,7 @@ new class extends Component {
         return Matchday::find($this->matchdayId);
     }
 
-    /** @return array{tips: int, players: int, percent: int, squads: int, answers: int, duels: int, recent: array<int, string>}|null */
+    /** @return array{tips: int, players: int, percent: int, squads: int, squads_total: int, answers: int, duels: int, recent: array<int, string>}|null */
     #[Computed]
     public function live(): ?array
     {
@@ -49,10 +49,10 @@ new class extends Component {
             $matchday = $this->matchday;
             $circle = 2 * M_PI * 42;
             $tiles = [
-                ['pencil-square', $live['tips'], __('Tips')],
-                ['user-group', $live['squads'], __('Squads picked')],
-                ['question-mark-circle', $live['answers'], __('Answers to questions')],
-                ['bolt', $live['duels'], __('Duels this matchday')],
+                ['pencil-square', $live['tips'], __('Tips'), null],
+                ['user-group', $live['squads'], __('Squads picked'), $live['squads_total']],
+                ['question-mark-circle', $live['answers'], __('Answers to questions'), null],
+                ['bolt', $live['duels'], __('Duels this matchday'), null],
             ];
         @endphp
         <section class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface">
@@ -92,12 +92,12 @@ new class extends Component {
                     </div>
                 </div>
 
-                {{-- Kafelki z liczbami kolejki --}}
+                {{-- Kafelki z liczbami kolejki; składy jako „ustawione / wszystkie” tych, którzy typowali --}}
                 <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    @foreach ($tiles as [$icon, $value, $label])
+                    @foreach ($tiles as [$icon, $value, $label, $of])
                         <div x-data="uiTween" data-to="{{ $value }}" :class="bump && 'ring-2 ring-club/50'" class="rounded-xl bg-ui-raised/60 px-4 py-3 transition">
                             <x-ui.icon :name="$icon" variant="mini" class="text-club" />
-                            <div class="mt-1 font-display text-2xl font-bold leading-none tabular-nums" x-text="shown">{{ $value }}</div>
+                            <div class="mt-1 font-display text-2xl font-bold leading-none tabular-nums" ><span x-text="shown">{{ $value }}</span>@isset($of)<span class="text-base text-ui-muted"> / {{ $of }}</span>@endisset</div>
                             <div class="mt-1 text-[11px] font-semibold uppercase leading-tight tracking-wide text-ui-muted">{{ $label }}</div>
                         </div>
                     @endforeach
