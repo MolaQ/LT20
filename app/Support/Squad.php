@@ -376,32 +376,8 @@ class Squad
         foreach ($picks as $pick) {
             $club = self::clubKey($pick->user_id, $pick->bot_id);
             $freeAt = $locks[$club][$pick->lech_player_id] ?? null;
-            // Zmęczony (koniec regeneracji blisko): gra normalnie, ale następna regeneracja trwa dłużej.
-            $tired = $freeAt !== null && self::isTired($freeAt, $matchday);
-            $locked = $freeAt !== null && ! $tired;
-            $r = $report[$pick->lech_player_id] ?? null;
-            // W kadrze meczowej (jedenastka albo ławka): doświadczenie za powołanie i kartki; zagrał: reszta dorobku.
-            $inSquad = ! $locked && $r !== null;
-            $played = $inSquad && $r['played'];
-            $goalkeeper = $pick->player?->position === PlayerPosition::Goalkeeper;
-
-            $values = [
-                'counted' => ! $locked,
-                'play_time' => $played ? (float) $r['play_time'] : 0,
-                'goals' => $played ? (int) $r['goals'] : 0,
-                'assists' => $played ? (int) $r['assists'] : 0,
-                'own_goals' => $played ? (int) $r['own_goals'] : 0,
-                'clean_sheet' => $played ? $r['clean_sheet'] : null,
-                'yellow' => $inSquad ? (int) $r['yellow'] : 0,
-                'red' => $inSquad && $r['red'],
-                'attack' => $played ? (int) $r['goals'] + (int) $r['assists'] : 0,
-                'defense' => $played && $r['clean_sheet'] === true ? ($goalkeeper ? $cleanGk : $cleanDf) : 0,
-                // Wystawiony przez klub, a nieobecny w kadrze meczowej Lecha: samo wystawienie daje premię jak ławka (0,5).
-                // Wychowanek: doświadczenie z protokołu jest już podwojone, tu podwajamy samą premię za wystawienie.
-                'experience' => $inSquad ? (float) $r['experience'] : ($locked ? 0 : Designation::number('exp_sub') * ($pick->player?->is_academy ? MatchReport::ACADEMY_EXPERIENCE : 1)),
-                'rest_hours' => $played ? (int) round($r['rest_hours'] * ($tired ? max(1, Designation::number('tired_rest_factor')) : 1)) : 0,
-                'rest_factor' => $tired ? max(1, Designation::number('tired_rest_factor')) : 1,
-            ];
+            $locked = $freeAt !== null && ! self::isTired($freeAt, $matchday);
+            $values = self::pickValues($pick, $report, $freeAt, $matchday, $cleanGk, $cleanDf);
             $set = $pick->score_set->value;
             $values['matches'] = $matches[$club][$set] ?? 0;
             $pick->update($values);
@@ -420,6 +396,45 @@ class Squad
         }
 
         return $totals;
+    }
+
+    /**
+     * Dorobek jednego wyboru z raportu meczu, bez zapisu (rozliczenie i podgląd na żywo, App\Support\LiveScore).
+     * Wybór zawodnika z blokadą przepada (counted = false), zmęczony gra normalnie, ale dłużej odpoczywa.
+     *
+     * @param  array<int, array<string, mixed>>  $report  raport meczu (self::report)
+     * @return array{counted: bool, play_time: float|int, goals: int, assists: int, own_goals: int, clean_sheet: mixed, yellow: int, red: bool, attack: int, defense: int, experience: float, rest_hours: int, rest_factor: float|int}
+     */
+    public static function pickValues(DesignatedPlayer $pick, array $report, ?int $freeAt, Matchday $matchday, ?int $cleanGk = null, ?int $cleanDf = null): array
+    {
+        $cleanGk ??= Designation::value('clean_sheet_goalkeeper');
+        $cleanDf ??= Designation::value('clean_sheet_defender');
+        // Zmęczony (koniec regeneracji blisko): gra normalnie, ale następna regeneracja trwa dłużej.
+        $tired = $freeAt !== null && self::isTired($freeAt, $matchday);
+        $locked = $freeAt !== null && ! $tired;
+        $r = $report[$pick->lech_player_id] ?? null;
+        // W kadrze meczowej (jedenastka albo ławka): doświadczenie za powołanie i kartki; zagrał: reszta dorobku.
+        $inSquad = ! $locked && $r !== null;
+        $played = $inSquad && $r['played'];
+        $goalkeeper = $pick->player?->position === PlayerPosition::Goalkeeper;
+
+        return [
+            'counted' => ! $locked,
+            'play_time' => $played ? (float) $r['play_time'] : 0,
+            'goals' => $played ? (int) $r['goals'] : 0,
+            'assists' => $played ? (int) $r['assists'] : 0,
+            'own_goals' => $played ? (int) $r['own_goals'] : 0,
+            'clean_sheet' => $played ? $r['clean_sheet'] : null,
+            'yellow' => $inSquad ? (int) $r['yellow'] : 0,
+            'red' => $inSquad && $r['red'],
+            'attack' => $played ? (int) $r['goals'] + (int) $r['assists'] : 0,
+            'defense' => $played && $r['clean_sheet'] === true ? ($goalkeeper ? $cleanGk : $cleanDf) : 0,
+            // Wystawiony przez klub, a nieobecny w kadrze meczowej Lecha: samo wystawienie daje premię jak ławka (0,5).
+            // Wychowanek: doświadczenie z protokołu jest już podwojone, tu podwajamy samą premię za wystawienie.
+            'experience' => (float) ($inSquad ? $r['experience'] : ($locked ? 0 : Designation::number('exp_sub') * ($pick->player?->is_academy ? MatchReport::ACADEMY_EXPERIENCE : 1))),
+            'rest_hours' => $played ? (int) round($r['rest_hours'] * ($tired ? max(1, Designation::number('tired_rest_factor')) : 1)) : 0,
+            'rest_factor' => $tired ? max(1, Designation::number('tired_rest_factor')) : 1,
+        ];
     }
 
     /**

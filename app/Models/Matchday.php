@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $competition
  * @property Carbon|null $kickoff_at
  * @property MatchdayStatus $status
+ * @property string|null $live_phase etap meczu na żywo (App\Support\LiveScore::PHASES), ustawia admin w protokole
  * @property Carbon|null $push_open_at powiadomienie „typowanie otwarte” wysłane
  * @property Carbon|null $push_eve_at przypomnienie dzień przed meczem wysłane
  * @property Carbon|null $push_reminder_at przypomnienie przed końcem typowania wysłane
@@ -45,6 +46,7 @@ class Matchday extends Model
         'is_draft',
         'lech_goals',
         'opponent_goals',
+        'live_phase',
     ];
 
     protected $attributes = [
