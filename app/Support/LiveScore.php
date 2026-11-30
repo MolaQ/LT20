@@ -11,6 +11,7 @@ use App\Models\CompetitionEntry;
 use App\Models\DesignatedPlayer;
 use App\Models\Fixture;
 use App\Models\Friendly;
+use App\Models\LechMatch;
 use App\Models\MatchAppearance;
 use App\Models\Matchday;
 use App\Models\MatchdayQuestion;
@@ -89,6 +90,29 @@ final class LiveScore
         return $at ? Carbon::createFromTimestamp((int) $at) : null;
     }
 
+    /**
+     * Etap meczu teraz: ustawiony w protokole albo, bez wyboru admina, z zegara od pierwszego gwizdka
+     * (do 48. minuty pierwsza połowa, do 63. przerwa, potem druga połowa, a przy zaznaczonej dogrywce od 112. minuty dogrywka).
+     */
+    public static function phase(Matchday $matchday): string
+    {
+        if (in_array($matchday->live_phase, self::PHASES, true)) {
+            return (string) $matchday->live_phase;
+        }
+        if ($matchday->kickoff_at === null) {
+            return 'first_half';
+        }
+        $minutes = $matchday->kickoff_at->diffInMinutes(now(), false);
+        $extra = $matchday->lechMatch instanceof LechMatch && $matchday->lechMatch->extra_time;
+
+        return match (true) {
+            $minutes < 48 => 'first_half',
+            $minutes < 63 => 'half_time',
+            $extra && $minutes >= 112 => 'extra_time',
+            default => 'second_half',
+        };
+    }
+
     /** Etykieta etapu meczu. */
     public static function phaseLabel(?string $phase): string
     {
@@ -108,7 +132,12 @@ final class LiveScore
      */
     public static function snapshot(Matchday $matchday): array
     {
-        return Cache::remember(self::key($matchday, 'snap.'.self::version($matchday)), self::TTL, fn () => self::compute($matchday));
+        /** @var array<string, mixed> $snapshot */
+        $snapshot = Cache::remember(self::key($matchday, 'snap.'.self::version($matchday)), self::TTL, fn () => self::compute($matchday));
+        // Etap płynie z zegarem, więc nie siedzi w pamięci podręcznej wersji.
+        $snapshot['phase'] = self::phase($matchday);
+
+        return $snapshot;
     }
 
     /**

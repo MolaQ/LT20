@@ -3160,5 +3160,8 @@
     "Of :count players with a confirmed email.": "Spośród :count graczy z potwierdzonym e-mailem.",
     "Summary emails and clicks": "Maile z podsumowaniem i kliknięcia",
     "A click is counted once per player and matchday, when the player opens the game with the button in the email.": "Kliknięcie liczy się raz na gracza i kolejkę, gdy gracz otworzy grę przyciskiem w mailu.",
-    "Emails": "Maile"
+    "Emails": "Maile",
+    "Auto": "Auto",
+    "Auto: the stage follows the clock from kick-off, now: :phase. Click only “Full time” (it fixes the score and clean sheets) or a stage when the match is delayed.": "Auto: etap idzie sam z zegarem od pierwszego gwizdka, teraz: :phase. Kliknij tylko „Koniec meczu” (utrwala wynik i czyste konta) albo etap, gdy mecz się opóźnia.",
+    "Set by hand. “Auto” lets the clock lead again.": "Ustawione ręcznie. „Auto” oddaje etap zegarowi."
 }
