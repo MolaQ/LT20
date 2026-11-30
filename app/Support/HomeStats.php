@@ -177,7 +177,7 @@ final class HomeStats
         // Trafione rozstrzygnięcia w procentach (typ co najmniej w połowie kolejek).
         $accuracy = self::accuracy($season);
         $boards[] = ['key' => 'outcome', 'title' => __('Right outcomes'), 'hint' => __('Share of right outcomes, with a tip in at least :n matchdays.', ['n' => $accuracy['min'] ?? 1]),
-            'list' => array_map(fn (array $row) => ['user_id' => $row['user_id'], 'value' => $row['percent'].'%', 'note' => trans_choice(':count tip|:count tips', $row['tips'])], $accuracy['rows'] ?? [])];
+            'list' => array_map(fn (array $row) => ['user_id' => $row['user_id'], 'value' => $row['percent'].'%', 'note' => __(':hits of :tips outcomes', ['hits' => $row['outcome'], 'tips' => $row['tips']])], $accuracy['rows'] ?? [])];
 
         // Najdłuższa seria trafionych rozstrzygnięć w kolejnych kolejkach.
         $streaks = $tips->groupBy('user_id')->map(function ($rows, $userId) use ($order) {
@@ -192,7 +192,7 @@ final class HomeStats
         })->filter(fn (array $row) => $row['streak'] > 1);
         $boards[] = ['key' => 'streak', 'title' => __('Longest run'), 'hint' => __('Right outcomes in a row, matchday after matchday.'),
             'list' => $streaks->sortBy([['streak', 'desc'], ['user_id', 'asc']])->take(5)
-                ->map(fn (array $row) => ['user_id' => $row['user_id'], 'value' => (string) $row['streak'], 'note' => trans_choice(':count matchday|:count matchdays', $row['streak'])])
+                ->map(fn (array $row) => ['user_id' => $row['user_id'], 'value' => (string) $row['streak'], 'note' => ''])
                 ->values()->all()];
 
         // Gole i asysty oraz czyste konta zawodników ze składów (rozliczone wybory graczy).
