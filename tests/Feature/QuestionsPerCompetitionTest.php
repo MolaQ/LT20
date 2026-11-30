@@ -54,8 +54,8 @@ test('each competition has its own questions, answers and bonus', function () {
     $cupA->update(['correct' => true]);
 
     $bonuses = Questions::bonusesFor($matchday->fresh());
-    expect($bonuses[$user->id]['league'])->toBe(['attack' => 0, 'defense' => 1, 'attack_missed' => false, 'defense_missed' => false])
-        ->and($bonuses[$user->id]['cup'])->toBe(['attack' => 0, 'defense' => 0, 'attack_missed' => true, 'defense_missed' => false]);
+    expect($bonuses[$user->id]['league'])->toBe(['attack' => 0, 'defense' => 1, 'attack_missed' => false, 'defense_missed' => false, 'attack_open' => 0, 'defense_open' => 0])
+        ->and($bonuses[$user->id]['cup'])->toBe(['attack' => 0, 'defense' => 0, 'attack_missed' => true, 'defense_missed' => false, 'attack_open' => 1, 'defense_open' => 0]);
 });
 
 test('skipping a question removes the answer', function () {

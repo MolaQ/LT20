@@ -9,6 +9,7 @@ use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Support\CupBracket;
 use App\Support\EuropeanCup;
+use App\Support\LiveScore;
 use App\Support\PlayerStats;
 use App\Support\Premium;
 use App\Support\Rivals;
@@ -42,6 +43,11 @@ new #[Layout('layouts::public')] class extends Component {
 
     /** Zespół (season_teams.id) i mecz pokazywane w oknach. */
     public ?int $teamId = null;
+
+    /** Na żywo: wersja stanu z LiveScore (odświeżenie po zmianie admina) i pojedynek w oknie (id meczu kolejki). */
+    public int $liveVersion = 0;
+
+    public ?int $liveFixtureId = null;
 
     /** Długie tabele (Liga Legend, podwórkowa): do wyboru liczba zespołów na stronie. */
     public const TABLE_PER_PAGE_OPTIONS = [10, 20, 50, 100];
@@ -354,14 +360,99 @@ new #[Layout('layouts::public')] class extends Component {
     #[Computed]
     public function groupTables(): array
     {
-        return $this->isEuropean ? EuropeanCup::groupTables($this->competition) : [];
+        return $this->isEuropean ? EuropeanCup::groupTables($this->competition, $this->liveTableFixtures()) : [];
     }
 
-    /** Tabela po wybranej kolejce (mecze rund 1..N), zmiana kolejki w banerze zmienia też tabelę. */
+    /** Tabela po wybranej kolejce (mecze rund 1..N), zmiana kolejki w banerze zmienia też tabelę. Na żywo z wynikami „gdyby teraz”. */
     #[Computed]
     public function table()
     {
-        return $this->hasTable ? Standings::for($this->competition, null, max(1, $this->round)) : collect();
+        return $this->hasTable ? Standings::for($this->competition, null, max(1, $this->round), $this->liveTableFixtures()) : collect();
+    }
+
+    /* ==================================================================
+     | NA ŻYWO (App\Support\LiveScore)
+     * ================================================================*/
+
+    /** Stan kolejki na żywo, gdy oglądana kolejka właśnie trwa (po gwizdku, przed przeliczeniem). */
+    #[Computed]
+    public function live(): ?array
+    {
+        $matchday = $this->matchday;
+
+        return LiveScore::isLive($matchday) ? LiveScore::snapshot($matchday) : null;
+    }
+
+    /** @return list<array{round: int, home_entry_id: int, away_entry_id: int|null, home_goals: int, away_goals: int}> */
+    private function liveTableFixtures(): array
+    {
+        return $this->live && $this->competition && $this->matchday ? LiveScore::tableFixtures($this->matchday, $this->competition) : [];
+    }
+
+    /** Co 20 sekund (gdy strona jest widoczna): przeładowanie tylko wtedy, gdy admin coś zmienił. */
+    public function livePing(): void
+    {
+        $matchday = $this->matchday;
+        $version = $matchday ? LiveScore::version($matchday) : 0;
+        if ($version === $this->liveVersion) {
+            $this->skipRender();
+
+            return;
+        }
+        $this->liveVersion = $version;
+    }
+
+    /** Wpisy z meczem na żywo w tej kolejce: id wpisu => czy wynik jest już przesądzony. */
+    #[Computed]
+    public function liveEntries(): array
+    {
+        $out = [];
+        foreach ($this->live['fixtures'] ?? [] as $fixture) {
+            if ($fixture['competition_id'] === $this->competition?->id) {
+                foreach ([$fixture['home_entry_id'], $fixture['away_entry_id']] as $entryId) {
+                    if ($entryId !== null) {
+                        $out[$entryId] = $fixture['decided'];
+                    }
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** Pojedynek na żywo w oknie: dane obu stron z LiveScore, nazwy z meczu kolejki. */
+    #[Computed]
+    public function liveDuel(): ?array
+    {
+        $fixture = $this->liveFixtureId ? ($this->live['fixtures'][$this->liveFixtureId] ?? null) : null;
+        if ($fixture === null) {
+            return null;
+        }
+        $model = Fixture::with(['home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name', 'competition'])->find($this->liveFixtureId);
+
+        $duel = [
+            'fixture' => $fixture,
+            'home' => $this->live['sides'][$fixture['home_key']] ?? null,
+            'away' => $fixture['away_key'] ? ($this->live['sides'][$fixture['away_key']] ?? null) : null,
+            'home_name' => $model?->home?->seasonTeam?->name ?? '',
+            'away_name' => $model?->away?->seasonTeam?->name ?? \App\Models\Fixture::VIRTUAL_OPPONENT,
+            'competition' => $model?->competition?->name ?: $model?->competition?->type->label(),
+            'mine' => $this->highlighted($model?->home?->season_team_id),
+        ];
+
+        // Zespół oglądającego zawsze po lewej: zamiana stron (najgorszy wynik gospodarza to odwrócony najlepszy gościa).
+        if ($duel['away'] !== null && $this->highlighted($model?->away?->season_team_id)) {
+            $duel = [
+                'fixture' => ['home' => $fixture['away'], 'away' => $fixture['home'], 'worst' => array_reverse($fixture['best']), 'best' => array_reverse($fixture['worst'])] + $fixture,
+                'home' => $duel['away'],
+                'away' => $duel['home'],
+                'home_name' => $duel['away_name'],
+                'away_name' => $duel['home_name'],
+                'mine' => true,
+            ] + $duel;
+        }
+
+        return $duel;
     }
 
     /** Czy tabela ma filtr i strony: Liga Legend i podwórkowa (ligi 1-10 mają po 10 zespołów). */
@@ -445,8 +536,12 @@ new #[Layout('layouts::public')] class extends Component {
     #[Computed]
     public function tableMoves(): array
     {
-        if (!$this->hasTable || $this->round < 2
-            || !Fixture::where('competition_id', $this->competition->id)->where('round', $this->round)->whereNotNull('home_goals')->exists()) {
+        if (!$this->hasTable || $this->round < 2) {
+            return [];
+        }
+        $hasResults = $this->liveTableFixtures() !== []
+            || Fixture::where('competition_id', $this->competition->id)->where('round', $this->round)->whereNotNull('home_goals')->exists();
+        if (!$hasResults) {
             return [];
         }
 
@@ -602,12 +697,25 @@ new #[Layout('layouts::public')] class extends Component {
             return null;
         }
 
-        return Fixture::query()
+        $page = Fixture::query()
             ->with(['home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'])
             ->where('competition_id', $this->competition->id)
             ->where('round', $this->round)
             ->orderBy('id')
             ->paginate(32, pageName: 'matchesPage');
+
+        // Na żywo: wynik „gdyby teraz” tylko w pamięci (is_live = wynik może się jeszcze zmienić).
+        if ($live = $this->live) {
+            foreach ($page->getCollection() as $fixture) {
+                if ($row = $live['fixtures'][$fixture->id] ?? null) {
+                    $fixture->home_goals = $row['home']['now'];
+                    $fixture->away_goals = $row['away']['now'];
+                    $fixture->setAttribute('is_live', ! $row['decided']);
+                }
+            }
+        }
+
+        return $page;
     }
 
     /** Id zespołu zalogowanego gracza na liście sezonu (do wyróżnienia w tabeli). */
@@ -636,6 +744,13 @@ new #[Layout('layouts::public')] class extends Component {
     /** Szczegóły pojedynku w uniwersalnym oknie (pages::home.duel-modal w layoucie publicznym). */
     public function showFixture(int $id): void
     {
+        if (isset($this->live['fixtures'][$id])) {
+            $this->liveFixtureId = $id;
+            unset($this->liveDuel);
+            $this->dispatch('ui-sheet', name: 'live-duel');
+
+            return;
+        }
         $this->dispatch('show-duel', id: $id);
     }
 
@@ -875,6 +990,10 @@ new #[Layout('layouts::public')] class extends Component {
             ])
         @endif
 
+        @if ($this->live && $this->matchday)
+            @include('partials.live-banner', ['live' => $this->live, 'matchday' => $this->matchday])
+        @endif
+
         <div class="grid grid-cols-[minmax(0,1fr)] gap-6 {{ $this->hasTable ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : '' }}">
             {{-- ============ Tabela ============ --}}
             {{--
@@ -999,7 +1118,13 @@ new #[Layout('layouts::public')] class extends Component {
                                         <td class="px-1.5 py-1.5 text-right tabular-nums">{{ $row['for'] }}:{{ $row['against'] }}</td>
                                         <td class="px-1.5 py-1.5 text-right tabular-nums">{{ $row['exact'] }}</td>
                                         <td class="px-1.5 py-1.5 text-right tabular-nums">{{ $row['bonus'] }}</td>
-                                        <td class="px-3 py-1.5 text-right font-bold tabular-nums">{{ $row['points'] }}</td>
+                                        <td class="px-3 py-1.5 text-right font-bold tabular-nums">
+                                            @if (($this->liveEntries[$row['entry_id']] ?? true) === false)
+                                                <span class="live-dash rounded-md px-1.5" title="{{ __('Can still change') }}">{{ $row['points'] }}</span>
+                                            @else
+                                                {{ $row['points'] }}
+                                            @endif
+                                        </td>
                                     </tr>
                                 @empty
                                     <tr>
@@ -1269,7 +1394,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 class="{{ $mine ? 'ring-2 ring-amber-400' : '' }} {{ $this->hasTable ? 'lg:flex-1' : '' }} grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-black/20 px-2 py-1.5 text-sm transition hover:bg-black/30">
                                 <span class="flex min-w-0 items-center justify-end gap-1 {{ $homeWon ? 'font-bold' : 'opacity-85' }}"><x-champion-trophies :team="$fixture->home?->seasonTeam" :size="14" /><span class="truncate {{ $fixture->home?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $fixture->home?->seasonTeam->name ?? __('Seat :number', ['number' => $fixture->home_seat]) }}</span></span>
                                 @if ($fixture->isPlayed())
-                                    <span class="comp-badge min-w-14 rounded-md px-2 py-0.5 text-center text-base font-black tabular-nums shadow">{{ $fixture->home_goals }}:{{ $fixture->away_goals }}</span>
+                                    <span class="comp-badge {{ $fixture->is_live ? 'live-dash' : '' }} min-w-14 rounded-md px-2 py-0.5 text-center text-base font-black tabular-nums shadow" @if ($fixture->is_live) title="{{ __('Live: can still change') }}" @endif>{{ $fixture->home_goals }}:{{ $fixture->away_goals }}</span>
                                 @else
                                     <span class="min-w-14 rounded-md border border-dashed border-current px-2 py-0.5 text-center text-base font-bold tabular-nums opacity-60">–:–</span>
                                 @endif
@@ -1311,5 +1436,10 @@ new #[Layout('layouts::public')] class extends Component {
     @endif
 
     @include('partials.results-modals')
+    <x-ui.sheet name="live-duel" wide>
+        @if ($duel = $this->liveDuel)
+            @include('partials.live-duel', ['duel' => $duel, 'live' => $this->live])
+        @endif
+    </x-ui.sheet>
     <x-table-criteria />
 </div>

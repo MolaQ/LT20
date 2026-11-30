@@ -298,7 +298,7 @@ class ScoreMatchday
      * @param  array<int, int>  $botTeamIds
      * @return array<int, BotTip> season_team_id => typ
      */
-    private function botTips(Matchday $matchday, array $botTeamIds): array
+    public function botTips(Matchday $matchday, array $botTeamIds): array
     {
         $existing = BotTip::where('matchday_id', $matchday->id)->get()->keyBy('season_team_id');
         $now = now();

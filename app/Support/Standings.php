@@ -24,11 +24,13 @@ final class Standings
 {
     /**
      * Puchary europejskie: $entryIds zawęża tabelę do jednej grupy, a $maxRound do meczów fazy grupowej.
+     * $live: wyniki kolejki na żywo (LiveScore::tableFixtures), liczone tylko w pamięci, bez dokładnych typów i bonusów.
      *
      * @param  array<int, int>|null  $entryIds
+     * @param  list<array{round: int, home_entry_id: int, away_entry_id: int|null, home_goals: int, away_goals: int}>  $live
      * @return Collection<int, array{entry_id: int, team: SeasonTeam, played: int, won: int, drawn: int, lost: int, for: int, against: int, diff: int, points: int, exact: int, diff_hits: int, outcome_hits: int, bonus: int, red: int, yellow: int, hof: int}>
      */
-    public static function for(Competition $competition, ?array $entryIds = null, ?int $maxRound = null): Collection
+    public static function for(Competition $competition, ?array $entryIds = null, ?int $maxRound = null, array $live = []): Collection
     {
         $entries = $competition->entries()
             ->when($entryIds !== null, fn ($q) => $q->whereIn('id', $entryIds))
@@ -54,6 +56,11 @@ final class Standings
             ->when($maxRound !== null, fn ($q) => $q->where('round', '<=', $maxRound))
             ->toBase()
             ->get(['round', 'home_entry_id', 'away_entry_id', 'home_goals', 'away_goals']);
+        foreach ($live as $row) {
+            if ($maxRound === null || $row['round'] <= $maxRound) {
+                $fixtures->push((object) $row);
+            }
+        }
 
         if ($fixtures->isEmpty()) {
             return self::sort($rows);
