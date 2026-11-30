@@ -255,7 +255,7 @@ final class HomeStats
      * Typy graczy w podanych kolejkach z rozstrzygnięciem (outcome, diff, exact, points).
      *
      * @param  Collection<int, Matchday>  $played
-     * @return Collection<int, array<string, int|bool>>
+     * @return Collection<int, array{user_id: int, matchday_id: int, points: int, outcome: bool, diff: bool, exact: bool}>
      */
     private static function scoredTips($played)
     {
@@ -267,8 +267,10 @@ final class HomeStats
             ->map(function (Tip $tip) use ($played) {
                 $real = $played[$tip->matchday_id];
 
-                return Scoring::tip($tip->lech_goals, $tip->opponent_goals, (int) $real->lech_goals, (int) $real->opponent_goals)
-                    + ['user_id' => (int) $tip->user_id, 'matchday_id' => (int) $tip->matchday_id];
+                $score = Scoring::tip($tip->lech_goals, $tip->opponent_goals, (int) $real->lech_goals, (int) $real->opponent_goals);
+
+                return ['user_id' => (int) $tip->user_id, 'matchday_id' => (int) $tip->matchday_id, 'points' => $score['points'],
+                    'outcome' => $score['outcome'], 'diff' => $score['diff'], 'exact' => $score['exact']];
             });
     }
 
