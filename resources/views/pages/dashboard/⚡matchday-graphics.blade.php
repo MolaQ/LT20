@@ -312,6 +312,48 @@ new class extends Component
             </div>
         </section>
 
+        {{-- Najskuteczniejszy typer: bieżący sezon i cała historia, top 5 (typ co najmniej w połowie rozliczonych kolejek) --}}
+        <section class="space-y-3">
+            <x-ui.heading size="lg" level="2">{{ __('Rankings') }}</x-ui.heading>
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                @foreach ([[$md->season, __('Season :n', ['n' => $md->season?->number])], [null, __('All seasons')]] as [$scope, $scopeLabel])
+                    @php
+                        $best = \App\Support\HomeStats::accuracy($scope);
+                        $rowsText = collect($best['rows'] ?? [])->map(fn ($r, $i) => ($i + 1) . '. ' . $r['team'] . ' ' . $r['percent'] . '%')->implode(', ');
+                    @endphp
+                    <x-graphic-card :title="__('Top tipster') . ' · ' . $scopeLabel" :when="__('Between matchdays')"
+                        :text="$best ? __('Top tipsters (:scope): :list. Most right outcomes, with a tip in at least half of the matchdays. Tip at :site.', ['scope' => $scopeLabel, 'list' => $rowsText, 'site' => $site]) . $hashtag : ''"
+                        :badge="$best ? __('Share of right outcomes; a tie goes to more tips. Only players with a tip in at least :min of :n settled matchdays.', ['min' => $best['min'], 'n' => $best['matchdays']]) : __('No settled matchdays yet.')">
+                        <div class="flex h-full flex-col p-4">
+                            <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest"><span class="rounded bg-black/40 px-2 py-1">{{ $brand }}</span><span class="rounded bg-black/40 px-2 py-1">{{ $scopeLabel }}</span></div>
+                            <div class="mt-3 text-lg font-black leading-tight">{{ __('Top tipster') }}</div>
+                            <div class="text-xs text-lech-200">{{ __('right outcomes') }}@if ($best) · {{ trans_choice('after :count matchday|after :count matchdays', $best['matchdays'], ['count' => $best['matchdays']]) }}@endif</div>
+                            @if ($best && ($leader = $best['rows'][0] ?? null))
+                                <div class="mt-3 rounded-xl bg-amber-400 px-3 py-2 text-lech-950">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="truncate text-base font-black">👑 {{ $leader['team'] }}</span>
+                                        <span class="text-2xl font-black tabular-nums">{{ $leader['percent'] }}%</span>
+                                    </div>
+                                    <div class="text-[11px] font-semibold">{{ __(':hits of :tips outcomes', ['hits' => $leader['outcome'], 'tips' => $leader['tips']]) }}</div>
+                                </div>
+                            @endif
+                            <div class="my-auto space-y-1.5">
+                                @foreach (array_slice($best['rows'] ?? [], 1) as $i => $row)
+                                    <div class="flex items-center gap-2 rounded-lg bg-white/10 px-2 py-1.5 text-xs">
+                                        <span class="grid size-5 shrink-0 place-items-center rounded-full bg-white/20 text-[10px] font-bold">{{ $i + 2 }}</span>
+                                        <span class="min-w-0 flex-1 truncate font-semibold">{{ $row['team'] }}</span>
+                                        <span class="shrink-0 text-[10px] text-lech-200">{{ $row['outcome'] }}/{{ $row['tips'] }}</span>
+                                        <b class="w-9 shrink-0 text-right tabular-nums">{{ $row['percent'] }}%</b>
+                                    </div>
+                                @endforeach
+                            </div>
+                            {!! $cta !!}
+                        </div>
+                    </x-graphic-card>
+                @endforeach
+            </div>
+        </section>
+
         <x-ui.callout icon="newspaper">
             {{ __('Images after the match (result, against the tide, badges, award race) are on the matchday summary page.') }}
             <a href="{{ route('dashboard.matchday-summary', ['matchday' => $md->id]) }}" wire:navigate class="font-bold text-club hover:underline">{{ __('Matchday summary') }}</a>
