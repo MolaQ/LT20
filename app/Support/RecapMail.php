@@ -255,7 +255,7 @@ final class RecapMail
         $filled = $picks->map(fn (DesignatedPlayer $pick) => $pick->score_set->value)->unique()->all();
         $empty = array_values(array_diff_key($sets, array_flip($filled)));
 
-        return [array_values($scorers), $empty];
+        return [$scorers, $empty];
     }
 
     /** Podpisany link przycisku w mailu: liczy kliknięcie i przenosi do typowania albo wyników. */
