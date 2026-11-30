@@ -57,6 +57,9 @@ new class extends Component {
 
     public ?int $eventSlot = null;
 
+    /** Gol w serii rzutów karnych (MatchReport::SHOOTOUT): bez asysty, liczy się do dorobku i doświadczenia. */
+    public bool $eventShootout = false;
+
     /* ==================================================================
      | DANE
      * ================================================================*/
@@ -354,6 +357,7 @@ new class extends Component {
             $this->eventPlayer = null;
             $this->eventOther = null;
             $this->eventSlot = null;
+            $this->eventShootout = false;
         }
     }
 
@@ -388,6 +392,10 @@ new class extends Component {
         $player = $this->eventPlayer;
         $other = $this->eventOther;
         $needsSlot = $type === MatchReport::EVENT_SUB || ($type === MatchReport::EVENT_CARD && $this->eventCard !== 'yellow');
+        $shootout = $type === MatchReport::EVENT_GOAL && $this->eventShootout && (bool) $this->lechMatch?->penalties;
+        if ($shootout) {
+            $other = null;
+        }
         $group = match ($type) {
             MatchReport::EVENT_SUB => 'pitch',
             MatchReport::EVENT_CARD => 'squad',
@@ -415,12 +423,13 @@ new class extends Component {
             'lech_player_id' => $player,
             'other_player_id' => in_array($type, [MatchReport::EVENT_GOAL, MatchReport::EVENT_SUB], true) ? $other : null,
             'card' => $type === MatchReport::EVENT_CARD ? $this->eventCard : null,
-            'slot' => $needsSlot ? $this->eventSlot : null,
+            'slot' => $shootout ? MatchReport::SHOOTOUT : ($needsSlot ? $this->eventSlot : null),
         ]);
 
         $this->eventPlayer = null;
         $this->eventOther = null;
         $this->eventSlot = null;
+        $this->eventShootout = false;
         $this->afterReport();
     }
 
@@ -620,7 +629,7 @@ new class extends Component {
                             @include('partials.score-pair', ['label' => __('Goals in extra time'), 'lechKey' => 'et_lech', 'oppKey' => 'et_opponent', 'lechValue' => $match->et_lech_goals, 'oppValue' => $match->et_opponent_goals])
 
                             <x-ui.checkbox :checked="$match->penalties" wire:click="togglePenalties" :disabled="! $editable" :label="__('Penalty shootout')"
-                                :description="__('For information only. Add the shootout goals to the protocol as goals.')" />
+                                :description="__('The shootout score. Add every scorer in the protocol as a goal with “Penalty shootout”: it counts to the contribution (attack) and experience like a goal in the match.')" />
 
                             @if ($match->penalties)
                                 @include('partials.score-pair', ['label' => __('Penalty shootout'), 'lechKey' => 'pen_lech', 'oppKey' => 'pen_opponent', 'lechValue' => (int) $match->pen_lech_goals, 'oppValue' => (int) $match->pen_opponent_goals])
@@ -839,6 +848,19 @@ new class extends Component {
                                 </div>
                             @endif
 
+                            @php
+                                // Gol w serii karnych (gdy zaznaczone są karne): bez asysty, w protokole z dopiskiem „k.”.
+                                $shootoutGoal = $type === \App\Support\MatchReport::EVENT_GOAL && $match?->penalties && $this->eventShootout;
+                                if ($shootoutGoal) {
+                                    $otherGroup = null;
+                                }
+                            @endphp
+                            @if ($type === \App\Support\MatchReport::EVENT_GOAL && $match?->penalties)
+                                <div class="flex flex-wrap gap-1">
+                                    <button type="button" wire:click="$set('eventShootout', false)" class="{{ $chip }} {{ ! $this->eventShootout ? $chipOn : $chipOff }}">{{ __('In the match') }}</button>
+                                    <button type="button" wire:click="$set('eventShootout', true)" class="{{ $chip }} {{ $this->eventShootout ? $chipOn : $chipOff }}">{{ __('Penalty shootout') }}</button>
+                                </div>
+                            @endif
                             @foreach (array_filter([['eventPlayer', $mainGroup, $mainLabel, $this->eventPlayer], $otherGroup ? ['eventOther', $otherGroup, $otherLabel, $this->eventOther] : null]) as [$field, $group, $groupLabel, $chosen])
                                 <div class="space-y-1">
                                     <div class="{{ $stepLabel }}">{{ $groupLabel }}</div>

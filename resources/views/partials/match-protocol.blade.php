@@ -12,7 +12,7 @@
 <ol class="divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
     @foreach ($events as $event)
         <li class="flex items-center gap-2 py-1.5" wire:key="event-{{ $event->id }}">
-            <span class="flex w-8 shrink-0 justify-end">@if ($event->slot !== null)<x-match-clock :to="$event->slot" :title="\App\Support\MatchReport::phase($event->slot, long: true)" />@endif</span>
+            <span class="flex w-8 shrink-0 justify-end">@if ($event->slot === \App\Support\MatchReport::SHOOTOUT)<span class="rounded bg-ui-raised px-1 text-[10px] font-bold text-ui-muted" title="{{ __('Penalty shootout') }}">{{ __('pens') }}</span>@elseif ($event->slot !== null)<x-match-clock :to="$event->slot" :title="\App\Support\MatchReport::phase($event->slot, long: true)" />@endif</span>
             <span class="flex w-5 shrink-0 justify-center">
                 @switch($event->type)
                     @case(\App\Support\MatchReport::EVENT_GOAL)
