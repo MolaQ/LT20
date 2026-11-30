@@ -27,6 +27,9 @@ new class extends Component {
     /** Mail z podsumowaniem po kolejce (App\Support\RecapMail). */
     public bool $emailRecap = true;
 
+    /** Jak dostać podsumowanie kolejki: email, push, both albo none (mail = users.email_recap, push = rodzaj „results”). */
+    public string $recapChannel = 'email';
+
     public function mount(): void
     {
         foreach (Push::KINDS as $kind) {
@@ -34,11 +37,29 @@ new class extends Component {
         }
         $this->emailHours = (int) auth()->user()->email_reminder_hours;
         $this->emailRecap = (bool) auth()->user()->email_recap;
+        $this->recapChannel = self::channel($this->emailRecap, $this->prefs['results'] ?? true);
+    }
+
+    private static function channel(bool $email, bool $push): string
+    {
+        return $email ? ($push ? 'both' : 'email') : ($push ? 'push' : 'none');
+    }
+
+    public function updatedRecapChannel(): void
+    {
+        $channel = in_array($this->recapChannel, ['email', 'push', 'both', 'none'], true) ? $this->recapChannel : 'email';
+        $this->emailRecap = in_array($channel, ['email', 'both'], true);
+        $this->prefs['results'] = in_array($channel, ['push', 'both'], true);
+        $user = auth()->user();
+        $user->forceFill(['email_recap' => $this->emailRecap, 'push_prefs' => array_merge((array) $user->push_prefs, ['results' => $this->prefs['results']])])->save();
+        $this->recapChannel = $channel;
+        $this->dispatch('ui-toast', text: __('Saved.'));
     }
 
     public function updatedEmailRecap(): void
     {
         auth()->user()->forceFill(['email_recap' => $this->emailRecap])->save();
+        $this->recapChannel = self::channel($this->emailRecap, $this->prefs['results'] ?? true);
         $this->dispatch('ui-toast', text: __('Saved.'));
     }
 
@@ -102,7 +123,9 @@ new class extends Component {
             'results' => [__('Results and points'), __('The score and your points after the matchday is settled.')],
             'rival' => [__('Your rival has tipped'), __('Your league rival has tipped and you have not yet.')],
             'friendly' => [__('Friendlies'), __('Someone challenges you to a friendly or accepts your challenge.')],
-        ], \App\Support\Friendlies::on() ? [] : ['friendly' => true]);
+        ], (\App\Support\Friendlies::on() ? [] : ['friendly' => true])
+            // Przy włączonym mailu z podsumowaniem wynik po kolejce wybiera się niżej, razem z mailem.
+            + (\App\Support\Modules::enabled(\App\Support\Modules::RECAP_MAIL) ? ['results' => true] : []));
     }
 }; ?>
 
@@ -151,7 +174,18 @@ new class extends Component {
             </x-ui.select>
             <p class="text-sm text-ui-muted">{{ __('An email to :email if you have not tipped the matchday yet. When push notifications reach you before the match, we do not send it.', ['email' => auth()->user()->email]) }}</p>
             <div class="pt-3"></div>
-            <x-ui.switch wire:model.live="emailRecap" :label="__('Matchday summary by email')" :description="__('The morning after the match: the score, your points, your league match, your place in the table and the next matchday.')" />
+            @if (\App\Support\Modules::enabled(\App\Support\Modules::RECAP_MAIL))
+                {{-- Podsumowanie kolejki: gracz wybiera, jak je dostać --}}
+                @php
+                    $push = \App\Support\Push::enabled();
+                    $channels = ['email' => __('Email'), 'push' => __('Push'), 'both' => __('Email and push'), 'none' => __('Do not send')];
+                    if (! $push) {
+                        unset($channels['push'], $channels['both']);
+                    }
+                @endphp
+                <x-ui.filter-pills model="recapChannel" :value="$recapChannel === 'both' && ! $push ? 'email' : $recapChannel" :options="$channels" :label="__('Matchday summary')" />
+                <p class="text-sm text-ui-muted">{{ __('After the matchday: the score, your points, your results in every competition, who scored from your squad and the next matchday. The email comes the morning after the match, the push right after the results.') }}</p>
+            @endif
         </div>
     </x-pages::settings.layout>
 </section>

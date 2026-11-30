@@ -53,6 +53,7 @@
             $item('megaphone', 'dashboard.sponsors', __('Sponsors'), show: $canSeasons),
             $item('photo', 'dashboard.banners', __('Partner banners'), show: $canSeasons),
             $item('chart-bar', 'dashboard.site-statistics', __('Visit statistics'), show: $canRoles),
+            $item('bell', 'dashboard.notification-stats', __('Notification statistics'), show: $canRoles),
         ]],
         [__('Game settings'), $canSeasons || $canNews, [
             $item('star', 'dashboard.hall-of-fame', __('Hall of Fame'), show: $canSeasons),

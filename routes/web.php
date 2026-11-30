@@ -7,6 +7,7 @@ use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\OgImageController;
 use App\Http\Controllers\Przelewy24Controller;
+use App\Http\Controllers\RecapClickController;
 use App\Http\Controllers\SiteUpdateChunkController;
 use App\Http\Controllers\SponsorController;
 use App\Http\Controllers\VerifyLinkController;
@@ -63,6 +64,9 @@ Route::match(['get', 'post'], 'email/przypomnienia/{user}/wypisz', EmailReminder
     ->middleware('signed')->name('email.reminders.off');
 Route::match(['get', 'post'], 'email/podsumowania/{user}/wypisz', EmailRemindersController::class)
     ->middleware('signed')->name('email.recap.off');
+// Przycisk w mailu z podsumowaniem kolejki: liczy kliknięcie i przenosi do gry.
+Route::get('email/podsumowania/{matchday}/{user}/{to}', RecapClickController::class)
+    ->whereIn('to', ['tips', 'results'])->middleware('signed')->name('email.recap.open');
 
 // Rotator banerów partnerów: kliknięcie z przekierowaniem, wyświetlenia z rotatora i statystyki partnera.
 Route::get('b/{campaign}', [BannerController::class, 'click'])->whereNumber('campaign')->name('banner.click');
@@ -189,6 +193,9 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
     Route::livewire('panel/statistics', 'pages::dashboard.site-statistics')
         ->middleware('role:Admin')
         ->name('dashboard.site-statistics');
+    Route::livewire('panel/notification-stats', 'pages::dashboard.notification-stats')
+        ->middleware('role:Admin')
+        ->name('dashboard.notification-stats');
     Route::livewire('panel/site-colors', 'pages::dashboard.site-colors')
         ->middleware('role:Admin')
         ->name('dashboard.site-colors');
