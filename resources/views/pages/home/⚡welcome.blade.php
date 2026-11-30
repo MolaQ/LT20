@@ -644,35 +644,54 @@ new #[Layout('layouts::public')] class extends Component {
                             </div>
                         @endforeach
                     </div>
-                    {{-- Rankingi zmieniają się co 8 s z przenikaniem (bez przeładowania); wszystkie leżą w jednej komórce siatki, więc wysokość się nie skacze --}}
-                    @php $boards = $this->boards; @endphp
-                    <div class="p-3" x-data="{ i: 0, n: {{ count($boards) }}, hold: false, timer: null }"
-                        x-init="if (n > 1) timer = setInterval(() => { if (!hold && !document.hidden) i = (i + 1) % n }, 8000)"
-                        x-on:mouseenter="hold = true" x-on:mouseleave="hold = false" x-on:focusin="hold = true" x-on:focusout="hold = false"
-                        x-on:livewire:navigating.window="clearInterval(timer)">
-                        <div class="grid">
+                    {{-- Rankingi zmieniają się co 8 s z przenikaniem (bez przeładowania). Zakładki u góry, pasek odlicza czas do następnego;
+                         najechanie wstrzymuje. Wszystkie rankingi leżą w jednej komórce siatki (minmax(0,1fr)), więc wysokość nie skacze, a długie teksty się nie rozpychają. --}}
+                    @php
+                        $boards = $this->boards;
+                        $boardIcons = ['exact' => 'check-badge', 'outcome' => 'trophy', 'streak' => 'fire', 'players' => 'sparkles', 'clean' => 'shield-check', 'questions' => 'question-mark-circle'];
+                    @endphp
+                    <div class="p-3" x-data="{
+                            i: 0, n: {{ count($boards) }}, p: 0, timer: null,
+                            go() { clearTimeout(this.timer); this.p = 0; if (this.n < 2) return; requestAnimationFrame(() => requestAnimationFrame(() => this.p = 100)); this.timer = setTimeout(() => { if (!document.hidden) this.i = (this.i + 1) % this.n; this.go() }, 8000) },
+                            pick(b) { this.i = b; this.go() },
+                            hold() { clearTimeout(this.timer); this.p = 0 },
+                        }" x-init="go()" x-on:mouseenter="hold()" x-on:mouseleave="go()" x-on:focusin="hold()"
+                        x-on:livewire:navigating.window="clearTimeout(timer)">
+                        @if (count($boards) > 1)
+                            <div class="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-3 [scrollbar-width:none]" role="tablist" data-share-hide>
+                                @foreach ($boards as $b => $board)
+                                    <button type="button" role="tab" x-on:click="pick({{ $b }})" x-bind:aria-selected="i === {{ $b }}"
+                                        x-bind:class="i === {{ $b }} ? 'border-club bg-club text-club-ink shadow-sm' : 'border-ui-line text-ui-muted hover:border-club/50 hover:text-ui-ink'"
+                                        @class(['inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors duration-300',
+                                            'border-club bg-club text-club-ink shadow-sm' => $b === 0, 'border-ui-line text-ui-muted' => $b > 0])>
+                                        <x-ui.icon :name="$boardIcons[$board['key']] ?? 'trophy'" variant="micro" class="size-3.5" />{{ $board['title'] }}
+                                    </button>
+                                @endforeach
+                            </div>
+                        @endif
+                        <div class="grid grid-cols-[minmax(0,1fr)]">
                             @foreach ($boards as $b => $board)
-                                <div wire:key="board-{{ $board['key'] }}" x-bind:class="i === {{ $b }} ? 'opacity-100' : 'pointer-events-none opacity-0'" x-bind:aria-hidden="i !== {{ $b }}"
-                                    @class(['[grid-area:1/1] transition-opacity duration-700 ease-in-out motion-reduce:transition-none', 'pointer-events-none opacity-0' => $b > 0])>
-                                    <div class="flex items-baseline justify-between gap-2 px-2 pb-2">
-                                        <p class="text-xs font-bold uppercase tracking-wider text-ui-muted">{{ $board['title'] }}</p>
-                                        <p class="truncate text-[11px] text-ui-muted">{{ $board['hint'] }}</p>
-                                    </div>
+                                <div wire:key="board-{{ $board['key'] }}" role="tabpanel" x-bind:class="i === {{ $b }} ? 'opacity-100 translate-y-0' : 'pointer-events-none opacity-0 translate-y-1'" x-bind:aria-hidden="i !== {{ $b }}"
+                                    @class(['[grid-area:1/1] transition duration-700 ease-out motion-reduce:transition-none', 'pointer-events-none opacity-0' => $b > 0])>
+                                    <p class="px-1 pb-2 text-xs leading-snug text-ui-muted">{{ $board['hint'] }}</p>
                                     <ol class="space-y-1">
                                         @foreach ($board['rows'] as $row)
-                                            <li class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm odd:bg-ui-raised/40">
+                                            <li class="flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm odd:bg-ui-raised/40">
                                                 <span @class([
                                                     'grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold',
                                                     'bg-amber-400 text-amber-950' => $loop->index === 0,
                                                     'bg-zinc-300 text-zinc-800' => $loop->index === 1,
                                                     'bg-orange-300 text-orange-950' => $loop->index === 2,
-                                                    'bg-ui-raised' => $loop->index > 2,
+                                                    'bg-ui-raised text-ui-muted' => $loop->index > 2,
                                                 ])>{{ $loop->iteration }}</span>
-                                                <span class="min-w-0 flex-1 truncate font-semibold">{{ $row['team'] }}</span>
-                                                @if ($row['note'] !== '')
-                                                    <span class="shrink-0 text-xs tabular-nums text-ui-muted">{{ $row['note'] }}</span>
-                                                @endif
-                                                <span class="w-12 text-right font-display font-bold tabular-nums">{{ $row['value'] }}</span>
+                                                <span class="min-w-0 flex-1">
+                                                    <span class="block truncate font-semibold">{{ $row['team'] }}</span>
+                                                    @if ($row['note'] !== '')
+                                                        <span class="block truncate text-[11px] tabular-nums text-ui-muted">{{ $row['note'] }}</span>
+                                                    @endif
+                                                </span>
+                                                <span @class(['shrink-0 rounded-lg px-2.5 py-1 text-center font-display text-base font-bold tabular-nums min-w-14',
+                                                    'bg-club text-club-ink' => $loop->index === 0, 'bg-club/10 text-club' => $loop->index > 0])>{{ $row['value'] }}</span>
                                             </li>
                                         @endforeach
                                     </ol>
@@ -680,13 +699,9 @@ new #[Layout('layouts::public')] class extends Component {
                             @endforeach
                         </div>
                         @if (count($boards) > 1)
-                            <div class="mt-3 flex justify-center gap-1.5" data-share-hide>
-                                @foreach ($boards as $b => $board)
-                                    <button type="button" x-on:click="i = {{ $b }}"
-                                        x-bind:class="i === {{ $b }} ? 'w-6 bg-club' : 'w-1.5 bg-ui-line hover:bg-ui-muted'"
-                                        @class(['h-1.5 rounded-full transition-all duration-500', 'w-6 bg-club' => $b === 0, 'w-1.5 bg-ui-line' => $b > 0])
-                                        aria-label="{{ $board['title'] }}"></button>
-                                @endforeach
+                            {{-- Odliczanie do następnego rankingu --}}
+                            <div class="mx-1 mt-3 h-0.5 overflow-hidden rounded-full bg-ui-line" data-share-hide aria-hidden="true">
+                                <div class="h-full rounded-full bg-club motion-reduce:hidden" x-bind:style="`width: ${p}%; transition: ${p ? 'width 8s linear' : 'none'}`" style="width: 0"></div>
                             </div>
                         @endif
                     </div>
