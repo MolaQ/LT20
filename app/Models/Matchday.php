@@ -26,6 +26,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $push_eve_at przypomnienie dzień przed meczem wysłane
  * @property Carbon|null $push_reminder_at przypomnienie przed końcem typowania wysłane
  * @property Carbon|null $push_results_at powiadomienie z wynikiem i punktami wysłane
+ * @property Carbon|null $recap_email_at mail z podsumowaniem kolejki wysłany
+ * @property int|null $recap_sent do ilu graczy poszedł mail z podsumowaniem
  * @property-read string $fixture "Lech Poznań – rywal" albo "rywal – Lech Poznań" (akcesor fixture)
  */
 class Matchday extends Model
@@ -63,6 +65,8 @@ class Matchday extends Model
             'push_eve_at' => 'datetime',
             'push_reminder_at' => 'datetime',
             'push_results_at' => 'datetime',
+            'recap_email_at' => 'datetime',
+            'recap_sent' => 'integer',
             'status' => MatchdayStatus::class,
             'is_draft' => 'boolean',
             'lech_goals' => 'integer',

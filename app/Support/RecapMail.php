@@ -6,6 +6,7 @@ use App\Enums\CompetitionType;
 use App\Enums\MatchdayStatus;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
+use App\Models\DesignatedPlayer;
 use App\Models\Fixture;
 use App\Models\Friendly;
 use App\Models\Matchday;
@@ -17,6 +18,7 @@ use App\Models\User;
 use App\Notifications\MatchdayRecap;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\URL;
 use Throwable;
 
 /**
@@ -25,6 +27,8 @@ use Throwable;
  * Do graczy z listy sezonu z potwierdzonym adresem i prawem gry, którzy nie wyłączyli maila (users.email_recap).
  * Raz na kolejkę (matchdays.recap_email_at), z harmonogramu co 5 minut; kolejki starsze niż MAX_DAYS dni po meczu
  * już nie (np. pierwsze uruchomienie po wdrożeniu nie wysyła zaległych podsumowań).
+ * 30.11.2026: tabela wszystkich rozgrywek gracza w kolejce (rozgrywki · Ty · wynik · rywal), kto ze składu punktował,
+ * przypomnienie o pustym składzie, moduł do wyłączenia (Modules::RECAP_MAIL) i licznik kliknięć przycisku (recap_clicks).
  */
 final class RecapMail
 {
@@ -35,7 +39,7 @@ final class RecapMail
     public static function tick(): int
     {
         $season = Season::current();
-        if (! $season) {
+        if (! $season || ! Modules::enabled(Modules::RECAP_MAIL)) {
             return 0;
         }
 
@@ -97,6 +101,8 @@ final class RecapMail
             }
         }
 
+        $matchday->forceFill(['recap_sent' => $users->count()])->save();
+
         return $users->count();
     }
 
@@ -107,11 +113,12 @@ final class RecapMail
      *
      * @param-out array<int, array<int, int>>  $ranks
      *
-     * @return array{tip: array{0: int, 1: int}|null, points: int, bonus: int, duel: array{mine: int, theirs: int, rival: string}|null, place: int|null, teams: int, league: string|null, friendly: array{mine: int, theirs: int, rival: string}|null}
+     * @return array{tip: array{0: int, 1: int}|null, points: int, bonus: int, duel: array{mine: int, theirs: int, rival: string}|null, place: int|null, teams: int, league: string|null, friendly: array{mine: int, theirs: int, rival: string}|null, rows: array<int, array{competition: string, mine: int, theirs: int, rival: string}>, squad: array<int, array{name: string, goals: int, assists: int, clean: bool}>, empty: array<int, string>}
      */
     public static function for(User $user, Matchday $matchday, array &$ranks = []): array
     {
-        $out = ['tip' => null, 'points' => 0, 'bonus' => 0, 'duel' => null, 'place' => null, 'teams' => 0, 'league' => null, 'friendly' => null];
+        $out = ['tip' => null, 'points' => 0, 'bonus' => 0, 'duel' => null, 'place' => null, 'teams' => 0, 'league' => null, 'friendly' => null,
+            'rows' => [], 'squad' => [], 'empty' => []];
 
         $tip = Tip::where('matchday_id', $matchday->id)->where('user_id', $user->id)->first();
         if ($tip) {
@@ -155,12 +162,106 @@ final class RecapMail
             $out['league'] = $competition->name ?: $competition->type->label();
         }
 
+        if ($team) {
+            [$out['rows'], $sets] = self::rows($team, $matchday);
+            [$out['squad'], $out['empty']] = self::squad($user, $matchday, $sets);
+        }
+
         $friendly = Friendlies::on() ? Friendly::of($user->id)->with(['challenger', 'opponent'])->where('matchday_id', $matchday->id)->whereNotNull('settled_at')->first() : null;
         if ($friendly && ($score = $friendly->scoreFor($user->id))) {
             $out['friendly'] = ['mine' => $score[0], 'theirs' => $score[1], 'rival' => Friendlies::teamName($friendly->rivalOf($user->id))];
         }
 
         return $out;
+    }
+
+    /**
+     * Pojedynki gracza w kolejce we wszystkich rozgrywkach (od najważniejszych) i typy dorobku, w których grał.
+     *
+     * @return array{0: array<int, array{competition: string, mine: int, theirs: int, rival: string}>, 1: array<string, string>}
+     */
+    private static function rows(SeasonTeam $team, Matchday $matchday): array
+    {
+        $entries = CompetitionEntry::with('competition')->where('season_team_id', $team->id)
+            ->whereHas('competition', fn ($q) => $q->where('season_id', $matchday->season_id))
+            ->get()->keyBy('id');
+        if ($entries->isEmpty()) {
+            return [[], []];
+        }
+
+        $fixtures = Fixture::whereIn('competition_id', $entries->pluck('competition_id'))
+            ->where('round', $matchday->number)
+            ->where(fn ($q) => $q->whereIn('home_entry_id', $entries->keys())->orWhereIn('away_entry_id', $entries->keys()))
+            ->orderBy('id')->get();
+        $rivals = CompetitionEntry::with('seasonTeam.user:id,name,team_name', 'seasonTeam.bot:id,name')
+            ->whereIn('id', $fixtures->flatMap(fn (Fixture $f) => [$f->home_entry_id, $f->away_entry_id])->filter()->unique())
+            ->get()->keyBy('id');
+
+        $rows = [];
+        $sets = [];
+        foreach ($fixtures as $fixture) {
+            $home = $entries->has($fixture->home_entry_id);
+            $entry = $entries->get($home ? $fixture->home_entry_id : $fixture->away_entry_id);
+            $competition = $entry?->competition;
+            if (! $competition instanceof Competition) {
+                continue;
+            }
+            // Typ dorobku => nazwy rozgrywek (do przypomnienia o pustym składzie).
+            $set = $competition->type->scoreSet()->value;
+            $label = $competition->name ?: $competition->type->label();
+            $sets[$set] = isset($sets[$set]) && ! str_contains($sets[$set], $label) ? $sets[$set].', '.$label : $label;
+            if ($fixture->home_goals === null || $fixture->away_goals === null) {
+                continue;
+            }
+            $rival = $rivals->get($home ? $fixture->away_entry_id : $fixture->home_entry_id)?->seasonTeam;
+            $rows[] = [
+                'competition' => $competition->name ?: $competition->type->label(),
+                'mine' => (int) ($home ? $fixture->home_goals : $fixture->away_goals),
+                'theirs' => (int) ($home ? $fixture->away_goals : $fixture->home_goals),
+                'rival' => $rival instanceof SeasonTeam ? (string) $rival->name : 'Lech Poznań',
+            ];
+        }
+
+        return [$rows, $sets];
+    }
+
+    /**
+     * Kto ze składów gracza punktował (gole, asysty, czyste konta; zawodnik raz, z najlepszym wynikiem)
+     * i typy dorobku, w których skład był pusty.
+     *
+     * @param  array<string, string>  $sets  typ dorobku => nazwa
+     * @return array{0: array<int, array{name: string, goals: int, assists: int, clean: bool}>, 1: array<int, string>}
+     */
+    private static function squad(User $user, Matchday $matchday, array $sets): array
+    {
+        $picks = DesignatedPlayer::with('player:id,name')->where('matchday_id', $matchday->id)->where('user_id', $user->id)->get();
+
+        $scorers = [];
+        foreach ($picks->where('counted', true) as $pick) {
+            if ($pick->goals + $pick->assists === 0 && ! $pick->clean_sheet) {
+                continue;
+            }
+            $name = (string) $pick->player?->name;
+            $now = $scorers[$pick->lech_player_id] ?? ['name' => $name, 'goals' => 0, 'assists' => 0, 'clean' => false];
+            $scorers[$pick->lech_player_id] = [
+                'name' => $name,
+                'goals' => max($now['goals'], (int) $pick->goals),
+                'assists' => max($now['assists'], (int) $pick->assists),
+                'clean' => $now['clean'] || (bool) $pick->clean_sheet,
+            ];
+        }
+        usort($scorers, fn (array $a, array $b) => [$b['goals'], $b['assists'], $b['clean']] <=> [$a['goals'], $a['assists'], $a['clean']]);
+
+        $filled = $picks->map(fn (DesignatedPlayer $pick) => $pick->score_set->value)->unique()->all();
+        $empty = array_values(array_diff_key($sets, array_flip($filled)));
+
+        return [array_values($scorers), $empty];
+    }
+
+    /** Podpisany link przycisku w mailu: liczy kliknięcie i przenosi do typowania albo wyników. */
+    public static function link(Matchday $matchday, User $user, string $to): string
+    {
+        return URL::signedRoute('email.recap.open', ['matchday' => $matchday->id, 'user' => $user->id, 'to' => $to]);
     }
 
     /** Wynik meczu Lecha („Lech Poznań 2:1 Legia”). */

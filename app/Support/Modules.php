@@ -17,8 +17,11 @@ final class Modules
     /** Sparingi (App\Support\Friendlies). */
     public const FRIENDLIES = 'friendlies';
 
+    /** Podsumowanie kolejki e-mailem (App\Support\RecapMail). */
+    public const RECAP_MAIL = 'recap_mail';
+
     /** Wartości domyślne: moduł => włączony. */
-    public const DEFAULTS = [self::FRIENDLIES => true];
+    public const DEFAULTS = [self::FRIENDLIES => true, self::RECAP_MAIL => true];
 
     private const CACHE = 'modules';
 
@@ -61,6 +64,7 @@ final class Modules
     {
         return [
             self::FRIENDLIES => [__('Friendlies'), __('Players challenge each other to friendlies in a free competition type. Turned off: the page, the links, the tiles on the tips page and the notifications disappear and friendlies are not scored. Results and records stay and come back when you turn it on again.')],
+            self::RECAP_MAIL => [__('Matchday summary by email'), __('The morning after the match players get an email with the score, their results in every competition, the squad players who scored and a reminder about an empty squad. Turned off: nobody gets it and the option disappears from the settings.')],
         ];
     }
 }
