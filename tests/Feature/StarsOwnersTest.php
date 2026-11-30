@@ -1,0 +1,38 @@
+<?php
+
+use App\Models\LechPlayer;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+
+// Gwiazdy gry: klik w zawodnika pokazuje drużyny, które go wystawiały, a filtr „tylko wychowankowie” zawęża tabelę.
+
+function starRow(User $user, LechPlayer $player, float $experience, ?float $winPct, float $contribution): void
+{
+    DB::table('star_stats')->insert(['season_id' => 0, 'user_id' => $user->id, 'lech_player_id' => $player->id,
+        'position' => $player->position->value, 'fielded' => 5, 'experience' => $experience, 'win_pct' => $winPct,
+        'won' => 2, 'games' => 5, 'contribution' => $contribution]);
+}
+
+test('a click on a player lists his teams by experience, win rate and contribution', function () {
+    $agnero = LechPlayer::create(['name' => 'Agnero', 'number' => 7, 'position' => 'midfielder']);
+    [$a, $b, $c] = [User::factory()->create(['team_name' => 'Wolni']), User::factory()->create(['team_name' => 'Skuteczni']), User::factory()->create(['team_name' => 'Weterani'])];
+    starRow($a, $agnero, 10, 40, 9);
+    starRow($b, $agnero, 10, 80, 3);
+    starRow($c, $agnero, 20, null, 1);
+
+    $page = Livewire::test('pages::stars')->call('showOwners', $agnero->id)->assertDispatched('ui-sheet');
+
+    expect(array_column($page->instance()->owners, 'club'))->toBe(['Weterani', 'Skuteczni', 'Wolni']);
+    $page->assertSee(__('Who has :player?', ['player' => 'Agnero']));
+});
+
+test('the academy filter keeps only academy players', function () {
+    $user = User::factory()->create(['team_name' => 'Akademicy']);
+    starRow($user, LechPlayer::create(['name' => 'Wychowanek Testowy', 'number' => 30, 'position' => 'defender', 'is_academy' => true]), 5, 50, 4);
+    starRow($user, LechPlayer::create(['name' => 'Gwiazdor Kupiony', 'number' => 10, 'position' => 'forward']), 5, 50, 8);
+
+    $names = collect(Livewire::test('pages::stars')->set('academy', 1)->instance()->pageItems->items())->pluck('name')->all();
+
+    expect($names)->toBe(['Wychowanek Testowy']);
+});

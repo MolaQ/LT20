@@ -3116,5 +3116,9 @@
     "now": "teraz",
     "range: what can still happen": "zakres: co jeszcze może się stać",
     "tap to see what is settled": "dotknij, co już rozliczone",
-    "waiting": "czeka"
+    "waiting": "czeka",
+    "Academy only": "Tylko wychowankowie",
+    "Who has :player?": "Kto ma: :player?",
+    "sorted by experience, then win %, then contribution": "kolejność: doświadczenie, potem % wygranych, potem dorobek",
+    "No team has fielded this player yet.": "Żadna drużyna jeszcze nie wystawiła tego zawodnika."
 }
