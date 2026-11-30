@@ -255,7 +255,7 @@ final class HomeStats
      * Typy graczy w podanych kolejkach z rozstrzygnięciem (outcome, diff, exact, points).
      *
      * @param  Collection<int, Matchday>  $played
-     * @return Collection<int, array{points: int, outcome: bool, diff: bool, exact: bool, user_id: int, matchday_id: int}>
+     * @return Collection<int, array<string, int|bool>>
      */
     private static function scoredTips($played)
     {
