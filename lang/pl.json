@@ -3063,5 +3063,9 @@
     "Tip the next matchday": "Typuj następną kolejkę",
     "See the results": "Zobacz wyniki",
     "Matchday summary by email": "Podsumowanie kolejki e-mailem",
-    ":league: :place. place of :teams.": ":league: :place. miejsce na :teams."
+    ":league: :place. place of :teams.": ":league: :place. miejsce na :teams.",
+    "Regards,": "Pozdrawiamy,",
+    "Whoops!": "Ups!",
+    "If you're having trouble clicking the \":actionText\" button, copy and paste the URL below\ninto your web browser:": "Jeśli przycisk „:actionText” nie działa, skopiuj i wklej ten adres do przeglądarki:",
+    "All rights reserved.": "Wszelkie prawa zastrzeżone."
 }
