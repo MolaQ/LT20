@@ -644,7 +644,7 @@ new #[Layout('layouts::public')] class extends Component {
                             </div>
                         @endforeach
                     </div>
-                    {{-- Rankingi zmieniają się co 8 s z przenikaniem (bez przeładowania). Zakładki u góry, pasek odlicza czas do następnego;
+                    {{-- Rankingi zmieniają się co 8 s z przenikaniem (bez przeładowania). Stan zakładek i paneli ustawia tylko Alpine (statyczna klasa zostałaby na stałe). Zakładki u góry, pasek odlicza czas do następnego;
                          najechanie wstrzymuje. Wszystkie rankingi leżą w jednej komórce siatki (minmax(0,1fr)), więc wysokość nie skacze, a długie teksty się nie rozpychają. --}}
                     @php
                         $boards = $this->boards;
@@ -658,21 +658,21 @@ new #[Layout('layouts::public')] class extends Component {
                         }" x-init="go()" x-on:mouseenter="hold()" x-on:mouseleave="go()" x-on:focusin="hold()"
                         x-on:livewire:navigating.window="clearTimeout(timer)">
                         @if (count($boards) > 1)
-                            <div class="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-3 [scrollbar-width:none]" role="tablist" data-share-hide>
+                            <div class="flex flex-wrap gap-1.5 pb-3" role="tablist" data-share-hide>
                                 @foreach ($boards as $b => $board)
                                     <button type="button" role="tab" x-on:click="pick({{ $b }})" x-bind:aria-selected="i === {{ $b }}"
-                                        x-bind:class="i === {{ $b }} ? 'border-club bg-club text-club-ink shadow-sm' : 'border-ui-line text-ui-muted hover:border-club/50 hover:text-ui-ink'"
-                                        @class(['inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors duration-300',
-                                            'border-club bg-club text-club-ink shadow-sm' => $b === 0, 'border-ui-line text-ui-muted' => $b > 0])>
-                                        <x-ui.icon :name="$boardIcons[$board['key']] ?? 'trophy'" variant="micro" class="size-3.5" />{{ $board['title'] }}
+                                        x-bind:class="i === {{ $b }} ? 'border-club bg-club/15 text-ui-ink' : 'border-ui-line bg-transparent text-ui-muted hover:border-club/60 hover:text-ui-ink'"
+                                        class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors duration-300">
+                                        <x-ui.icon :name="$boardIcons[$board['key']] ?? 'trophy'" variant="micro" class="size-3.5 text-club" />{{ $board['title'] }}
                                     </button>
                                 @endforeach
                             </div>
                         @endif
                         <div class="grid grid-cols-[minmax(0,1fr)]">
                             @foreach ($boards as $b => $board)
-                                <div wire:key="board-{{ $board['key'] }}" role="tabpanel" x-bind:class="i === {{ $b }} ? 'opacity-100 translate-y-0' : 'pointer-events-none opacity-0 translate-y-1'" x-bind:aria-hidden="i !== {{ $b }}"
-                                    @class(['[grid-area:1/1] transition duration-700 ease-out motion-reduce:transition-none', 'pointer-events-none opacity-0' => $b > 0])>
+                                <div wire:key="board-{{ $board['key'] }}" role="tabpanel" x-bind:class="i === {{ $b }} ? 'translate-y-0' : 'pointer-events-none translate-y-1'" x-bind:aria-hidden="i !== {{ $b }}"
+                                    x-bind:style="{ opacity: i === {{ $b }} ? 1 : 0 }" @if ($b > 0) style="opacity: 0" @endif
+                                    class="[grid-area:1/1] transition duration-700 ease-out motion-reduce:transition-none">
                                     <p class="px-1 pb-2 text-xs leading-snug text-ui-muted">{{ $board['hint'] }}</p>
                                     <ol class="space-y-1">
                                         @foreach ($board['rows'] as $row)
