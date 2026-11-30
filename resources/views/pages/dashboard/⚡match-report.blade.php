@@ -481,6 +481,7 @@ new class extends Component {
         if (!$this->guard() || !$this->matchday) {
             return;
         }
+        // „auto” (albo nieznany etap) = etap z zegara (LiveScore::phase).
         $this->matchday->update(['live_phase' => in_array($phase, LiveScore::PHASES, true) ? $phase : null]);
         LiveScore::touch($this->matchday);
         unset($this->matchday);
@@ -595,15 +596,26 @@ new class extends Component {
                                     <span class="flex items-center gap-1.5 text-xs font-bold text-red-600 dark:text-red-400"><span class="live-dot size-2 rounded-full bg-red-500"></span>{{ __('LIVE') }}</span>
                                 @endif
                             </div>
+                            @php
+                                // Bez wyboru etap idzie sam z zegarem; klik potrzebny tylko na „Koniec meczu” (utrwala wynik) albo gdy mecz się opóźnia.
+                                $auto = $md->live_phase === null;
+                                $nowPhase = \App\Support\LiveScore::phase($md);
+                                $phaseButtons = ['auto' => __('Auto'), 'first_half' => null, 'half_time' => null, 'second_half' => null, 'full_time' => null];
+                            @endphp
                             <div class="grid grid-cols-5 gap-1 rounded-xl bg-ui-raised p-1">
-                                @foreach (\App\Support\LiveScore::PHASES as $phaseKey)
-                                    @php $phaseOn = ($md->live_phase ?? 'first_half') === $phaseKey; @endphp
+                                @foreach ($phaseButtons as $phaseKey => $phaseText)
+                                    @php $phaseOn = $phaseKey === 'auto' ? $auto : $md->live_phase === $phaseKey; @endphp
                                     <button type="button" wire:click="setPhase('{{ $phaseKey }}')" @disabled(!$editable) wire:key="phase-{{ $phaseKey }}"
-                                        class="{{ $phaseOn ? 'bg-club text-club-ink shadow-sm' : 'text-ui-muted hover:text-ui-ink' }} rounded-lg px-1 py-1.5 text-[11px] font-semibold leading-tight transition disabled:opacity-50">
-                                        {{ \App\Support\LiveScore::phaseLabel($phaseKey) }}
+                                        class="{{ $phaseOn ? 'bg-club text-club-ink shadow-sm' : 'text-ui-muted hover:text-ui-ink' }} {{ $phaseKey === 'full_time' && !$phaseOn ? 'text-red-600 dark:text-red-400' : '' }} rounded-lg px-1 py-1.5 text-[11px] font-semibold leading-tight transition disabled:opacity-50">
+                                        {{ $phaseText ?? \App\Support\LiveScore::phaseLabel($phaseKey) }}
                                     </button>
                                 @endforeach
                             </div>
+                            @if ($match?->extra_time)
+                                <button type="button" wire:click="setPhase('extra_time')" @disabled(!$editable)
+                                    class="{{ $md->live_phase === 'extra_time' ? 'bg-club text-club-ink shadow-sm' : 'bg-ui-raised text-ui-muted hover:text-ui-ink' }} w-full rounded-lg px-2 py-1.5 text-[11px] font-semibold transition disabled:opacity-50">{{ __('Extra time') }}</button>
+                            @endif
+                            <x-ui.text class="text-xs">{{ $auto ? __('Auto: the stage follows the clock from kick-off, now: :phase. Click only “Full time” (it fixes the score and clean sheets) or a stage when the match is delayed.', ['phase' => \App\Support\LiveScore::phaseLabel($nowPhase)]) : __('Set by hand. “Auto” lets the clock lead again.') }}</x-ui.text>
                             <x-ui.text class="text-xs">{{ __('Every change here, in the score, the line-up, the protocol and the questions refreshes the live pages of the players at once.') }}</x-ui.text>
                         </div>
                     @endif
@@ -877,13 +889,17 @@ new class extends Component {
                             @if ($needsSlot)
                                 <div class="space-y-1">
                                     <div class="{{ $stepLabel }}">{{ __('When') }}</div>
-                                    <div class="flex flex-wrap gap-1">
-                                        @foreach (\App\Support\MatchReport::OFF_LABELS as $slot => $slotLabel)
-                                            @continue($slot > $end)
-                                            <button type="button" wire:click="$set('eventSlot', {{ $slot }})" title="{{ \App\Support\MatchReport::phase($slot, long: true) }}"
-                                                class="{{ $chip }} px-2 {{ $this->eventSlot === $slot ? $chipOn : $chipOff }}"><x-match-clock :to="$slot" /></button>
-                                        @endforeach
-                                    </div>
+                                    {{-- Regulaminowy czas w pierwszym rzędzie, dogrywka (rzadko) niżej --}}
+                                    @foreach ([[1, \App\Support\MatchReport::END_REGULAR], [\App\Support\MatchReport::END_REGULAR + 1, $end]] as [$from, $to])
+                                        @continue($from > $to)
+                                        <div class="flex flex-wrap gap-1">
+                                            @foreach (\App\Support\MatchReport::OFF_LABELS as $slot => $slotLabel)
+                                                @continue($slot < $from || $slot > $to)
+                                                <button type="button" wire:click="$set('eventSlot', {{ $slot }})" title="{{ \App\Support\MatchReport::phase($slot, long: true) }}"
+                                                    class="{{ $chip }} px-2 {{ $this->eventSlot === $slot ? $chipOn : $chipOff }}"><x-match-clock :to="$slot" /></button>
+                                            @endforeach
+                                        </div>
+                                    @endforeach
                                     @include('partials.match-clock-legend')
                                 </div>
                             @endif
