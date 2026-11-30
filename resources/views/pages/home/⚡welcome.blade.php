@@ -658,12 +658,12 @@ new #[Layout('layouts::public')] class extends Component {
                         }" x-init="go()" x-on:mouseenter="hold()" x-on:mouseleave="go()" x-on:focusin="hold()"
                         x-on:livewire:navigating.window="clearTimeout(timer)">
                         @if (count($boards) > 1)
-                            <div class="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-3 [scrollbar-width:none]" role="tablist" data-share-hide>
+                            <div class="flex flex-wrap gap-1.5 pb-3" role="tablist" data-share-hide>
                                 @foreach ($boards as $b => $board)
                                     <button type="button" role="tab" x-on:click="pick({{ $b }})" x-bind:aria-selected="i === {{ $b }}"
-                                        x-bind:class="i === {{ $b }} ? 'border-club bg-club text-club-ink shadow-sm' : 'border-ui-line bg-transparent text-ui-muted hover:border-club/50 hover:text-ui-ink'"
+                                        x-bind:class="i === {{ $b }} ? 'border-club bg-club/15 text-ui-ink' : 'border-ui-line bg-transparent text-ui-muted hover:border-club/60 hover:text-ui-ink'"
                                         class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors duration-300">
-                                        <x-ui.icon :name="$boardIcons[$board['key']] ?? 'trophy'" variant="micro" class="size-3.5" />{{ $board['title'] }}
+                                        <x-ui.icon :name="$boardIcons[$board['key']] ?? 'trophy'" variant="micro" class="size-3.5 text-club" />{{ $board['title'] }}
                                     </button>
                                 @endforeach
                             </div>
