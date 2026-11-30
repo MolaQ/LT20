@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\CompetitionType;
+use App\Enums\MatchdayStatus;
 use App\Models\CompetitionEntry;
 use App\Models\DesignatedPlayer;
 use App\Models\Matchday;
@@ -28,8 +29,9 @@ new class extends Component {
     #[Url(as: 'season', except: 0)]
     public int $seasonId = 0;
 
-    #[Url(as: 'matchday', except: 1)]
-    public int $number = 1;
+    /** 0 = pierwsza nierozliczona kolejka sezonu (albo ostatnia, gdy wszystkie są rozliczone). */
+    #[Url(as: 'matchday', except: 0)]
+    public int $number = 0;
 
     /** all | tipped | missing */
     #[Url(as: 'show', except: 'all')]
@@ -40,6 +42,18 @@ new class extends Component {
         if (!Season::whereKey($this->seasonId)->exists()) {
             $this->seasonId = Season::current()?->id ?? (int) Season::orderByDesc('number')->value('id');
         }
+        $this->pickDefaultMatchday();
+    }
+
+    /** Domyślnie pierwsza nierozliczona kolejka sezonu, a gdy wszystkie są rozliczone, ostatnia. */
+    private function pickDefaultMatchday(): void
+    {
+        if ($this->number > 0 && Matchday::where('season_id', $this->seasonId)->where('number', $this->number)->exists()) {
+            return;
+        }
+        $this->number = (int) (Matchday::where('season_id', $this->seasonId)->where('status', '!=', MatchdayStatus::Played->value)->min('number')
+            ?? Matchday::where('season_id', $this->seasonId)->max('number')
+            ?? 0);
     }
 
     public function render(): View
@@ -49,7 +63,8 @@ new class extends Component {
 
     public function updatedSeasonId(): void
     {
-        $this->number = 1;
+        $this->number = 0;
+        $this->pickDefaultMatchday();
         $this->resetPage();
     }
 
