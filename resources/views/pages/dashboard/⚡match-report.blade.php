@@ -10,7 +10,10 @@ use App\Models\LechPlayer;
 use App\Models\MatchAppearance;
 use App\Models\MatchEvent;
 use App\Models\Matchday;
+use App\Models\MatchdayQuestion;
+use App\Support\LiveScore;
 use App\Support\MatchReport;
+use App\Support\Questions;
 use App\Support\TipRules;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -446,14 +449,55 @@ new class extends Component {
         return $this->lechMatch?->extra_time ? MatchReport::END_EXTRA : MatchReport::END_REGULAR;
     }
 
-    /** Po każdej zmianie: kolumny wyliczane od nowa. */
+    /** Po każdej zmianie: kolumny wyliczane od nowa, a strony graczy z kolejką na żywo przeładują dane. */
     private function afterReport(): void
     {
         if ($match = LechMatch::find($this->lechMatchId)) {
             MatchReport::store($match);
         }
+        if ($this->matchdayId) {
+            LiveScore::touch($this->matchdayId);
+        }
 
         $this->refresh();
+    }
+
+    /* ==================================================================
+     | NA ŻYWO: etap meczu i pytania kolejki (App\Support\LiveScore)
+     * ================================================================*/
+
+    /** Etap meczu (pierwsza połowa … koniec meczu): napis na stronach graczy, a „koniec” utrwala wynik i czyste konta. */
+    public function setPhase(string $phase): void
+    {
+        if (!$this->guard() || !$this->matchday) {
+            return;
+        }
+        $this->matchday->update(['live_phase' => in_array($phase, LiveScore::PHASES, true) ? $phase : null]);
+        LiveScore::touch($this->matchday);
+        unset($this->matchday);
+    }
+
+    /** Pytania kolejki ze wszystkich zestawów (Ekstraklasa, Puchar, puchary europejskie, Liga Legend), zestaw => pytania. */
+    #[Computed]
+    public function liveQuestions()
+    {
+        return $this->matchday ? Questions::for($this->matchday)->groupBy('score_set') : collect();
+    }
+
+    /** Jak odpowiadali gracze: id pytania => odsetek TAK i liczba odpowiedzi. */
+    #[Computed]
+    public function liveCrowd(): array
+    {
+        return Questions::crowd($this->liveQuestions->flatten()->pluck('id'));
+    }
+
+    /** Rozstrzygnięcie pytania w trakcie meczu: 'yes', 'no', 'void' albo '' (cofnięcie). */
+    public function settleQuestion(int $questionId, string $value): void
+    {
+        abort_unless(auth()->user()?->can(Permission::SeasonEdit->value), 403);
+        $question = MatchdayQuestion::where('matchday_id', $this->matchdayId)->findOrFail($questionId);
+        Questions::settle($question, in_array($value, ['yes', 'no', 'void'], true) ? $value : '');
+        unset($this->liveQuestions);
     }
 
     private function guard(): bool
@@ -533,6 +577,28 @@ new class extends Component {
                         <x-ui.text class="text-center text-xs">{{ __('Score after 90 minutes.') }}</x-ui.text>
                     </div>
 
+                    {{-- Etap meczu na żywo: napis na stronach graczy, „koniec” utrwala wynik i czyste konta (App\Support\LiveScore) --}}
+                    @if ($md && $md->status !== \App\Enums\MatchdayStatus::Played)
+                        <div class="space-y-2 border-t border-ui-line px-4 py-4">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold uppercase tracking-wide text-ui-muted">{{ __('Match stage') }}</span>
+                                @if (\App\Support\LiveScore::isLive($md))
+                                    <span class="flex items-center gap-1.5 text-xs font-bold text-red-600 dark:text-red-400"><span class="live-dot size-2 rounded-full bg-red-500"></span>{{ __('LIVE') }}</span>
+                                @endif
+                            </div>
+                            <div class="grid grid-cols-5 gap-1 rounded-xl bg-ui-raised p-1">
+                                @foreach (\App\Support\LiveScore::PHASES as $phaseKey)
+                                    @php $phaseOn = ($md->live_phase ?? 'first_half') === $phaseKey; @endphp
+                                    <button type="button" wire:click="setPhase('{{ $phaseKey }}')" @disabled(!$editable) wire:key="phase-{{ $phaseKey }}"
+                                        class="{{ $phaseOn ? 'bg-club text-club-ink shadow-sm' : 'text-ui-muted hover:text-ui-ink' }} rounded-lg px-1 py-1.5 text-[11px] font-semibold leading-tight transition disabled:opacity-50">
+                                        {{ \App\Support\LiveScore::phaseLabel($phaseKey) }}
+                                    </button>
+                                @endforeach
+                            </div>
+                            <x-ui.text class="text-xs">{{ __('Every change here, in the score, the line-up, the protocol and the questions refreshes the live pages of the players at once.') }}</x-ui.text>
+                        </div>
+                    @endif
+
                     {{-- Dogrywka i karne --}}
                     <div class="space-y-3 border-t border-ui-line px-4 py-4 ">
                         <x-ui.checkbox :checked="$match->extra_time" wire:click="toggleExtraTime" :disabled="! $editable" :label="__('Extra time')"
@@ -592,6 +658,58 @@ new class extends Component {
                 @foreach ($this->warnings as $warning)
                     <x-ui.callout variant="warning" icon="exclamation-triangle" :heading="$warning" />
                 @endforeach
+
+                {{-- Pytania kolejki ze wszystkich zestawów: rozstrzygasz, gdy odpowiedź jest pewna (także w trakcie meczu) --}}
+                @if ($md && $this->liveQuestions->isNotEmpty())
+                    @php
+                        $crowd = $this->liveCrowd;
+                        $canSettle = auth()->user()->can(\App\Enums\Permission::SeasonEdit->value);
+                        $segBtn = 'rounded-lg px-2 py-1 text-xs font-bold transition disabled:opacity-40';
+                    @endphp
+                    <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm">
+                        <div class="flex items-center justify-between gap-2 px-4 pt-4">
+                            <x-ui.heading size="sm">{{ __('Matchday questions') }}</x-ui.heading>
+                            @php $allQuestions = $this->liveQuestions->flatten(); @endphp
+                            <span class="text-xs font-semibold tabular-nums text-ui-muted">{{ __(':settled of :total settled', ['settled' => $allQuestions->filter(fn ($q) => $q->voided || $q->correct !== null)->count(), 'total' => $allQuestions->count()]) }}</span>
+                        </div>
+                        <div class="space-y-1 px-4 pb-4">
+                            @foreach ($this->liveQuestions as $set => $setQuestions)
+                                @php
+                                    $settled = $setQuestions->filter(fn ($q) => $q->voided || $q->correct !== null)->count();
+                                @endphp
+                                <details class="group border-b border-ui-line py-2 last:border-b-0" @if ($loop->first) open @endif wire:key="qset-{{ $set }}">
+                                    <summary class="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+                                        <span class="flex-1 text-sm font-bold">{{ \App\Support\Questions::setLabel($set) }}</span>
+                                        <span class="text-xs tabular-nums text-ui-muted">{{ $settled }}/{{ $setQuestions->count() }}</span>
+                                        <x-ui.icon name="chevron-down" variant="micro" class="text-ui-muted transition group-open:rotate-180" />
+                                    </summary>
+                                    <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ui-raised">
+                                        <div class="h-full rounded-full bg-good" style="width: {{ $setQuestions->count() ? round($settled / $setQuestions->count() * 100) : 0 }}%"></div>
+                                    </div>
+                                    @foreach ($setQuestions as $question)
+                                        @php
+                                            $state = $question->voided ? 'void' : ($question->correct === null ? '' : ($question->correct ? 'yes' : 'no'));
+                                            $stats = $crowd[$question->id] ?? ['yes' => null, 'answers' => 0];
+                                        @endphp
+                                        <div class="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-0.5 border-t border-ui-line py-2 first-of-type:border-t-0" wire:key="lq-{{ $question->id }}">
+                                            <span class="text-sm leading-snug {{ $question->voided ? 'text-ui-muted line-through' : '' }}">{{ $question->text }}</span>
+                                            <span class="row-span-2 inline-flex gap-0.5 rounded-xl bg-ui-raised p-0.5">
+                                                <button type="button" wire:click="settleQuestion({{ $question->id }}, '{{ $state === 'yes' ? '' : 'yes' }}')" @disabled(!$canSettle) class="{{ $segBtn }} {{ $state === 'yes' ? 'bg-good text-white' : 'text-ui-muted hover:text-ui-ink' }}">{{ __('YES') }}</button>
+                                                <button type="button" wire:click="settleQuestion({{ $question->id }}, '{{ $state === 'no' ? '' : 'no' }}')" @disabled(!$canSettle) class="{{ $segBtn }} {{ $state === 'no' ? 'bg-bad text-white' : 'text-ui-muted hover:text-ui-ink' }}">{{ __('NO') }}</button>
+                                                <button type="button" wire:click="settleQuestion({{ $question->id }}, '{{ $state === 'void' ? '' : 'void' }}')" @disabled(!$canSettle) title="{{ __('Void the question') }}" class="{{ $segBtn }} {{ $state === 'void' ? 'bg-zinc-500 text-white' : 'text-ui-muted hover:text-ui-ink' }}">✕</button>
+                                            </span>
+                                            <span class="text-[11px] tabular-nums text-ui-muted">
+                                                {{ trans_choice(':count answer|:count answers', $stats['answers'], ['count' => $stats['answers']]) }}@if ($stats['yes'] !== null) · {{ $stats['yes'] }}% {{ __('YES') }}@endif
+                                                @if ($state === '') · {{ __('waiting') }}@endif
+                                            </span>
+                                        </div>
+                                    @endforeach
+                                </details>
+                            @endforeach
+                            <x-ui.text class="pt-1 text-xs">{{ __('Settle a question as soon as the answer is certain; a second click on the same button undoes it. ✕ voids the question for everyone.') }}</x-ui.text>
+                        </div>
+                    </div>
+                @endif
             </div>
 
             {{-- 2/3: kadra w czterech kolumnach --}}
