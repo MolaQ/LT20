@@ -11,6 +11,7 @@ use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\Tip;
 use App\Support\CompetitionColors;
+use App\Support\HomeStats;
 use App\Support\Players;
 use App\Support\Questions;
 use Illuminate\Contracts\View\View;
@@ -226,18 +227,21 @@ new class extends Component {
         return $out;
     }
 
-    /** Liczby w banerze: ilu ma ustawiony skład i ilu odpowiedziało na pytania (spośród graczy kolejki). */
+    /**
+     * Liczby w banerze: ustawione składy (gracz w jednych rozgrywkach, spośród tych, którzy typowali) i ilu
+     * odpowiedziało na pytania (spośród graczy kolejki).
+     *
+     * @return array{squads: array{set: int, total: int}, answers: int}
+     */
     #[Computed]
     public function readiness(): array
     {
         if (!$this->matchday) {
-            return ['squads' => 0, 'answers' => 0];
+            return ['squads' => ['set' => 0, 'total' => 0], 'answers' => 0];
         }
 
-        $users = $this->playersQuery()->select('user_id');
-
         return [
-            'squads' => DesignatedPlayer::where('matchday_id', $this->matchday->id)->whereIn('user_id', $users)->distinct()->count('user_id'),
+            'squads' => HomeStats::squads($this->matchday, $this->playersQuery()->select('user_id')),
             'answers' => QuestionAnswer::whereIn('matchday_question_id', MatchdayQuestion::where('matchday_id', $this->matchday->id)->select('id'))
                 ->whereIn('user_id', $this->playersQuery()->select('user_id'))->distinct()->count('user_id'),
         ];
@@ -257,7 +261,8 @@ new class extends Component {
             <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <x-admin-hero-stat :label="__('Players who tipped')" :value="$done . ' / ' . $total" :percent="$percent" />
                 <x-admin-hero-stat :label="__('Still missing')" :value="max(0, $total - $done)" :tone="$total - $done > 0 ? 'warn' : 'good'" />
-                <x-admin-hero-stat :label="__('Squads set')" :value="$this->readiness['squads'] . ' / ' . $total" :percent="$total > 0 ? $this->readiness['squads'] * 100 / $total : 0" />
+                @php [$squadsSet, $squadsTotal] = [$this->readiness['squads']['set'], $this->readiness['squads']['total']]; @endphp
+                <x-admin-hero-stat :label="__('Squads set')" :value="$squadsSet . ' / ' . $squadsTotal" :percent="$squadsTotal > 0 ? $squadsSet * 100 / $squadsTotal : 0" />
                 <x-admin-hero-stat :label="__('Answered the questions')" :value="$this->readiness['answers'] . ' / ' . $total" :percent="$total > 0 ? $this->readiness['answers'] * 100 / $total : 0" />
             </div>
             <div class="text-xs text-white/60">

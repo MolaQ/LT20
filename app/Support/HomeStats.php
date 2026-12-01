@@ -12,6 +12,8 @@ use App\Models\QuestionAnswer;
 use App\Models\Season;
 use App\Models\Tip;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 /**
@@ -22,9 +24,43 @@ use Illuminate\Support\Collection;
 final class HomeStats
 {
     /**
+     * Składy kolejki (30.11.2026): skład to gracz w jednych swoich rozgrywkach tej kolejki (np. 4 u gracza w lidze,
+     * Pucharze Polski, pucharach europejskich i Lidze Legend). Liczymy tylko tych, którzy już typowali (automaty też);
+     * skład jest ustawiony, gdy ma co najmniej jednego zawodnika.
+     *
+     * @param  Builder<Model>|null  $users  zapytanie z kolumną user_id zawężające graczy (panel)
+     * @return array{set: int, total: int}
+     */
+    public static function squads(Matchday $matchday, ?Builder $users = null): array
+    {
+        $ids = Tip::where('matchday_id', $matchday->id)
+            ->when($users, fn ($q) => $q->whereIn('user_id', $users))
+            ->pluck('user_id')->map(fn ($id) => (int) $id)->unique()->all();
+
+        if ($ids === []) {
+            return ['set' => 0, 'total' => 0];
+        }
+
+        $picked = DesignatedPlayer::where('matchday_id', $matchday->id)->whereIn('user_id', $ids)
+            ->get(['user_id', 'score_set'])
+            ->groupBy('user_id')
+            ->map(fn (Collection $rows) => $rows->map(fn (DesignatedPlayer $row) => $row->score_set->value)->unique()->all());
+
+        $set = 0;
+        $total = 0;
+        foreach ($ids as $id) {
+            $types = array_map(fn ($type) => $type->value, PlayerCompetitions::types($id, $matchday->season_id, $matchday->number));
+            $total += count($types);
+            $set += count(array_intersect($types, $picked->get($id, [])));
+        }
+
+        return ['set' => $set, 'total' => $total];
+    }
+
+    /**
      * Puls kolejki: ile typów, składów, odpowiedzi i pojedynków, kto typował ostatnio (bez wyników typów).
      *
-     * @return array{tips: int, players: int, percent: int, squads: int, answers: int, duels: int, recent: array<int, string>}
+     * @return array{tips: int, players: int, percent: int, squads: int, squads_total: int, answers: int, duels: int, recent: array<int, string>}
      */
     public static function live(Matchday $matchday): array
     {
@@ -36,7 +72,7 @@ final class HomeStats
             'tips' => $tips,
             'players' => $players,
             'percent' => $players > 0 ? min(100, (int) round($tips * 100 / $players)) : 0,
-            'squads' => DesignatedPlayer::where('matchday_id', $matchday->id)->whereNotNull('user_id')->distinct()->count('user_id'),
+            ...(fn (array $s) => ['squads' => $s['set'], 'squads_total' => $s['total']])(self::squads($matchday)),
             'answers' => $questionIds->isEmpty() ? 0 : QuestionAnswer::whereIn('matchday_question_id', $questionIds)->count(),
             'duels' => Fixture::where('round', $matchday->number)
                 ->whereHas('competition', fn ($q) => $q->where('season_id', $matchday->season_id))->count(),
