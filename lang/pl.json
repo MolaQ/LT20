@@ -3216,5 +3216,8 @@
     "Saved. Tap again to undo.": "Zapisane. Dotknij jeszcze raz, by cofnąć.",
     "Settle a question as soon as the answer is certain; tapping the same button again undoes it. “Void” cancels the question for everyone.": "Rozstrzygaj pytanie, gdy odpowiedź jest pewna; ponowne dotknięcie tego samego przycisku cofa wybór. „Unieważnij” anuluje pytanie dla wszystkich.",
     "Open this page in Chrome (menu ⋮, “Open in browser”), then install it from there.": "Otwórz tę stronę w Chrome (menu ⋮, „Otwórz w przeglądarce”) i zainstaluj ją stamtąd.",
-    "Open the browser menu ⋮ and choose “Install app” or “Add to Home screen”.": "Otwórz menu przeglądarki ⋮ i wybierz „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”."
+    "Open the browser menu ⋮ and choose “Install app” or “Add to Home screen”.": "Otwórz menu przeglądarki ⋮ i wybierz „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”.",
+    "During the match": "W trakcie meczu",
+    "A question needs 8 to 160 characters.": "Pytanie musi mieć od 8 do 160 znaków.",
+    "Changes save on their own. A changed question also changes in matchdays where nobody has answered it yet.": "Zmiany zapisują się same. Zmienione pytanie zmienia się też w kolejkach, w których nikt jeszcze na nie nie odpowiedział."
 }
