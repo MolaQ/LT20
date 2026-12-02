@@ -3287,5 +3287,11 @@
     "Whole category: settled at...": "Cała kategoria: rozstrzygane…",
     ":count question changed|:count questions changed": ":count pytanie zmienione|:count pytania zmienione|:count pytań zmienionych",
     "Moved to: :category": "Przeniesione do: :category",
-    "Find a question...": "Znajdź pytanie…"
+    "Find a question...": "Znajdź pytanie…",
+    "Pick one to three colours.": "Wybierz od jednego do trzech kolorów.",
+    "Rival saved: :name": "Zapisano rywala: :name",
+    "New rival: :name": "Nowy rywal: :name",
+    "Save the rival": "Zapisz rywala",
+    "Needs attention": "Wymaga uwagi",
+    "Waiting": "Czeka"
 }
