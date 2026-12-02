@@ -116,6 +116,7 @@ final class Facebook
      */
     public static function publish(string $message, ?string $png = null, ?string $link = null, string $kind = SocialPost::MANUAL, ?int $matchdayId = null, ?int $userId = null): SocialPost
     {
+        $message = self::signed($message);
         $post = new SocialPost([
             'provider' => self::PROVIDER,
             'kind' => $kind,
@@ -154,6 +155,21 @@ final class Facebook
         $post->save();
 
         return $post;
+    }
+
+    /** Podpis każdego wpisu: hashtag gry i adres strony (dopisane w ostatniej linii, gdy ich brakuje). */
+    public static function signed(string $message): string
+    {
+        $message = trim($message);
+        $hashtag = filled(config('club.hashtag')) ? '#'.config('club.hashtag') : null;
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST) ?: null;
+
+        $missing = array_filter([
+            $hashtag && ! str_contains(mb_strtolower($message), mb_strtolower($hashtag)) ? $hashtag : null,
+            $host && ! str_contains(mb_strtolower($message), mb_strtolower($host)) ? $host : null,
+        ]);
+
+        return $missing === [] ? $message : trim($message."\n\n".implode(' ', $missing));
     }
 
     private static function version(): string

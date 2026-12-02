@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\CompetitionType;
+use App\Models\Competition;
+use App\Models\Fixture;
+use App\Models\Season;
+use App\Models\SocialPost;
+use App\Models\SocialSchedule;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * Planowanie wpisów na Facebooku (02.12.2026):
+ *  - grafika z podglądu udostępniania („Zaplanuj”) albo z pliku w panelu: PNG zapisany od razu w storage/app/social,
+ *  - tabela rozgrywek (liga, Liga podwórkowa, Liga Legend): rysowana w chwili publikacji po ostatniej rozegranej kolejce,
+ *    więc wpis zaplanowany na poniedziałek pokaże tabelę po weekendzie.
+ * Harmonogram (social:publish co 5 minut) publikuje wpisy, których termin minął. Podpis #LechTYPER i adres strony
+ * dokleja zawsze App\Support\Facebook::publish.
+ */
+final class SocialSchedules
+{
+    public const DISK = 'local';
+
+    public static function image(string $png, string $message, Carbon $at, ?int $userId = null): SocialSchedule
+    {
+        $path = 'social/'.now()->format('Ymd-His').'-'.Str::random(8).'.png';
+        Storage::disk(self::DISK)->put($path, $png);
+
+        return SocialSchedule::create([
+            'source' => SocialSchedule::IMAGE,
+            'image_path' => $path,
+            'message' => trim($message),
+            'publish_at' => $at,
+            'user_id' => $userId,
+        ]);
+    }
+
+    public static function table(Competition $competition, string $message, Carbon $at, ?int $userId = null): SocialSchedule
+    {
+        return SocialSchedule::create([
+            'source' => SocialSchedule::TABLE,
+            'competition_id' => $competition->id,
+            'message' => trim($message),
+            'publish_at' => $at,
+            'user_id' => $userId,
+        ]);
+    }
+
+    /**
+     * Rozgrywki bieżącego sezonu z tabelą (bez pucharu i pucharów europejskich).
+     *
+     * @return Collection<int, Competition>
+     */
+    public static function tableCompetitions(?Season $season = null): Collection
+    {
+        $season ??= Season::current();
+
+        return Competition::where('season_id', $season->id ?? 0)
+            ->whereIn('type', [CompetitionType::League->value, CompetitionType::Swiss->value, CompetitionType::Legends->value])
+            ->orderByRaw('case type when ? then 0 when ? then 1 else 2 end', [CompetitionType::League->value, CompetitionType::Legends->value])
+            ->orderBy('tier')->orderBy('division')
+            ->get();
+    }
+
+    /** Ostatnia kolejka rozgrywek z wynikiem (0, gdy jeszcze żadnej). */
+    public static function lastRound(Competition $competition): int
+    {
+        return (int) Fixture::where('competition_id', $competition->id)->whereNotNull('home_goals')->max('round');
+    }
+
+    /** Domyślny tekst wpisu z tabelą. */
+    public static function tableMessage(Competition $competition): string
+    {
+        return __('The :competition table. Where is your team?', ['competition' => $competition->name ?: $competition->type->label()]);
+    }
+
+    /** Publikuje wpisy, których termin minął. */
+    public static function due(): int
+    {
+        $sent = 0;
+        foreach (SocialSchedule::where('status', SocialSchedule::PENDING)->where('publish_at', '<=', now())->orderBy('publish_at')->limit(5)->get() as $schedule) {
+            $sent += (int) (self::publish($schedule)->status === SocialSchedule::PUBLISHED);
+        }
+
+        return $sent;
+    }
+
+    public static function publish(SocialSchedule $schedule, ?int $userId = null): SocialSchedule
+    {
+        $png = null;
+        $link = null;
+
+        if ($schedule->source === SocialSchedule::TABLE) {
+            $competition = $schedule->competition;
+            $round = $competition ? max(1, self::lastRound($competition)) : 1;
+            $png = $competition && Graphic::available() ? OgImage::table($competition, $round) : null;
+            $season = $competition ? Season::find($competition->season_id) : null;
+            $link = $competition && $season
+                ? route('results', ['season_slug' => 'sezon-'.$season->number, 'competition_slug' => $competition->slug(), 'round_slug' => 'kolejka-'.$round])
+                : route('results');
+        } elseif ($schedule->image_path && Storage::disk(self::DISK)->exists($schedule->image_path)) {
+            $png = (string) Storage::disk(self::DISK)->get($schedule->image_path);
+        }
+
+        $post = Facebook::publish($schedule->message, $png, $link, SocialPost::MANUAL, null, $userId ?? $schedule->user_id);
+
+        $schedule->forceFill([
+            'status' => $post->status === SocialPost::PUBLISHED ? SocialSchedule::PUBLISHED : SocialSchedule::FAILED,
+            'social_post_id' => $post->id,
+            'error' => $post->error,
+        ])->save();
+
+        if ($schedule->status === SocialSchedule::PUBLISHED && $schedule->image_path) {
+            Storage::disk(self::DISK)->delete($schedule->image_path);
+        }
+
+        return $schedule;
+    }
+
+    public static function cancel(SocialSchedule $schedule): void
+    {
+        if ($schedule->image_path) {
+            Storage::disk(self::DISK)->delete($schedule->image_path);
+        }
+        $schedule->forceFill(['status' => SocialSchedule::CANCELLED])->save();
+    }
+}

@@ -1,18 +1,23 @@
 <?php
 
+use App\Enums\CompetitionType;
 use App\Enums\MatchdayStatus;
 use App\Enums\Permission;
 use App\Enums\RoleName;
 use App\Enums\SeasonStatus;
+use App\Models\Competition;
 use App\Models\Matchday;
 use App\Models\Season;
 use App\Models\SocialAccount;
 use App\Models\SocialPost;
+use App\Models\SocialSchedule;
 use App\Models\User;
 use App\Support\Facebook;
 use App\Support\SocialAutoPost;
+use App\Support\SocialSchedules;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission as PermissionModel;
 use Spatie\Permission\Models\Role;
@@ -139,4 +144,64 @@ test('the panel page shows the connected page', function () {
         ->set('autoOpen', false);
 
     expect(Facebook::account()->auto_open)->toBeFalse();
+});
+
+test('every post is signed with the hashtag and the site address', function () {
+    config(['club.hashtag' => 'LechTYPER', 'app.url' => 'https://lechtyper.pl']);
+
+    expect(Facebook::signed('Tabela ligi'))->toBe("Tabela ligi\n\n#LechTYPER lechtyper.pl")
+        ->and(Facebook::signed("Gramy!\n#LechTYPER lechtyper.pl"))->toBe("Gramy!\n#LechTYPER lechtyper.pl")
+        ->and(Facebook::signed('Wejdź na lechtyper.pl'))->toBe("Wejdź na lechtyper.pl\n\n#LechTYPER");
+});
+
+test('a graphic scheduled from the share preview is published once when its time comes', function () {
+    fbConnect();
+    Storage::fake('local');
+    config(['club.hashtag' => 'LechTYPER', 'app.url' => 'https://lechtyper.pl']);
+    Http::fake(['graph.facebook.com/*' => Http::response(['id' => '7', 'post_id' => '999_7'])]);
+
+    $this->actingAs(fbAdmin())
+        ->post(route('dashboard.facebook.schedule'), [
+            'image' => UploadedFile::fake()->image('g.png'),
+            'message' => 'Najlepszy Ishak kolejki',
+            'publish_at' => now()->addHour()->format('Y-m-d\TH:i'),
+        ])
+        ->assertOk()
+        ->assertJson(['ok' => true]);
+
+    $schedule = SocialSchedule::sole();
+    expect(SocialSchedules::due())->toBe(0);
+    Http::assertNothingSent();
+
+    $this->travel(2)->hours();
+
+    expect(SocialSchedules::due())->toBe(1)
+        ->and(SocialSchedules::due())->toBe(0)
+        ->and($schedule->fresh()->status)->toBe(SocialSchedule::PUBLISHED)
+        ->and(SocialPost::sole()->message)->toBe("Najlepszy Ishak kolejki\n\n#LechTYPER lechtyper.pl");
+    Storage::disk('local')->assertMissing($schedule->image_path);
+});
+
+test('the administrator schedules a table and can cancel it', function () {
+    fbConnect();
+    Http::fake();
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $legends = Competition::create(['season_id' => $season->id, 'type' => CompetitionType::Legends->value, 'name' => 'Liga Legend Xyq']);
+
+    Livewire::actingAs(fbAdmin())->test('pages::dashboard.social')
+        ->set('planSource', 'table')
+        ->set('planCompetition', $legends->id)
+        ->set('planAt', now()->addDay()->format('Y-m-d\TH:i'))
+        ->call('schedule')
+        ->assertHasNoErrors()
+        ->assertSee('Liga Legend Xyq');
+
+    $schedule = SocialSchedule::sole();
+    expect($schedule->source)->toBe(SocialSchedule::TABLE)
+        ->and($schedule->message)->toContain('Liga Legend Xyq');
+
+    Livewire::actingAs(fbAdmin())->test('pages::dashboard.social')->call('cancelSchedule', $schedule->id);
+
+    expect($schedule->fresh()->status)->toBe(SocialSchedule::CANCELLED);
+    Http::assertNothingSent();
 });

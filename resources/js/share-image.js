@@ -181,9 +181,54 @@ const showPreview = (blob, file, labels) => {
         });
     }
 
+    // Zaplanowanie tej grafiki na Facebooku na wybrany termin (App\Support\SocialSchedules).
+    let scheduleRow = null;
+    if (labels.scheduleUrl) {
+        scheduleRow = document.createElement('label');
+        scheduleRow.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px';
+        const caption = document.createElement('span');
+        caption.textContent = labels.scheduleWhen;
+        const when = document.createElement('input');
+        when.type = 'datetime-local';
+        when.value = labels.scheduleDefault;
+        when.style.cssText = 'height:40px;padding:0 10px;border-radius:12px;border:1px solid var(--ui-line,#d6dfee);background:transparent;color:inherit;font:inherit';
+        const plan = document.createElement('button');
+        plan.type = 'button';
+        plan.textContent = labels.schedule;
+        plan.style.cssText = 'height:40px;padding:0 16px;border-radius:12px;font-weight:600;font-size:14px;cursor:pointer;border:1px solid var(--ui-line,#d6dfee);background:transparent;color:inherit';
+        plan.addEventListener('click', async () => {
+            if (!when.value) {
+                when.focus();
+
+                return;
+            }
+            plan.disabled = true;
+            try {
+                const form = new FormData();
+                form.append('image', file);
+                form.append('message', textBox.textContent);
+                form.append('publish_at', when.value);
+                const response = await fetch(labels.scheduleUrl, {
+                    method: 'POST',
+                    body: form,
+                    headers: { 'X-CSRF-TOKEN': labels.facebookToken, Accept: 'application/json' },
+                    credentials: 'same-origin',
+                });
+                const data = await response.json().catch(() => ({}));
+                done(data.message || labels.error, Boolean(data.ok));
+            } catch (e) {
+                console.error(e);
+                done(labels.error, false);
+            } finally {
+                plan.disabled = false;
+            }
+        });
+        scheduleRow.append(caption, when, plan);
+    }
+
     overlay.addEventListener('click', (e) => e.target === overlay && close());
     document.addEventListener('keydown', onKey);
-    box.append(heading, img, note, textBox, buttons);
+    box.append(heading, img, note, textBox, ...(scheduleRow ? [scheduleRow] : []), buttons);
     overlay.appendChild(box);
     document.body.appendChild(overlay);
     buttons.lastChild.focus();

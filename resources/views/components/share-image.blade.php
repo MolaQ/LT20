@@ -41,6 +41,10 @@
                     'facebookUrl' => route('dashboard.facebook.publish'),
                     'facebookToken' => csrf_token(),
                     'facebookBusy' => __('Publishing…'),
+                    'scheduleUrl' => route('dashboard.facebook.schedule'),
+                    'schedule' => __('Schedule'),
+                    'scheduleWhen' => __('Publish on Facebook at'),
+                    'scheduleDefault' => now()->addDay()->setTime(18, 0)->format('Y-m-d\TH:i'),
                 ];
             }
         @endphp

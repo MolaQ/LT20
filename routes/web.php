@@ -202,6 +202,9 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
     Route::post('panel/facebook/wpis', [FacebookController::class, 'publish'])
         ->middleware(['role:Admin', 'throttle:20,1'])
         ->name('dashboard.facebook.publish');
+    Route::post('panel/facebook/plan', [FacebookController::class, 'schedule'])
+        ->middleware(['role:Admin', 'throttle:20,1'])
+        ->name('dashboard.facebook.schedule');
 
     Route::livewire('panel/wiadomosci', 'pages::dashboard.messages')
         ->middleware('role:Admin')

@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\SocialPost;
 use App\Support\Facebook;
+use App\Support\SocialSchedules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -60,6 +62,21 @@ class FacebookController extends Controller
         $request->session()->put('facebook.pages', $pages);
 
         return redirect()->route('dashboard.social');
+    }
+
+    /** Zaplanowanie grafiki z podglądu udostępniania na wybrany termin (App\Support\SocialSchedules). */
+    public function schedule(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'image' => ['required', 'file', 'mimetypes:image/png', 'max:8192'],
+            'message' => ['nullable', 'string', 'max:2000'],
+            'publish_at' => ['required', 'date', 'after:now'],
+        ]);
+
+        $at = Carbon::parse($data['publish_at'], config('app.timezone'));
+        SocialSchedules::image((string) $request->file('image')->get(), (string) ($data['message'] ?? ''), $at, $request->user()?->id);
+
+        return response()->json(['ok' => true, 'message' => __('Scheduled on Facebook for :date.', ['date' => $at->format('d.m.Y H:i')])]);
     }
 
     /** Wpis z grafiką z podglądu udostępniania (PNG zrobiony w przeglądarce). */
