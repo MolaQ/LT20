@@ -16,16 +16,19 @@ class ManifestController extends Controller
             'short_name' => $name,
             'description' => __('Predictor game for :club fans', ['club' => config('club.name')]),
             'lang' => app()->getLocale(),
+            'id' => '/',
             'start_url' => '/?source=pwa',
             'scope' => '/',
             'display' => 'standalone',
             'orientation' => 'portrait',
             'background_color' => config('club.colors.deep'),
             'theme_color' => config('club.colors.deep'),
+            // Ścieżki względne: ikony zawsze z tej samej domeny i protokołu co strona (www/bez www, http/https z APP_URL
+            // nie psują instalacji na telefonie, gdzie Chrome odrzuca manifest z ikoną, której nie może pobrać).
             'icons' => [
-                ['src' => asset('images/icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png'],
-                ['src' => asset('images/icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png'],
-                ['src' => asset('images/icon-maskable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+                ['src' => '/images/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => '/images/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => '/images/icon-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
             ],
             'shortcuts' => [
                 ['name' => __('Make a tip'), 'url' => route('tips', absolute: false)],

@@ -346,13 +346,24 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    // Przycisk „Zainstaluj aplikację”. Na iPhonie zamiast przycisku podpowiedź z „Udostępnij”.
-    Alpine.data('uiInstall', () => ({
-        canInstall: !!installPrompt,
-        ios: /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches && !navigator.standalone,
-        init() {
-            window.addEventListener('ui-installable', () => (this.canInstall = true));
-        },
+    // Przycisk „Zainstaluj aplikację”. Na iPhonie i iPadzie zamiast przycisku podpowiedź z „Udostępnij”.
+    // Android bez okna instalacji (Samsung Internet, Firefox, przeglądarki w Messengerze/Facebooku/Instagramie, Chrome,
+    // który jeszcze nie zaproponował instalacji): po chwili podpowiedź z menu przeglądarki albo „Otwórz w Chrome”.
+    Alpine.data('uiInstall', () => {
+        const ua = navigator.userAgent;
+        const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        const ipad = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+
+        return {
+            canInstall: !!installPrompt,
+            ios: !standalone && (/iphone|ipad|ipod/i.test(ua) || ipad),
+            android: !standalone && /android/i.test(ua),
+            inApp: /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|; wv\)/i.test(ua),
+            noPrompt: false,
+            init() {
+                window.addEventListener('ui-installable', () => (this.canInstall = true));
+                setTimeout(() => (this.noPrompt = this.android && !this.canInstall), 3000);
+            },
         async install() {
             if (!installPrompt) {
                 return;
@@ -362,7 +373,8 @@ document.addEventListener('alpine:init', () => {
             installPrompt = null;
             this.canInstall = false;
         },
-    }));
+        };
+    });
 
     // Powiadomienia push (ustawienia konta): zgoda przeglądarki, subskrypcja w service workerze i zapis na serwerze.
     // key: publiczny klucz VAPID; save(sub) i remove(endpoint) to metody Livewire.

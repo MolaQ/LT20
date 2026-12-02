@@ -60,13 +60,18 @@
         @endauth
     </div>
 
-    {{-- Instalacja na ekranie telefonu: Android/Chrome przez okno przeglądarki, iPhone przez „Udostępnij”. --}}
-    <div x-data="uiInstall" x-show="canInstall || ios" x-cloak class="flex items-center gap-3 rounded-xl bg-ui-raised/70 px-3 py-2.5">
+    {{--
+        Instalacja na ekranie telefonu: Android/Chrome przez okno przeglądarki, iPhone i iPad przez „Udostępnij”,
+        Android bez okna instalacji przez menu przeglądarki, a w przeglądarce Messengera/Facebooka najpierw „Otwórz w Chrome”.
+    --}}
+    <div x-data="uiInstall" x-show="canInstall || ios || noPrompt" x-cloak class="flex items-center gap-3 rounded-xl bg-ui-raised/70 px-3 py-2.5">
         <img src="{{ asset('images/icon-192.png') }}" alt="" class="size-9 rounded-lg">
         <div class="min-w-0 flex-1 text-xs">
             <span class="block text-sm font-semibold">{{ __('Install the app') }}</span>
             <span x-show="ios" class="text-ui-muted">{{ __('Tap Share, then “Add to Home Screen”.') }}</span>
-            <span x-show="!ios" class="text-ui-muted">{{ __('One tap from your home screen, works offline.') }}</span>
+            <span x-show="canInstall" class="text-ui-muted">{{ __('One tap from your home screen, works offline.') }}</span>
+            <span x-show="noPrompt && inApp" class="text-ui-muted">{{ __('Open this page in Chrome (menu ⋮, “Open in browser”), then install it from there.') }}</span>
+            <span x-show="noPrompt && !inApp" class="text-ui-muted">{{ __('Open the browser menu ⋮ and choose “Install app” or “Add to Home screen”.') }}</span>
         </div>
         <x-ui.btn x-show="canInstall" size="sm" variant="primary" @click="install()">{{ __('Install') }}</x-ui.btn>
     </div>
