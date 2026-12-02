@@ -51,6 +51,25 @@ new #[Layout('layouts::public')] class extends Component {
             ?? $matchdays->last(fn($m) => $m->status === MatchdayStatus::Played);
     }
 
+    /**
+     * Pasek meczów nad tablicą (nowy styl, 02.12.2026): dwa ostatnie rozegrane mecze Lecha i dwa najbliższe, do przewijania w bok.
+     *
+     * @return \Illuminate\Support\Collection<int, Matchday>
+     */
+    #[Computed]
+    public function strip()
+    {
+        if (!$this->season) {
+            return collect();
+        }
+
+        $matchdays = Matchday::where('season_id', $this->season->id)->orderBy('number')->get()->filter(fn($m) => $m->isReady());
+        $played = $matchdays->where('status', MatchdayStatus::Played)->slice(-2);
+        $next = $matchdays->where('status', '!=', MatchdayStatus::Played)->take(2);
+
+        return $played->concat($next)->values();
+    }
+
     /** Ostatnia rozegrana kolejka, gdy w tablicy jest już następna (wynik i protokół pod spodem). */
     #[Computed]
     public function lastPlayed(): ?Matchday
@@ -271,6 +290,35 @@ new #[Layout('layouts::public')] class extends Component {
             @endif
         @endauth
 
+        {{-- Pasek meczów Lecha: dwa ostatnie wyniki i dwa najbliższe mecze, przewijany w bok na telefonie --}}
+        @if ($this->strip->count() > 1)
+            <nav class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" aria-label="{{ __('Lech matches') }}">
+                @foreach ($this->strip as $item)
+                    @php
+                        $itemPlayed = $item->status === \App\Enums\MatchdayStatus::Played;
+                        $itemCurrent = $this->matchday?->id === $item->id;
+                        $rowsOf = $item->is_home
+                            ? [['Lech', $item->lech_goals, true], [$item->opponent, $item->opponent_goals, false]]
+                            : [[$item->opponent, $item->opponent_goals, false], ['Lech', $item->lech_goals, true]];
+                    @endphp
+                    <a href="{{ $itemPlayed ? route('results') : route('tips', ['matchday_slug' => 'kolejka-' . $item->number]) }}" wire:navigate wire:key="strip-{{ $item->id }}"
+                        @class(['min-w-36 shrink-0 snap-start rounded-xl px-3 py-2 transition hover:-translate-y-0.5',
+                            'bg-club text-club-ink shadow-sm' => $itemCurrent,
+                            'border border-ui-line bg-ui-surface' => !$itemCurrent])>
+                        <span @class(['block text-[10px] font-bold uppercase tracking-wider', 'text-(--club-accent)' => $itemCurrent, 'text-ui-muted' => !$itemCurrent])>
+                            {{ __('Matchday :number', ['number' => $item->number]) }} · {{ $itemPlayed ? __('Full time') : $item->kickoff_at?->translatedFormat('D j.m, H:i') }}
+                        </span>
+                        @foreach ($rowsOf as [$teamName, $teamGoals, $isLech])
+                            <span class="mt-0.5 flex items-center justify-between gap-3 text-sm">
+                                <span @class(['truncate', 'font-bold' => $isLech, 'font-medium' => !$isLech])>{{ $teamName }}</span>
+                                <span class="font-display font-bold tabular-nums">{{ $itemPlayed ? $teamGoals : '–' }}</span>
+                            </span>
+                        @endforeach
+                    </a>
+                @endforeach
+            </nav>
+        @endif
+
         {{-- Najbliższa kolejka (albo ostatnia, gdy wszystkie rozegrane): tablica wyników z odliczaniem do pierwszego gwizdka --}}
         @if ($this->matchday)
             @php
@@ -292,7 +340,7 @@ new #[Layout('layouts::public')] class extends Component {
                         <span class="text-xs font-semibold uppercase tracking-wider">{{ $played ? __('Last matchday') : __('Next matchday') }}</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 text-xs [&>span]:whitespace-nowrap">
-                        <span class="rounded-full bg-white/15 px-2.5 py-1 font-semibold">{{ __('Matchday :number', ['number' => $matchday->number]) }}</span>
+                        <span class="rounded-md bg-(--club-accent) px-2.5 py-1 font-extrabold uppercase tracking-wide text-(--club-deep)">{{ __('Matchday :number', ['number' => $matchday->number]) }}</span>
                         @if ($matchday->competitionLabel())
                             <span class="rounded-full bg-white/10 px-2.5 py-1 text-lech-100">{{ $matchday->competitionLabel() }}</span>
                         @endif
@@ -311,6 +359,8 @@ new #[Layout('layouts::public')] class extends Component {
                 {{-- Kolumna na całą wysokość karty: tablica i odliczanie na środku, stan typu przy dolnej krawędzi --}}
                 <div class="relative flex flex-col justify-between gap-6 overflow-hidden bg-linear-to-br from-lech-900 via-lech-800 to-lech-600 px-5 py-6 text-white sm:px-8 sm:py-8">
                     <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_70%_at_100%_0%,rgb(255_255_255/0.12),transparent_60%)]"></div>
+                    {{-- Nowy styl (02.12.2026): ukośne pasy jak na koszulkach i banerach dużych serwisów piłkarskich --}}
+                    <div class="ui-stripes pointer-events-none absolute inset-0"></div>
                     {{-- Tablica: gospodarz (zawsze z lewej, więc bez plakietek dom/wyjazd), wynik albo „vs”, gość --}}
                     <div class="relative my-auto flex flex-col gap-6">
                     <div class="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-8">
@@ -439,7 +489,7 @@ new #[Layout('layouts::public')] class extends Component {
                                     </a>
                                 @endforeach
                                 <a href="{{ $tipUrl }}" wire:navigate
-                                    class="col-span-full flex min-h-12 items-center justify-center gap-2 rounded-xl bg-lech-500 px-4 py-3 font-bold text-white shadow-lg shadow-lech-950/40 ring-1 ring-white/25 transition hover:-translate-y-0.5 hover:bg-lech-400 sm:col-span-1 sm:min-h-24 sm:flex-col sm:gap-1.5">
+                                    class="col-span-full flex min-h-12 items-center justify-center gap-2 rounded-xl bg-(--club-accent) px-4 py-3 font-extrabold text-(--club-deep) shadow-lg shadow-lech-950/40 transition hover:-translate-y-0.5 hover:brightness-105 sm:col-span-1 sm:min-h-24 sm:flex-col sm:gap-1.5">
                                     <x-ui.icon name="pencil-square" class="size-6" />
                                     <span>{{ $this->myTip ? __('Change tip') : __('Tip now') }}</span>
                                 </a>
@@ -570,6 +620,12 @@ new #[Layout('layouts::public')] class extends Component {
                                     <x-champion-trophies :team="$row['team']" />
                                 @endif
                                 @if ($league['round'] > 0)
+                                    {{-- Telefon: forma jako małe kwadraciki bez liter, szerszy ekran: z literami --}}
+                                    <span class="flex shrink-0 gap-0.5 sm:hidden" aria-hidden="true">
+                                        @foreach ($row['form'] as $result)
+                                            <span class="size-2.5 rounded-[3px] {{ $formTones[$result] }}"></span>
+                                        @endforeach
+                                    </span>
                                     <span class="hidden w-[7.5rem] shrink-0 gap-0.5 sm:flex">
                                         @foreach ($row['form'] as $result)
                                             <span class="grid size-5 place-items-center rounded text-[10px] font-bold text-white {{ $formTones[$result] }}">{{ __($result) }}</span>
