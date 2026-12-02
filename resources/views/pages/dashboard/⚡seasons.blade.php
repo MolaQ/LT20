@@ -101,6 +101,8 @@ new class extends Component {
 
                 $q->where(fn($q) => $q->where('slogan', 'like', $term)->orWhere('sponsor_name', 'like', $term)->orWhere('number', 'like', $term));
             })
+            // Liczniki do kart (2.12.2026): zespoły na liście, rozgrywki i rozegrane kolejki.
+            ->withCount(['teams', 'competitions', 'matchdays as played_count' => fn ($q) => $q->where('status', MatchdayStatus::Played->value)])
             ->orderBy($this->safeSortBy(), $this->safeDirection())
             ->paginate(10, pageName: 'seasonsPage');
     }
@@ -691,170 +693,137 @@ new class extends Component {
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
 
-    {{-- Nagłówek --}}
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Season setup') }}</x-ui.heading>
-            <x-ui.subheading>{{ __('Create seasons, choose the active one and manage the sponsor.') }}</x-ui.subheading>
+    {{--
+        Nagłówek w stylu panelu (2.12.2026): baner z liczbami sezonów i postępem bieżącego, pod nim wyszukiwarka,
+        filtr statusu, sortowanie i sezony jako karty z drogą statusu (szkic → zatwierdzony → trwa → zakończony).
+    --}}
+    @php
+        $active = $this->activeSeason;
+        $activePlayed = $active ? $active->matchdays()->where('status', \App\Enums\MatchdayStatus::Played->value)->count() : 0;
+        $flow = [\App\Enums\SeasonStatus::Draft, \App\Enums\SeasonStatus::Approved, \App\Enums\SeasonStatus::Active, \App\Enums\SeasonStatus::Finished];
+    @endphp
+    <x-admin-hero :title="__('Season setup')" icon="calendar-days" :subtitle="__('Create seasons, choose the active one and manage the sponsor.')">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <x-admin-hero-stat :label="__('All seasons')" :value="$this->stats['all']" />
+            <x-admin-hero-stat :label="__('Active season')" :value="$active?->title ?? '—'" tone="good" class="[&_b]:truncate" />
+            <x-admin-hero-stat :label="__('Played matchdays')" :value="$active ? $activePlayed . ' / ' . \App\Models\Matchday::PER_SEASON : '—'"
+                :percent="$active ? $activePlayed * 100 / \App\Models\Matchday::PER_SEASON : null" />
+            <x-admin-hero-stat :label="__('Finished seasons')" :value="$this->stats['finished']" />
         </div>
-
         @can(\App\Enums\Permission::SeasonCreate->value)
-            <x-ui.btn variant="primary" icon="plus" wire:click="createSeason">{{ __('New season') }}</x-ui.btn>
+            <div>
+                <button type="button" wire:click="createSeason"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105">
+                    <x-ui.icon name="plus" variant="mini" class="size-4" />{{ __('New season') }}
+                </button>
+            </div>
         @endcan
-    </div>
+    </x-admin-hero>
 
-    {{-- Karty --}}
-    <div class="grid gap-4 md:grid-cols-3">
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="calendar-days" class="size-8 text-zinc-400" />
-            <div>
-                <x-ui.text>{{ __('All seasons') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['all'] }}</x-ui.heading>
+    {{-- Wyszukiwarka, filtr i sortowanie --}}
+    <div class="flex flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3 sm:p-4">
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="min-w-0 flex-1 sm:max-w-80">
+                <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Search by number, slogan or sponsor...')" clearable />
             </div>
-        </x-ui.card>
-
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="bolt" class="size-8 text-green-500" />
-            <div class="min-w-0">
-                <x-ui.text>{{ __('Active season') }}</x-ui.text>
-                @if ($this->activeSeason)
-                    <x-ui.heading size="xl">{{ $this->activeSeason->title }}</x-ui.heading>
-                    @if ($this->activeSeason->slogan)
-                        <x-ui.text class="truncate text-sm">{{ $this->activeSeason->slogan }}</x-ui.text>
-                    @endif
-                @else
-                    <x-ui.heading size="xl">&mdash;</x-ui.heading>
-                    <x-ui.text class="text-sm">{{ __('No active season') }}</x-ui.text>
-                @endif
+            <div class="ms-auto flex gap-1 rounded-xl bg-ui-raised p-1 text-xs font-semibold">
+                @foreach (['number' => __('Season'), 'created_at' => __('Created')] as $column => $label)
+                    <button type="button" wire:click="sort('{{ $column }}')"
+                        class="{{ $sortBy === $column ? 'bg-ui-surface shadow' : 'text-ui-muted' }} inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5">
+                        {{ $label }}
+                        @if ($sortBy === $column)
+                            <x-ui.icon :name="$sortDirection === 'asc' ? 'arrow-up' : 'arrow-down'" variant="micro" class="size-3" />
+                        @endif
+                    </button>
+                @endforeach
             </div>
-        </x-ui.card>
-
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="check-circle" class="size-8 text-blue-500" />
-            <div>
-                <x-ui.text>{{ __('Finished seasons') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['finished'] }}</x-ui.heading>
-            </div>
-        </x-ui.card>
-    </div>
-
-    {{-- Wyszukiwarka i filtr --}}
-    <div class="flex flex-wrap items-center gap-4">
-        <div class="w-full sm:w-80">
-            <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass"
-                :placeholder="__('Search by number, slogan or sponsor...')" clearable />
         </div>
-
-        <x-ui.filter-pills model="status" :value="$status" :label="__('Status')" class="w-full"
+        <x-ui.filter-pills model="status" :value="$status" :label="__('Status')"
             :options="['' => __('All statuses')] + collect(\App\Enums\SeasonStatus::cases())->mapWithKeys(fn ($c) => [$c->value => $c->label()])->all()" />
     </div>
 
-    {{-- Tabela sezonów --}}
-    <x-ui.table :paginate="$this->seasons">
-        <x-ui.table.columns>
-            <x-ui.table.column sortable :sorted="$sortBy === 'number'" :direction="$sortDirection"
-                wire:click="sort('number')">
-                {{ __('Season') }}
-            </x-ui.table.column>
-            <x-ui.table.column>{{ __('Sponsor') }}</x-ui.table.column>
-            <x-ui.table.column>{{ __('Status') }}</x-ui.table.column>
-            <x-ui.table.column sortable :sorted="$sortBy === 'created_at'" :direction="$sortDirection"
-                wire:click="sort('created_at')">
-                {{ __('Created') }}
-            </x-ui.table.column>
-            <x-ui.table.column />
-        </x-ui.table.columns>
-
-        <x-ui.table.rows>
-            @forelse ($this->seasons as $season)
-                <x-ui.table.row :key="'season-'.$season->id">
-                    <x-ui.table.cell>
-                        <div class="text-lg font-semibold">{{ $season->title }}</div>
-                        @if ($season->slogan)
-                            <div class="text-sm text-ui-muted">{{ $season->slogan }}</div>
-                        @endif
-                    </x-ui.table.cell>
-
-                    <x-ui.table.cell>
-                        @if ($season->sponsor_name || $season->sponsor_logo_url)
-                            <div class="flex items-center gap-3">
-                                @if ($season->sponsor_logo_url)
-                                    <img src="{{ $season->sponsor_logo_url }}" alt="{{ $season->sponsor_name }}"
-                                        class="size-8 rounded object-cover" loading="lazy">
-                                @endif
-
-                                @if ($season->sponsor_url)
-                                    <a href="{{ $season->sponsor_url }}" target="_blank" rel="noopener noreferrer"
-                                        class="hover:underline">{{ $season->sponsor_name ?? $season->sponsor_url }}</a>
-                                @else
-                                    <span>{{ $season->sponsor_name }}</span>
-                                @endif
-                            </div>
-                        @else
-                            <span class="text-zinc-400">&mdash;</span>
-                        @endif
-                    </x-ui.table.cell>
-
-                    <x-ui.table.cell>
-                        <x-ui.badge size="sm" :color="$season->status->color()">{{ $season->status->label() }}
-                        </x-ui.badge>
-                    </x-ui.table.cell>
-
-                    <x-ui.table.cell class="text-ui-muted">{{ $season->created_at?->format('Y-m-d') }}
-                    </x-ui.table.cell>
-
-                    <x-ui.table.cell align="end">
+    <div class="grid gap-4 lg:grid-cols-2">
+        @forelse ($this->seasons as $season)
+            @php($step = array_search($season->status, $flow, true))
+            <article wire:key="season-{{ $season->id }}"
+                @class(['overflow-hidden rounded-2xl border bg-ui-surface transition hover:shadow-md', 'border-club ring-1 ring-club/30' => $season->status === \App\Enums\SeasonStatus::Active, 'border-ui-line' => $season->status !== \App\Enums\SeasonStatus::Active])>
+                <header class="relative flex items-center gap-3 overflow-hidden bg-(--club-deep) px-4 py-3 text-white">
+                    <span class="ui-stripes pointer-events-none absolute inset-0"></span>
+                    <span class="relative grid size-12 shrink-0 place-items-center rounded-xl bg-white/10 font-display text-lg font-bold ring-1 ring-white/15">{{ $season->roman_number }}</span>
+                    <div class="relative min-w-0 flex-1">
+                        <div class="truncate font-display text-lg font-bold">{{ $season->title }}</div>
+                        <div class="truncate text-xs text-white/70">{{ $season->slogan ?: __('No slogan') }}</div>
+                    </div>
+                    <span @class(['relative shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold', 'bg-(--club-accent) text-(--club-deep)' => $season->status === \App\Enums\SeasonStatus::Active, 'bg-white/15 text-white' => $season->status !== \App\Enums\SeasonStatus::Active])>{{ $season->status->label() }}</span>
+                    <div class="relative">
                         <x-ui.dropdown position="bottom" align="end">
-                            <x-ui.btn variant="ghost" size="sm" icon="ellipsis-horizontal" inset="top bottom" />
-
+                            <button type="button" class="grid size-9 place-items-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white" aria-label="{{ __('Actions') }}">
+                                <x-ui.icon name="ellipsis-horizontal" variant="mini" />
+                            </button>
                             <x-ui.menu>
                                 @can(\App\Enums\Permission::SeasonEdit->value)
-                                    <x-ui.menu.item icon="pencil-square" wire:click="edit({{ $season->id }})">
-                                        {{ __('Edit') }}</x-ui.menu.item>
-
+                                    <x-ui.menu.item icon="pencil-square" wire:click="edit({{ $season->id }})">{{ __('Edit') }}</x-ui.menu.item>
                                     @if ($season->status === \App\Enums\SeasonStatus::Draft)
-                                        <x-ui.menu.item icon="check-badge"
-                                            wire:click="confirmStatus({{ $season->id }}, 'approve')">
-                                            {{ __('Approve season') }}
-                                        </x-ui.menu.item>
+                                        <x-ui.menu.item icon="check-badge" wire:click="confirmStatus({{ $season->id }}, 'approve')">{{ __('Approve season') }}</x-ui.menu.item>
                                     @elseif ($season->status === \App\Enums\SeasonStatus::Approved)
-                                        <x-ui.menu.item icon="bolt"
-                                            wire:click="confirmStatus({{ $season->id }}, 'activate')">
-                                            {{ __('Activate') }}
-                                        </x-ui.menu.item>
-                                        <x-ui.menu.item icon="arrow-uturn-left"
-                                            wire:click="confirmStatus({{ $season->id }}, 'unapprove')">
-                                            {{ __('Revert to draft') }}
-                                        </x-ui.menu.item>
+                                        <x-ui.menu.item icon="bolt" wire:click="confirmStatus({{ $season->id }}, 'activate')">{{ __('Activate') }}</x-ui.menu.item>
+                                        <x-ui.menu.item icon="arrow-uturn-left" wire:click="confirmStatus({{ $season->id }}, 'unapprove')">{{ __('Revert to draft') }}</x-ui.menu.item>
                                     @elseif ($season->status === \App\Enums\SeasonStatus::Active)
-                                        <x-ui.menu.item icon="flag"
-                                            wire:click="confirmStatus({{ $season->id }}, 'finish')">
-                                            {{ __('Finish season') }}
-                                        </x-ui.menu.item>
+                                        <x-ui.menu.item icon="flag" wire:click="confirmStatus({{ $season->id }}, 'finish')">{{ __('Finish season') }}</x-ui.menu.item>
                                     @endif
                                 @endcan
-
                                 @can(\App\Enums\Permission::SeasonDelete->value)
                                     @if ($season->status === \App\Enums\SeasonStatus::Draft)
                                         <x-ui.menu.separator />
-                                        <x-ui.menu.item icon="trash" variant="danger"
-                                            wire:click="confirmDelete({{ $season->id }})">{{ __('Delete') }}
-                                        </x-ui.menu.item>
+                                        <x-ui.menu.item icon="trash" variant="danger" wire:click="confirmDelete({{ $season->id }})">{{ __('Delete') }}</x-ui.menu.item>
                                     @endif
                                 @endcan
                             </x-ui.menu>
                         </x-ui.dropdown>
-                    </x-ui.table.cell>
-                </x-ui.table.row>
-            @empty
-                <x-ui.table.row>
-                    <x-ui.table.cell colspan="5" class="py-10 text-center text-ui-muted">
-                        {{ $search !== '' || $status !== '' ? __('No seasons match your filters.') : __('No seasons yet. Create the first one.') }}
-                    </x-ui.table.cell>
-                </x-ui.table.row>
-            @endforelse
-        </x-ui.table.rows>
-    </x-ui.table>
+                    </div>
+                </header>
+                <div class="space-y-3 p-4">
+                    {{-- Droga statusu --}}
+                    <ol class="grid grid-cols-4 gap-1.5" aria-label="{{ __('Status') }}">
+                        @foreach ($flow as $index => $flowStatus)
+                            <li class="space-y-1">
+                                <span @class(['block h-1.5 rounded-full', 'bg-green-600' => $index < $step || $season->status === \App\Enums\SeasonStatus::Finished, 'bg-club' => $index === $step && $season->status !== \App\Enums\SeasonStatus::Finished, 'bg-ui-line' => $index > $step])></span>
+                                <span @class(['block truncate text-[11px]', 'font-semibold' => $index === $step, 'text-ui-muted' => $index !== $step])>{{ $flowStatus->label() }}</span>
+                            </li>
+                        @endforeach
+                    </ol>
+                    <dl class="grid grid-cols-3 gap-2 text-center">
+                        @foreach ([[__('Teams'), $season->teams_count], [__('Competitions'), $season->competitions_count], [__('Played matchdays'), $season->played_count . '/' . \App\Models\Matchday::PER_SEASON]] as [$label, $value])
+                            <div class="rounded-xl bg-ui-raised/70 px-2 py-2">
+                                <dd class="font-display text-xl font-bold tabular-nums">{{ $value }}</dd>
+                                <dt class="truncate text-[11px] text-ui-muted">{{ $label }}</dt>
+                            </div>
+                        @endforeach
+                    </dl>
+                    <div class="flex items-center gap-3 text-sm">
+                        @if ($season->sponsor_logo_url)
+                            <img src="{{ $season->sponsor_logo_url }}" alt="{{ $season->sponsor_name }}" class="size-8 rounded-lg object-cover" loading="lazy">
+                        @else
+                            <span class="grid size-8 place-items-center rounded-lg bg-ui-raised text-ui-muted"><x-ui.icon name="megaphone" variant="micro" /></span>
+                        @endif
+                        <span class="min-w-0 flex-1 truncate">
+                            @if ($season->sponsor_url)
+                                <a href="{{ $season->sponsor_url }}" target="_blank" rel="noopener noreferrer" class="font-medium hover:underline">{{ $season->sponsor_name ?? $season->sponsor_url }}</a>
+                            @else
+                                <span class="{{ $season->sponsor_name ? 'font-medium' : 'text-ui-muted' }}">{{ $season->sponsor_name ?: __('No sponsor') }}</span>
+                            @endif
+                        </span>
+                        <span class="shrink-0 text-xs text-ui-muted" title="{{ __('Created') }}">{{ $season->created_at?->format('d.m.Y') }}</span>
+                    </div>
+                </div>
+            </article>
+        @empty
+            <x-ui.card class="py-10 text-center lg:col-span-2">
+                <x-ui.text>{{ $search !== '' || $status !== '' ? __('No seasons match your filters.') : __('No seasons yet. Create the first one.') }}</x-ui.text>
+            </x-ui.card>
+        @endforelse
+    </div>
+    {{ $this->seasons->links() }}
 
     {{-- Modal: formularz sezonu --}}
     <x-ui.modal name="season-form" class="w-full md:w-[34rem]" @close="$wire.resetForm()">
