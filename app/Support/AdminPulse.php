@@ -118,7 +118,7 @@ final class AdminPulse
 
         $current = false;
 
-        return array_map(function (array $s) use (&$current, $matchday) {
+        return array_values(array_map(function (array $s) use (&$current, $matchday) {
             [$key, $label, $note, $done, $route, $params] = $s;
             $state = $done ? 'done' : 'todo';
             if ($key === 'tips' && ! $done && $matchday->isOpenForTips()) {
@@ -130,7 +130,7 @@ final class AdminPulse
                 $current = true;
             }
 
-            return ['key' => $key, 'label' => $label, 'note' => $note, 'state' => $state, 'route' => $route, 'params' => $params];
-        }, $steps);
+            return ['key' => $key, 'label' => (string) $label, 'note' => (string) $note, 'state' => $state, 'route' => $route, 'params' => $params];
+        }, $steps));
     }
 }
