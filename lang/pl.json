@@ -3282,5 +3282,11 @@
     "Steps done": "Zrobione kroki",
     "Full sets": "Pełne zestawy",
     "Settled questions": "Rozstrzygnięte",
-    "Matchday progress": "Postęp kolejki"
+    "Matchday progress": "Postęp kolejki",
+    "Pick one to three colours.": "Wybierz od jednego do trzech kolorów.",
+    "Rival saved: :name": "Zapisano rywala: :name",
+    "New rival: :name": "Nowy rywal: :name",
+    "Save the rival": "Zapisz rywala",
+    "Needs attention": "Wymaga uwagi",
+    "Waiting": "Czeka"
 }

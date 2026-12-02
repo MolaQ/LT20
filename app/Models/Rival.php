@@ -52,6 +52,12 @@ class Rival extends Model
         return self::$byName[mb_strtolower(trim($name))] ?? [];
     }
 
+    /** Czyści podręczną listę barw (po dodaniu rywala w tym samym żądaniu). */
+    public static function forgetColors(): void
+    {
+        self::$byName = null;
+    }
+
     /**
      * Pasek barw jako tło CSS (równe pasy), np. dla tablicy meczu.
      *
