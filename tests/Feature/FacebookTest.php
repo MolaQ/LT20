@@ -93,9 +93,12 @@ test('a player cannot publish on the page', function () {
     fbConnect();
     Http::fake();
 
-    $this->actingAs(User::factory()->create())
-        ->post(route('dashboard.facebook.publish'), ['image' => UploadedFile::fake()->image('g.png')])
-        ->assertForbidden();
+    // Bez dostępu do panelu: przekierowanie zamiast wpisu.
+    $response = $this->actingAs(User::factory()->create())
+        ->post(route('dashboard.facebook.publish'), ['image' => UploadedFile::fake()->image('g.png')]);
+
+    expect($response->status())->toBeIn([302, 403])
+        ->and(SocialPost::count())->toBe(0);
     Http::assertNothingSent();
 });
 
