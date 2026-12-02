@@ -302,7 +302,7 @@ new #[Layout('layouts::public')] class extends Component {
                             : [[$item->opponent, $item->opponent_goals, false], ['Lech', $item->lech_goals, true]];
                     @endphp
                     <a href="{{ $itemPlayed ? route('results') : route('tips', ['matchday_slug' => 'kolejka-' . $item->number]) }}" wire:navigate wire:key="strip-{{ $item->id }}"
-                        @class(['min-w-36 shrink-0 snap-start rounded-xl px-3 py-2 transition hover:-translate-y-0.5',
+                        @class(['w-44 shrink-0 snap-start rounded-xl px-3 py-2 transition hover:-translate-y-0.5 sm:w-auto sm:min-w-0 sm:flex-1 sm:basis-0',
                             'bg-club text-club-ink shadow-sm' => $itemCurrent,
                             'border border-ui-line bg-ui-surface' => !$itemCurrent])>
                         <span @class(['block text-[10px] font-bold uppercase tracking-wider', 'text-(--club-accent)' => $itemCurrent, 'text-ui-muted' => !$itemCurrent])>
@@ -335,16 +335,27 @@ new #[Layout('layouts::public')] class extends Component {
             <section data-share-target class="lech-bar-shadow overflow-hidden rounded-2xl border border-ui-line bg-ui-surface">
                 {{-- Belka: rodzaj kolejki, numer i rozgrywki, stan --}}
                 <div class="lech-bar flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-                    <div class="flex items-center gap-2">
-                        <x-ui.icon :name="$played ? 'flag' : 'clock'" variant="mini" class="text-lech-200" />
-                        <span class="text-xs font-semibold uppercase tracking-wider">{{ $played ? __('Last matchday') : __('Next matchday') }}</span>
+                    {{-- Jeden styl plakietek: numer kolejki złotym tekstem w tytule, rozgrywki i stan jako równe pigułki, stan z kropką --}}
+                    <div class="flex min-w-0 items-center gap-2.5">
+                        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 ring-1 ring-white/15">
+                            <x-ui.icon :name="$played ? 'flag' : 'clock'" variant="mini" class="size-4 text-lech-100" />
+                        </span>
+                        <span class="min-w-0 leading-tight">
+                            <span class="block text-[10px] font-semibold uppercase tracking-widest text-lech-200">{{ $played ? __('Last matchday') : __('Next matchday') }}</span>
+                            <span class="block truncate font-display text-base font-bold text-(--club-accent)">{{ __('Matchday :number', ['number' => $matchday->number]) }}</span>
+                        </span>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 text-xs [&>span]:whitespace-nowrap">
-                        <span class="rounded-md bg-(--club-accent) px-2.5 py-1 font-extrabold uppercase tracking-wide text-(--club-deep)">{{ __('Matchday :number', ['number' => $matchday->number]) }}</span>
                         @if ($matchday->competitionLabel())
-                            <span class="rounded-full bg-white/10 px-2.5 py-1 text-lech-100">{{ $matchday->competitionLabel() }}</span>
+                            <span class="inline-flex h-7 items-center rounded-full bg-white/10 px-3 font-semibold text-lech-100 ring-1 ring-white/15">{{ $matchday->competitionLabel() }}</span>
                         @endif
-                        <span class="{{ $played ? 'bg-zinc-200 text-zinc-800' : ($open ? 'bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-200' : 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200') }} rounded-full px-2.5 py-1 font-bold uppercase">
+                        <span class="inline-flex h-7 items-center gap-1.5 rounded-full bg-white/10 px-3 font-semibold text-white ring-1 ring-white/15">
+                            <span class="relative flex size-2">
+                                @if ($open)
+                                    <span class="absolute inline-flex size-full animate-ping rounded-full bg-green-400 opacity-60 motion-reduce:hidden"></span>
+                                @endif
+                                <span class="{{ $played ? 'bg-zinc-300' : ($open ? 'bg-green-400' : 'bg-amber-400') }} relative inline-flex size-2 rounded-full"></span>
+                            </span>
                             {{ $played ? __('Full time') : ($open ? __('Tipping open') : __('Tipping closed')) }}
                         </span>
                         <x-share-image :title="__('Matchday :number', ['number' => $matchday->number])" class="text-white" />
@@ -469,7 +480,7 @@ new #[Layout('layouts::public')] class extends Component {
                             @endphp
                             {{-- Jeden styl kafelków (szkło na niebieskim tle), stan typu kolorem paska i ikony: zielony gotowe, bursztynowy niepełne, czerwony brak --}}
                             {{-- Telefon: kafelki w jednym rzędzie (po trzy albo dwa), przycisk pod nimi na całą szerokość --}}
-                            <div @class(['grid w-full gap-2 sm:gap-3', 'grid-cols-3 sm:grid-cols-4' => count($tiles) === 3, 'grid-cols-2 sm:grid-cols-3' => count($tiles) === 2])>
+                            <div @class(['grid w-full gap-2 sm:gap-3', 'grid-cols-3' => count($tiles) === 3, 'grid-cols-2' => count($tiles) === 2])>
                                 @foreach ($tiles as [$label, $value, $state])
                                     <a href="{{ $tipUrl }}" wire:navigate @class([
                                         'group relative flex min-h-20 flex-col justify-between gap-2 overflow-hidden rounded-xl border border-white/15 bg-white/10 px-2.5 py-3 text-left shadow-sm backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/15 hover:shadow-md sm:min-h-24 sm:gap-3 sm:px-4 sm:py-3.5',
@@ -480,18 +491,19 @@ new #[Layout('layouts::public')] class extends Component {
                                             'bg-amber-400' => $state === 'partial',
                                             'bg-red-400' => $state === 'missing',
                                         ])></span>
-                                        <span class="flex items-center justify-between gap-1 text-[10px] font-bold uppercase tracking-wide text-lech-100 sm:gap-2 sm:text-[11px] sm:tracking-wider">
-                                            {{ $label }}
+                                        <span class="flex min-w-0 items-center justify-between gap-1 text-[10px] font-bold uppercase tracking-wide text-lech-100 sm:gap-2 sm:text-[11px] sm:tracking-wider">
+                                            <span class="min-w-0 truncate">{{ $label }}</span>
                                             <x-ui.icon :name="$state === 'done' ? 'check-circle' : ($state === 'partial' ? 'exclamation-circle' : 'plus-circle')" variant="mini"
-                                                :class="$state === 'done' ? 'text-green-400' : ($state === 'partial' ? 'text-amber-400' : 'text-red-400')" />
+                                                :class="'shrink-0 '.($state === 'done' ? 'text-green-400' : ($state === 'partial' ? 'text-amber-400' : 'text-red-400'))" />
                                         </span>
                                         <span class="font-display text-2xl font-bold leading-none tabular-nums text-white sm:text-3xl">{{ $value }}</span>
                                     </a>
                                 @endforeach
                                 <a href="{{ $tipUrl }}" wire:navigate
-                                    class="col-span-full flex min-h-12 items-center justify-center gap-2 rounded-xl bg-(--club-accent) px-4 py-3 font-extrabold text-(--club-deep) shadow-lg shadow-lech-950/40 transition hover:-translate-y-0.5 hover:brightness-105 sm:col-span-1 sm:min-h-24 sm:flex-col sm:gap-1.5">
+                                    class="group col-span-full flex min-h-14 items-center justify-center gap-2.5 rounded-xl bg-(--club-accent) px-5 py-3 text-lg font-extrabold uppercase tracking-wide text-(--club-deep) shadow-lg shadow-lech-950/40 ring-2 ring-white/20 transition hover:-translate-y-0.5 hover:brightness-105">
                                     <x-ui.icon name="pencil-square" class="size-6" />
                                     <span>{{ $this->myTip ? __('Change tip') : __('Tip now') }}</span>
+                                    <x-ui.icon name="arrow-right" variant="mini" class="size-5 transition-transform group-hover:translate-x-1" />
                                 </a>
                             </div>
                         @else
@@ -580,16 +592,17 @@ new #[Layout('layouts::public')] class extends Component {
                     </div>
 
                     {{-- Nagłówki kolumn: forma tylko od pierwszej kolejki z wynikiem i na szerszym ekranie --}}
-                    <div class="flex items-center gap-2 px-6 pb-1 pt-3 text-[10px] font-bold uppercase tracking-wider text-ui-muted">
-                        <span class="w-7 text-center">#</span>
-                        <span class="flex-1 ps-7">{{ __('Team') }}</span>
+                    <div class="mx-3 flex items-center gap-2 pb-1 pe-3 ps-4 pt-3 text-[10px] font-bold uppercase tracking-wider text-ui-muted">
+                        <span class="w-7 shrink-0 text-center">#</span>
+                        <span class="w-6 shrink-0"></span>
+                        <span class="flex-1">{{ __('Team') }}</span>
                         @if ($league['round'] > 0)
                             <span class="hidden w-[7.5rem] sm:block">{{ __('Form') }}</span>
                         @endif
                         <span class="w-12 text-right">{{ __('Goals') }}</span>
                         <span class="w-9 text-right">{{ __('Pts') }}</span>
                     </div>
-                    <ol class="space-y-1 px-3 pb-3">
+                    <ol class="flex flex-1 flex-col justify-evenly gap-1 px-3 pb-3">
                         @foreach ($league['rows'] as $row)
                             <li wire:key="league-row-{{ $row['place'] }}" @class([
                                 'relative flex items-center gap-2 rounded-xl py-2 pe-3 ps-4 text-sm',
