@@ -53,6 +53,10 @@ new class extends Component {
             'withoutRole' => User::doesntHave('roles')->count(),
             'unverified' => User::whereNull('email_verified_at')->count(),
             'admins' => User::whereHas('roles', fn($q) => $q->where('name', self::ADMIN_ROLE))->count(),
+            // Nowy wygląd (2.12.2026): aktywni w ostatnich 7 dniach, teraz na stronie (5 minut) i nowi w tym tygodniu.
+            'active' => User::where('last_seen_at', '>=', now()->subDays(7))->count(),
+            'online' => User::where('last_seen_at', '>=', now()->subMinutes(5))->count(),
+            'new' => User::where('created_at', '>=', now()->subDays(7))->count(),
         ];
     }
 
@@ -343,46 +347,28 @@ new class extends Component {
 
 <div class="flex h-full w-full flex-1 flex-col gap-6" x-on:account-saved.window="$wire.$refresh()">
 
-    {{-- Nagłówek --}}
-    <div>
-        <x-ui.heading size="xl" level="1">{{ __('Users') }}</x-ui.heading>
-        <x-ui.subheading>{{ __('Assign roles to the people who use this application.') }}</x-ui.subheading>
-    </div>
-
-    {{-- Statystyki --}}
-    <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="users" class="size-8 text-zinc-400" />
-            <div>
-                <x-ui.text>{{ __('All users') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['users'] }}</x-ui.heading>
-            </div>
-        </x-ui.card>
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="shield-check" class="size-8 text-zinc-400" />
-            <div>
-                <x-ui.text>{{ __('Admins') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['admins'] }}</x-ui.heading>
-            </div>
-        </x-ui.card>
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="user-minus" class="size-8 text-zinc-400" />
-            <div>
-                <x-ui.text>{{ __('Without a role') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['withoutRole'] }}</x-ui.heading>
-            </div>
-        </x-ui.card>
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="envelope" class="size-8 text-zinc-400" />
-            <div>
-                <x-ui.text>{{ __('Email not confirmed') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['unverified'] }}</x-ui.heading>
-            </div>
-        </x-ui.card>
-    </div>
+    {{-- Nagłówek: baner z liczbami kont (kliknięcie w liczbę „bez roli” albo „niepotwierdzone” ustawia filtr) --}}
+    <x-admin-hero :title="__('Users')" icon="users" :subtitle="__('Assign roles to the people who use this application.')">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <x-admin-hero-stat :label="__('All users')" :value="$this->stats['users']" />
+            <x-admin-hero-stat :label="__('Active in 7 days')" :value="$this->stats['active']"
+                :percent="$this->stats['users'] ? $this->stats['active'] * 100 / $this->stats['users'] : 0" />
+            <button type="button" wire:click="$set('roleFilter', '__none')" class="text-start">
+                <x-admin-hero-stat :label="__('Without a role')" :value="$this->stats['withoutRole']" :tone="$this->stats['withoutRole'] > 0 ? 'warn' : null" class="h-full transition hover:bg-white/[0.12]" />
+            </button>
+            <button type="button" wire:click="$set('roleFilter', '__unverified')" class="text-start">
+                <x-admin-hero-stat :label="__('Email not confirmed')" :value="$this->stats['unverified']" :tone="$this->stats['unverified'] > 0 ? 'warn' : null" class="h-full transition hover:bg-white/[0.12]" />
+            </button>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs font-semibold">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5"><span class="size-2 animate-pulse rounded-full bg-emerald-400"></span>{{ trans_choice(':count online now|:count online now', $this->stats['online']) }}</span>
+            <span class="rounded-full bg-white/10 px-3 py-1.5">{{ trans_choice(':count new this week|:count new this week', $this->stats['new']) }}</span>
+            <span class="rounded-full bg-white/10 px-3 py-1.5">{{ __('Admins') }}: {{ $this->stats['admins'] }}</span>
+        </div>
+    </x-admin-hero>
 
     {{-- Wyszukiwarka i filtr --}}
-    <div class="flex flex-wrap items-center gap-4">
+    <div class="flex flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3 sm:p-4">
         <div class="w-full sm:w-72">
             <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass"
                 :placeholder="__('Search by name, email or team...')" clearable />
@@ -396,7 +382,7 @@ new class extends Component {
     @php
         $checkedCount = count($checked);
     @endphp
-    <div class="flex flex-wrap items-center gap-2 rounded-lg border border-ui-line px-3 py-2 ">
+    <div @class(['flex flex-wrap items-center gap-2 rounded-2xl border px-3 py-2 transition', 'border-club bg-club/5' => $checkedCount > 0, 'border-ui-line' => $checkedCount === 0])>
         <x-ui.text class="me-2">{{ __('Selected: :count', ['count' => $checkedCount]) }}</x-ui.text>
         <x-ui.btn size="sm" variant="ghost" icon="check" wire:click="checkAllFiltered">
             {{ __('Select all matching (:count)', ['count' => $this->filteredCount]) }}
@@ -448,7 +434,13 @@ new class extends Component {
                     </x-ui.table.cell>
                     <x-ui.table.cell variant="strong">
                         <div class="flex items-center gap-3">
-                            <x-ui.avatar size="sm" :name="$user->name" />
+                            {{-- Zielona kropka: na stronie w ostatnich 5 minutach --}}
+                            <span class="relative shrink-0">
+                                <x-ui.avatar size="sm" :name="$user->name" />
+                                @if ($user->last_seen_at?->gt(now()->subMinutes(5)))
+                                    <span class="absolute -end-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-ui-surface" title="{{ __('Online now') }}"></span>
+                                @endif
+                            </span>
                             <div class="min-w-0">
                                 <div class="flex items-center gap-2">
                                     <span>{{ $user->name }}</span>

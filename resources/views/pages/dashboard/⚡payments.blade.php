@@ -88,6 +88,24 @@ new class extends Component {
             ->paginate(25);
     }
 
+    /**
+     * Liczby do banera (2.12.2026): wpływy z tego i poprzedniego miesiąca, wiszące wpłaty i wspierający z 12 miesięcy.
+     *
+     * @return array{month: int, previous: int, pending: int, payers: int}
+     */
+    #[Computed]
+    public function money(): array
+    {
+        $paid = Payment::where('status', 'paid');
+
+        return [
+            'month' => (int) (clone $paid)->where('paid_at', '>=', now()->startOfMonth())->sum('amount'),
+            'previous' => (int) (clone $paid)->whereBetween('paid_at', [now()->subMonthNoOverflow()->startOfMonth(), now()->startOfMonth()])->sum('amount'),
+            'pending' => Payment::where('status', 'pending')->count(),
+            'payers' => (int) (clone $paid)->where('paid_at', '>=', now()->subYear())->distinct()->count('user_id'),
+        ];
+    }
+
     #[Computed]
     public function premiumUsers()
     {
@@ -354,19 +372,31 @@ new class extends Component {
 }; ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Payments') }}</x-ui.heading>
-            <x-ui.subheading>
-                {{ __('Premium and support payments. Online payments come from Przelewy24, others you add by hand.') }}
-            </x-ui.subheading>
+    {{-- Baner: wpływy miesiąca (zmiana do poprzedniego), wiszące wpłaty, premium i wspierający --}}
+    @php
+        $money = $this->money;
+        $change = $money['previous'] > 0 ? (int) round(($money['month'] - $money['previous']) * 100 / $money['previous']) : null;
+    @endphp
+    <x-admin-hero :title="__('Payments')" icon="banknotes"
+        :subtitle="__('Premium and support payments. Online payments come from Przelewy24, others you add by hand.')">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <x-admin-hero-stat :label="__('This month') . ($change !== null ? ' · ' . ($change >= 0 ? '▲' : '▼') . ' ' . abs($change) . '%' : '')"
+                :value="\App\Models\Payment::money($money['month'])" tone="good" />
+            <x-admin-hero-stat :label="__('Pending')" :value="$money['pending']" :tone="$money['pending'] > 0 ? 'warn' : null" />
+            <x-admin-hero-stat :label="__('Premium now')" :value="$this->premiumUsers->count()" />
+            <x-admin-hero-stat :label="__('Supporters in 12 months')" :value="$money['payers']" />
         </div>
-
         <div class="flex flex-wrap gap-2">
-            <x-ui.btn icon="sparkles" wire:click="openPremium">{{ __('Grant premium') }}</x-ui.btn>
-            <x-ui.btn variant="primary" icon="plus" wire:click="openPayment">{{ __('Add payment') }}</x-ui.btn>
+            <button type="button" wire:click="openPayment"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105">
+                <x-ui.icon name="plus" variant="mini" class="size-4" />{{ __('Add payment') }}
+            </button>
+            <button type="button" wire:click="openPremium"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/20">
+                <x-ui.icon name="sparkles" variant="mini" class="size-4" />{{ __('Grant premium') }}
+            </button>
         </div>
-    </div>
+    </x-admin-hero>
 
     @if (!\App\Support\Przelewy24::configured())
         <x-ui.callout variant="warning" icon="exclamation-triangle">
@@ -379,7 +409,7 @@ new class extends Component {
     <div class="grid gap-6 xl:grid-cols-[1fr_22rem]">
         {{-- Lista wpłat --}}
         <div class="space-y-3">
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3">
                 <div class="w-full sm:w-64">
                     <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" clearable
                         :placeholder="__('Search by player...')" />

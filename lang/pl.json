@@ -3216,5 +3216,15 @@
     "Saved. Tap again to undo.": "Zapisane. Dotknij jeszcze raz, by cofnąć.",
     "Settle a question as soon as the answer is certain; tapping the same button again undoes it. “Void” cancels the question for everyone.": "Rozstrzygaj pytanie, gdy odpowiedź jest pewna; ponowne dotknięcie tego samego przycisku cofa wybór. „Unieważnij” anuluje pytanie dla wszystkich.",
     "Open this page in Chrome (menu ⋮, “Open in browser”), then install it from there.": "Otwórz tę stronę w Chrome (menu ⋮, „Otwórz w przeglądarce”) i zainstaluj ją stamtąd.",
-    "Open the browser menu ⋮ and choose “Install app” or “Add to Home screen”.": "Otwórz menu przeglądarki ⋮ i wybierz „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”."
+    "Open the browser menu ⋮ and choose “Install app” or “Add to Home screen”.": "Otwórz menu przeglądarki ⋮ i wybierz „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”.",
+    ":count new this week|:count new this week": ":count nowy w tym tygodniu|:count nowych w tym tygodniu|:count nowych w tym tygodniu",
+    ":count online now|:count online now": ":count na stronie teraz|:count na stronie teraz|:count na stronie teraz",
+    "Active in 7 days": "Aktywni w 7 dni",
+    "Bot profile": "Profil bota",
+    "On the current list": "Na bieżącej liście",
+    "Played the next matchday": "Zagrały najbliższą kolejkę",
+    "Premium now": "Premium teraz",
+    "Supporters in 12 months": "Wspierający w 12 miesięcy",
+    "This month": "Ten miesiąc",
+    "Approval rate": "Odsetek zgód"
 }

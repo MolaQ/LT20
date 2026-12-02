@@ -259,38 +259,24 @@ new class extends Component {
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
 
-    <div>
-        <x-ui.heading size="xl" level="1">{{ __('Team requests') }}</x-ui.heading>
-        <x-ui.subheading>{{ __('Review requests to change team names.') }}</x-ui.subheading>
-    </div>
-
-    {{-- Statystyki --}}
-    <div class="grid gap-4 md:grid-cols-3">
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="clock" class="size-8 text-amber-500" />
-            <div>
-                <x-ui.text>{{ __('Pending') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['pending'] }}</x-ui.heading>
-            </div>
-        </x-ui.card>
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="check-circle" class="size-8 text-green-500" />
-            <div>
-                <x-ui.text>{{ __('Approved') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['approved'] }}</x-ui.heading>
-            </div>
-        </x-ui.card>
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="x-circle" class="size-8 text-red-500" />
-            <div>
-                <x-ui.text>{{ __('Rejected') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['rejected'] }}</x-ui.heading>
-            </div>
-        </x-ui.card>
-    </div>
+    {{-- Baner (2.12.2026): wnioski czekające (klik ustawia filtr), zatwierdzone, odrzucone i odsetek zgód --}}
+    @php
+        $decided = $this->stats['approved'] + $this->stats['rejected'];
+    @endphp
+    <x-admin-hero :title="__('Team requests')" icon="identification" :subtitle="__('Review requests to change team names.')">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <button type="button" wire:click="$set('status', 'pending')" class="text-start">
+                <x-admin-hero-stat :label="__('Pending')" :value="$this->stats['pending']" :tone="$this->stats['pending'] > 0 ? 'warn' : null" class="h-full transition hover:bg-white/[0.12]" />
+            </button>
+            <x-admin-hero-stat :label="__('Approved')" :value="$this->stats['approved']" tone="good" />
+            <x-admin-hero-stat :label="__('Rejected')" :value="$this->stats['rejected']" />
+            <x-admin-hero-stat :label="__('Approval rate')" :value="$decided ? round($this->stats['approved'] * 100 / $decided) . '%' : '—'"
+                :percent="$decided ? $this->stats['approved'] * 100 / $decided : null" />
+        </div>
+    </x-admin-hero>
 
     {{-- Filtry --}}
-    <div class="flex flex-wrap items-center gap-4">
+    <div class="flex flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3 sm:p-4">
         <div class="w-full sm:w-72">
             <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass"
                 :placeholder="__('Search by user or team...')" clearable />
