@@ -64,13 +64,14 @@
 <div class="space-y-4">
     @foreach ($groups as $groupTitle => [$groupIcon, $tiles])
         <x-lech-panel :title="$groupTitle" :icon="$groupIcon" wire:key="stats-group-{{ $loop->index }}">
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {{-- Kafle w zawijanym rzędzie: ostatni rząd rozciąga się na całą szerokość, więc nie zostają puste miejsca --}}
+            <div class="flex flex-wrap gap-3">
                 @foreach ($tiles as [$label, $value, $hint, $percent])
                     @php
                         $color = $stats['scored'] > 0 ? \App\Support\PlayerStats::percentColor($percent === null ? null : (float) $percent) : 'zinc';
                         $width = $percent === null ? 0 : max(3, min(100, (int) round((float) $percent)));
                     @endphp
-                    <div class="flex flex-col gap-1 rounded-xl border border-ui-line bg-zinc-50/60 p-3 dark:bg-white/5" wire:key="tile-{{ $loop->parent->index }}-{{ $loop->index }}">
+                    <div class="flex min-w-0 flex-[1_1_calc(50%-0.75rem)] flex-col gap-1 rounded-xl border border-ui-line bg-zinc-50/60 p-3 sm:flex-[1_1_calc(33.333%-0.75rem)] lg:flex-[1_1_calc(25%-0.75rem)] dark:bg-white/5" wire:key="tile-{{ $loop->parent->index }}-{{ $loop->index }}">
                         <div class="truncate text-[11px] font-semibold uppercase tracking-wide text-ui-muted" title="{{ $label }}">{{ $label }}</div>
                         <div class="{{ $valueClasses[$color] }} text-2xl font-black leading-tight tabular-nums">{{ $value }}</div>
                         <div class="h-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-white/10" title="{{ $percent === null ? '' : (int) round((float) $percent) . '%' }}">
