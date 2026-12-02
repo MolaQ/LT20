@@ -3174,5 +3174,13 @@
     "Search the panel": "Szukaj w panelu",
     "Nothing found in the panel.": "Nic nie znaleziono w panelu.",
     "Edit the rival’s colours": "Zmień barwy rywala",
-    "Add the rival’s colours": "Dodaj barwy rywala"
+    "Add the rival’s colours": "Dodaj barwy rywala",
+    "1st half of extra time": "1. poł. dogrywki",
+    "2nd half of extra time": "2. poł. dogrywki",
+    "Settled at": "Rozstrzygnięcie",
+    "Match stage: :stage": "Etap meczu: :stage",
+    ":count question settles later|:count questions settle later": ":count pytanie rozstrzygnie się później|:count pytania rozstrzygną się później|:count pytań rozstrzygnie się później",
+    "Only the ones to settle now": "Tylko do rozstrzygnięcia teraz",
+    "No question can be settled yet at this stage of the match.": "Na tym etapie meczu nie ma jeszcze pytań do rozstrzygnięcia.",
+    "Question": "Pytanie"
 }
