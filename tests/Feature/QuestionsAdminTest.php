@@ -80,3 +80,50 @@ test('a question can be edited right from the bank tile', function () {
 
     expect($template->fresh()->text)->toBe('Czy Lech wygra pierwszą połowę?');
 });
+
+test('a bank question keeps its settling stage and the edit form saves it', function () {
+    Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $template = QuestionTemplate::create(['text' => 'Czy Lech strzeli w 1. połowie?']);
+
+    Livewire::actingAs(qaAdmin())->test('pages::dashboard.questions')
+        ->call('editTemplate', $template->id, 'bank')
+        ->assertSet('editStage', 'full_time')
+        ->set('editStage', 'half_time')
+        ->call('saveTemplate')
+        ->assertHasNoErrors()
+        ->set('newText', 'Czy padnie rzut karny w meczu?')
+        ->set('newStage', 'nope')
+        ->call('addTemplate')
+        ->assertHasErrors('newStage');
+
+    expect($template->fresh()->settles_at)->toBe('half_time');
+});
+
+test('during the match only questions that can already be settled are listed, the rest after show all', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $matchday = Matchday::create(['season_id' => $season->id, 'number' => 1, 'status' => MatchdayStatus::Planned->value, 'kickoff_at' => now()->subMinutes(55)]);
+    $early = QuestionTemplate::create(['text' => 'Czy Lech strzeli w 1. połowie?', 'settles_at' => 'half_time']);
+    $late = QuestionTemplate::create(['text' => 'Czy Lech wygra cały mecz?', 'settles_at' => 'full_time']);
+    foreach ([$early, $late] as $i => $template) {
+        MatchdayQuestion::create(['matchday_id' => $matchday->id, 'question_template_id' => $template->id, 'position' => $i + 1, 'text' => $template->text]);
+    }
+
+    $page = Livewire::actingAs(qaAdmin())->test('pages::dashboard.questions');
+    expect($page->instance()->stageNow)->toBe('half_time')
+        ->and($page->instance()->visibleQuestions->pluck('text')->all())->toBe(['Czy Lech strzeli w 1. połowie?']);
+    $page->assertSee('1 question settles later');
+
+    $page->set('showAll', true);
+    expect($page->instance()->visibleQuestions)->toHaveCount(2);
+});
+
+test('before kick-off every question of the set is listed', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $matchday = Matchday::create(['season_id' => $season->id, 'number' => 1, 'status' => MatchdayStatus::Planned->value, 'kickoff_at' => now()->addDay()]);
+    $late = QuestionTemplate::create(['text' => 'Czy Lech wygra cały mecz?', 'settles_at' => 'penalties']);
+    MatchdayQuestion::create(['matchday_id' => $matchday->id, 'question_template_id' => $late->id, 'position' => 1, 'text' => $late->text]);
+
+    $page = Livewire::actingAs(qaAdmin())->test('pages::dashboard.questions');
+    expect($page->instance()->stageNow)->toBeNull()
+        ->and($page->instance()->visibleQuestions)->toHaveCount(1);
+});

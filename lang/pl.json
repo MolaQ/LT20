@@ -3169,5 +3169,13 @@
     "+1 attack for every goal (also in a penalty shootout) and every assist of your player.": "+1 do ataku za każdego gola (także w serii rzutów karnych) i każdą asystę Twojego zawodnika.",
     "The shootout score. Add every scorer in the protocol as a goal with “Penalty shootout”: it counts to the contribution (attack) and experience like a goal in the match.": "Wynik serii rzutów karnych. Każdego strzelca dodaj w protokole jako gola z opcją „Rzuty karne”: liczy się do dorobku (atak) i doświadczenia jak gol w meczu.",
     "Your Lech players": "Twoi zawodnicy Lecha",
-    "What your fielded Lech players do in the real match adds to your team: +1 attack for every goal and every assist, +1 defence for a clean sheet of a goalkeeper or defender who played. Goals scored in a penalty shoot-out after extra time count like goals in the match: they are in the match report and give attack and experience.": "To, co Twoi wystawieni zawodnicy Lecha zrobią w prawdziwym meczu, dodaje się do Twojej drużyny: +1 do ataku za każdego gola i każdą asystę, +1 do obrony za czyste konto bramkarza lub obrońcy, który zagrał. Gole w serii rzutów karnych po dogrywce liczą się jak gole w meczu: trafiają do protokołu i dają atak oraz doświadczenie."
+    "What your fielded Lech players do in the real match adds to your team: +1 attack for every goal and every assist, +1 defence for a clean sheet of a goalkeeper or defender who played. Goals scored in a penalty shoot-out after extra time count like goals in the match: they are in the match report and give attack and experience.": "To, co Twoi wystawieni zawodnicy Lecha zrobią w prawdziwym meczu, dodaje się do Twojej drużyny: +1 do ataku za każdego gola i każdą asystę, +1 do obrony za czyste konto bramkarza lub obrońcy, który zagrał. Gole w serii rzutów karnych po dogrywce liczą się jak gole w meczu: trafiają do protokołu i dają atak oraz doświadczenie.",
+    "1st half of extra time": "1. poł. dogrywki",
+    "2nd half of extra time": "2. poł. dogrywki",
+    "Settled at": "Rozstrzygnięcie",
+    "Match stage: :stage": "Etap meczu: :stage",
+    ":count question settles later|:count questions settle later": ":count pytanie rozstrzygnie się później|:count pytania rozstrzygną się później|:count pytań rozstrzygnie się później",
+    "Only the ones to settle now": "Tylko do rozstrzygnięcia teraz",
+    "No question can be settled yet at this stage of the match.": "Na tym etapie meczu nie ma jeszcze pytań do rozstrzygnięcia.",
+    "Question": "Pytanie"
 }

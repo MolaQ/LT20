@@ -12,10 +12,11 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool $is_active
  * @property int $times_used
  * @property string|null $category
+ * @property string $settles_at etap rozstrzygnięcia (Questions::STAGES)
  */
 class QuestionTemplate extends Model
 {
-    protected $fillable = ['text', 'category', 'is_active', 'times_used'];
+    protected $fillable = ['text', 'category', 'settles_at', 'is_active', 'times_used'];
 
     /** Podpowiedzi kategorii w panelu (admin może wpisać też własną). */
     public const CATEGORIES = [
