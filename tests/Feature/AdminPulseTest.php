@@ -71,10 +71,11 @@ test('the dashboard shows today, week to week and the live tips card', function 
 
     $this->actingAs($admin)->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('Week to week')
-        ->assertSee('Live tips')
+        ->assertSee('Tydzień do tygodnia')
+        ->assertSee('Typy na żywo')
         ->assertSee('Legia');
 
     Livewire::actingAs($admin)->test('pages::dashboard.tips-live', ['matchdayId' => Matchday::first()->id])
-        ->assertSee('now: 0');
+        ->assertViewHas('live', fn (array $live) => $live['tips'] === 0)
+        ->assertViewHas('curve', fn (array $curve) => $curve['total'] === 0);
 });
