@@ -62,6 +62,11 @@ final class AdminAlerts
             $alerts[] = self::alert(self::INFO, 'envelope', trans_choice(':count unread message from players|:count unread messages from players', $messages, ['count' => $messages]), __('Questions, problems and appeals waiting for your reply.'), 'dashboard.messages', ['filter' => 'unread']);
         }
 
+        $reports = DirectMessages::openReports();
+        if ($reports > 0) {
+            $alerts[] = self::alert(self::WARNING, 'flag', trans_choice(':count reported player message|:count reported player messages', $reports, ['count' => $reports]), __('Remove the message or dismiss the report.'), 'dashboard.messages', ['filter' => 'reports']);
+        }
+
         $unverified = User::whereNull('email_verified_at')->where('created_at', '<', now()->subDay())->count();
         if ($unverified > 0) {
             $alerts[] = self::alert(self::INFO, 'envelope', trans_choice(':count user has not confirmed the email for a day|:count users have not confirmed the email for a day', $unverified, ['count' => $unverified]), __('A reminder with a new code goes out after a day, abandoned sign-ups are deleted after :days days. Codes are on the Users page.', ['days' => Unverified::DELETE_AFTER_DAYS]), 'dashboard.users', ['roleFilter' => '__unverified']);

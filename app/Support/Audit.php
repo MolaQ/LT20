@@ -131,6 +131,7 @@ class Audit
             'sponsor.deleted' => __('Sponsor deleted'),
             'office.accepted' => __('Office request accepted'),
             'office.rejected' => __('Office request rejected'),
+            'message.removed' => __('Player message removed'),
 
             // Ustawienia
             'maintenance.enabled' => __('Maintenance mode on'),
