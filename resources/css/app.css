@@ -733,3 +733,13 @@
         animation: none;
     }
 }
+
+/* Obrazek na sociale (resources/js/share-image.js): rotowane karty (np. liderzy wyścigu o nagrody) wszystkie
+   jedna pod drugą, zamiast tylko widocznej czwórki. */
+.is-sharing [data-rotate-grid] {
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+.is-sharing [data-rotate-item] {
+    display: block !important;
+    order: 0 !important;
+}

@@ -5,6 +5,7 @@ use App\Support\Messages;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -16,6 +17,10 @@ use Livewire\Component;
 new #[Layout('layouts::public')] class extends Component {
     #[Url(as: 'watek', except: null)]
     public ?int $thread = null;
+
+    /** Skrzynka: rozmowy z administratorem albo z graczami (zakładka „Gracze”, App\Support\DirectMessages). */
+    #[Url(as: 'skrzynka', except: 'admin')]
+    public string $box = 'admin';
 
     /** Formularz nowej wiadomości zamiast wątku. */
     public bool $composing = false;
@@ -33,7 +38,13 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function mount(): void
     {
-        if ($this->thread !== null) {
+        if (! in_array($this->box, ['admin', 'gracze'], true)) {
+            $this->box = 'admin';
+        }
+
+        if ($this->box === 'gracze') {
+            // Zakładka graczy: rozmowy z administratorem czekają, formularz nie otwiera się sam.
+        } elseif ($this->thread !== null) {
             $this->open($this->thread);
         } elseif (! auth()->user()->conversations()->exists()) {
             $this->composing = true;
@@ -51,6 +62,27 @@ new #[Layout('layouts::public')] class extends Component {
     public function topics(): array
     {
         return Messages::topics(auth()->user());
+    }
+
+    public function switchBox(string $box): void
+    {
+        $this->box = $box === 'gracze' ? 'gracze' : 'admin';
+        $this->thread = null;
+        $this->composing = false;
+    }
+
+    /** Licznik nieprzeczytanych na zakładce „Gracze”. */
+    #[Computed]
+    public function unreadPlayers(): int
+    {
+        return \App\Support\DirectMessages::unreadFor(auth()->user());
+    }
+
+    /** Czat graczy oznaczył rozmowę jako przeczytaną: licznik na zakładce od nowa. */
+    #[On('messages-read')]
+    public function refreshCounts(): void
+    {
+        unset($this->unreadPlayers);
     }
 
     #[Computed]
@@ -162,13 +194,14 @@ new #[Layout('layouts::public')] class extends Component {
         'other' => __('A question, a complaint, an idea or a bug: anything you want to tell the administrator.'),
     ];
     $unread = $this->conversations->where('unread', true)->count();
+    $unreadPlayers = $this->unreadPlayers;
     $current = $this->current;
     $detail = $current !== null || $composing;
 @endphp
 
 <div class="flex w-full flex-col gap-6">
-    <x-page-banner :eyebrow="__('Contact the administrator')" :title="__('Messages')"
-        :subtitle="__('Write to the administrator: a question, a problem, an idea or an appeal. The reply comes here and as a notification.')">
+    <x-page-banner :eyebrow="__('Inbox')" :title="__('Messages')"
+        :subtitle="__('Write to the administrator or to other players. Replies come here and as a notification.')">
         <x-slot:aside>
             <div class="flex gap-2">
                 <div class="rounded-xl bg-white/10 px-4 py-2 text-center ring-1 ring-white/15">
@@ -176,13 +209,34 @@ new #[Layout('layouts::public')] class extends Component {
                     <div class="text-[11px] uppercase tracking-wider text-white/70">{{ __('Conversations') }}</div>
                 </div>
                 <div class="rounded-xl bg-white/10 px-4 py-2 text-center ring-1 ring-white/15">
-                    <div class="text-2xl font-black tabular-nums text-(--club-accent)">{{ $unread }}</div>
+                    <div class="text-2xl font-black tabular-nums text-(--club-accent)">{{ $unread + $unreadPlayers }}</div>
                     <div class="text-[11px] uppercase tracking-wider text-white/70">{{ __('Unread') }}</div>
                 </div>
             </div>
         </x-slot:aside>
     </x-page-banner>
 
+    {{-- Zakładki skrzynki: administrator albo gracze --}}
+    <div class="flex gap-2" role="tablist">
+        @foreach (['admin' => [__('Administrator'), 'envelope', $unread], 'gracze' => [__('Players'), 'users', $unreadPlayers]] as $key => [$label, $icon, $count])
+            <button type="button" role="tab" aria-selected="{{ $box === $key ? 'true' : 'false' }}" wire:click="switchBox('{{ $key }}')" wire:key="box-{{ $key }}"
+                @class([
+                    'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition',
+                    'border-club bg-club text-club-ink' => $box === $key,
+                    'border-ui-line bg-ui-surface hover:bg-ui-raised' => $box !== $key,
+                ])>
+                <x-ui.icon :name="$icon" variant="mini" class="size-4" />
+                {{ $label }}
+                @if ($count > 0)
+                    <span @class(['grid min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold leading-5', 'bg-club-ink text-club' => $box === $key, 'bg-club text-club-ink' => $box !== $key])>{{ $count }}</span>
+                @endif
+            </button>
+        @endforeach
+    </div>
+
+    @if ($box === 'gracze')
+        <livewire:pages::home.player-chat />
+    @else
     <div class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-6">
         {{-- Lista wątków (na telefonie schowana, gdy otwarty wątek albo formularz) --}}
         <aside @class(['h-fit space-y-3', 'hidden lg:block' => $detail])>
@@ -299,4 +353,5 @@ new #[Layout('layouts::public')] class extends Component {
             @endif
         </section>
     </div>
+    @endif
 </div>

@@ -298,10 +298,11 @@ new #[Layout('layouts::public')] class extends Component {
                     <span class="min-w-0 flex-1">{{ __('Your places: :team', ['team' => $race['rows'][$myTeam]['name']]) }}</span>
                     <x-share-image :title="__('My places in the race for the awards')" />
                 </div>
-                <div class="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                {{-- Wszystkie nagrody w jednym rzędzie na komputerze, na telefonie po dwie (ostatnia na całą szerokość) --}}
+                <div class="flex flex-wrap gap-2">
                     @foreach ($this->mine as $key => $row)
                         <button type="button" wire:click="show('{{ $key }}')" wire:key="mine-{{ $key }}"
-                            class="rounded-xl bg-ui-surface p-3 text-left shadow-sm ring-1 ring-amber-200 transition hover:ring-amber-400 dark:ring-amber-400/20">
+                            class="min-w-0 flex-[1_1_calc(50%-0.5rem)] lg:flex-[1_1_0] rounded-xl bg-ui-surface p-3 text-left shadow-sm ring-1 ring-amber-200 transition hover:ring-amber-400 dark:ring-amber-400/20">
                             <span class="flex items-center gap-2">
                                 <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br {{ $meta[$key]['grad'] }} text-white"><x-ui.icon :name="$meta[$key]['icon']" variant="micro" /></span>
                                 <span class="truncate text-xs font-semibold text-ui-muted">{{ $meta[$key]['label'] }}</span>
@@ -337,9 +338,19 @@ new #[Layout('layouts::public')] class extends Component {
             <h2 class="text-sm font-bold uppercase tracking-wider text-ui-muted">{{ __('Race leaders') }}</h2>
             <x-share-image :title="__('Race for the awards')" class="text-ui-muted" />
         </div>
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {{-- Więcej niż 4 nagrody: widać cztery, co 5 s przesuwają się o jedną (pauza po najechaniu). Obrazek na sociale
+             pokazuje wszystkie jedna pod drugą (.is-sharing w app.css). --}}
+        @php
+            $podiumCount = count($this->podiums);
+        @endphp
+        <div data-rotate-grid class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+            @if ($podiumCount > 4) x-data="{ start: 0, n: {{ $podiumCount }}, paused: false, slot(i) { return (i - this.start + this.n) % this.n } }"
+                x-init="setInterval(() => { if (! paused && ! document.hidden) start = (start + 1) % n }, 5000)"
+                @mouseenter="paused = true" @mouseleave="paused = false" @focusin="paused = true" @focusout="paused = false" @endif>
             @foreach ($this->podiums as $key => $podium)
-                <button type="button" wire:click="show('{{ $key }}')" wire:key="podium-{{ $key }}"
+                <button type="button" wire:click="show('{{ $key }}')" wire:key="podium-{{ $key }}" data-rotate-item
+                    @if ($podiumCount > 4) x-show="slot({{ $loop->index }}) < 4" :style="{ order: slot({{ $loop->index }}) }"
+                        x-transition:enter="transition duration-500" x-transition:enter-start="opacity-0 translate-y-1" x-transition:leave="hidden" @endif
                     class="relative overflow-hidden rounded-2xl bg-gradient-to-br {{ $meta[$key]['grad'] }} p-4 text-left text-white shadow-md transition hover:-translate-y-0.5">
                     {{-- Nagłówek: opis z lewej, puchar z prawej we własnej kolumnie, żeby nie nachodził na tekst (26.11.2026) --}}
                     <span class="relative flex items-start gap-2">

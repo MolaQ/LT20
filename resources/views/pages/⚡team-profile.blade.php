@@ -384,6 +384,13 @@ new #[Layout('layouts::public')] class extends Component {
                 </span>
             @endif
         </div>
+        {{-- Wiadomość do gracza (App\Support\DirectMessages): zakładka „Gracze” na stronie Wiadomości. --}}
+        @if ($canLike)
+            <a href="{{ route('messages', ['skrzynka' => 'gracze', 'gracz' => $user->id]) }}" wire:navigate
+                class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/20">
+                <x-ui.icon name="envelope" variant="mini" class="size-5" />{{ __('Write') }}
+            </a>
+        @endif
 
             </div>
 

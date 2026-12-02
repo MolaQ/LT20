@@ -2,6 +2,9 @@
 
 use App\Models\Conversation;
 use App\Models\User;
+use App\Models\DirectMessage;
+use App\Models\MessageReport;
+use App\Support\DirectMessages;
 use App\Support\Messages;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Computed;
@@ -13,7 +16,8 @@ use Livewire\WithPagination;
  * Wiadomości od graczy w panelu (App\Support\Messages, 02.12.2026, zamiast Biura skarg i wniosków): lista wątków
  * z filtrem (nieprzeczytane, otwarte, zamknięte, wszystkie) i szukaniem gracza, czat w wybranym wątku z odpowiedzią,
  * zamykaniem i otwieraniem. W odwołaniu od bana albo statusu Inactive przycisk zdejmuje rolę i zamyka wątek.
- * Admin może też sam napisać do gracza.
+ * Admin może też sam napisać do gracza. Filtr „Zgłoszenia” pokazuje zgłoszone wiadomości między graczami
+ * (App\Support\DirectMessages) z kontekstem rozmowy: admin odrzuca zgłoszenie albo usuwa wiadomość.
  */
 new class extends Component {
     use WithPagination;
@@ -68,7 +72,38 @@ new class extends Component {
             'open' => Conversation::whereNull('closed_at')->count(),
             'closed' => Conversation::whereNotNull('closed_at')->count(),
             'all' => Conversation::count(),
+            'reports' => DirectMessages::openReports(),
         ];
+    }
+
+    /** Zgłoszone wiadomości graczy czekające na decyzję, z kilkoma wcześniejszymi wiadomościami rozmowy. */
+    #[Computed]
+    public function reports()
+    {
+        $messages = DirectMessage::with(['author:id,name,team_name', 'thread.userA:id,name,team_name', 'thread.userB:id,name,team_name',
+            'reports' => fn ($q) => $q->whereNull('resolved_at')->with('reporter:id,name,team_name')])
+            ->whereHas('reports', fn ($q) => $q->whereNull('resolved_at'))
+            ->orderBy('id')
+            ->get();
+
+        foreach ($messages as $message) {
+            $message->setRelation('context', DirectMessage::with('author:id,name,team_name')
+                ->where('direct_thread_id', $message->direct_thread_id)->where('id', '<', $message->id)
+                ->latest('id')->limit(3)->get()->reverse()->values());
+        }
+
+        return $messages;
+    }
+
+    /** Decyzja w zgłoszeniu: usunięcie wiadomości albo odrzucenie zgłoszenia. */
+    public function resolveReport(int $messageId, bool $remove): void
+    {
+        $report = MessageReport::where('direct_message_id', $messageId)->whereNull('resolved_at')->first();
+        if ($report) {
+            DirectMessages::resolve($report, $remove);
+            $this->dispatch('ui-toast', variant: 'success', text: $remove ? __('Message removed.') : __('Report dismissed.'));
+        }
+        unset($this->reports, $this->stats);
     }
 
     #[Computed]
@@ -222,8 +257,8 @@ new class extends Component {
 <div class="space-y-6">
     <x-admin-hero :title="__('Messages')" icon="envelope"
         :subtitle="__('Questions, problems and appeals from the players. Your reply reaches the player at once, also as a notification.')">
-        <div class="grid grid-cols-3 gap-3">
-            @foreach (['unread' => [__('Unread'), 'warn'], 'open' => [__('Open'), null], 'closed' => [__('Closed'), 'good']] as $key => [$label, $tone])
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            @foreach (['unread' => [__('Unread'), 'warn'], 'open' => [__('Open'), null], 'closed' => [__('Closed'), 'good'], 'reports' => [__('Reports'), 'warn']] as $key => [$label, $tone])
                 <button type="button" wire:click="$set('filter', '{{ $key }}')" class="text-start">
                     <x-admin-hero-stat :label="$label" :value="$this->stats[$key]" :tone="$this->stats[$key] > 0 ? $tone : null"
                         :class="'h-full transition hover:bg-white/[0.12]' . ($filter === $key ? ' ring-2! ring-(--club-accent)!' : '')" />
@@ -232,11 +267,63 @@ new class extends Component {
         </div>
     </x-admin-hero>
 
+    @if ($filter === 'reports')
+        {{-- Zgłoszone wiadomości między graczami --}}
+        <div class="space-y-4">
+            <x-ui.filter-pills model="filter" :value="$filter" :counts="$this->stats"
+                :options="['unread' => __('Unread'), 'open' => __('Open'), 'closed' => __('Closed'), 'all' => __('All'), 'reports' => __('Reports')]" />
+
+            @forelse ($this->reports as $message)
+                @php
+                    $thread = $message->thread;
+                @endphp
+                <x-ui.card wire:key="report-{{ $message->id }}" class="space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <span class="font-semibold">{{ $thread?->userA?->team_name ?: $thread?->userA?->name }} ↔ {{ $thread?->userB?->team_name ?: $thread?->userB?->name }}</span>
+                        <x-ui.badge size="sm" color="red">{{ trans_choice(':count report|:count reports', $message->reports->count(), ['count' => $message->reports->count()]) }}</x-ui.badge>
+                    </div>
+
+                    <ol class="space-y-1.5 text-sm">
+                        @foreach ($message->context as $earlier)
+                            <li class="text-ui-muted" wire:key="ctx-{{ $earlier->id }}">
+                                <span class="font-semibold">{{ $earlier->author?->team_name ?: $earlier->author?->name }}:</span>
+                                {{ $earlier->removed_at ? __('Message removed by the administrator') : $earlier->body }}
+                            </li>
+                        @endforeach
+                        <li class="rounded-xl border border-bad/40 bg-bad/10 px-3 py-2">
+                            <span class="font-semibold">{{ $message->author?->team_name ?: $message->author?->name }}:</span>
+                            <span class="whitespace-pre-line break-words">{{ $message->body }}</span>
+                            <span class="block text-[11px] text-ui-muted">{{ $message->created_at?->format('d.m.Y H:i') }}</span>
+                        </li>
+                    </ol>
+
+                    <ul class="space-y-1 text-xs text-ui-muted">
+                        @foreach ($message->reports as $report)
+                            <li wire:key="rep-{{ $report->id }}">
+                                {{ __('Reported by :team', ['team' => $report->reporter?->team_name ?: $report->reporter?->name]) }}@if ($report->reason): „{{ $report->reason }}”@endif
+                            </li>
+                        @endforeach
+                    </ul>
+
+                    <div class="flex flex-wrap gap-2">
+                        <x-ui.btn size="sm" variant="danger" icon="trash" wire:click="resolveReport({{ $message->id }}, true)"
+                            wire:confirm="{{ __('Remove this message? Both players will see that the administrator removed it.') }}">{{ __('Remove message') }}</x-ui.btn>
+                        <x-ui.btn size="sm" variant="ghost" icon="x-mark" wire:click="resolveReport({{ $message->id }}, false)">{{ __('Dismiss report') }}</x-ui.btn>
+                        @if ($message->author)
+                            <x-ui.btn size="sm" variant="ghost" icon="user" :href="route('dashboard.users', ['search' => $message->author->name])" wire:navigate>{{ __('Author in users') }}</x-ui.btn>
+                        @endif
+                    </div>
+                </x-ui.card>
+            @empty
+                <p class="rounded-2xl border border-dashed border-ui-line px-4 py-10 text-center text-sm text-ui-muted">{{ __('No reported messages.') }}</p>
+            @endforelse
+        </div>
+    @else
     <div class="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[24rem_minmax(0,1fr)]">
         <aside @class(['h-fit space-y-3', 'hidden xl:block' => $detail])>
             <div class="space-y-2 rounded-2xl border border-ui-line bg-ui-surface p-3">
                 <x-ui.filter-pills model="filter" :value="$filter" :counts="$this->stats"
-                    :options="['unread' => __('Unread'), 'open' => __('Open'), 'closed' => __('Closed'), 'all' => __('All')]" />
+                    :options="['unread' => __('Unread'), 'open' => __('Open'), 'closed' => __('Closed'), 'all' => __('All'), 'reports' => __('Reports')]" />
                 <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Player or subject')" />
             </div>
             <x-ui.btn icon="pencil-square" class="w-full" wire:click="compose">{{ __('Write to a player') }}</x-ui.btn>
@@ -347,4 +434,5 @@ new class extends Component {
             @endif
         </section>
     </div>
+    @endif
 </div>
