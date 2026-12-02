@@ -418,10 +418,22 @@ new class extends Component {
 }; ?>
 
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
-    <div>
-        <x-ui.heading size="xl">{{ __('Questions') }}</x-ui.heading>
-        <x-ui.text>{{ __('Every competition has its own set of up to :count yes/no questions. A bank question can be used in only one set of a matchday. After the match, mark the right answer.', ['count' => \App\Support\Questions::PER_SET]) }}</x-ui.text>
-    </div>
+    @php($heroSets = \App\Support\Questions::sets())
+    @php($heroMax = count($heroSets) * \App\Support\Questions::PER_SET)
+    @php($heroFull = collect($heroSets)->filter(fn ($s) => $this->allQuestions->where('score_set', $s)->count() >= \App\Support\Questions::PER_SET)->count())
+    @php($heroSettled = $this->allQuestions->filter(fn ($q) => $q->voided || $q->correct !== null)->count())
+    <x-admin-hero :title="__('Questions')" icon="question-mark-circle"
+        :subtitle="__('Every competition has its own set of up to :count yes/no questions. A bank question can be used in only one set of a matchday. After the match, mark the right answer.', ['count' => \App\Support\Questions::PER_SET])"
+        :eyebrow="$this->matchday ? __('Matchday :number', ['number' => $this->matchday->number]).' · '.$this->matchday->fixture : null">
+        @if ($this->matchday)
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <x-admin-hero-stat :value="$this->allQuestions->count().'/'.$heroMax" :label="__('Questions')" :percent="$heroMax ? round($this->allQuestions->count() / $heroMax * 100) : 0" />
+                <x-admin-hero-stat :value="$heroFull.'/'.count($heroSets)" :label="__('Full sets')" :tone="$heroFull === count($heroSets) ? 'good' : 'warn'" />
+                <x-admin-hero-stat :value="$heroSettled.'/'.$this->allQuestions->count()" :label="__('Settled questions')" :tone="$this->allQuestions->isNotEmpty() && $heroSettled === $this->allQuestions->count() ? 'good' : null" />
+                <x-admin-hero-stat :value="$this->stageNow ? \App\Support\Questions::stageLabel($this->stageNow) : '–'" :label="__('Match stage')" />
+            </div>
+        @endif
+    </x-admin-hero>
 
     {{-- Sezon trwający albo w przygotowaniu: pytania można ułożyć przed startem sezonu --}}
     @if ($this->seasons->count() > 1)
