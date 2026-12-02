@@ -17,6 +17,8 @@ use Livewire\WithPagination;
  * Newsy na stronę główną: lista z wyszukiwarką, filtrem i sortowaniem, dodawanie, edycja, publikacja
  * i usuwanie (uprawnienie news-create). Niepublikowany news to szkic. Pierwsza publikacja trafia też do
  * informacji systemowych. Treść pisze się w edytorze (x-news-editor), zapisuje jako HTML po białej liście (NewsHtml).
+ * Nowy wygląd (2.12.2026): baner z liczbami (opublikowane, szkice, oceny, odsetek kciuków w górę), karty z miniaturą
+ * pierwszego obrazka, paskiem ocen i odnośnikiem do newsa na stronie.
  */
 new class extends Component {
     use WithFileUploads;
@@ -69,6 +71,24 @@ new class extends Component {
             '' => News::count(),
             'published' => News::whereNotNull('published_at')->count(),
             'draft' => News::whereNull('published_at')->count(),
+        ];
+    }
+
+    /**
+     * Liczby do banera: oceny wszystkich newsów i ostatnia publikacja.
+     *
+     * @return array{up: int, down: int, last: ?\Carbon\CarbonInterface}
+     */
+    #[Computed]
+    public function stats(): array
+    {
+        $votes = \Illuminate\Support\Facades\DB::table('news_votes')->selectRaw('sum(case when value = 1 then 1 else 0 end) as up, sum(case when value = -1 then 1 else 0 end) as down')->first();
+        $last = News::whereNotNull('published_at')->max('published_at');
+
+        return [
+            'up' => (int) ($votes->up ?? 0),
+            'down' => (int) ($votes->down ?? 0),
+            'last' => $last ? \Illuminate\Support\Carbon::parse($last) : null,
         ];
     }
 
@@ -165,7 +185,7 @@ new class extends Component {
 
         $this->dispatch('ui-sheet', name: 'news-form', open: false);
         $this->reset('editId', 'title', 'body', 'publish');
-        unset($this->items, $this->counts);
+        unset($this->items, $this->counts, $this->stats);
         $this->dispatch('ui-toast', variant: 'success', text: __('News saved.'));
     }
 
@@ -187,23 +207,33 @@ new class extends Component {
 
         $this->dispatch('ui-sheet', name: 'delete-news', open: false);
         $this->reset('deleteId');
-        unset($this->items, $this->counts);
+        unset($this->items, $this->counts, $this->stats);
     }
 }; ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('News') }}</x-ui.heading>
-            <x-ui.subheading>{{ __('Announcements on the home page. Logged-in players can rate them.') }}</x-ui.subheading>
-        </div>
-        <x-ui.btn variant="primary" icon="plus" wire:click="openForm">{{ __('New news') }}</x-ui.btn>
-    </div>
+    @php
+        $stats = $this->stats;
+        $rated = $stats['up'] + $stats['down'];
+    @endphp
 
-    {{-- Filtry jako przyciski: status (z licznikami) i sortowanie; nad nimi wyszukiwarka. --}}
-    <div class="space-y-2">
-        <div class="w-full sm:w-80">
-            <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Search in title and content...')" />
+    <x-admin-hero :title="__('News')" icon="newspaper" :subtitle="__('Announcements on the home page. Logged-in players can rate them.')">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <x-admin-hero-stat :label="__('Published')" :value="$this->counts['published']" />
+            <x-admin-hero-stat :label="__('Drafts')" :value="$this->counts['draft']" :tone="$this->counts['draft'] > 0 ? 'warn' : null" />
+            <x-admin-hero-stat :label="__('Thumbs up share')" :value="$rated ? round($stats['up'] * 100 / $rated) . '%' : '—'"
+                :percent="$rated ? $stats['up'] * 100 / $rated : null" />
+            <x-admin-hero-stat :label="__('Last published')" :value="$stats['last']?->diffForHumans(short: true) ?? '—'" class="[&_b]:text-xl sm:[&_b]:text-2xl" />
+        </div>
+    </x-admin-hero>
+
+    {{-- Wyszukiwarka, filtr statusu (z licznikami) i sortowanie; nowy news po prawej --}}
+    <div class="flex flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3 sm:p-4">
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="min-w-0 flex-1 sm:max-w-96">
+                <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Search in title and content...')" />
+            </div>
+            <x-ui.btn variant="primary" icon="plus" wire:click="openForm" class="ms-auto">{{ __('New news') }}</x-ui.btn>
         </div>
         <x-ui.filter-pills model="statusFilter" :value="$statusFilter" :label="__('Status')" :counts="$this->counts"
             :options="['' => __('All'), 'published' => __('Published'), 'draft' => __('Drafts')]" />
@@ -221,41 +251,70 @@ new class extends Component {
         </div>
     </div>
 
-    <div class="space-y-3">
+    <div class="grid gap-3 lg:grid-cols-2">
         @forelse ($this->items as $news)
-            <x-ui.card wire:key="news-{{ $news->id }}" class="space-y-2">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <x-ui.heading>{{ $news->title }}</x-ui.heading>
-                            @if ($news->published_at)
-                                <x-ui.badge size="sm" color="green">{{ __('Published') }}</x-ui.badge>
-                            @else
-                                <x-ui.badge size="sm" color="zinc">{{ __('Draft') }}</x-ui.badge>
-                            @endif
+            @php
+                preg_match('/<img[^>]+src="([^"]+)"/i', (string) $news->body, $img);
+                $votes = $news->up_count + $news->down_count;
+                $words = count(preg_split('/\s+/u', trim(\App\Support\NewsHtml::plain($news->body)), -1, PREG_SPLIT_NO_EMPTY) ?: []);
+            @endphp
+            <article wire:key="news-{{ $news->id }}"
+                class="{{ $news->published_at ? 'border-ui-line' : 'border-dashed border-amber-400/70' }} group flex gap-3 overflow-hidden rounded-2xl border bg-ui-surface p-3 transition hover:border-club/40 hover:shadow-md sm:p-4">
+                {{-- Miniatura: pierwszy obrazek newsa albo znak w barwach klubu --}}
+                <div class="relative hidden size-24 shrink-0 overflow-hidden rounded-xl bg-(--club-deep) sm:block">
+                    @if (!empty($img[1]))
+                        <img src="{{ $img[1] }}" alt="" loading="lazy" class="size-full object-cover transition duration-300 group-hover:scale-105">
+                    @else
+                        <span class="ui-stripes absolute inset-0"></span>
+                        <x-ui.icon name="newspaper" class="absolute inset-0 m-auto size-9 text-(--club-accent)" />
+                    @endif
+                </div>
+                <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <div class="flex items-start gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div class="mb-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ui-muted">
+                                @if ($news->published_at)
+                                    <span class="inline-flex items-center gap-1 font-semibold text-green-700 dark:text-green-400"><span class="size-1.5 rounded-full bg-green-500"></span>{{ __('Published') }}</span>
+                                @else
+                                    <span class="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400"><span class="size-1.5 rounded-full bg-amber-500"></span>{{ __('Draft') }}</span>
+                                @endif
+                                <span title="{{ ($news->published_at ?? $news->created_at)?->format('d.m.Y H:i') }}">{{ ($news->published_at ?? $news->created_at)?->diffForHumans() }}</span>
+                                <span>· {{ $news->author?->name ?? '–' }}</span>
+                                <span>· {{ trans_choice(':count word|:count words', $words) }}</span>
+                            </div>
+                            <h3 class="line-clamp-2 font-display text-base font-bold leading-snug">{{ $news->title }}</h3>
                         </div>
-                        <x-ui.text size="sm">
-                            {{ $news->author?->name ?? '–' }}
-                            · {{ ($news->published_at ?? $news->created_at)?->format('d.m.Y H:i') }}
-                            · <span class="text-green-600">👍 {{ $news->up_count }}</span>
-                            · <span class="text-red-600">👎 {{ $news->down_count }}</span>
-                        </x-ui.text>
+                        <div class="flex shrink-0 gap-0.5">
+                            @if ($news->published_at)
+                                <x-ui.btn size="xs" variant="ghost" icon="arrow-top-right-on-square" :href="route('news.show', $news)" target="_blank" :aria-label="__('Open on the site')" />
+                            @endif
+                            <x-ui.btn size="xs" variant="ghost" icon="pencil" wire:click="openForm({{ $news->id }})" :aria-label="__('Edit')" />
+                            <x-ui.btn size="xs" variant="ghost" icon="trash" wire:click="confirmDelete({{ $news->id }})" :aria-label="__('Delete')" />
+                        </div>
                     </div>
-                    <div class="flex gap-1">
-                        <x-ui.btn size="xs" variant="ghost" icon="pencil" wire:click="openForm({{ $news->id }})" :aria-label="__('Edit')" />
-                        <x-ui.btn size="xs" variant="ghost" icon="trash" wire:click="confirmDelete({{ $news->id }})" :aria-label="__('Delete')" />
+                    <p class="line-clamp-2 text-sm text-ui-muted">{{ \App\Support\NewsHtml::plain($news->body) }}</p>
+                    {{-- Oceny: kciuki i pasek proporcji --}}
+                    <div class="mt-auto flex items-center gap-3 pt-1 text-xs font-semibold tabular-nums">
+                        <span class="inline-flex items-center gap-1 text-green-700 dark:text-green-400"><x-ui.icon name="hand-thumb-up" variant="micro" />{{ $news->up_count }}</span>
+                        <span class="inline-flex items-center gap-1 text-red-700 dark:text-red-400"><x-ui.icon name="hand-thumb-down" variant="micro" />{{ $news->down_count }}</span>
+                        <span class="flex h-1.5 flex-1 overflow-hidden rounded-full bg-ui-line" aria-hidden="true">
+                            @if ($votes > 0)
+                                <i class="bg-green-500" style="width: {{ $news->up_count * 100 / $votes }}%"></i>
+                                <i class="bg-red-500" style="width: {{ $news->down_count * 100 / $votes }}%"></i>
+                            @endif
+                        </span>
+                        <span class="text-ui-muted">{{ $votes ? round($news->up_count * 100 / $votes) . '%' : __('No ratings') }}</span>
                     </div>
                 </div>
-                <x-ui.text class="line-clamp-3 whitespace-pre-line">{{ \App\Support\NewsHtml::plain($news->body) }}</x-ui.text>
-            </x-ui.card>
+            </article>
         @empty
-            <x-ui.card>
+            <x-ui.card class="lg:col-span-2 py-10 text-center">
+                <x-ui.icon name="newspaper" class="mx-auto mb-2 size-8 text-ui-muted" />
                 <x-ui.text>{{ $search !== '' || $statusFilter !== '' ? __('No news match the filters.') : __('No news yet.') }}</x-ui.text>
             </x-ui.card>
         @endforelse
-
-        {{ $this->items->links() }}
     </div>
+    {{ $this->items->links() }}
 
     <x-ui.modal name="news-form" class="w-full max-w-3xl">
         <form wire:submit="save" class="space-y-5">
