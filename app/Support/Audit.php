@@ -114,6 +114,10 @@ class Audit
             // Boty
             'bot.renamed' => __('Bot renamed'),
 
+            // Facebook
+            'social.connected' => __('Facebook page connected'),
+            'social.disconnected' => __('Facebook page disconnected'),
+
             // Gracze, premium i wpłaty
             'user.role_removed' => __('Role removed'),
             'user.deleted' => __('Account deleted'),

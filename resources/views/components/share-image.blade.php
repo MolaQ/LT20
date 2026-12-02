@@ -33,6 +33,16 @@
                 'text' => trim((config('club.hashtag') ? '#'.config('club.hashtag').' ' : '').$brand),
                 'steps' => __('Copy the image and paste it wherever you like: a post on X or Facebook, a WhatsApp message (Ctrl+V; on a phone hold and choose Paste). Then copy the text below.'),
             ];
+            // Administrator z podłączoną stroną na Facebooku (App\Support\Facebook): przycisk „Opublikuj na Facebooku”.
+            if (auth()->user()->hasRole('Admin') && \App\Support\Facebook::connected()) {
+                $labels += [
+                    'facebook' => __('Publish on Facebook'),
+                    'facebookConfirm' => __('Publish this image with the text on the :page page?', ['page' => \App\Support\Facebook::account()?->name]),
+                    'facebookUrl' => route('dashboard.facebook.publish'),
+                    'facebookToken' => csrf_token(),
+                    'facebookBusy' => __('Publishing…'),
+                ];
+            }
         @endphp
         <button type="button" data-share-hide x-data="shareImage(@js($title), @js($brand), @js($labels))"
             @mouseenter.once="prepare()" @touchstart.passive.once="prepare()" @click="make()" :disabled="busy" title="{{ __('Image for social media') }}" aria-label="{{ __('Image for social media') }}"

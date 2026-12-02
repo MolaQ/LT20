@@ -3,6 +3,7 @@
 use App\Enums\Permission;
 use App\Http\Controllers\BannerController;
 use App\Http\Controllers\EmailRemindersController;
+use App\Http\Controllers\FacebookController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\OgImageController;
@@ -187,6 +188,20 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
     Route::livewire('panel/automats', 'pages::dashboard.automats')
         ->middleware('role:Admin')
         ->name('dashboard.automats');
+
+    // Strona gry na Facebooku (App\Support\Facebook): podłączenie, automatyczne wpisy i wpis z podglądu grafiki.
+    Route::livewire('panel/facebook', 'pages::dashboard.social')
+        ->middleware('role:Admin')
+        ->name('dashboard.social');
+    Route::get('panel/facebook/polacz', [FacebookController::class, 'connect'])
+        ->middleware('role:Admin')
+        ->name('dashboard.facebook.connect');
+    Route::get('panel/facebook/callback', [FacebookController::class, 'callback'])
+        ->middleware('role:Admin')
+        ->name('dashboard.facebook.callback');
+    Route::post('panel/facebook/wpis', [FacebookController::class, 'publish'])
+        ->middleware(['role:Admin', 'throttle:20,1'])
+        ->name('dashboard.facebook.publish');
 
     Route::livewire('panel/wiadomosci', 'pages::dashboard.messages')
         ->middleware('role:Admin')

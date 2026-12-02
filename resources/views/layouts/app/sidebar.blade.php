@@ -47,10 +47,11 @@
             $item('envelope', 'dashboard.messages', __('Messages'), badge: $messages, show: $canRoles),
             $item('banknotes', 'dashboard.payments', __('Payments'), show: $canRoles),
         ]],
-        ['content', __('Content and marketing'), $canNews || $canSeasons, [
+        ['content', __('Content and marketing'), $canNews || $canSeasons || $canRoles, [
             $item('newspaper', 'dashboard.news', __('News'), show: $canNews),
             $item('photo', 'dashboard.matchday-graphics', __('Matchday graphics'), show: $canSeasons),
             $item('document-text', 'dashboard.matchday-summary', __('Matchday summary'), show: $canSeasons),
+            $item('megaphone', 'dashboard.social', 'Facebook', show: $canRoles),
             $item('megaphone', 'dashboard.sponsors', __('Sponsors'), show: $canSeasons),
             $item('photo', 'dashboard.banners', __('Partner banners'), show: $canSeasons),
             $item('book-open', 'dashboard.guide', __('Rules, FAQ and coffee'), show: $canNews),

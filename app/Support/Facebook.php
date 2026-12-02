@@ -1,0 +1,180 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\SocialAccount;
+use App\Models\SocialPost;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Strona gry na Facebooku (02.12.2026): podłączenie przez logowanie Facebooka i publikowanie wpisów z grafiką.
+ *  - admin klika „Połącz z Facebookiem”, zgadza się na zarządzanie wpisami strony, wraca na callback,
+ *  - kod wymieniamy na długi token użytkownika, a z niego bierzemy token strony (taki token nie wygasa),
+ *  - wpis z grafiką to POST /{strona}/photos (plik PNG i opis), bez grafiki POST /{strona}/feed z linkiem,
+ *  - każda próba trafia do social_posts (opublikowany z adresem albo błąd z komunikatem Facebooka).
+ * Aplikacja Meta w trybie deweloperskim wystarczy, gdy admin strony ma też rolę w aplikacji (bez weryfikacji Meta).
+ */
+final class Facebook
+{
+    public const PROVIDER = 'facebook';
+
+    /** Uprawnienia potrzebne do listy stron i publikowania na nich. */
+    public const SCOPES = ['pages_show_list', 'pages_manage_posts', 'pages_read_engagement'];
+
+    /** Czy są klucze aplikacji (bez nich nie da się podłączyć strony). */
+    public static function configured(): bool
+    {
+        return filled(config('services.facebook.app_id')) && filled(config('services.facebook.app_secret'));
+    }
+
+    public static function account(): ?SocialAccount
+    {
+        return SocialAccount::where('provider', self::PROVIDER)->first();
+    }
+
+    /** Czy można publikować (klucze i podłączona strona). */
+    public static function connected(): bool
+    {
+        return self::configured() && self::account() !== null;
+    }
+
+    public static function redirectUri(): string
+    {
+        return route('dashboard.facebook.callback');
+    }
+
+    /** Adres okna logowania Facebooka. */
+    public static function loginUrl(string $state): string
+    {
+        return 'https://www.facebook.com/'.self::version().'/dialog/oauth?'.http_build_query([
+            'client_id' => config('services.facebook.app_id'),
+            'redirect_uri' => self::redirectUri(),
+            'state' => $state,
+            'scope' => implode(',', self::SCOPES),
+            'response_type' => 'code',
+        ]);
+    }
+
+    /**
+     * Kod z callbacku → strony, którymi zarządza admin (id, nazwa, token strony).
+     *
+     * @return list<array{id: string, name: string, access_token: string}>
+     */
+    public static function pagesForCode(string $code): array
+    {
+        $short = self::get('oauth/access_token', [
+            'client_id' => config('services.facebook.app_id'),
+            'client_secret' => config('services.facebook.app_secret'),
+            'redirect_uri' => self::redirectUri(),
+            'code' => $code,
+        ])['access_token'] ?? null;
+
+        // Długi token użytkownika: tokeny stron pobrane z niego nie wygasają.
+        $long = self::get('oauth/access_token', [
+            'grant_type' => 'fb_exchange_token',
+            'client_id' => config('services.facebook.app_id'),
+            'client_secret' => config('services.facebook.app_secret'),
+            'fb_exchange_token' => $short,
+        ])['access_token'] ?? $short;
+
+        $pages = self::get('me/accounts', ['fields' => 'id,name,access_token', 'limit' => 100, 'access_token' => $long])['data'] ?? [];
+
+        return array_values(array_filter(array_map(fn ($p) => [
+            'id' => (string) ($p['id'] ?? ''),
+            'name' => (string) ($p['name'] ?? ''),
+            'access_token' => (string) ($p['access_token'] ?? ''),
+        ], $pages), fn ($p) => $p['id'] !== '' && $p['access_token'] !== ''));
+    }
+
+    /** @param  array{id: string, name: string, access_token: string}  $page */
+    public static function connect(array $page, ?int $userId): SocialAccount
+    {
+        $account = SocialAccount::updateOrCreate(['provider' => self::PROVIDER], [
+            'account_id' => $page['id'],
+            'name' => $page['name'],
+            'token' => $page['access_token'],
+            'connected_by' => $userId,
+        ]);
+        Audit::log('social.connected', null, [], ['page' => $page['name']], 'Facebook');
+
+        return $account;
+    }
+
+    public static function disconnect(): void
+    {
+        if ($account = self::account()) {
+            $account->delete();
+            Audit::log('social.disconnected', null, ['page' => $account->name], [], 'Facebook');
+        }
+    }
+
+    /**
+     * Wpis na stronie: z grafiką PNG (zdjęcie z opisem) albo sam tekst z linkiem. Zwraca zapis w dzienniku
+     * (status published albo failed z komunikatem), nie rzuca wyjątków.
+     */
+    public static function publish(string $message, ?string $png = null, ?string $link = null, string $kind = SocialPost::MANUAL, ?int $matchdayId = null, ?int $userId = null): SocialPost
+    {
+        $post = new SocialPost([
+            'provider' => self::PROVIDER,
+            'kind' => $kind,
+            'matchday_id' => $matchdayId,
+            'user_id' => $userId,
+            'message' => $message,
+        ]);
+
+        try {
+            $account = self::account();
+            if (! self::configured() || ! $account) {
+                throw new RuntimeException(__('The Facebook page is not connected.'));
+            }
+
+            if ($png !== null) {
+                // Link w opisie zdjęcia (Facebook pokazuje go jako klikalny).
+                $caption = $link ? $message."\n\n".$link : $message;
+                $response = Http::asMultipart()->timeout(60)
+                    ->attach('source', $png, 'lechtyper.png', ['Content-Type' => 'image/png'])
+                    ->post(self::url($account->account_id.'/photos'), ['message' => $caption, 'access_token' => $account->token]);
+            } else {
+                $response = Http::asForm()->timeout(30)
+                    ->post(self::url($account->account_id.'/feed'), array_filter(['message' => $message, 'link' => $link, 'access_token' => $account->token]));
+            }
+
+            $data = $response->json() ?? [];
+            if ($response->failed() || isset($data['error'])) {
+                throw new RuntimeException((string) ($data['error']['message'] ?? 'HTTP '.$response->status()));
+            }
+
+            $post->forceFill(['status' => SocialPost::PUBLISHED, 'external_id' => (string) ($data['post_id'] ?? $data['id'] ?? '')]);
+        } catch (Throwable $e) {
+            $post->forceFill(['status' => SocialPost::FAILED, 'error' => mb_substr($e->getMessage(), 0, 500)]);
+        }
+
+        $post->save();
+
+        return $post;
+    }
+
+    private static function version(): string
+    {
+        return (string) config('services.facebook.graph_version', 'v23.0');
+    }
+
+    private static function url(string $path): string
+    {
+        return 'https://graph.facebook.com/'.self::version().'/'.ltrim($path, '/');
+    }
+
+    /** @return array<string, mixed> */
+    private static function get(string $path, array $query): array
+    {
+        $response = Http::timeout(20)->get(self::url($path), $query);
+        $data = $response->json() ?? [];
+        if ($response->failed() || isset($data['error'])) {
+            throw new RuntimeException((string) ($data['error']['message'] ?? 'HTTP '.$response->status()));
+        }
+
+        return $data;
+    }
+}
