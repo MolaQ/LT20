@@ -522,7 +522,6 @@ new class extends Component {
                         ];
                         $stateIcons = ['done' => 'check-circle', 'todo' => 'minus-circle', 'urgent' => 'exclamation-circle', 'wait' => 'clock'];
                         $stateColors = ['done' => 'text-good', 'todo' => 'text-ui-muted', 'urgent' => 'text-bad', 'wait' => 'text-club'];
-                        $barColors = ['done' => 'bg-good', 'todo' => 'bg-ui-line', 'urgent' => 'bg-bad', 'wait' => 'bg-club'];
                         $stripe = filled($matchday->opponent) ? \App\Models\Rival::stripe(\App\Models\Rival::colorsFor($matchday->opponent)) : '';
                     @endphp
                     <article wire:key="matchday-card-{{ $matchday->id }}" @class([
@@ -553,11 +552,20 @@ new class extends Component {
                             @endif
                         </div>
 
-                        {{-- Postęp kolejki: trzy odcinki w kolorach stanu --}}
-                        <div class="grid grid-cols-3 gap-1 px-4 pt-4">
-                            @foreach ($steps as [$state])
-                                <span class="{{ $barColors[$state] }} h-1.5 rounded-full"></span>
-                            @endforeach
+                        {{-- Postęp kolejki: jeden pasek z podpisem, wyraźnie oddzielony od pasa barw rywala --}}
+                        @php
+                            $stepStates = array_column($steps, 0);
+                            $doneSteps = count(array_keys($stepStates, 'done', true));
+                            $progressTone = $doneSteps === count($steps) ? 'bg-good' : (in_array('urgent', $stepStates, true) ? 'bg-bad' : 'bg-club');
+                        @endphp
+                        <div class="mx-4 mt-4 rounded-xl bg-ui-raised/60 px-3 py-2.5 ring-1 ring-ui-line">
+                            <div class="mb-1.5 flex items-center justify-between text-xs">
+                                <span class="font-semibold text-ui-muted">{{ __('Matchday progress') }}</span>
+                                <span class="font-bold tabular-nums">{{ $doneSteps }}/{{ count($steps) }}</span>
+                            </div>
+                            <div class="h-2 overflow-hidden rounded-full bg-ui-line" role="progressbar" aria-valuemin="0" aria-valuemax="{{ count($steps) }}" aria-valuenow="{{ $doneSteps }}">
+                                <div class="{{ $progressTone }} h-full rounded-full transition-[width] duration-500" style="width: {{ round($doneSteps / max(1, count($steps)) * 100) }}%"></div>
+                            </div>
                         </div>
 
                         <ol class="space-y-3 px-4 py-4">
