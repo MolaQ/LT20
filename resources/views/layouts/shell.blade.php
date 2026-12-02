@@ -74,10 +74,13 @@
             </nav>
             <span class="flex-1 lg:hidden"></span>
 
-            {{-- Wiadomości od administratora: koperta z licznikiem nieprzeczytanych wątków (App\Support\Messages). --}}
+            {{-- Wiadomości: koperta z licznikiem nieprzeczytanych rozmów z administratorem (App\Support\Messages) i z graczami
+                 (App\Support\DirectMessages); same nowe od graczy otwierają od razu zakładkę „Gracze”. --}}
             @auth
-                @php($unreadMessages = \App\Support\Messages::unreadFor($user))
-                <a href="{{ route('messages') }}" wire:navigate
+                @php($unreadAdmin = \App\Support\Messages::unreadFor($user))
+                @php($unreadPlayers = \App\Support\DirectMessages::unreadFor($user))
+                @php($unreadMessages = $unreadAdmin + $unreadPlayers)
+                <a href="{{ $unreadAdmin === 0 && $unreadPlayers > 0 ? route('messages', ['skrzynka' => 'gracze']) : route('messages') }}" wire:navigate
                     @class(['relative grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-ui-raised hover:text-ui-ink', 'text-ui-ink' => $unreadMessages > 0, 'text-ui-muted' => $unreadMessages === 0])
                     aria-label="{{ $unreadMessages > 0 ? trans_choice(':count unread message|:count unread messages', $unreadMessages, ['count' => $unreadMessages]) : __('Messages') }}"
                     title="{{ __('Messages') }}">

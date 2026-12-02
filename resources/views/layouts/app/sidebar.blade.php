@@ -12,7 +12,7 @@
     $canRequests = $user->can(\App\Enums\Permission::TeamChangeName->value);
     $canLogs = $user->can(\App\Enums\Permission::LogView->value);
     $canNews = $user->can(\App\Enums\Permission::NewsCreate->value);
-    $messages = $canRoles ? \App\Support\Messages::unreadForAdmin() : 0;
+    $messages = $canRoles ? \App\Support\Messages::unreadForAdmin() + \App\Support\DirectMessages::openReports() : 0;
     $requests = $canRequests ? \App\Models\TeamNameChangeRequest::pending()->count() : 0;
 
     // Powiadomienia (pilne i ostrzeżenia) jako plakietka przy Pulpicie.
