@@ -141,15 +141,15 @@ new class extends Component {
 }; ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Rivals') }}</x-ui.heading>
-            <x-ui.subheading>{{ __('Lech opponents with their colours. The name must be the same as in the match calendar: then the colours show on the match board on the home page.') }}</x-ui.subheading>
+    <x-admin-hero :title="__('Rivals')" icon="fire" :subtitle="__('Lech opponents with their colours. The name must be the same as in the match calendar: then the colours show on the match board on the home page.')">
+        <div class="grid grid-cols-2 gap-3 sm:max-w-md">
+            <x-admin-hero-stat :label="__('Rivals')" :value="$this->rivals->count()" />
+            <x-admin-hero-stat :label="__('Season matchdays')" :value="\App\Models\Matchday::where('season_id', \App\Models\Season::current()?->id ?? 0)->whereNotNull('opponent')->count()" />
         </div>
         @if ($this->canEdit)
-            <x-ui.btn variant="primary" icon="plus" wire:click="add">{{ __('Add a rival') }}</x-ui.btn>
+            <div><button type="button" wire:click="add" class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105"><x-ui.icon name="plus" variant="mini" class="size-4" />{{ __('Add a rival') }}</button></div>
         @endif
-    </div>
+    </x-admin-hero>
 
     @if ($editId !== null)
         <form wire:submit="save" class="space-y-4 rounded-2xl border border-club/40 bg-ui-surface p-5 shadow-sm" x-on:keydown.escape="$wire.cancel()">

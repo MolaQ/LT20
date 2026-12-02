@@ -80,15 +80,11 @@ new class extends Component {
 }; ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Competition colours') }}</x-ui.heading>
-            <x-ui.subheading>{{ __('Background gradient, accent and text colour of each competition, used in banners, badges and winner marks. Backgrounds without yellow, orange or red; gold only as an accent.') }}</x-ui.subheading>
-        </div>
+    <x-admin-hero :title="__('Competition colours')" icon="swatch" :subtitle="__('Background gradient, accent and text colour of each competition, used in banners, badges and winner marks. Backgrounds without yellow, orange or red; gold only as an accent.')">
         @can(\App\Enums\Permission::SeasonEdit->value)
-            <x-ui.btn variant="primary" icon="check" wire:click="save">{{ __('Save') }}</x-ui.btn>
+            <div><button type="button" wire:click="save" class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105"><x-ui.icon name="check" variant="mini" class="size-4" />{{ __('Save') }}</button></div>
         @endcan
-    </div>
+    </x-admin-hero>
 
     <div class="grid gap-4 lg:grid-cols-2">
         @foreach (\App\Support\CompetitionColors::labels() as $key => $label)

@@ -104,10 +104,7 @@ new class extends Component {
 @endphp
 
 <div class="max-w-3xl space-y-6" @if ($busy) wire:poll.5s @endif>
-    <div>
-        <x-ui.heading size="xl">{{ __('Site update') }}</x-ui.heading>
-        <x-ui.text>{{ __('Upload the typer-kod.zip package built with paczka-na-serwer.bat. The panel checks it, you approve the install with your password and the server cron installs it within a minute.') }}</x-ui.text>
-    </div>
+    <x-admin-hero :title="__('Site update')" icon="arrow-up-tray" :subtitle="__('Upload the typer-kod.zip package built with paczka-na-serwer.bat. The panel checks it, you approve the install with your password and the server cron installs it within a minute.')" />
 
     <x-ui.card class="flex flex-wrap items-center justify-between gap-3">
         <p class="text-sm text-ui-muted">{{ __('Installed version') }}:

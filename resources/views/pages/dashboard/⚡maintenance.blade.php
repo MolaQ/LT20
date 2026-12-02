@@ -76,10 +76,12 @@ new class extends Component {
 @endphp
 
 <div class="max-w-3xl space-y-6">
-    <div>
-        <x-ui.heading size="xl">{{ __('Maintenance mode') }}</x-ui.heading>
-        <x-ui.text>{{ __('Close the site for players while you update it or test new features. Admins still see the whole site and the panel.') }}</x-ui.text>
-    </div>
+    <x-admin-hero :title="__('Maintenance mode')" icon="wrench-screwdriver" :subtitle="__('Close the site for players while you update it or test new features. Admins still see the whole site and the panel.')">
+        <div class="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold">
+            <span class="{{ $state['enabled'] ? 'bg-amber-400' : 'bg-emerald-400' }} size-2.5 animate-pulse rounded-full"></span>
+            {{ $state['enabled'] ? __('The site is closed (technical break)') : __('The site is open') }}
+        </div>
+    </x-admin-hero>
 
     <x-ui.card class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
