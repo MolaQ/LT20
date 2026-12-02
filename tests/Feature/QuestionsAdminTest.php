@@ -175,7 +175,8 @@ test('the bank list cannot be changed without the season edit permission', funct
 });
 
 test('a whole category gets one settling stage at once and the editor groups the bank', function () {
-    Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    Matchday::create(['season_id' => $season->id, 'number' => 1, 'status' => MatchdayStatus::Planned->value]);
     $a = QuestionTemplate::create(['text' => 'Czy Lech wykona 350 podań?', 'category' => 'Podania']);
     $b = QuestionTemplate::create(['text' => 'Czy Lech wykona 500 podań?', 'category' => 'Podania']);
     $other = QuestionTemplate::create(['text' => 'Czy padnie rzut karny?', 'category' => 'Karne']);
