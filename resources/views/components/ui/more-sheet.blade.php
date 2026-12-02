@@ -16,7 +16,8 @@
         [route('howto'), 'academic-cap', __('Guide for beginners')],
         [route('rules'), 'book-open', __('Rules')],
         [route('faq'), 'question-mark-circle', __('FAQ')],
-        [route('office'), 'inbox', __('Complaints and requests office')],
+        [route('messages'), 'envelope', __('Messages')],
+        [route('bot-names'), 'hand-thumb-up', __('Bot names')],
     ];
     if (\App\Support\Friendlies::on()) {
         array_splice($links, 2, 0, [[route('friendlies'), 'hand-raised', __('Friendlies')]]);

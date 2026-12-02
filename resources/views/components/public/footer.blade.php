@@ -1,11 +1,9 @@
 {{--
     Stopka każdej strony (layouts::shell), w stylu jokerpila.pl: ciemny granat na całą szerokość. U góry logo z hasłem,
-    linki „Na skróty” i Biuro skarg i wniosków; na dole prawa autorskie, licznik odwiedzin (pages::home.visit-counter,
+    linki „Na skróty” i Wiadomości do administratora; na dole prawa autorskie, licznik odwiedzin (pages::home.visit-counter,
     odświeżany co 15 s) i podpis autora strony (config/club.php: footer_author).
 --}}
 @php
-    $voting = \Illuminate\Support\Facades\Cache::remember('site-stats:office-voting', 300,
-        fn () => \App\Models\OfficeRequest::where('status', \App\Models\OfficeRequest::VOTING)->count());
     $brand = config('club.brand.prefix').config('club.brand.suffix');
     $links = [
         [route('howto'), __('Guide for beginners')],
@@ -17,6 +15,7 @@
         [route('history'), __('History')],
         [route('stars'), __('Stars')],
         [route('system'), __('System information')],
+        [route('bot-names'), __('Bot names')],
     ];
 @endphp
 
@@ -43,17 +42,13 @@
 
             <div>
                 <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-white/50">{{ __('Contact') }}</p>
-                {{-- Kawka i biuro: przyciski tej samej szerokości i wysokości --}}
+                {{-- Kawka i wiadomości: przyciski tej samej szerokości i wysokości --}}
                 <div class="flex max-w-xs flex-col gap-3">
                 <x-coffee-button class="h-11 w-full" />
-                <a href="{{ route('office') }}" wire:navigate
+                <a href="{{ route('messages') }}" wire:navigate
                     class="inline-flex h-11 w-full items-center gap-2 rounded-full bg-white/10 px-3.5 font-medium text-white ring-1 ring-white/15 transition hover:bg-white/15">
-                    <x-ui.icon name="inbox" variant="micro" class="size-4" />
-                    {{ __('Complaints and requests office') }}
-                    @if ($voting > 0)
-                        <span class="rounded-full bg-white px-1.5 text-xs font-semibold text-[#0b1f4d]"
-                            title="{{ trans_choice(':count bot name is being voted on|:count bot names are being voted on', $voting, ['count' => $voting]) }}">{{ $voting }}</span>
-                    @endif
+                    <x-ui.icon name="envelope" variant="micro" class="size-4" />
+                    {{ __('Write to the administrator') }}
                 </a>
                 </div>
             </div>

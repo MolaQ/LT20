@@ -58,9 +58,14 @@ final class AdminAlerts
             $alerts[] = self::alert(self::INFO, 'identification', trans_choice(':count team name request|:count team name requests', $requests, ['count' => $requests]), __('Approve or reject the new names.'), 'dashboard.team-requests');
         }
 
-        $office = OfficeRequest::pending()->count();
+        $messages = Messages::unreadForAdmin();
+        if ($messages > 0) {
+            $alerts[] = self::alert(self::INFO, 'envelope', trans_choice(':count unread message from players|:count unread messages from players', $messages, ['count' => $messages]), __('Questions, problems and appeals waiting for your reply.'), 'dashboard.messages', ['filter' => 'unread']);
+        }
+
+        $office = OfficeRequest::pending()->where('type', OfficeRequest::BOT_RENAME)->count();
         if ($office > 0) {
-            $alerts[] = self::alert(self::INFO, 'inbox', trans_choice(':count request waits in the office|:count requests wait in the office', $office, ['count' => $office]), __('Appeals and bot names after the players\' vote.'), 'dashboard.office');
+            $alerts[] = self::alert(self::INFO, 'inbox', trans_choice(':count bot name waits for your decision|:count bot names wait for your decision', $office, ['count' => $office]), __('Bot names after the players\' vote.'), 'dashboard.office');
         }
 
         $unverified = User::whereNull('email_verified_at')->where('created_at', '<', now()->subDay())->count();

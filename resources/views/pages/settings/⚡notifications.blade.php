@@ -123,6 +123,7 @@ new class extends Component {
             'results' => [__('Results and points'), __('The score and your points after the matchday is settled.')],
             'rival' => [__('Your rival has tipped'), __('Your league rival has tipped and you have not yet.')],
             'friendly' => [__('Friendlies'), __('Someone challenges you to a friendly or accepts your challenge.')],
+            'message' => [__('Messages'), __('The administrator replies to your message.')],
         ], (\App\Support\Friendlies::on() ? [] : ['friendly' => true])
             // Przy włączonym mailu z podsumowaniem wynik po kolejce wybiera się niżej, razem z mailem.
             + (\App\Support\Modules::enabled(\App\Support\Modules::RECAP_MAIL) ? ['results' => true] : []));

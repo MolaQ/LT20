@@ -9,18 +9,15 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Biuro skarg i wniosków w panelu (App\Support\Office): sprawy czekające na decyzję (odwołania, inne sprawy,
- * wnioski o nazwy botów po udanym głosowaniu), trwające głosowania i archiwum. Akceptacja odwołania zdejmuje rolę
- * Banned/Inactive, akceptacja wniosku nadaje botowi nazwę (można ją poprawić). Odpowiedź widzi autor.
+ * Nazwy botów w panelu (App\Support\Office, dawniej Biuro skarg i wniosków): wnioski po udanym głosowaniu graczy,
+ * trwające głosowania i archiwum. Akceptacja nadaje botowi nazwę (można ją poprawić), odpowiedź widzi autor.
+ * Odwołania i inne sprawy są od 02.12.2026 w Wiadomościach (pages::dashboard.messages).
  */
 new class extends Component {
     use WithPagination;
 
     #[Url(except: 'pending')]
     public string $status = 'pending';
-
-    #[Url(except: '')]
-    public string $type = '';
 
     // Decyzja w oknie
     public ?int $decideId = null;
@@ -30,12 +27,12 @@ new class extends Component {
 
     public function render(): View
     {
-        return $this->view()->title(__('Complaints and requests office'));
+        return $this->view()->title(__('Bot names'));
     }
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['status', 'type'], true)) {
+        if ($property === 'status') {
             $this->resetPage();
         }
     }
@@ -43,7 +40,7 @@ new class extends Component {
     #[Computed]
     public function stats(): array
     {
-        $counts = OfficeRequest::query()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $counts = OfficeRequest::where('type', OfficeRequest::BOT_RENAME)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
         return [
             'pending' => (int) ($counts[OfficeRequest::PENDING] ?? 0),
@@ -52,27 +49,14 @@ new class extends Component {
         ];
     }
 
-    /** Liczba spraw każdego rodzaju w wybranym stanie ('' = wszystkie rodzaje). */
-    #[Computed]
-    public function typeCounts(): array
-    {
-        $counts = OfficeRequest::query()
-            ->when($this->status === 'pending', fn ($q) => $q->where('status', OfficeRequest::PENDING))
-            ->when($this->status === 'voting', fn ($q) => $q->where('status', OfficeRequest::VOTING))
-            ->when($this->status === 'done', fn ($q) => $q->whereNotIn('status', OfficeRequest::OPEN))
-            ->selectRaw('type, count(*) as total')->groupBy('type')->pluck('total', 'type');
-
-        return ['' => (int) $counts->sum()] + array_map('intval', array_replace(array_fill_keys(OfficeRequest::TYPES, 0), $counts->all()));
-    }
-
     #[Computed]
     public function requests()
     {
         return OfficeRequest::with(['user:id,name,email,team_name', 'user.roles:id,name', 'bot:id,name,sort_order', 'reviewer:id,name'])
+            ->where('type', OfficeRequest::BOT_RENAME)
             ->when($this->status === 'pending', fn ($q) => $q->where('status', OfficeRequest::PENDING)->oldest('updated_at'))
             ->when($this->status === 'voting', fn ($q) => $q->where('status', OfficeRequest::VOTING)->latest('id'))
             ->when($this->status === 'done', fn ($q) => $q->whereNotIn('status', OfficeRequest::OPEN)->latest('updated_at'))
-            ->when(in_array($this->type, OfficeRequest::TYPES, true), fn ($q) => $q->where('type', $this->type))
             ->paginate(15);
     }
 
@@ -110,7 +94,7 @@ new class extends Component {
 
         $this->dispatch('ui-sheet', name: 'office-decide', open: false);
         $this->reset('decideId', 'reply', 'botName');
-        unset($this->stats, $this->typeCounts, $this->requests);
+        unset($this->stats, $this->requests);
         $this->dispatch('ui-toast', variant: 'success', text: $this->accept ? __('Request accepted.') : __('Request rejected.'));
     }
 
@@ -122,19 +106,12 @@ new class extends Component {
 
 @php
     $decided = $decideId ? \App\Models\OfficeRequest::with('user', 'bot')->find($decideId) : null;
-    $typeLabels = [
-        '' => __('All kinds'),
-        \App\Models\OfficeRequest::BAN_APPEAL => __('Ban appeal'),
-        \App\Models\OfficeRequest::INACTIVE_APPEAL => __('Inactive status appeal'),
-        \App\Models\OfficeRequest::BOT_RENAME => __('Bot rename request'),
-        \App\Models\OfficeRequest::OTHER => __('Other complaint or request'),
-    ];
 @endphp
 
 <div class="space-y-6">
     {{-- Baner (2.12.2026): sprawy czekające na decyzję, głosowania graczy i rozstrzygnięte; klik ustawia filtr --}}
-    <x-admin-hero :title="__('Complaints and requests office')" icon="inbox"
-        :subtitle="__('Appeals go straight to you. Bot names come here after the players\' vote (:votes votes, at least :approval% for).', ['votes' => \App\Support\Office::VOTES_NEEDED, 'approval' => \App\Support\Office::APPROVAL])">
+    <x-admin-hero :title="__('Bot names')" icon="inbox"
+        :subtitle="__('Bot names come here after the players\' vote (:votes votes, at least :approval% for). Appeals and other matters are in Messages.', ['votes' => \App\Support\Office::VOTES_NEEDED, 'approval' => \App\Support\Office::APPROVAL])">
         <div class="grid grid-cols-3 gap-3">
             @foreach (['pending' => [__('Waiting for decision'), 'warn'], 'voting' => [__('Players are voting'), null], 'done' => [__('Decided'), 'good']] as $key => [$label, $tone])
                 <button type="button" wire:click="$set('status', '{{ $key }}')" class="text-start">
@@ -149,7 +126,6 @@ new class extends Component {
     <div class="space-y-2 rounded-2xl border border-ui-line bg-ui-surface p-3 sm:p-4">
         <x-ui.filter-pills model="status" :value="$status" :label="__('Status')" :counts="$this->stats"
             :options="['pending' => __('Waiting for decision'), 'voting' => __('Players are voting'), 'done' => __('Decided')]" />
-        <x-ui.filter-pills model="type" :value="$type" :label="__('Kind')" :counts="$this->typeCounts" :options="$typeLabels" />
     </div>
 
     <div class="space-y-3">

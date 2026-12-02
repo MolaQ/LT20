@@ -12,9 +12,9 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Biuro skarg i wniosków (App\Support\Office): formularz sprawy (odwołanie od bana, od statusu Inactive, wniosek
- * o zmianę nazwy bota dla premium, inna sprawa), głosowanie graczy nad wnioskami o nazwy botów, moje sprawy
- * z odpowiedzią admina i rozpatrzone wnioski o nazwy botów.
+ * Nazwy botów (App\Support\Office, dawniej część Biura skarg i wniosków): wniosek o nową nazwę bota (premium),
+ * głosowanie graczy, moje wnioski z odpowiedzią admina i rozstrzygnięte nazwy. Inne sprawy do admina idą
+ * przez Wiadomości (pages::messages).
  */
 new #[Layout('layouts::public')] class extends Component {
     use WithPagination;
@@ -22,7 +22,7 @@ new #[Layout('layouts::public')] class extends Component {
     /** 'voting', 'mine' albo 'decided'. */
     public string $tab = 'voting';
 
-    public string $type = '';
+    public string $type = OfficeRequest::BOT_RENAME;
 
     public string $body = '';
 
@@ -32,14 +32,9 @@ new #[Layout('layouts::public')] class extends Component {
 
     public string $botName = '';
 
-    public function mount(): void
-    {
-        $this->type = array_key_first($this->types) ?? '';
-    }
-
     public function render(): View
     {
-        return $this->view()->title(__('Complaints and requests office'));
+        return $this->view()->title(__('Bot names'));
     }
 
     /** @return array<string, string> */
@@ -142,7 +137,7 @@ new #[Layout('layouts::public')] class extends Component {
 
         return OfficeRequest::with(['user:id,name,team_name', 'bot:id,name'])
             ->when($this->tab === 'voting', fn ($q) => $q->where('status', OfficeRequest::VOTING)->orderByDesc('votes_up')->orderBy('id'))
-            ->when($this->tab === 'mine', fn ($q) => $q->where('user_id', $user?->id ?? 0)->latest('id'))
+            ->when($this->tab === 'mine', fn ($q) => $q->where('type', OfficeRequest::BOT_RENAME)->where('user_id', $user?->id ?? 0)->latest('id'))
             ->when($this->tab === 'decided', fn ($q) => $q->where('type', OfficeRequest::BOT_RENAME)
                 ->whereNotIn('status', [OfficeRequest::VOTING])->latest('updated_at'))
             ->paginate(10);
@@ -160,7 +155,7 @@ new #[Layout('layouts::public')] class extends Component {
     {
         return [
             'voting' => OfficeRequest::where('status', OfficeRequest::VOTING)->count(),
-            'mine' => auth()->id() ? OfficeRequest::where('user_id', auth()->id())->count() : 0,
+            'mine' => auth()->id() ? OfficeRequest::where('type', OfficeRequest::BOT_RENAME)->where('user_id', auth()->id())->count() : 0,
         ];
     }
 }; ?>
@@ -168,62 +163,42 @@ new #[Layout('layouts::public')] class extends Component {
 @php
     $canVote = \App\Support\Office::canVote(auth()->user());
     $me = auth()->id();
-    $tabs = ['voting' => [__('Players vote'), 'hand-thumb-up'], 'mine' => [__('My requests'), 'inbox'], 'decided' => [__('Decided bot names'), 'check-badge']];
-    $hints = [
-        'ban_appeal' => __('Explain why the ban should be lifted. The administrator will read it and decide.'),
-        'inactive_appeal' => __('Your team lost its place after 5 matchdays without a tip. Ask to come back and the administrator will decide.'),
-        'bot_rename' => __('Pick a bot and suggest a new name. Players vote first: after :votes votes, a request with at least :approval% thumbs up goes to the administrator.', ['votes' => \App\Support\Office::VOTES_NEEDED, 'approval' => \App\Support\Office::APPROVAL]),
-        'other' => __('Anything else you want to tell the administrator: a complaint, an idea or a request.'),
-    ];
+    $tabs = ['voting' => [__('Players vote'), 'hand-thumb-up'], 'mine' => [__('My proposals'), 'inbox'], 'decided' => [__('Decided bot names'), 'check-badge']];
+    $canPropose = array_key_exists(\App\Models\OfficeRequest::BOT_RENAME, $this->types);
 @endphp
 
 <div class="flex w-full flex-col gap-6">
-    <x-page-banner :eyebrow="__('Contact the administrator')" :title="__('Complaints and requests office')"
-        :subtitle="__('Appeal a ban or the Inactive status, ask for a new bot name (premium) or send any other request. Bot names are voted on by the players first.')" />
+    <x-page-banner :eyebrow="__('Players decide')" :title="__('Bot names')"
+        :subtitle="__('Premium players suggest new names for the bots, everyone votes. After :votes votes, a name with at least :approval% thumbs up goes to the administrator.', ['votes' => \App\Support\Office::VOTES_NEEDED, 'approval' => \App\Support\Office::APPROVAL])">
+        <x-slot:aside>
+            <a href="{{ route('messages') }}" wire:navigate class="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15">
+                <x-ui.icon name="envelope" variant="micro" />{{ __('Write to the administrator') }}
+            </a>
+        </x-slot:aside>
+    </x-page-banner>
 
     <div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
         {{-- Nowa sprawa --}}
         <section class="h-fit space-y-4 rounded-2xl border border-ui-line bg-ui-surface p-5 shadow-sm">
-            <x-ui.heading size="lg" class="flex items-center gap-2"><x-ui.icon name="pencil-square" variant="mini" class="text-lech-700" />{{ __('New request') }}</x-ui.heading>
+            <x-ui.heading size="lg" class="flex items-center gap-2"><x-ui.icon name="pencil-square" variant="mini" class="text-lech-700" />{{ __('Suggest a bot name') }}</x-ui.heading>
 
             @guest
                 <x-ui.text>{{ __('Log in to send a request or vote.') }}</x-ui.text>
                 <x-ui.btn size="sm" variant="primary" :href="route('login')">{{ __('Log in') }}</x-ui.btn>
             @else
                 <form wire:submit="send" class="space-y-4">
-                    {{-- Rodzaj sprawy: kafelki do kliknięcia zamiast przycisków radiowych. --}}
-                    <fieldset class="space-y-2">
-                        <legend class="text-sm font-semibold">{{ __('What is it about?') }}</legend>
-                        <div class="flex flex-col gap-1.5" role="radiogroup">
-                            @foreach ($this->types as $value => $label)
-                                <button type="button" role="radio" aria-checked="{{ $type === $value ? 'true' : 'false' }}" wire:click="$set('type', @js($value))" wire:key="type-{{ $value }}"
-                                    @class([
-                                        'flex items-center gap-2 rounded-xl border px-3 py-2.5 text-start text-sm font-semibold transition',
-                                        'border-club bg-club/10' => $type === $value,
-                                        'border-ui-line hover:bg-ui-raised' => $type !== $value,
-                                    ])>
-                                    <span @class(['grid size-4 place-items-center rounded-full border-2', 'border-club' => $type === $value, 'border-ui-line' => $type !== $value])>
-                                        @if ($type === $value)<span class="size-2 rounded-full bg-club"></span>@endif
-                                    </span>
-                                    {{ $label }}
-                                </button>
-                            @endforeach
-                        </div>
-                    </fieldset>
                     <x-ui.error name="type" />
 
-                    @if (! array_key_exists(\App\Models\OfficeRequest::BOT_RENAME, $this->types))
+                    @if (! $canPropose)
                         <p class="flex items-start gap-2 rounded-lg bg-violet-50 px-3 py-2 text-xs text-violet-800 dark:bg-violet-500/10 dark:text-violet-200">
                             <x-ui.icon name="sparkles" variant="micro" class="mt-0.5 shrink-0" />
                             <span>{{ __('Bot rename requests are available with premium.') }} <a href="{{ route('support') }}" wire:navigate class="font-semibold underline">{{ __('See premium') }}</a></span>
                         </p>
                     @endif
 
-                    @if (isset($hints[$type]))
-                        <x-ui.text class="text-xs">{{ $hints[$type] }}</x-ui.text>
-                    @endif
+                    @if ($canPropose)
+                        <x-ui.text class="text-xs">{{ __('Pick a bot, suggest a new name and say why it fits.') }}</x-ui.text>
 
-                    @if ($type === \App\Models\OfficeRequest::BOT_RENAME)
                         <div class="space-y-2">
                             @if ($this->selectedBot)
                                 <div class="flex items-center justify-between gap-2 rounded-lg border border-lech-200 bg-ui-raised px-3 py-2 text-sm dark:border-lech-800">
@@ -247,7 +222,6 @@ new #[Layout('layouts::public')] class extends Component {
                             <x-ui.error name="botId" />
                             <x-ui.input wire:model="botName" :label="__('New bot name')" maxlength="40" />
                         </div>
-                    @endif
 
                     <label class="flex flex-col gap-1">
                         <span class="text-sm font-semibold">{{ __('Justification') }}</span>
@@ -257,6 +231,7 @@ new #[Layout('layouts::public')] class extends Component {
                     </label>
 
                     <x-ui.btn type="submit" variant="primary" icon="paper-airplane" class="w-full">{{ __('Send') }}</x-ui.btn>
+                    @endif
                 </form>
             @endguest
         </section>

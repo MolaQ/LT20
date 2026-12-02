@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Biuro skarg i wniosków (15.10.2026, strona /office, panel dashboard/office):
+ * Nazwy botów (strona /nazwy-botow, panel dashboard/office; do 02.12.2026 Biuro skarg i wniosków, odwołania
+ * i inne sprawy przeszły do Wiadomości, App\Support\Messages). Historyczne typy spraw zostają w danych:
  *  - odwołanie od bana (tylko z rolą Banned) i od statusu Inactive (tylko z rolą Inactive): od razu do admina,
  *    akceptacja zdejmuje rolę (konto bez ról dostaje User i wraca na listę sezonu, Roster::syncUser),
  *  - wniosek o zmianę nazwy wybranego bota (tylko premium): najpierw głosują gracze (kciuk w górę / w dół, każdy raz,
@@ -40,18 +41,12 @@ final class Office
      */
     public static function availableTypes(User $user): array
     {
+        // Odwołania i inne sprawy idą od 02.12.2026 przez Wiadomości (App\Support\Messages), tu zostają nazwy botów.
         $types = [];
 
-        if ($user->hasRole(RoleName::Banned->value)) {
-            $types[OfficeRequest::BAN_APPEAL] = __('Ban appeal');
-        }
-        if ($user->hasRole(RoleName::Inactive->value)) {
-            $types[OfficeRequest::INACTIVE_APPEAL] = __('Inactive status appeal');
-        }
         if (Premium::isActive($user)) {
             $types[OfficeRequest::BOT_RENAME] = __('Bot rename request');
         }
-        $types[OfficeRequest::OTHER] = __('Other complaint or request');
 
         return $types;
     }

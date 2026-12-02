@@ -23,7 +23,7 @@ use Throwable;
 final class Push
 {
     /** Rodzaje powiadomień (klucze users.push_prefs). */
-    public const KINDS = ['open', 'eve', 'reminder', 'lineup', 'results', 'rival', 'friendly'];
+    public const KINDS = ['open', 'eve', 'reminder', 'lineup', 'results', 'rival', 'friendly', 'message'];
 
     /** „Typowanie otwarte” najwyżej tyle dni przed meczem (dalsze kolejki czekają). */
     public const OPEN_DAYS = 7;
