@@ -56,10 +56,12 @@ new #[Layout('layouts::public')] class extends Component {
         :subtitle="__('Champions season by season and all-time records of every competition.')" />
 
     {{-- Wybór rozgrywek --}}
-    <nav class="space-y-2 rounded-2xl border border-ui-line bg-ui-surface p-4">
+    {{-- Etykieta w stałej kolumnie, przyciski w drugiej: zawinięte przyciski nie wchodzą pod etykietę --}}
+    <nav class="divide-y divide-ui-line rounded-2xl border border-ui-line bg-ui-surface">
         @foreach ($sections as $sectionLabel => $keys)
-            <div class="flex flex-wrap items-center gap-1.5">
-                <span class="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-ui-muted">{{ $sectionLabel }}</span>
+            <div class="grid gap-2 px-4 py-3 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-start">
+                <span class="pt-1 text-[11px] font-bold uppercase tracking-wider text-ui-muted">{{ $sectionLabel }}</span>
+                <div class="flex flex-wrap gap-1.5">
                 @foreach ($keys as $k)
                     <a href="{{ route('history', CompetitionHistory::slug($k)) }}" wire:navigate
                         class="{{ $k === $this->key ? 'border-lech-700 bg-club text-club-ink shadow' : 'border-ui-line text-ui-ink hover:border-lech-400' }} inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition">
@@ -67,6 +69,7 @@ new #[Layout('layouts::public')] class extends Component {
                         {{ $labels[$k] }}
                     </a>
                 @endforeach
+                </div>
             </div>
         @endforeach
     </nav>
