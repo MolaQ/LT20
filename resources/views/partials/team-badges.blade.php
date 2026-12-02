@@ -17,14 +17,15 @@
     @foreach (\App\Support\Badges::groups() as $group => $groupLabel)
         <div class="space-y-2">
             <h3 class="text-xs font-bold uppercase tracking-wider text-ui-muted">{{ $groupLabel }}</h3>
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {{-- Zawijany rząd: ostatnie odznaki w grupie rozciągają się na całą szerokość (bez pustych miejsc) --}}
+            <div class="flex flex-wrap gap-3">
                 @foreach (collect($badges)->where('group', $group) as $key => $badge)
                     @php
                         $single = count($badge['tiers']) === 1;
                         $goal = $badge['next'] ?? end($badge['tiers']);
                         $percent = $goal > 0 ? min(100, (int) round($badge['progress'] * 100 / $goal)) : 0;
                     @endphp
-                    <div wire:key="badge-{{ $key }}" @class(['flex items-center gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3 shadow-sm', 'opacity-80' => $badge['tier'] === 0])>
+                    <div wire:key="badge-{{ $key }}" @class(['flex min-w-0 flex-[1_1_100%] items-center gap-3 sm:flex-[1_1_calc(50%-0.75rem)] xl:flex-[1_1_calc(33.333%-0.75rem)] rounded-2xl border border-ui-line bg-ui-surface p-3 shadow-sm', 'opacity-80' => $badge['tier'] === 0])>
                         <x-badge-icon :badge="$key" :tier="$badge['tier']" :icon="$badge['icon']" class="size-12" />
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center justify-between gap-2">

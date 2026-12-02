@@ -226,6 +226,32 @@ new class extends Component {
     }
 
     /**
+     * Szybkie dodanie rywala z formularza kolejki: nazwa z pola „Rywal” i barwy (1–3 kolory hex),
+     * bez przechodzenia do panelu Rywale. Istniejący rywal o tej nazwie dostaje nowe barwy.
+     *
+     * @param  array<int, string>  $colors
+     */
+    public function quickRival(array $colors): void
+    {
+        $this->authorizeAbility(Permission::SeasonEdit);
+
+        $name = \Illuminate\Support\Str::squish($this->opponent);
+        $colors = array_values(array_map(fn ($c) => mb_strtolower((string) $c), $colors));
+        $valid = $name !== '' && mb_strlen($name) <= 80 && count($colors) >= 1 && count($colors) <= 3
+            && collect($colors)->every(fn ($c) => preg_match('/^#[0-9a-f]{6}$/', $c) === 1);
+        if (!$valid) {
+            $this->dispatch('ui-toast', variant: 'warning', text: __('Pick one to three colours.'));
+
+            return;
+        }
+
+        $rival = \App\Models\Rival::whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
+        $rival ? $rival->update(['colors' => $colors]) : \App\Models\Rival::create(['name' => $name, 'colors' => $colors]);
+        \App\Models\Rival::forgetColors();
+        $this->dispatch('ui-toast', variant: 'success', text: __('Rival saved: :name', ['name' => $name]));
+    }
+
+    /**
      * Zapis kolejki. Tryb „edit”: dane meczu kolejki (zwykle „meczu bez nazwy”) zmieniamy w kalendarzu i kopiujemy do kolejki,
      * termin może zostać pusty. Tryb „pick”: wybrany mecz z kalendarza (z terminem, nieprzełożony).
      * Pilnujemy, żeby terminy rosły razem z numerami kolejek (kolejka 3 nie może być przed kolejką 2).
@@ -520,8 +546,8 @@ new class extends Component {
                                     : ($hasScore ? __('The score is saved, but the points are not counted yet.') : __('After the final whistle.')),
                             ],
                         ];
-                        $stateIcons = ['done' => 'check-circle', 'todo' => 'minus-circle', 'urgent' => 'exclamation-circle', 'wait' => 'clock'];
-                        $stateColors = ['done' => 'text-good', 'todo' => 'text-ui-muted', 'urgent' => 'text-bad', 'wait' => 'text-club'];
+                        $dotColors = ['done' => 'bg-good', 'todo' => 'bg-ui-line', 'urgent' => 'bg-bad', 'wait' => 'bg-club'];
+                        $stateLabels = ['done' => __('Done'), 'todo' => __('To do'), 'urgent' => __('Needs attention'), 'wait' => __('Waiting')];
                         $stripe = filled($matchday->opponent) ? \App\Models\Rival::stripe(\App\Models\Rival::colorsFor($matchday->opponent)) : '';
                     @endphp
                     <article wire:key="matchday-card-{{ $matchday->id }}" @class([
@@ -571,7 +597,7 @@ new class extends Component {
                         <ol class="space-y-3 px-4 py-4">
                             @foreach ($steps as [$state, $title, $detail])
                                 <li class="flex items-start gap-3">
-                                    <x-ui.icon :name="$stateIcons[$state]" class="{{ $stateColors[$state] }} mt-0.5 size-5 shrink-0" />
+                                    <span class="{{ $dotColors[$state] }} mt-1.5 size-2.5 shrink-0 rounded-full" title="{{ $stateLabels[$state] }}"></span>
                                     <div class="min-w-0">
                                         <div class="text-sm font-semibold">{{ $title }}</div>
                                         <div class="truncate text-sm text-ui-muted" title="{{ $detail }}">{{ $detail }}</div>
@@ -646,19 +672,42 @@ new class extends Component {
                 {{-- Dane meczu kolejki: zapis zmienia mecz w kalendarzu Lecha i kolejkę, typy graczy zostają --}}
                 <x-ui.input wire:model.live.debounce.400ms="opponent" :label="__('Opponent')" placeholder="Legia Warszawa" list="rival-names" />
                 @include('partials.rival-names')
-                {{-- Skrót do rywala (barwy i skrót nazwy) bez szukania w menu; otwiera się w nowej karcie, formularz kolejki zostaje --}}
+                {{--
+                    Rywal z bazy: pasek barw i skrót do edycji. Nowy rywal (brak w bazie): barwy wybiera się od razu tutaj
+                    (do trzech kolorów) i zapisuje jednym przyciskiem, bez wychodzenia z formularza kolejki.
+                --}}
                 @if (filled(trim($opponent)))
                     @php $rivalColors = \App\Models\Rival::colorsFor($opponent); @endphp
-                    <a href="{{ route('dashboard.rivals', ['rywal' => trim($opponent)]) }}" target="_blank" rel="noopener"
-                        class="-mt-4 inline-flex items-center gap-2 text-sm font-medium text-club hover:underline">
-                        @if ($rivalColors)
+                    @if ($rivalColors)
+                        <a href="{{ route('dashboard.rivals', ['rywal' => trim($opponent)]) }}" target="_blank" rel="noopener"
+                            class="-mt-4 inline-flex items-center gap-2 text-sm font-medium text-club hover:underline">
                             <span class="h-3 w-8 rounded-full ring-1 ring-ui-line" style="{{ \App\Models\Rival::stripe($rivalColors) }}"></span>
                             {{ __('Edit the rival’s colours') }}
-                        @else
-                            <x-ui.icon name="plus" variant="micro" class="size-4" />{{ __('Add the rival’s colours') }}
-                        @endif
-                        <x-ui.icon name="arrow-right" variant="micro" class="size-4" />
-                    </a>
+                            <x-ui.icon name="arrow-right" variant="micro" class="size-4" />
+                        </a>
+                    @else
+                        <div x-data="{ colors: ['#ffffff', '#000000'] }" wire:key="quick-rival-{{ md5(mb_strtolower(trim($opponent))) }}"
+                            class="-mt-3 space-y-2 rounded-xl border border-dashed border-club/50 bg-club/5 p-3">
+                            <div class="flex items-center gap-2 text-sm font-semibold">
+                                <x-ui.icon name="sparkles" variant="mini" class="size-4 text-club" />{{ __('New rival: :name', ['name' => trim($opponent)]) }}
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <template x-for="(color, i) in colors" :key="i">
+                                    <span class="inline-flex items-center rounded-lg ring-1 ring-ui-line">
+                                        <input type="color" x-model="colors[i]" class="size-9 cursor-pointer rounded-lg border-0 bg-transparent p-0.5" :aria-label="'{{ __('Colour') }} ' + (i + 1)">
+                                        <button type="button" x-show="colors.length > 1" x-on:click="colors.splice(i, 1)" class="px-1.5 text-ui-muted hover:text-bad" aria-label="{{ __('Remove') }}">×</button>
+                                    </span>
+                                </template>
+                                <button type="button" x-show="colors.length < 3" x-on:click="colors.push('#888888')"
+                                    class="grid size-9 place-items-center rounded-lg border border-dashed border-ui-line text-ui-muted hover:text-ui-ink" aria-label="{{ __('Add a colour') }}">
+                                    <x-ui.icon name="plus" variant="micro" class="size-4" />
+                                </button>
+                                <span class="h-3 w-16 rounded-full ring-1 ring-ui-line"
+                                    :style="'background: linear-gradient(to right, ' + colors.map((c, i) => c + ' ' + (i * 100 / colors.length) + '% ' + ((i + 1) * 100 / colors.length) + '%').join(', ') + ')'"></span>
+                                <x-ui.btn size="sm" variant="primary" icon="check" class="ms-auto" x-on:click="$wire.quickRival(colors)">{{ __('Save the rival') }}</x-ui.btn>
+                            </div>
+                        </div>
+                    @endif
                 @endif
                 <x-ui.switch wire:model="isHome" :label="__('Home match')" />
                 <x-ui.select wire:model="competition" :label="__('Competition')">

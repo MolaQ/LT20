@@ -236,11 +236,19 @@ new #[Layout('layouts::shell')] class extends Component {
 @endphp
 
 <div class="flex flex-col gap-3.5">
-    <div class="flex items-center justify-between gap-2">
-        <h1 class="font-display text-[28px] font-semibold uppercase tracking-tight">{{ __('Friendlies') }}</h1>
-        <x-ui.chip>{{ $record['won'] }}–{{ $record['drawn'] }}–{{ $record['lost'] }}</x-ui.chip>
-    </div>
-    <p class="text-sm text-ui-muted">{{ __('Challenge another team or a friend to a friendly in the next matchday. It is scored like a league duel (tip, players and questions), only for prestige: no table or Hall of Fame points.') }}</p>
+    <x-page-banner :eyebrow="__('Prestige only')" :title="__('Friendlies')"
+        :subtitle="__('Challenge another team or a friend to a friendly in the next matchday. It is scored like a league duel (tip, players and questions), only for prestige: no table or Hall of Fame points.')">
+        <x-slot:aside>
+            <div class="grid grid-cols-3 gap-2 text-center">
+                @foreach ([['won', __('Won'), 'text-emerald-300'], ['drawn', __('Drawn'), 'text-white'], ['lost', __('Lost'), 'text-rose-300']] as [$key, $label, $tone])
+                    <div class="min-w-16 rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/10">
+                        <b class="{{ $tone }} block font-display text-2xl tabular-nums leading-none">{{ $record[$key] }}</b>
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-white/60">{{ $label }}</span>
+                    </div>
+                @endforeach
+            </div>
+        </x-slot:aside>
+    </x-page-banner>
 
     {{-- Zaproszenie z linku otwarte przed zalogowaniem --}}
     @if ($invite = $this->invite)

@@ -9,6 +9,7 @@ use App\Models\SeasonTeam;
 use App\Models\TeamScore;
 use App\Models\User;
 use App\Support\AwardRace;
+use App\Support\PageCache;
 use Livewire\Livewire;
 
 // Wyścig o nagrody (/nagrody): klasyfikacje na żywo, zmiana miejsca po ostatniej kolejce, moje miejsca i zakładka na profilu.
@@ -105,4 +106,18 @@ test('the awards table shows 10, 20 or 50 rows per page', function () {
         ->assertSee(__('Rows per page'))
         ->set('perPage', 7)
         ->assertSet('perPage', 20);
+});
+
+test('pitch hooligans rank teams by cards: a yellow is one point, a red three', function () {
+    [$season, $teams] = raceSeason();
+    $matchday = Matchday::where('season_id', $season->id)->where('number', 2)->first();
+    raceScore($matchday, $teams['bot'], 'cup', ['yellow_cards' => 1, 'red_cards' => 1]);
+    TeamScore::where('season_team_id', $teams['ada']->id)->where('matchday_id', $matchday->id)->update(['yellow_cards' => 2]);
+    PageCache::flush();
+
+    $rows = AwardRace::ranking($season, 'hooligans');
+    expect($rows[0]['name'])->toBe('Robo Lech')
+        ->and($rows[0]['value'])->toBe(4)
+        ->and($rows[1]['name'])->toBe('Ada FC')
+        ->and($rows[1]['value'])->toBe(2);
 });

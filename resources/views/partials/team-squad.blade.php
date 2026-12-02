@@ -64,6 +64,14 @@
             const player = best ? this.data.players.find(p => p.id === best.id) : null;
             return { ...t, comps: new Set(this.rowsIn().map(r => r[2])).size, best: player ? player.name + ' ' + this.exp(best.s.experience) : null };
         },
+        get top() {
+            return this.data.players
+                .filter(p => this.pos === 'all' || p.pos === this.pos)
+                .map(p => ({ ...p, s: this.totals[p.id] }))
+                .filter(p => p.s && p.s.experience > 0)
+                .sort((a, b) => b.s.experience - a.s.experience)
+                .slice(0, 3);
+        },
         detail(id) {
             return this.data.rows.filter(r => r[0] === id && (this.season === 'all' || r[1] === this.season) && (this.set === 'all' || r[2] === this.set))
                 .map(r => ({ season: (this.data.seasons.find(s => s.id === r[1]) || {}).label, comp: (this.data.comps[r[1]] || {})[r[2]] || this.data.all[r[2]] || { key: 'league_1', label: r[2] }, s: this.add(this.empty(), r), order: this.data.seasons.findIndex(s => s.id === r[1]) }))
@@ -107,28 +115,76 @@
         </div>
     </div>
 
-    {{-- Sumy dla wybranego sezonu i rozgrywek --}}
+    {{-- Sumy dla wybranego sezonu i rozgrywek: kafle z ikoną w kolorze, doświadczenie jako wyróżniony kafel w barwach klubu --}}
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div class="rounded-2xl border border-ui-line bg-ui-surface p-4">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">{{ __('Fielded') }}</p>
-            <p class="mt-1 font-display text-2xl font-bold tabular-nums" x-text="tiles.fielded"></p>
-            <p class="text-xs text-ui-muted" x-text="@js(__('competitions: '))+ tiles.comps"></p>
+        <div class="relative overflow-hidden rounded-2xl border border-ui-line bg-ui-surface p-4">
+            <span class="pointer-events-none absolute -end-6 -top-6 size-24 rounded-full bg-sky-400/10"></span>
+            <div class="relative flex items-center gap-2">
+                <span class="grid size-8 place-items-center rounded-lg bg-sky-400/15 text-sky-600 dark:text-sky-300"><x-ui.icon name="user-group" variant="mini" class="size-4" /></span>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">{{ __('Fielded') }}</p>
+            </div>
+            <p class="relative mt-3 font-display text-3xl font-bold leading-none tabular-nums" x-text="tiles.fielded"></p>
+            <div class="relative mt-1"><p class="truncate text-xs text-ui-muted" x-text="@js(__('competitions: '))+ tiles.comps"></p></div>
         </div>
-        <div class="rounded-2xl border border-ui-line bg-ui-surface p-4">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">{{ __('Goals + assists') }}</p>
-            <p class="mt-1 font-display text-2xl font-bold tabular-nums" x-text="tiles.goals + tiles.assists"></p>
-            <p class="text-xs text-ui-muted"><span x-text="tiles.goals"></span> G · <span x-text="tiles.assists"></span> A</p>
+        <div class="relative overflow-hidden rounded-2xl border border-ui-line bg-ui-surface p-4">
+            <span class="pointer-events-none absolute -end-6 -top-6 size-24 rounded-full bg-amber-400/10"></span>
+            <div class="relative flex items-center gap-2">
+                <span class="grid size-8 place-items-center rounded-lg bg-amber-400/15 text-amber-600 dark:text-amber-300"><x-ui.icon name="bolt" variant="mini" class="size-4" /></span>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">{{ __('Goals + assists') }}</p>
+            </div>
+            <p class="relative mt-3 font-display text-3xl font-bold leading-none tabular-nums" x-text="tiles.goals + tiles.assists"></p>
+            <div class="relative mt-1"><p class="truncate text-xs text-ui-muted"> <span x-text="tiles.goals"></span> G · <span x-text="tiles.assists"></span> A</p></div>
         </div>
-        <div class="rounded-2xl border border-ui-line bg-ui-surface p-4">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">{{ __('Clean sheets') }}</p>
-            <p class="mt-1 font-display text-2xl font-bold tabular-nums" x-text="tiles.clean_sheets"></p>
-            <p class="text-xs text-ui-muted">{{ __('defence points') }}: <span x-text="tiles.defense"></span></p>
+        <div class="relative overflow-hidden rounded-2xl border border-ui-line bg-ui-surface p-4">
+            <span class="pointer-events-none absolute -end-6 -top-6 size-24 rounded-full bg-emerald-400/10"></span>
+            <div class="relative flex items-center gap-2">
+                <span class="grid size-8 place-items-center rounded-lg bg-emerald-400/15 text-emerald-600 dark:text-emerald-300"><x-ui.icon name="shield-check" variant="mini" class="size-4" /></span>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">{{ __('Clean sheets') }}</p>
+            </div>
+            <p class="relative mt-3 font-display text-3xl font-bold leading-none tabular-nums" x-text="tiles.clean_sheets"></p>
+            <div class="relative mt-1"><p class="truncate text-xs text-ui-muted">{{ __('defence points') }}: <span x-text="tiles.defense"></span></p></div>
         </div>
-        <div class="rounded-2xl border border-ui-line bg-ui-surface p-4">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">{{ __('Experience earned') }}</p>
-            <p class="mt-1 font-display text-2xl font-bold tabular-nums text-club" x-text="exp(tiles.experience)"></p>
-            <p class="truncate text-xs text-ui-muted" x-text="tiles.best ? @js(__('most: ')) + tiles.best : '–'"></p>
+        <div class="lech-banner relative overflow-hidden rounded-2xl p-4 text-white">
+            <span class="ui-stripes pointer-events-none absolute inset-0 opacity-60"></span>
+            <div class="relative flex items-center gap-2">
+                <span class="grid size-8 place-items-center rounded-lg bg-white/15 text-(--club-accent)"><x-ui.icon name="sparkles" variant="mini" class="size-4" /></span>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-lech-100">{{ __('Experience earned') }}</p>
+            </div>
+            <p class="relative mt-3 font-display text-3xl font-bold leading-none tabular-nums text-(--club-accent)" x-text="exp(tiles.experience)"></p>
+            <p class="relative mt-1 truncate text-xs text-lech-100" x-text="tiles.best ? @js(__('most: ')) + tiles.best : '–'"></p>
         </div>
+    </div>
+
+    {{-- Podium: trzej zawodnicy z największym doświadczeniem w wybranym sezonie, rozgrywkach i pozycji --}}
+    <div class="grid gap-3 sm:grid-cols-3" x-show="top.length" x-cloak>
+        <template x-for="(p, i) in top" :key="p.id">
+            <button type="button" x-on:click="open = p.id; $nextTick(() => document.getElementById('sq-row-' + p.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }))"
+                class="lech-banner group relative overflow-hidden rounded-2xl p-4 text-left text-white transition hover:-translate-y-0.5">
+                <span class="ui-stripes pointer-events-none absolute inset-0 opacity-60"></span>
+                <span class="relative flex items-start justify-between gap-3">
+                    <span class="flex min-w-0 items-center gap-3">
+                        <span x-bind:class="tone[p.pos]" class="grid size-11 shrink-0 place-items-center rounded-xl text-base font-black tabular-nums shadow-lg ring-2 ring-white/20" x-text="p.number ?? '–'"></span>
+                        <span class="min-w-0">
+                            <span class="block text-[10px] font-bold uppercase tracking-widest text-lech-200" x-text="p.posShort"></span>
+                            <span class="block truncate font-display text-lg font-bold leading-tight" x-text="p.name"></span>
+                        </span>
+                    </span>
+                    <span class="grid size-8 shrink-0 place-items-center rounded-full text-sm font-black"
+                        x-bind:class="['bg-amber-400 text-amber-950', 'bg-zinc-200 text-zinc-800', 'bg-orange-300 text-orange-950'][i]" x-text="i + 1"></span>
+                </span>
+                <span class="relative mt-4 flex items-end justify-between gap-3">
+                    <span class="flex flex-wrap gap-1.5 text-xs font-semibold">
+                        <span class="rounded-full bg-white/10 px-2 py-0.5 ring-1 ring-white/15"><span x-text="p.s.fielded"></span> {{ __('Fielded') }}</span>
+                        <span x-show="p.s.goals" class="rounded-full bg-amber-400/20 px-2 py-0.5 text-amber-200 ring-1 ring-amber-300/30">G <span x-text="p.s.goals"></span></span>
+                        <span x-show="p.s.assists" class="rounded-full bg-sky-400/20 px-2 py-0.5 text-sky-200 ring-1 ring-sky-300/30">A <span x-text="p.s.assists"></span></span>
+                    </span>
+                    <span class="text-right">
+                        <span class="block font-display text-3xl font-bold leading-none tabular-nums text-(--club-accent)" x-text="exp(p.s.experience)"></span>
+                        <span class="text-[10px] font-semibold uppercase tracking-wider text-lech-200">{{ __('Exp.') }}</span>
+                    </span>
+                </span>
+            </button>
+        </template>
     </div>
 
     <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface">
@@ -168,7 +224,8 @@
                 </thead>
                 <template x-for="(p, row) in list" :key="p.id">
                     <tbody class="border-t border-ui-line">
-                        <tr x-on:click="open = open === p.id ? null : p.id" x-bind:class="[p.idle ? 'text-zinc-400 dark:text-zinc-500' : 'text-ui-ink', row % 2 ? 'bg-zinc-50/80 dark:bg-white/[0.03]' : '']"
+                        <tr x-on:click="open = open === p.id ? null : p.id" x-bind:id="'sq-row-' + p.id"
+                            x-bind:class="[p.idle ? 'text-zinc-400 opacity-60 dark:text-zinc-500' : 'text-ui-ink', row % 2 ? 'bg-zinc-50/80 dark:bg-white/[0.03]' : '', open === p.id ? 'bg-club/[0.08]' : '']"
                             class="cursor-pointer transition hover:bg-lech-50/70 dark:hover:bg-white/5">
                             <td x-bind:class="sort === 'number' && 'bg-club/[0.07]'" class="py-2 pe-2 ps-4 text-center">
                                 <span x-bind:class="tone[p.pos]" x-bind:title="p.posShort"
@@ -205,6 +262,9 @@
                                     @elseif (in_array($key, ['clean_sheets', 'defense'], true))
                                         <span x-show="! sheets(p)" class="text-zinc-300 dark:text-zinc-600">·</span>
                                         <span x-show="sheets(p)" x-bind:class="! p.s.{{ $key }} && 'text-zinc-300 dark:text-zinc-600'" x-text="p.s.{{ $key }}"></span>
+                                    @elseif (in_array($key, ['goals', 'assists'], true))
+                                        <span x-show="! p.s.{{ $key }}" class="text-zinc-300 dark:text-zinc-600">0</span>
+                                        <span x-show="p.s.{{ $key }}" class="{{ $key === 'goals' ? 'bg-amber-400/20 text-amber-700 dark:text-amber-300' : 'bg-sky-400/20 text-sky-700 dark:text-sky-300' }} inline-grid min-w-6 place-items-center rounded-md px-1.5 py-0.5 text-xs font-bold" x-text="p.s.{{ $key }}"></span>
                                     @else
                                         <span x-bind:class="! p.s.{{ $key }} && 'text-zinc-300 dark:text-zinc-600'" x-text="p.s.{{ $key }}"></span>
                                     @endif
@@ -212,8 +272,8 @@
                             @endforeach
                             <td x-bind:class="sort === 'experience' && 'bg-club/[0.07]'" class="py-2 pe-4 ps-2">
                                 <span class="flex items-center gap-2">
-                                    <span class="w-10 font-semibold tabular-nums text-club" x-text="exp(p.s.experience)"></span>
-                                    <span class="h-1.5 w-16 overflow-hidden rounded-full bg-ui-raised">
+                                    <span class="w-10 font-display text-base font-bold tabular-nums text-club" x-text="exp(p.s.experience)"></span>
+                                    <span class="h-2 w-20 overflow-hidden rounded-full bg-ui-raised">
                                         <span class="block h-full rounded-full bg-gradient-to-r from-lech-400 to-lech-800" x-bind:style="'width:' + Math.round(100 * p.s.experience / Math.max(1, ...list.map(x => x.s.experience))) + '%'"></span>
                                     </span>
                                 </span>
