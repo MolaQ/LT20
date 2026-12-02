@@ -28,3 +28,18 @@ test('users with dashboard access can visit the dashboard', function () {
     $response = $this->get(route('dashboard'));
     $response->assertOk();
 });
+
+test('the panel menu has the new groups and the search box', function () {
+    PermissionModel::findOrCreate(Permission::DashboardAccess->value, 'web');
+    PermissionModel::findOrCreate(Permission::SeasonList->value, 'web');
+    PermissionModel::findOrCreate(Permission::NewsCreate->value, 'web');
+
+    $user = User::factory()->create();
+    $user->givePermissionTo([Permission::DashboardAccess->value, Permission::SeasonList->value, Permission::NewsCreate->value]);
+
+    $this->actingAs($user)->get(route('dashboard'))->assertOk()
+        ->assertSee(__('Search the panel'))
+        ->assertSee(__('Match day'))
+        ->assertSee(__('Content and marketing'))
+        ->assertSee(__('Result and match report'));
+});

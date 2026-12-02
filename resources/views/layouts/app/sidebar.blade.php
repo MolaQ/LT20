@@ -1,7 +1,7 @@
 {{--
     Panel admina w wyglądzie 2.0 (bez Flux): boczne menu (na telefonie wysuwane), treść, dymki i okno potwierdzenia skorupy.
-    Menu według kolejności pracy: kolejka (mecz, pytania, typy, wynik), rozgrywki i sezony, gracze, promocja,
-    ustawienia gry, a na końcu rzadko zmieniane ustawienia systemowe. Kalendarz Lecha to zakładka „Kolejek”, lista kontrolna jest na pulpicie.
+    Menu według tego, jak często się czego używa (02.12.2026): dzień meczowy, sezon, gracze, treści i marketing, ustawienia gry,
+    system. Grupy zwijane (stan w przeglądarce), szukanie w menu i Ctrl+K. Kalendarz Lecha to zakładka „Kolejek”, lista kontrolna jest na pulpicie.
 --}}
 @php
     $user = auth()->user();
@@ -21,49 +21,50 @@
     // Pozycja: [ikona, trasa, etykieta, aktywna dla tras, plakietka, kolor plakietki, widoczna].
     $item = fn (string $icon, string $route, string $label, array $active = [], int $badge = 0, string $tone = 'amber', bool $show = true) => compact('icon', 'route', 'label', 'active', 'badge', 'tone', 'show');
 
+    // Grupy według tego, jak często się ich używa (02.12.2026): dzień meczowy, sezon, gracze, treści, ustawienia gry, system.
     $groups = [
-        [__('Matchday'), $canSeasons, [
+        ['matchday', __('Match day'), $canSeasons, [
             $item('sparkles', 'dashboard.matchday-wizard', __('Matchday wizard')),
-            $item('calendar', 'dashboard.matchdays', __('Matchdays'), ['dashboard.matchdays', 'dashboard.lech-calendar']),
+            $item('flag', 'dashboard.results', __('Result and match report')),
             $item('question-mark-circle', 'dashboard.questions', __('Questions')),
             $item('check-badge', 'dashboard.tips', __('Tips overview')),
-            $item('flag', 'dashboard.results', __('Results')),
+            $item('calendar', 'dashboard.matchdays', __('Matchdays'), ['dashboard.matchdays', 'dashboard.lech-calendar', 'dashboard.lech-match-report']),
         ]],
-        [__('Competitions'), $canSeasons, [
+        ['season', __('Season'), $canSeasons, [
             $item('calendar-days', 'dashboard.seasons', __('Seasons')),
             $item('list-bullet', 'dashboard.season-teams', __('Team list')),
             $item('trophy', 'dashboard.competitions', __('Competitions')),
-            $item('arrows-up-down', 'dashboard.next-season', __('Next season list')),
             $item('table-cells', 'dashboard.fixtures', __('Fixtures')),
             $item('globe-europe-africa', 'dashboard.european-qualification', __('European qualification')),
-            $item('users', 'dashboard.lech-squad', __('Lech squad')),
-            $item('swatch', 'dashboard.rivals', __('Rivals')),
+            $item('arrows-up-down', 'dashboard.next-season', __('Next season list')),
+            $item('star', 'dashboard.hall-of-fame', __('Hall of Fame')),
         ]],
-        [__('Players'), $canRoles || $canRequests, [
+        ['players', __('Players'), $canRoles || $canRequests || $canSeasons, [
             $item('users', 'dashboard.users', __('Users'), show: $canRoles),
             $item('cpu-chip', 'dashboard.automats', __('Automats'), show: $canRoles),
+            $item('user', 'dashboard.bots', __('Bots'), show: $canSeasons),
             $item('identification', 'dashboard.team-requests', __('Team requests'), badge: $requests, show: $canRequests),
-            $item('banknotes', 'dashboard.payments', __('Payments'), show: $canRoles),
             $item('inbox', 'dashboard.office', __('Complaints and requests office'), badge: $office, show: $canRoles),
+            $item('banknotes', 'dashboard.payments', __('Payments'), show: $canRoles),
         ]],
-        [__('Marketing'), $canNews || $canSeasons || $canRoles, [
-            $item('photo', 'dashboard.matchday-graphics', __('Matchday graphics'), show: $canSeasons),
-            $item('newspaper', 'dashboard.matchday-summary', __('Matchday summary'), show: $canSeasons),
+        ['content', __('Content and marketing'), $canNews || $canSeasons, [
             $item('newspaper', 'dashboard.news', __('News'), show: $canNews),
+            $item('photo', 'dashboard.matchday-graphics', __('Matchday graphics'), show: $canSeasons),
+            $item('document-text', 'dashboard.matchday-summary', __('Matchday summary'), show: $canSeasons),
             $item('megaphone', 'dashboard.sponsors', __('Sponsors'), show: $canSeasons),
             $item('photo', 'dashboard.banners', __('Partner banners'), show: $canSeasons),
-            $item('chart-bar', 'dashboard.site-statistics', __('Visit statistics'), show: $canRoles),
-            $item('bell', 'dashboard.notification-stats', __('Notification statistics'), show: $canRoles),
-        ]],
-        [__('Game settings'), $canSeasons || $canNews, [
-            $item('star', 'dashboard.hall-of-fame', __('Hall of Fame'), show: $canSeasons),
-            $item('user-group', 'dashboard.designation-settings', __('Line-ups'), show: $canSeasons),
-            $item('squares-2x2', 'dashboard.modules', __('Modules'), show: $canSeasons),
-            $item('cpu-chip', 'dashboard.bots', __('Bots'), show: $canSeasons),
             $item('book-open', 'dashboard.guide', __('Rules, FAQ and coffee'), show: $canNews),
         ]],
-        [__('System'), $canSeasons || $canRoles || $canLogs, [
-            $item('swatch', 'dashboard.competition-colors', __('Competition colours'), show: $canSeasons),
+        ['game', __('Game settings'), $canSeasons, [
+            $item('user-group', 'dashboard.designation-settings', __('Line-ups')),
+            $item('squares-2x2', 'dashboard.modules', __('Modules')),
+            $item('users', 'dashboard.lech-squad', __('Lech squad')),
+            $item('fire', 'dashboard.rivals', __('Rivals')),
+            $item('swatch', 'dashboard.competition-colors', __('Competition colours')),
+        ]],
+        ['system', __('System'), $canRoles || $canLogs, [
+            $item('chart-bar', 'dashboard.site-statistics', __('Visit statistics'), show: $canRoles),
+            $item('bell', 'dashboard.notification-stats', __('Notification statistics'), show: $canRoles),
             $item('paint-brush', 'dashboard.site-colors', __('Site colours'), show: $canRoles),
             $item('wrench-screwdriver', 'dashboard.maintenance', __('Maintenance mode'), show: $canRoles),
             $item('arrow-up-tray', 'dashboard.site-update', __('Site update'), show: $canRoles),
@@ -83,7 +84,8 @@
     @include('partials.club-theme')
 </head>
 
-<body class="min-h-screen bg-ui-bg font-sans text-ui-ink antialiased" x-data="{ nav: false }" x-effect="window.uiScrollLock('panel-nav', nav)" @keydown.escape.window="nav = false">
+<body class="min-h-screen bg-ui-bg font-sans text-ui-ink antialiased" x-data="{ nav: false, q: '', hit(words) { return ! this.q || words.includes(this.q.trim().toLowerCase()) } }" x-effect="window.uiScrollLock('panel-nav', nav)" @keydown.escape.window="nav = false"
+    @keydown.window.ctrl.k.prevent="nav = window.innerWidth < 1024; $nextTick(() => $refs.panelSearch.focus())" @keydown.window.meta.k.prevent="nav = window.innerWidth < 1024; $nextTick(() => $refs.panelSearch.focus())">
     <x-maintenance-notice />
 
     @php
@@ -93,7 +95,7 @@
             $active ? 'bg-white/15 font-semibold text-white shadow-sm ring-1 ring-white/10' : 'text-white/70 hover:bg-white/10 hover:text-white',
         ];
         // Nazwa bieżącego działu do górnego paska (pozycja menu z aktywną trasą).
-        $current = collect($groups)->flatMap(fn ($g) => $g[2])->first(fn ($i) => $i['show'] && $isActive($i));
+        $current = collect($groups)->flatMap(fn ($g) => $g[3])->first(fn ($i) => $i['show'] && $isActive($i));
         $currentLabel = $current['label'] ?? (request()->routeIs('dashboard.settings.*') ? __('Settings') : __('Dashboard'));
         $currentIcon = $current['icon'] ?? (request()->routeIs('dashboard.settings.*') ? 'cog' : 'home');
     @endphp
@@ -112,35 +114,54 @@
                 </button>
             </div>
 
+            {{-- Szukanie w menu panelu: wpisz kawałek nazwy, Enter otwiera pierwszą pasującą pozycję; Ctrl+K (⌘K) z każdego miejsca panelu. --}}
+            <label class="relative block">
+                <span class="sr-only">{{ __('Search the panel') }}</span>
+                <x-ui.icon name="magnifying-glass" variant="mini" class="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-white/45" />
+                <input x-ref="panelSearch" type="search" x-model="q" placeholder="{{ __('Search the panel') }}" autocomplete="off"
+                    @keydown.enter.prevent="[...document.querySelectorAll('nav a[data-item]')].find((a) => a.offsetParent !== null)?.click()" @keydown.escape="q = ''"
+                    class="w-full rounded-xl border border-white/10 bg-white/10 py-2 ps-8 pe-12 text-sm text-white placeholder:text-white/45 focus:border-white/30 focus:outline-none">
+                <kbd class="pointer-events-none absolute end-2 top-1/2 hidden -translate-y-1/2 rounded border border-white/20 px-1 text-[10px] text-white/50 lg:block">Ctrl K</kbd>
+            </label>
+
             <nav class="flex flex-col gap-1" aria-label="{{ __('Dashboard') }}">
-                <a href="{{ route('dashboard') }}" wire:navigate @class($link(request()->routeIs('dashboard', 'dashboard.checklist')))>
+                <a href="{{ route('dashboard') }}" wire:navigate x-show="! q" data-home @class($link(request()->routeIs('dashboard', 'dashboard.checklist')))>
                     <x-ui.icon name="home" class="size-5" />
                     <span class="flex-1">{{ __('Dashboard') }}</span>
                     @if ($alerts)<span class="rounded-full bg-bad px-1.5 text-xs font-bold text-white">{{ $alerts }}</span>@endif
                 </a>
 
-                @foreach ($groups as [$heading, $visible, $items])
+                @foreach ($groups as [$key, $heading, $visible, $items])
                     @continue(! $visible)
                     @php
                         $items = array_filter($items, fn ($i) => $i['show']);
-                        $open = $loop->first || collect($items)->contains(fn ($i) => $isActive($i));
+                        $hasActive = collect($items)->contains(fn ($i) => $isActive($i));
                     @endphp
-                    <details class="group mt-1" @if ($open) open @endif>
-                        <summary class="flex cursor-pointer list-none items-center justify-between rounded-lg px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/45 hover:text-white/80 [&::-webkit-details-marker]:hidden">
+                    @continue($items === [])
+                    {{-- Grupa zwijana; panel pamięta w przeglądarce, które grupy są otwarte. Grupa z bieżącą stroną zawsze otwarta. W trybie szukania widać tylko pasujące pozycje. --}}
+                    @php $groupWords = array_map(fn ($i) => mb_strtolower($i['label'].' '.$heading), array_values($items)); @endphp
+                    <div class="mt-1" x-data="{ key: @js($key), open: {{ $hasActive || $loop->first ? 'true' : 'false' }} }"
+                        x-init="if (! {{ $hasActive ? 'true' : 'false' }}) { const saved = window.uiPanelGroups()[key]; if (saved !== undefined) open = saved }"
+                        x-show="@js($groupWords).some((w) => hit(w))">
+                        <button type="button" @click="open = ! open; window.uiPanelGroups(key, open)" x-show="! q" :aria-expanded="open"
+                            class="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/45 hover:text-white/80">
                             {{ $heading }}
-                            <x-ui.icon name="chevron-down" variant="micro" class="size-3.5 transition group-open:rotate-180" />
-                        </summary>
-                        <div class="mt-0.5 flex flex-col gap-0.5">
+                            <x-ui.icon name="chevron-down" variant="micro" class="size-3.5 transition" ::class="open && 'rotate-180'" />
+                        </button>
+                        <div x-show="open || q" class="mt-0.5 flex flex-col gap-0.5">
                             @foreach ($items as $i)
-                                <a href="{{ route($i['route']) }}" wire:navigate @class($link($isActive($i)))>
+                                @php $words = mb_strtolower($i['label'].' '.$heading); @endphp
+                                <a href="{{ route($i['route']) }}" wire:navigate @class($link($isActive($i))) data-item x-show="hit(@js($words))">
                                     <x-ui.icon :name="$i['icon']" class="size-5" />
                                     <span class="flex-1">{{ $i['label'] }}</span>
                                     @if ($i['badge'])<span class="rounded-full bg-gold-soft px-1.5 text-xs font-bold text-gold">{{ $i['badge'] }}</span>@endif
                                 </a>
                             @endforeach
                         </div>
-                    </details>
+                    </div>
                 @endforeach
+                @php $allWords = collect($groups)->filter(fn ($g) => $g[2])->flatMap(fn ($g) => collect($g[3])->filter(fn ($i) => $i['show'])->map(fn ($i) => mb_strtolower($i['label'].' '.$g[1])))->values()->all(); @endphp
+                <p x-show="q && ! @js($allWords).some((w) => hit(w))" x-cloak class="px-2.5 py-2 text-sm text-white/55">{{ __('Nothing found in the panel.') }}</p>
             </nav>
 
             <div class="mt-auto flex flex-col gap-1 border-t border-white/10 pt-3">

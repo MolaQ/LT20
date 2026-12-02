@@ -107,6 +107,25 @@ window.addEventListener('beforeinstallprompt', (e) => {
     window.dispatchEvent(new CustomEvent('ui-installable'));
 });
 
+// Panel admina: które grupy menu są otwarte (pamięć w przeglądarce; bez niej panel działa z domyślnymi grupami).
+window.uiPanelGroups = (key, open) => {
+    let saved = {};
+    try {
+        saved = JSON.parse(localStorage.getItem('panel-groups') || '{}') || {};
+    } catch (e) {
+        saved = {};
+    }
+    if (key !== undefined) {
+        saved[key] = open;
+        try {
+            localStorage.setItem('panel-groups', JSON.stringify(saved));
+        } catch (e) {
+            // Prywatne okno albo zablokowana pamięć: grupa i tak się zwija.
+        }
+    }
+    return saved;
+};
+
 // Blokada przewijania strony pod otwartym arkuszem, oknem albo menu (19.11.2026, zgłoszenie z Safari na iPhonie).
 // Każde okno blokuje pod własnym kluczem, a strona przewija się znowu, gdy zamknie się ostatnie.
 const scrollLocks = new Set();
