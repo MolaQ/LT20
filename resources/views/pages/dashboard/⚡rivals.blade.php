@@ -24,6 +24,26 @@ new class extends Component {
     /** @var list<string> */
     public array $colors = [];
 
+    /**
+     * Wejście z okna kolejki (?rywal=Nazwa, 02.12.2026): od razu otwiera edycję tego rywala, a gdy go jeszcze nie ma,
+     * formularz nowego z wpisaną nazwą. Bez prawa edycji strona tylko pokazuje listę.
+     */
+    public function mount(): void
+    {
+        $name = Str::squish((string) request()->query('rywal', ''));
+        if ($name === '' || ! $this->canEdit) {
+            return;
+        }
+
+        $rival = Rival::whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
+        if ($rival) {
+            $this->edit($rival->id);
+        } else {
+            $this->add();
+            $this->name = $name;
+        }
+    }
+
     public function render(): View
     {
         return $this->view()->title(__('Rivals'));

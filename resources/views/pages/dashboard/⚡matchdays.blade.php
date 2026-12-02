@@ -586,6 +586,9 @@ new class extends Component {
                                     {{ $matchday->isFilled() ? __('Edit match') : __('Fill in') }}
                                 </x-ui.btn>
                             @endif
+                            <x-ui.btn size="sm" variant="ghost" icon="question-mark-circle" :href="route('dashboard.questions', ['sezon' => $this->season->number, 'kolejka' => $matchday->number])" wire:navigate>
+                                {{ __('Questions') }}
+                            </x-ui.btn>
                             <x-ui.btn size="sm" variant="ghost" icon="check-badge" :href="route('dashboard.tips', $routeParams)" wire:navigate>
                                 {{ __('Tips') }}
                             </x-ui.btn>
@@ -633,8 +636,22 @@ new class extends Component {
 
             @if ($mode === 'edit')
                 {{-- Dane meczu kolejki: zapis zmienia mecz w kalendarzu Lecha i kolejkę, typy graczy zostają --}}
-                <x-ui.input wire:model="opponent" :label="__('Opponent')" placeholder="Legia Warszawa" list="rival-names" />
+                <x-ui.input wire:model.live.debounce.400ms="opponent" :label="__('Opponent')" placeholder="Legia Warszawa" list="rival-names" />
                 @include('partials.rival-names')
+                {{-- Skrót do rywala (barwy i skrót nazwy) bez szukania w menu; otwiera się w nowej karcie, formularz kolejki zostaje --}}
+                @if (filled(trim($opponent)))
+                    @php $rivalColors = \App\Models\Rival::colorsFor($opponent); @endphp
+                    <a href="{{ route('dashboard.rivals', ['rywal' => trim($opponent)]) }}" target="_blank" rel="noopener"
+                        class="-mt-4 inline-flex items-center gap-2 text-sm font-medium text-club hover:underline">
+                        @if ($rivalColors)
+                            <span class="h-3 w-8 rounded-full ring-1 ring-ui-line" style="{{ \App\Models\Rival::stripe($rivalColors) }}"></span>
+                            {{ __('Edit the rival’s colours') }}
+                        @else
+                            <x-ui.icon name="plus" variant="micro" class="size-4" />{{ __('Add the rival’s colours') }}
+                        @endif
+                        <x-ui.icon name="arrow-right" variant="micro" class="size-4" />
+                    </a>
+                @endif
                 <x-ui.switch wire:model="isHome" :label="__('Home match')" />
                 <x-ui.select wire:model="competition" :label="__('Competition')">
                     @foreach (\App\Enums\MatchCompetition::options() as $value => $label)
