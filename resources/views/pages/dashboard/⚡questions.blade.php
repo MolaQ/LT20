@@ -202,6 +202,35 @@ new class extends Component {
             ->sortKeysUsing(fn ($a, $b) => $a === '' ? 1 : ($b === '' ? -1 : strcoll($a, $b)));
     }
 
+    /**
+     * Cały bank (także wyłączone pytania) w kategoriach, do edycji w rozwijanych grupach.
+     *
+     * @return \Illuminate\Support\Collection<string, \Illuminate\Support\Collection<int, QuestionTemplate>>
+     */
+    #[Computed]
+    public function editorGroups()
+    {
+        return $this->templates->sortBy('id')
+            ->groupBy(fn ($t) => (string) $t->category)
+            ->sortKeysUsing(fn ($a, $b) => $a === '' ? 1 : ($b === '' ? -1 : strcoll($a, $b)));
+    }
+
+    /** Jeden etap rozstrzygnięcia dla wszystkich pytań kategorii naraz (z nagłówka grupy w edycji banku). */
+    public function updateGroupStage(string $category, string $stage): void
+    {
+        $this->authorizeEdit();
+        if (!in_array($stage, Questions::STAGES, true)) {
+            return;
+        }
+
+        $count = QuestionTemplate::query()
+            ->when($category === '', fn ($q) => $q->where(fn ($w) => $w->whereNull('category')->orWhere('category', '')), fn ($q) => $q->where('category', $category))
+            ->update(['settles_at' => $stage]);
+
+        unset($this->templates, $this->allQuestions, $this->questions, $this->visibleQuestions, $this->bankGroups, $this->editorGroups);
+        $this->dispatch('ui-toast', variant: 'success', text: trans_choice(':count question changed|:count questions changed', $count, ['count' => $count]));
+    }
+
     /** Automat: uzupełnia wybrany zestaw do 5 pytań, po jednym z kategorii. */
     public function autoFill(): void
     {
@@ -315,7 +344,7 @@ new class extends Component {
         QuestionTemplate::create(['text' => trim($data['newText']), 'category' => $this->cleanCategory((string) $data['newCategory']), 'settles_at' => $data['newStage']]);
         // Kategoria i etap zostają w polach: kolejne pytanie zwykle jest z tej samej grupy.
         $this->newText = '';
-        unset($this->templates, $this->categories, $this->bankGroups);
+        unset($this->templates, $this->categories, $this->bankGroups, $this->editorGroups);
     }
 
     public function editTemplate(int $templateId, string $where = 'list'): void
@@ -354,7 +383,7 @@ new class extends Component {
         $this->changeText($template, trim($data['editText']));
 
         $this->cancelEdit();
-        unset($this->templates, $this->allQuestions, $this->questions, $this->visibleQuestions, $this->categories, $this->bankGroups);
+        unset($this->templates, $this->allQuestions, $this->questions, $this->visibleQuestions, $this->categories, $this->bankGroups, $this->editorGroups);
     }
 
     /** Nowa treść pytania z banku, także w pytaniach kolejek bez odpowiedzi graczy i bez rozstrzygnięcia. */
@@ -396,13 +425,14 @@ new class extends Component {
             $this->changeText($template, $value);
         } elseif ($field === 'category') {
             $template->update(['category' => $this->cleanCategory(mb_substr($value, 0, 40))]);
+            $this->dispatch('ui-toast', variant: 'success', text: __('Moved to: :category', ['category' => $template->category ?? __('No category')]));
         } elseif ($field === 'stage' && in_array($value, Questions::STAGES, true)) {
             $template->update(['settles_at' => $value]);
         } else {
             return false;
         }
 
-        unset($this->templates, $this->allQuestions, $this->questions, $this->visibleQuestions, $this->categories, $this->bankGroups);
+        unset($this->templates, $this->allQuestions, $this->questions, $this->visibleQuestions, $this->categories, $this->bankGroups, $this->editorGroups);
 
         return true;
     }
@@ -413,7 +443,7 @@ new class extends Component {
 
         $template = QuestionTemplate::findOrFail($templateId);
         $template->update(['is_active' => !$template->is_active]);
-        unset($this->templates, $this->bankGroups);
+        unset($this->templates, $this->bankGroups, $this->editorGroups);
     }
 }; ?>
 
@@ -625,51 +655,92 @@ new class extends Component {
                 </form>
 
                 {{--
-                    Lista banku z edycją na żywo: każde pytanie jako karta z treścią, kategorią, etapem rozstrzygnięcia
-                    i włącznikiem. Zmiana zapisuje się sama (treść i kategoria po wyjściu z pola, etap od razu po wyborze),
-                    a przy karcie na chwilę pojawia się „Zapisano”. Na telefonie pola układają się jedno pod drugim.
+                    Edycja banku: kategorie jako rozwijane grupy (stan otwarcia trzyma Alpine, więc nie zamyka się po zapisie),
+                    w grupie zwarte wiersze: treść, kategoria i etap w selectach, włącznik. Każda zmiana zapisuje się od razu.
+                    W nagłówku grupy jeden etap dla całej kategorii; wyszukiwarka otwiera grupy z pasującymi pytaniami.
                 --}}
-                <details class="text-sm">
-                    <summary class="cursor-pointer text-ui-muted">{{ __('Edit the question bank') }}</summary>
-                    <x-ui.text class="mt-2 text-xs">{{ __('Changes save on their own. A changed question also changes in matchdays where nobody has answered it yet.') }}</x-ui.text>
-                    <div class="mt-3 flex flex-col gap-2">
-                        @foreach ($this->templates as $template)
-                            <div wire:key="qta-{{ $template->id }}"
-                                x-data="{ saved: false, timer: null, save(field, el) {
-                                    $wire.updateTemplate({{ $template->id }}, field, el.value).then((ok) => {
-                                        if (!ok) return;
-                                        this.saved = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.saved = false, 1800);
-                                    });
-                                } }"
-                                class="{{ $template->is_active ? 'border-ui-line' : 'border-dashed border-ui-line opacity-60' }} flex flex-col gap-2 rounded-xl border p-2.5">
-                                <textarea rows="2" maxlength="160" aria-label="{{ __('Question') }}"
-                                    x-on:change="save('text', $el)" x-on:keydown.enter.prevent="$el.blur()"
-                                    class="{{ $template->is_active ? '' : 'line-through' }} w-full resize-none rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-sm leading-snug hover:border-ui-line focus:border-club focus:outline-none">{{ $template->text }}</textarea>
-                                <div class="grid grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-                                    <input type="text" value="{{ $template->category }}" list="question-categories" maxlength="40"
-                                        placeholder="{{ __('Category') }}" aria-label="{{ __('Category') }}"
-                                        x-on:change="save('category', $el)" x-on:keydown.enter.prevent="$el.blur()"
-                                        class="min-h-10 min-w-0 rounded-lg border border-ui-line bg-ui-surface px-2.5 text-sm focus:border-club focus:outline-none">
-                                    <select aria-label="{{ __('Settled at') }}" x-on:change="save('stage', $el)"
-                                        class="min-h-10 min-w-0 rounded-lg border border-ui-line bg-ui-surface px-2 text-sm focus:border-club focus:outline-none">
+                <div x-data="{ editor: false, q: '' }" class="rounded-2xl border border-ui-line">
+                    <button type="button" x-on:click="editor = !editor" :aria-expanded="editor"
+                        class="flex w-full items-center justify-between gap-3 px-4 py-3 text-start">
+                        <span class="flex items-center gap-2 font-semibold">
+                            <x-ui.icon name="pencil-square" variant="mini" class="size-5 text-club" />{{ __('Edit the question bank') }}
+                            <span class="rounded-full bg-ui-raised px-2 py-0.5 text-xs tabular-nums text-ui-muted">{{ $this->templates->count() }}</span>
+                        </span>
+                        <x-ui.icon name="chevron-down" variant="mini" class="size-5 text-ui-muted transition-transform" ::class="editor && 'rotate-180'" />
+                    </button>
+
+                    <div x-show="editor" x-cloak class="space-y-3 border-t border-ui-line p-3 sm:p-4">
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <input type="search" x-model.debounce.150ms="q" placeholder="{{ __('Find a question...') }}" aria-label="{{ __('Find a question...') }}"
+                                class="min-h-10 w-full rounded-xl border border-ui-line bg-ui-surface px-3 text-sm focus:border-club focus:outline-none sm:max-w-xs">
+                            <x-ui.text class="text-xs">{{ __('Changes save on their own. A changed question also changes in matchdays where nobody has answered it yet.') }}</x-ui.text>
+                        </div>
+
+                        @foreach ($this->editorGroups as $groupName => $group)
+                            <section wire:key="qeg-{{ md5($groupName) }}" x-data="{ open: false }"
+                                x-show="!q || $el.querySelector('[data-text*=' + JSON.stringify(q.toLowerCase()) + ']')"
+                                class="overflow-hidden rounded-xl border border-ui-line">
+                                <div class="flex flex-wrap items-center gap-2 bg-ui-raised/60 px-3 py-2">
+                                    <button type="button" x-on:click="open = !open" :aria-expanded="open || !!q" class="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-start">
+                                        <x-ui.icon name="chevron-right" variant="micro" class="size-4 shrink-0 text-ui-muted transition-transform" ::class="(open || q) && 'rotate-90'" />
+                                        <span class="truncate text-sm font-bold">{{ $groupName !== '' ? $groupName : __('No category') }}</span>
+                                        <span class="shrink-0 text-xs tabular-nums text-ui-muted">{{ $group->where('is_active', true)->count() }}/{{ $group->count() }}</span>
+                                    </button>
+                                    <select aria-label="{{ __('Settled at for the whole category') }}" title="{{ __('Settled at for the whole category') }}"
+                                        x-on:change="if ($el.value) { $wire.updateGroupStage(@js($groupName), $el.value); $el.value = '' }"
+                                        class="min-h-9 w-full rounded-lg border border-ui-line bg-ui-surface px-2 text-xs sm:w-auto">
+                                        <option value="">{{ __('Whole category: settled at...') }}</option>
                                         @foreach (\App\Support\Questions::STAGES as $stageOption)
-                                            <option value="{{ $stageOption }}" @selected($template->settles_at === $stageOption)>{{ \App\Support\Questions::stageLabel($stageOption) }}</option>
+                                            <option value="{{ $stageOption }}">{{ \App\Support\Questions::stageLabel($stageOption) }}</option>
                                         @endforeach
                                     </select>
-                                    <div class="col-span-2 flex items-center justify-between gap-3 sm:col-span-1 sm:justify-end">
-                                        <span x-show="saved" x-cloak x-transition.opacity class="inline-flex items-center gap-1 text-xs font-semibold text-good">
-                                            <x-ui.icon name="check" variant="micro" />{{ __('Saved') }}
-                                        </span>
-                                        <label class="ms-auto inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs text-ui-muted">
-                                            <input type="checkbox" @checked($template->is_active) wire:click="toggleActive({{ $template->id }})" class="size-4">
-                                            {{ __('Active in the bank') }}
-                                        </label>
-                                    </div>
                                 </div>
-                            </div>
+
+                                <ul x-show="open || q" x-cloak class="divide-y divide-ui-line">
+                                    @foreach ($group as $template)
+                                        <li wire:key="qta-{{ $template->id }}" data-text="{{ mb_strtolower($template->text) }}"
+                                            x-show="!q || $el.dataset.text.includes(q.toLowerCase())"
+                                            x-data="{ saved: false, timer: null, save(field, el) {
+                                                $wire.updateTemplate({{ $template->id }}, field, el.value).then((ok) => {
+                                                    if (!ok) return;
+                                                    this.saved = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.saved = false, 1800);
+                                                });
+                                            } }"
+                                            class="{{ $template->is_active ? '' : 'bg-ui-raised/40' }} grid grid-cols-2 items-center gap-2 px-3 py-2.5 lg:grid-cols-[minmax(0,1fr)_10rem_11rem_auto]">
+                                            <textarea rows="1" maxlength="160" aria-label="{{ __('Question') }}"
+                                                x-init="$el.style.height = $el.scrollHeight + 'px'" x-on:input="$el.style.height = 'auto'; $el.style.height = $el.scrollHeight + 'px'"
+                                                x-on:change="save('text', $el)" x-on:keydown.enter.prevent="$el.blur()"
+                                                class="{{ $template->is_active ? '' : 'text-ui-muted line-through' }} col-span-2 w-full resize-none overflow-hidden rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-sm leading-snug hover:border-ui-line focus:border-club focus:outline-none lg:col-span-1">{{ $template->text }}</textarea>
+                                            <select aria-label="{{ __('Category') }}" x-on:change="save('category', $el)"
+                                                class="min-h-10 min-w-0 rounded-lg border border-ui-line bg-ui-surface px-2 text-sm focus:border-club focus:outline-none">
+                                                <option value="" @selected(blank($template->category))>{{ __('No category') }}</option>
+                                                @foreach ($this->categories as $categoryOption)
+                                                    <option value="{{ $categoryOption }}" @selected(mb_strtolower((string) $template->category) === mb_strtolower($categoryOption))>{{ $categoryOption }}</option>
+                                                @endforeach
+                                            </select>
+                                            <select aria-label="{{ __('Settled at') }}" x-on:change="save('stage', $el)"
+                                                class="min-h-10 min-w-0 rounded-lg border border-ui-line bg-ui-surface px-2 text-sm focus:border-club focus:outline-none">
+                                                @foreach (\App\Support\Questions::STAGES as $stageOption)
+                                                    <option value="{{ $stageOption }}" @selected($template->settles_at === $stageOption)>{{ \App\Support\Questions::stageLabel($stageOption) }}</option>
+                                                @endforeach
+                                            </select>
+                                            <div class="col-span-2 flex items-center justify-end gap-3 lg:col-span-1">
+                                                <span x-show="saved" x-cloak x-transition.opacity class="inline-flex items-center gap-1 text-xs font-semibold text-good">
+                                                    <x-ui.icon name="check" variant="micro" />{{ __('Saved') }}
+                                                </span>
+                                                <button type="button" role="switch" aria-checked="{{ $template->is_active ? 'true' : 'false' }}"
+                                                    wire:click="toggleActive({{ $template->id }})" title="{{ __('Active in the bank') }}" aria-label="{{ __('Active in the bank') }}"
+                                                    class="{{ $template->is_active ? 'bg-good' : 'bg-ui-line' }} relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition">
+                                                    <span class="{{ $template->is_active ? 'translate-x-6' : 'translate-x-1' }} inline-block size-4 rounded-full bg-white shadow transition"></span>
+                                                </button>
+                                            </div>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </section>
                         @endforeach
                     </div>
-                </details>
+                </div>
             @endif
         </x-ui.card>
     @endif
