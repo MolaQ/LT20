@@ -1363,9 +1363,9 @@ new #[Layout('layouts::public')] class extends Component {
                             {{ __('The number next to the team is its seed in this round.') }}
                         </p>
                         <p class="flex flex-wrap gap-4 not-italic">
-                            {{-- Legenda w barwach karty: przechodzi = pasek akcentu, odpada = przygaszony, swój mecz = bursztynowa ramka --}}
+                            {{-- Legenda w barwach karty: przechodzi = kafelek wyniku w kolorze akcentu, odpada = przygaszony, swój mecz = bursztynowa ramka --}}
                             <span class="flex items-center gap-1.5" style="{{ \App\Support\CompetitionColors::style('cup') }}">
-                                <span class="inline-block h-3.5 w-5 rounded-sm border-l-4" style="border-left-color: var(--c-accent); background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2))"></span>{{ __('Goes through') }}
+                                <span class="inline-block h-3.5 w-5 rounded-sm" style="border: 2px solid var(--c-accent); background-image: linear-gradient(140deg, var(--c-bg2), var(--c-bg1))"></span>{{ __('Goes through') }}
                             </span>
                             <span class="flex items-center gap-1.5" style="{{ \App\Support\CompetitionColors::style('cup') }}">
                                 <span class="inline-block h-3.5 w-5 rounded-sm opacity-50" style="background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2))"></span>{{ __('Eliminated') }}
