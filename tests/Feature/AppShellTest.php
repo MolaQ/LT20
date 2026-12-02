@@ -40,7 +40,10 @@ test('the web app manifest uses the club configuration', function () {
         ->assertOk()
         ->assertJsonPath('display', 'standalone')
         ->assertJsonPath('name', config('club.brand.prefix').config('club.brand.suffix'))
-        ->assertJsonPath('theme_color', config('club.colors.deep'));
+        ->assertJsonPath('theme_color', config('club.colors.deep'))
+        ->assertJsonPath('id', '/')
+        // Ikony ze ścieżką względną: ta sama domena i protokół co strona, niezależnie od APP_URL.
+        ->assertJsonPath('icons.0.src', '/images/icon-192.png');
 });
 
 test('the offline page renders', function () {
