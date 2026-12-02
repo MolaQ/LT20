@@ -23,6 +23,8 @@ use Livewire\Component;
  * ołówkiem przy pytaniu w zestawie, przy kafelku banku albo na liście „Popraw bank pytań”, zawsze w tym samym miejscu.
  * Bank jest pogrupowany w kategorie (Posiadanie piłki, Kartki …), a przycisk „Wylosuj” uzupełnia zestaw automatycznie:
  * z jednej kategorii najwyżej jedno pytanie (Questions::autoFill).
+ * Każde pytanie z banku ma etap rozstrzygnięcia (przed meczem … koniec meczu, dogrywka, karne): w trakcie meczu lista
+ * zestawu pokazuje tylko pytania, które da się już rozstrzygnąć, a resztę odsłania „Pokaż wszystkie”.
  */
 new class extends Component {
     /** Sezon: trwający albo w przygotowaniu (pytania można ułożyć przed startem). */
@@ -46,10 +48,17 @@ new class extends Component {
 
     public string $editCategory = '';
 
+    public string $editStage = Questions::DEFAULT_STAGE;
+
+    /** W trakcie meczu: pokaż także pytania, których etap rozstrzygnięcia jeszcze nie nadszedł. */
+    public bool $showAll = false;
+
     /** Nowe pytanie do banku i jego kategoria. */
     public string $newText = '';
 
     public string $newCategory = '';
+
+    public string $newStage = Questions::DEFAULT_STAGE;
 
     public function mount(): void
     {
@@ -69,12 +78,12 @@ new class extends Component {
         if (!in_array($this->set, Questions::sets(), true)) {
             $this->set = Questions::sets()[0];
         }
-        unset($this->questions);
+        unset($this->questions, $this->visibleQuestions);
     }
 
     public function updatedSeasonNumber(): void
     {
-        unset($this->season, $this->matchdays, $this->matchday, $this->allQuestions, $this->questions);
+        unset($this->season, $this->matchdays, $this->matchday, $this->allQuestions, $this->questions, $this->visibleQuestions);
         $this->number = 0;
         $this->pickMatchday();
     }
@@ -131,6 +140,35 @@ new class extends Component {
     public function questions()
     {
         return $this->allQuestions->where('score_set', $this->set)->values();
+    }
+
+    /** Etap meczu na żywo, do którego pytania da się już rozstrzygnąć (null: mecz nie trwa, widać wszystkie). */
+    #[Computed]
+    public function stageNow(): ?string
+    {
+        return $this->matchday ? Questions::stageNow($this->matchday) : null;
+    }
+
+    /** Etap rozstrzygnięcia pytania kolejki (z banku; pytanie spoza banku: koniec meczu). */
+    public function stageOf(MatchdayQuestion $question): string
+    {
+        return (string) ($this->templates->firstWhere('id', $question->question_template_id)?->settles_at ?? Questions::DEFAULT_STAGE);
+    }
+
+    /**
+     * Pytania zestawu do pokazania: w trakcie meczu tylko te, których etap już nadszedł (chyba że „Pokaż wszystkie”).
+     *
+     * @return \Illuminate\Support\Collection<int, MatchdayQuestion>
+     */
+    #[Computed]
+    public function visibleQuestions()
+    {
+        if ($this->showAll || $this->stageNow === null) {
+            return $this->questions;
+        }
+        $now = Questions::stageIndex($this->stageNow);
+
+        return $this->questions->filter(fn ($q) => Questions::stageIndex($this->stageOf($q)) <= $now)->values();
     }
 
     #[Computed]
@@ -195,7 +233,7 @@ new class extends Component {
     /** @param list<string> $sets */
     private function afterAutoFill(int $added, array $sets): void
     {
-        unset($this->allQuestions, $this->questions, $this->templates, $this->bankGroups);
+        unset($this->allQuestions, $this->questions, $this->visibleQuestions, $this->templates, $this->bankGroups);
 
         if ($added === 0) {
             $this->dispatch('ui-toast', variant: 'warning', text: __('Nothing to add: the set is full or the bank has no questions from new categories.'));
@@ -251,7 +289,7 @@ new class extends Component {
 
         Questions::setForMatchday($this->matchday, $this->set, $ids);
         Audit::log('questions.set', null, [], ['matchday' => $this->matchday->number, 'set' => $this->set, 'templates' => $ids], __('Matchday :number', ['number' => $this->matchday->number]));
-        unset($this->allQuestions, $this->questions, $this->templates, $this->bankGroups);
+        unset($this->allQuestions, $this->questions, $this->visibleQuestions, $this->templates, $this->bankGroups);
     }
 
     /** Prawidłowa odpowiedź po meczu: 'yes', 'no', 'void' albo '' (jeszcze nie wiadomo). */
@@ -261,16 +299,20 @@ new class extends Component {
 
         $question = MatchdayQuestion::where('matchday_id', $this->matchday?->id)->findOrFail($questionId);
         Questions::settle($question, $value);
-        unset($this->allQuestions, $this->questions);
+        unset($this->allQuestions, $this->questions, $this->visibleQuestions);
     }
 
     public function addTemplate(): void
     {
         $this->authorizeEdit();
 
-        $data = $this->validate(['newText' => ['required', 'string', 'min:8', 'max:160'], 'newCategory' => ['nullable', 'string', 'max:40']]);
-        QuestionTemplate::create(['text' => trim($data['newText']), 'category' => $this->cleanCategory((string) $data['newCategory'])]);
-        // Kategoria zostaje w polu: kolejne pytanie zwykle jest z tej samej grupy.
+        $data = $this->validate([
+            'newText' => ['required', 'string', 'min:8', 'max:160'],
+            'newCategory' => ['nullable', 'string', 'max:40'],
+            'newStage' => ['required', \Illuminate\Validation\Rule::in(Questions::STAGES)],
+        ]);
+        QuestionTemplate::create(['text' => trim($data['newText']), 'category' => $this->cleanCategory((string) $data['newCategory']), 'settles_at' => $data['newStage']]);
+        // Kategoria i etap zostają w polach: kolejne pytanie zwykle jest z tej samej grupy.
         $this->newText = '';
         unset($this->templates, $this->categories, $this->bankGroups);
     }
@@ -284,6 +326,7 @@ new class extends Component {
         $template = QuestionTemplate::findOrFail($templateId);
         $this->editText = (string) $template->text;
         $this->editCategory = (string) $template->category;
+        $this->editStage = in_array($template->settles_at, Questions::STAGES, true) ? $template->settles_at : Questions::DEFAULT_STAGE;
         $this->resetValidation();
     }
 
@@ -292,6 +335,7 @@ new class extends Component {
         $this->editingId = null;
         $this->editText = '';
         $this->editCategory = '';
+        $this->editStage = Questions::DEFAULT_STAGE;
     }
 
     /** Nowa treść pytania z banku; trafia też do pytań kolejek bez odpowiedzi graczy i bez rozstrzygnięcia. */
@@ -299,11 +343,15 @@ new class extends Component {
     {
         $this->authorizeEdit();
 
-        $data = $this->validate(['editText' => ['required', 'string', 'min:8', 'max:160'], 'editCategory' => ['nullable', 'string', 'max:40']]);
+        $data = $this->validate([
+            'editText' => ['required', 'string', 'min:8', 'max:160'],
+            'editCategory' => ['nullable', 'string', 'max:40'],
+            'editStage' => ['required', \Illuminate\Validation\Rule::in(Questions::STAGES)],
+        ]);
         $template = QuestionTemplate::findOrFail($this->editingId);
         $old = $template->text;
         $text = trim($data['editText']);
-        $template->update(['text' => $text, 'category' => $this->cleanCategory((string) $data['editCategory'])]);
+        $template->update(['text' => $text, 'category' => $this->cleanCategory((string) $data['editCategory']), 'settles_at' => $data['editStage']]);
 
         MatchdayQuestion::where('question_template_id', $template->id)
             ->whereNull('correct')->where('voided', false)
@@ -312,7 +360,7 @@ new class extends Component {
 
         Audit::log('questions.template_edited', null, ['text' => $old], ['text' => $text], $text);
         $this->cancelEdit();
-        unset($this->templates, $this->allQuestions, $this->questions, $this->categories, $this->bankGroups);
+        unset($this->templates, $this->allQuestions, $this->questions, $this->visibleQuestions, $this->categories, $this->bankGroups);
     }
 
     public function toggleActive(int $templateId): void
@@ -395,34 +443,59 @@ new class extends Component {
                     </div>
                 @endif
             </div>
-            @forelse ($this->questions as $question)
-                @php($state = $question->voided ? 'void' : ($question->correct === null ? '' : ($question->correct ? 'yes' : 'no')))
-                <div class="flex flex-wrap items-center gap-2 rounded-xl border border-ui-line p-3 " wire:key="mq-{{ $question->id }}">
-                    <span class="w-6 font-bold text-zinc-400">{{ $question->position }}.</span>
-                    @if ($editingId !== null && $editingWhere === 'set' && $editingId === $question->question_template_id)
-                        <div class="min-w-0 flex-1">@include('partials.question-edit-form')</div>
-                    @else
-                        <span class="min-w-0 flex-1 font-medium">
-                            {{ $question->text }}
-                            @if ($category = $this->templates->firstWhere('id', $question->question_template_id)?->category)
-                                <span class="ms-1 inline-block rounded-full bg-ui-raised px-2 py-0.5 align-middle text-[11px] font-semibold text-ui-muted">{{ $category }}</span>
-                            @endif
-                        </span>
-                        @if ($canEdit && $question->question_template_id)
-                            <button type="button" wire:click="editTemplate({{ $question->question_template_id }}, 'set')" title="{{ __('Edit the question') }}" aria-label="{{ __('Edit the question') }}"
-                                class="grid size-7 shrink-0 place-items-center rounded-lg text-ui-muted transition hover:bg-ui-raised hover:text-ui-ink"><x-ui.icon name="pencil-square" variant="micro" /></button>
-                        @endif
+            {{-- W trakcie meczu: tylko pytania, które da się już rozstrzygnąć; reszta pod „Pokaż wszystkie” --}}
+            @php($hidden = $this->questions->count() - $this->visibleQuestions->count())
+            @if ($this->stageNow !== null)
+                <div class="flex flex-wrap items-center gap-2 rounded-xl bg-ui-raised px-3 py-2 text-sm">
+                    <x-ui.icon name="clock" variant="micro" class="text-ui-muted" />
+                    <span class="min-w-0 flex-1">{{ __('Match stage: :stage', ['stage' => \App\Support\Questions::stageLabel($this->stageNow)]) }}@if ($hidden > 0) · {{ trans_choice(':count question settles later|:count questions settle later', $hidden, ['count' => $hidden]) }}@endif</span>
+                    @if ($hidden > 0 || $showAll)
+                        <x-ui.btn size="sm" wire:click="$toggle('showAll')">{{ $showAll ? __('Only the ones to settle now') : __('Show all') }}</x-ui.btn>
                     @endif
-                    <span class="text-xs text-ui-muted">{{ trans_choice(':count answer|:count answers', $question->answers_count, ['count' => $question->answers_count]) }}</span>
-                    <div class="flex gap-1">
-                        @foreach (['yes' => __('Yes'), 'no' => __('No'), 'void' => __('Voided'), '' => __('Not yet')] as $value => $label)
-                            <button type="button" wire:click="settle({{ $question->id }}, '{{ $value }}')" @disabled(!$canEdit)
-                                class="{{ $state === $value ? 'bg-club text-club-ink' : 'bg-ui-raised' }} rounded-lg px-2.5 py-1 text-xs font-bold">{{ $label }}</button>
-                        @endforeach
-                    </div>
                 </div>
+            @endif
+            @forelse ($this->visibleQuestions as $question)
+                @php($state = $question->voided ? 'void' : ($question->correct === null ? '' : ($question->correct ? 'yes' : 'no')))
+                @php($template = $this->templates->firstWhere('id', $question->question_template_id))
+                @if ($editingId !== null && $editingWhere === 'set' && $editingId === $question->question_template_id)
+                    {{-- Poprawka zajmuje cały wiersz: pełna treść, kategoria i etap, bez przycisków odpowiedzi obok --}}
+                    <div class="flex gap-2" wire:key="mq-{{ $question->id }}">
+                        <span class="w-6 shrink-0 pt-3 font-bold text-zinc-400">{{ $question->position }}.</span>
+                        <div class="min-w-0 flex-1">@include('partials.question-edit-form')</div>
+                    </div>
+                @else
+                    <div class="flex flex-col gap-2 rounded-xl border border-ui-line p-3 sm:flex-row sm:items-center" wire:key="mq-{{ $question->id }}">
+                        <div class="flex min-w-0 flex-1 items-start gap-2">
+                            <span class="w-6 shrink-0 font-bold text-zinc-400">{{ $question->position }}.</span>
+                            <div class="min-w-0 flex-1">
+                                <p class="font-medium">{{ $question->text }}</p>
+                                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-ui-muted">
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-club/10 px-2 py-0.5 text-club"><x-ui.icon name="clock" variant="micro" class="size-3" />{{ \App\Support\Questions::stageLabel($this->stageOf($question)) }}</span>
+                                    @if ($template?->category)
+                                        <span class="rounded-full bg-ui-raised px-2 py-0.5">{{ $template->category }}</span>
+                                    @endif
+                                    <span class="font-normal">{{ trans_choice(':count answer|:count answers', $question->answers_count, ['count' => $question->answers_count]) }}</span>
+                                </div>
+                            </div>
+                            @if ($canEdit && $question->question_template_id)
+                                <button type="button" wire:click="editTemplate({{ $question->question_template_id }}, 'set')" title="{{ __('Edit the question') }}" aria-label="{{ __('Edit the question') }}"
+                                    class="grid size-9 shrink-0 place-items-center rounded-lg text-ui-muted transition hover:bg-ui-raised hover:text-ui-ink"><x-ui.icon name="pencil-square" variant="micro" /></button>
+                            @endif
+                        </div>
+                        <div class="grid grid-cols-4 gap-1 sm:flex">
+                            @foreach (['yes' => __('Yes'), 'no' => __('No'), 'void' => __('Voided'), '' => __('Not yet')] as $value => $label)
+                                <button type="button" wire:click="settle({{ $question->id }}, '{{ $value }}')" @disabled(!$canEdit)
+                                    class="{{ $state === $value ? 'bg-club text-club-ink' : 'bg-ui-raised' }} min-h-9 rounded-lg px-2.5 py-1 text-xs font-bold">{{ $label }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
             @empty
-                <x-ui.text>{{ __('No questions in this set. Click questions from the bank below.') }}</x-ui.text>
+                @if ($hidden > 0)
+                    <x-ui.text>{{ __('No question can be settled yet at this stage of the match.') }}</x-ui.text>
+                @else
+                    <x-ui.text>{{ __('No questions in this set. Click questions from the bank below.') }}</x-ui.text>
+                @endif
             @endforelse
             @if ($this->matchday?->status === \App\Enums\MatchdayStatus::Played)
                 <x-ui.callout icon="arrow-path" variant="warning">{{ __('The matchday is already settled: after changing answers recalculate it in Results.') }}</x-ui.callout>
@@ -460,6 +533,9 @@ new class extends Component {
                                     <button type="button" wire:click="toggleTemplate({{ $template->id }})" @disabled(!$canEdit || $otherSet)
                                         class="{{ $picked ? 'border-lech-700 bg-club text-club-ink' : ($otherSet ? 'cursor-not-allowed border-dashed border-ui-line opacity-50' : 'border-zinc-300 hover:border-lech-500 dark:border-zinc-600') }} {{ $canEdit ? 'rounded-s-xl border-e-0' : 'rounded-xl' }} border py-2 ps-3 pe-2 text-start text-sm transition">
                                         {{ $template->text }}
+                                        @if ($template->settles_at !== \App\Support\Questions::DEFAULT_STAGE)
+                                            <span class="ms-1 text-xs opacity-70">· {{ \App\Support\Questions::stageLabel($template->settles_at) }}</span>
+                                        @endif
                                         @if ($otherSet)
                                             <span class="ms-1 text-xs">· {{ \App\Support\Questions::setLabel($otherSet) }}</span>
                                         @else
@@ -484,6 +560,11 @@ new class extends Component {
                 <form wire:submit="addTemplate" class="flex flex-wrap gap-2">
                     <x-ui.input wire:model="newText" :placeholder="__('New yes/no question, e.g. Will Lech score first?')" class="min-w-60 flex-1" />
                     <x-ui.input wire:model="newCategory" list="question-categories" :placeholder="__('Category')" class="w-44" />
+                    <x-ui.select wire:model="newStage" class="w-48" :aria-label="__('Settled at')">
+                        @foreach (\App\Support\Questions::STAGES as $stageOption)
+                            <x-ui.select.option value="{{ $stageOption }}">{{ __('Settled at') }}: {{ \App\Support\Questions::stageLabel($stageOption) }}</x-ui.select.option>
+                        @endforeach
+                    </x-ui.select>
                     <x-ui.btn type="submit" variant="primary">{{ __('Add') }}</x-ui.btn>
                 </form>
 
@@ -497,7 +578,7 @@ new class extends Component {
                                     <div class="min-w-0 flex-1">@include('partials.question-edit-form')</div>
                                 @else
                                     <span class="{{ $template->is_active ? '' : 'text-zinc-400 line-through' }} min-w-0 flex-1">{{ $template->text }}</span>
-                                    <span class="shrink-0 text-xs text-ui-muted">{{ $template->category ?: __('No category') }}</span>
+                                    <span class="hidden shrink-0 text-xs text-ui-muted sm:inline">{{ $template->category ?: __('No category') }} · {{ \App\Support\Questions::stageLabel($template->settles_at) }}</span>
                                     <button type="button" wire:click="editTemplate({{ $template->id }})" class="shrink-0 rounded-lg bg-ui-raised px-2.5 py-1 text-xs font-semibold">{{ __('Edit') }}</button>
                                 @endif
                             </div>

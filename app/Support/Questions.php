@@ -30,6 +30,64 @@ final class Questions
     public const PER_SET = 5;
 
     /**
+     * Etapy rozstrzygnięcia pytań, po kolei: najwcześniejszy moment meczu, w którym znamy odpowiedź
+     * (question_templates.settles_at). Domyślnie „koniec meczu”.
+     */
+    public const STAGES = ['pre_match', 'first_half', 'half_time', 'second_half', 'full_time', 'et_first_half', 'et_second_half', 'penalties'];
+
+    public const DEFAULT_STAGE = 'full_time';
+
+    /** Etykieta etapu rozstrzygnięcia. */
+    public static function stageLabel(?string $stage): string
+    {
+        return match ($stage) {
+            'pre_match' => __('Before the match'),
+            'first_half' => __('1st half'),
+            'half_time' => __('Half-time'),
+            'second_half' => __('2nd half'),
+            'et_first_half' => __('1st half of extra time'),
+            'et_second_half' => __('2nd half of extra time'),
+            'penalties' => __('Penalty shootout'),
+            default => __('Full time'),
+        };
+    }
+
+    /** Pozycja etapu na liście (nieznany = koniec meczu). */
+    public static function stageIndex(?string $stage): int
+    {
+        $index = array_search($stage, self::STAGES, true);
+
+        return $index === false ? (int) array_search(self::DEFAULT_STAGE, self::STAGES, true) : (int) $index;
+    }
+
+    /**
+     * Do którego etapu pytania da się już rozstrzygnąć w trwającym meczu, albo null, gdy meczu nie ma na żywo
+     * (przed gwizdkiem i po przeliczeniu panel pokazuje wszystkie pytania).
+     * Etap meczu z LiveScore: dogrywka odsłania obie jej połowy, „koniec meczu” wszystko, łącznie z karnymi.
+     * Bez dogrywki zegar sam nie dochodzi do końca, więc od 108. minuty drugą połowę traktujemy jak koniec meczu.
+     */
+    public static function stageNow(Matchday $matchday): ?string
+    {
+        if (! LiveScore::isLive($matchday)) {
+            return null;
+        }
+
+        $phase = LiveScore::phase($matchday);
+        if ($phase === 'second_half' && $matchday->live_phase === null && $matchday->kickoff_at !== null
+            && $matchday->kickoff_at->diffInMinutes(now(), false) >= 108) {
+            return 'full_time';
+        }
+
+        return match ($phase) {
+            'half_time' => 'half_time',
+            'second_half' => 'second_half',
+            'extra_time' => 'et_second_half',
+            'full_time' => 'penalties',
+            default => 'first_half',
+        };
+    }
+
+    /**
      * Pytania kolejki: wszystkie albo jednego zestawu.
      *
      * @return Collection<int, MatchdayQuestion>
