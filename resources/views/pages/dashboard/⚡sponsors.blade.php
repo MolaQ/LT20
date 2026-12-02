@@ -194,16 +194,29 @@ new class extends Component {
 }; ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Sponsors') }}</x-ui.heading>
-            <x-ui.subheading>{{ __('Sponsors of the competitions. Each competition of a season can have its own sponsor.') }}</x-ui.subheading>
+    {{-- Baner (2.12.2026): sponsorzy, rozgrywki sezonu ze sponsorem i kliknięcia w blok partnera z 30 dni --}}
+    @php
+        $withSponsor = $this->competitions->whereNotNull('sponsor_id')->count();
+        $clicks30 = (int) $this->sponsors->sum('clicks_recent');
+        $best = $this->sponsors->sortByDesc('clicks_recent')->first();
+    @endphp
+    <x-admin-hero :title="__('Sponsors')" icon="megaphone" :subtitle="__('Sponsors of the competitions. Each competition of a season can have its own sponsor.')">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <x-admin-hero-stat :label="__('Sponsors')" :value="$this->sponsors->count()" />
+            <x-admin-hero-stat :label="__('Competitions with a sponsor')" :value="$withSponsor . ' / ' . $this->competitions->count()"
+                :percent="$this->competitions->count() ? $withSponsor * 100 / $this->competitions->count() : 0" />
+            <x-admin-hero-stat :label="__('Clicks in 30 days')" :value="$clicks30" tone="good" />
+            <x-admin-hero-stat :label="__('Most clicked')" :value="$best && $best->clicks_recent ? $best->name : '—'" class="[&_b]:truncate [&_b]:text-xl sm:[&_b]:text-2xl" />
         </div>
-
         @can(\App\Enums\Permission::SeasonEdit->value)
-            <x-ui.btn variant="primary" icon="plus" wire:click="openForm">{{ __('New sponsor') }}</x-ui.btn>
+            <div>
+                <button type="button" wire:click="openForm"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105">
+                    <x-ui.icon name="plus" variant="mini" class="size-4" />{{ __('New sponsor') }}
+                </button>
+            </div>
         @endcan
-    </div>
+    </x-admin-hero>
 
     <div class="grid gap-6 xl:grid-cols-[22rem_1fr]">
         {{-- Sponsorzy --}}
