@@ -29,7 +29,7 @@ new class extends Component {
 
     public string $reply = '';
 
-    public ?string $readAt = null;
+    public ?int $readId = null;
 
     // Nowa wiadomość do gracza
     public bool $composing = false;
@@ -78,7 +78,7 @@ new class extends Component {
 
         return Conversation::with('user:id,name,team_name')
             ->withExists(['messages as unread' => fn ($q) => $q->where('from_admin', false)
-                ->where(fn ($w) => $w->whereNull('conversations.admin_read_at')->orWhereColumn('conversation_messages.created_at', '>', 'conversations.admin_read_at'))])
+                ->where(fn ($w) => $w->whereNull('conversations.admin_read_id')->orWhereColumn('conversation_messages.id', '>', 'conversations.admin_read_id'))])
             ->when($this->filter === 'unread', fn ($q) => $q->unreadByAdmin())
             ->when($this->filter === 'open', fn ($q) => $q->whereNull('closed_at'))
             ->when($this->filter === 'closed', fn ($q) => $q->whereNotNull('closed_at'))
@@ -116,7 +116,7 @@ new class extends Component {
 
         $this->thread = $conversation->id;
         $this->composing = false;
-        $this->readAt = $conversation->admin_read_at?->toIso8601String();
+        $this->readId = $conversation->admin_read_id;
         $this->reset('reply');
         $this->resetValidation();
         Messages::markRead($conversation, admin: true);
@@ -167,7 +167,7 @@ new class extends Component {
 
         Messages::send($conversation, auth()->user(), $this->reply, fromAdmin: true);
         $this->reset('reply');
-        $this->readAt = now()->toIso8601String();
+        $this->readId = null;
         unset($this->current, $this->conversations, $this->stats);
     }
 
@@ -200,7 +200,7 @@ new class extends Component {
 
     public function refreshThread(): void
     {
-        if ($this->current && $this->current->last_message_at?->gt($this->current->admin_read_at ?? now()->subYears(10))) {
+        if ($this->current && $this->current->messages->last()?->id !== $this->current->admin_read_id) {
             Messages::markRead($this->current, admin: true);
         }
         unset($this->current, $this->conversations, $this->stats);
@@ -326,7 +326,7 @@ new class extends Component {
 
                     <div class="max-h-[60vh] min-h-48 overflow-y-auto bg-ui-raised/40 px-3 py-4 sm:px-5"
                         x-data x-init="$el.scrollTop = $el.scrollHeight; new MutationObserver(() => $el.scrollTop = $el.scrollHeight).observe($el, { childList: true, subtree: true })">
-                        @include('partials.conversation-thread', ['conversation' => $current, 'asAdmin' => true, 'readAt' => $readAt ? \Illuminate\Support\Carbon::parse($readAt) : null])
+                        @include('partials.conversation-thread', ['conversation' => $current, 'asAdmin' => true, 'readId' => $readId])
                     </div>
 
                     <form wire:submit="send" class="flex items-end gap-2 border-t border-ui-line p-3">

@@ -1,7 +1,7 @@
 {{--
     Wiadomości jednego wątku gracz ↔ administrator jako dymki czatu (strona Wiadomości i panel admina).
     Własne wiadomości po prawej w barwach klubu, drugiej strony po lewej. Kreska „Nowe” nad pierwszą nieprzeczytaną.
-    Zmienne: $conversation (z messages.author), $asAdmin (ogląda admin), $readAt (kiedy oglądający ostatnio czytał, przed otwarciem).
+    Zmienne: $conversation (z messages.author), $asAdmin (ogląda admin), $readId (ostatnia wiadomość przeczytana przed otwarciem; null po własnej odpowiedzi albo przy pierwszym otwarciu: bez kreski).
 --}}
 @php
     $newShown = false;
@@ -11,7 +11,7 @@
     @foreach ($conversation->messages as $message)
         @php
             $mine = $message->from_admin === $asAdmin;
-            $isNew = ! $mine && ! $newShown && ($readAt === null || $message->created_at?->gt($readAt));
+            $isNew = ! $mine && ! $newShown && $readId !== null && $message->id > $readId;
             $newShown = $newShown || $isNew;
             $who = $message->from_admin
                 ? ($asAdmin ? ($message->author?->name ?? __('Administrator')) : __('Administrator'))

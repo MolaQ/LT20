@@ -16,8 +16,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $topic
  * @property string $subject
  * @property CarbonInterface|null $last_message_at
- * @property CarbonInterface|null $user_read_at
- * @property CarbonInterface|null $admin_read_at
+ * @property int|null $user_read_id
+ * @property int|null $admin_read_id
  * @property CarbonInterface|null $closed_at
  * @property CarbonInterface|null $created_at
  */
@@ -31,14 +31,14 @@ class Conversation extends Model
 
     public const TOPICS = [self::OTHER, self::BAN_APPEAL, self::INACTIVE_APPEAL];
 
-    protected $fillable = ['user_id', 'topic', 'subject', 'last_message_at', 'user_read_at', 'admin_read_at', 'closed_at'];
+    protected $fillable = ['user_id', 'topic', 'subject', 'last_message_at', 'user_read_id', 'admin_read_id', 'closed_at'];
 
     protected function casts(): array
     {
         return [
             'last_message_at' => 'datetime',
-            'user_read_at' => 'datetime',
-            'admin_read_at' => 'datetime',
+            'user_read_id' => 'integer',
+            'admin_read_id' => 'integer',
             'closed_at' => 'datetime',
         ];
     }
@@ -66,7 +66,7 @@ class Conversation extends Model
         return $query->whereExists(fn ($q) => $q->from('conversation_messages')
             ->whereColumn('conversation_messages.conversation_id', 'conversations.id')
             ->where('from_admin', true)
-            ->where(fn ($w) => $w->whereNull('conversations.user_read_at')->orWhereColumn('conversation_messages.created_at', '>', 'conversations.user_read_at')));
+            ->where(fn ($w) => $w->whereNull('conversations.user_read_id')->orWhereColumn('conversation_messages.id', '>', 'conversations.user_read_id')));
     }
 
     /**
@@ -80,7 +80,7 @@ class Conversation extends Model
         return $query->whereExists(fn ($q) => $q->from('conversation_messages')
             ->whereColumn('conversation_messages.conversation_id', 'conversations.id')
             ->where('from_admin', false)
-            ->where(fn ($w) => $w->whereNull('conversations.admin_read_at')->orWhereColumn('conversation_messages.created_at', '>', 'conversations.admin_read_at')));
+            ->where(fn ($w) => $w->whereNull('conversations.admin_read_id')->orWhereColumn('conversation_messages.id', '>', 'conversations.admin_read_id')));
     }
 
     public function isClosed(): bool

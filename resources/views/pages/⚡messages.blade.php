@@ -29,7 +29,7 @@ new #[Layout('layouts::public')] class extends Component {
     public string $reply = '';
 
     /** Kiedy gracz czytał otwarty wątek przed jego otwarciem (kreska „Nowe”). */
-    public ?string $readAt = null;
+    public ?int $readId = null;
 
     public function mount(): void
     {
@@ -58,7 +58,7 @@ new #[Layout('layouts::public')] class extends Component {
     {
         return Conversation::where('user_id', auth()->id())
             ->withExists(['messages as unread' => fn ($q) => $q->where('from_admin', true)
-                ->where(fn ($w) => $w->whereNull('conversations.user_read_at')->orWhereColumn('conversation_messages.created_at', '>', 'conversations.user_read_at'))])
+                ->where(fn ($w) => $w->whereNull('conversations.user_read_id')->orWhereColumn('conversation_messages.id', '>', 'conversations.user_read_id'))])
             ->withCount('messages')
             ->orderByDesc('last_message_at')->orderByDesc('id')
             ->get();
@@ -81,7 +81,7 @@ new #[Layout('layouts::public')] class extends Component {
 
         $this->thread = $conversation->id;
         $this->composing = false;
-        $this->readAt = $conversation->user_read_at?->toIso8601String();
+        $this->readId = $conversation->user_read_id;
         $this->reset('reply');
         $this->resetValidation();
         Messages::markRead($conversation, admin: false);
@@ -141,14 +141,14 @@ new #[Layout('layouts::public')] class extends Component {
         }
 
         $this->reset('reply');
-        $this->readAt = now()->toIso8601String();
+        $this->readId = null;
         unset($this->current, $this->conversations);
     }
 
     /** Odświeżanie otwartego wątku (wire:poll): nowa odpowiedź admina od razu jest przeczytana. */
     public function refreshThread(): void
     {
-        if ($this->current && $this->current->last_message_at?->gt($this->current->user_read_at ?? now()->subYears(10))) {
+        if ($this->current && $this->current->messages->last()?->id !== $this->current->user_read_id) {
             Messages::markRead($this->current, admin: false);
         }
         unset($this->current, $this->conversations);
@@ -277,7 +277,7 @@ new #[Layout('layouts::public')] class extends Component {
 
                     <div class="max-h-[60vh] min-h-48 overflow-y-auto bg-ui-raised/40 px-3 py-4 sm:px-5"
                         x-data x-init="$el.scrollTop = $el.scrollHeight; new MutationObserver(() => $el.scrollTop = $el.scrollHeight).observe($el, { childList: true, subtree: true })">
-                        @include('partials.conversation-thread', ['conversation' => $current, 'asAdmin' => false, 'readAt' => $readAt ? \Illuminate\Support\Carbon::parse($readAt) : null])
+                        @include('partials.conversation-thread', ['conversation' => $current, 'asAdmin' => false, 'readId' => $readId])
                     </div>
 
                     @if ($current->isClosed())

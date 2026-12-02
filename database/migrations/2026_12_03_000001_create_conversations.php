@@ -21,10 +21,11 @@ return new class extends Migration
             // other | ban_appeal | inactive_appeal (Conversation::TOPICS).
             $table->string('topic', 20)->default('other');
             $table->string('subject', 120);
-            // Ostatnia wiadomość (sortowanie listy) i to, kiedy każda strona ostatnio czytała wątek.
+            // Ostatnia wiadomość (sortowanie listy) i ostatnia wiadomość przeczytana przez każdą stronę (id, nie czas:
+            // odpowiedź w tej samej sekundzie co odczyt też musi być nowa).
             $table->timestamp('last_message_at')->nullable()->index();
-            $table->timestamp('user_read_at')->nullable();
-            $table->timestamp('admin_read_at')->nullable();
+            $table->unsignedBigInteger('user_read_id')->nullable();
+            $table->unsignedBigInteger('admin_read_id')->nullable();
             // Zamknięty wątek: gracz nie odpisze, admin może go otworzyć.
             $table->timestamp('closed_at')->nullable();
             $table->timestamps();
@@ -57,24 +58,26 @@ return new class extends Migration
                 'topic' => array_key_exists($row->type, $labels) ? $row->type : 'other',
                 'subject' => $labels[$row->type] ?? $labels['other'],
                 'last_message_at' => $last,
-                'user_read_at' => $row->admin_reply ? null : $last,
-                'admin_read_at' => $open ? null : $last,
                 'closed_at' => $open ? null : $last,
                 'created_at' => $row->created_at,
                 'updated_at' => $last,
             ]);
 
-            DB::table('conversation_messages')->insert([
+            $first = DB::table('conversation_messages')->insertGetId([
                 'conversation_id' => $id, 'author_id' => $row->user_id, 'from_admin' => false,
                 'body' => $row->body, 'created_at' => $row->created_at, 'updated_at' => $row->created_at,
             ]);
 
-            if ($row->admin_reply) {
-                DB::table('conversation_messages')->insert([
-                    'conversation_id' => $id, 'author_id' => $row->reviewed_by, 'from_admin' => true,
-                    'body' => $row->admin_reply, 'created_at' => $last, 'updated_at' => $last,
-                ]);
-            }
+            $reply = $row->admin_reply ? DB::table('conversation_messages')->insertGetId([
+                'conversation_id' => $id, 'author_id' => $row->reviewed_by, 'from_admin' => true,
+                'body' => $row->admin_reply, 'created_at' => $last, 'updated_at' => $last,
+            ]) : null;
+
+            // Gracz nie widział jeszcze odpowiedzi admina; admin przeczytał sprawy już rozpatrzone.
+            DB::table('conversations')->where('id', $id)->update([
+                'user_read_id' => $first,
+                'admin_read_id' => $open ? null : ($reply ?? $first),
+            ]);
         });
     }
 

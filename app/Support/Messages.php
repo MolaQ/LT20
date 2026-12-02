@@ -17,7 +17,7 @@ use Throwable;
  *    (tylko z rolą Inactive), potem obie strony piszą w wątku,
  *  - admin widzi wszystkie wątki w panelu, odpisuje, zamyka i otwiera; w odwołaniu jednym przyciskiem zdejmuje rolę
  *    (Office::liftRole), a gracz dostaje o tym wiadomość,
- *  - nieprzeczytane liczą się po user_read_at / admin_read_at; odpowiedź admina idzie też jako push (rodzaj „message”).
+ *  - nieprzeczytane liczą się po user_read_id / admin_read_id (ostatnia przeczytana wiadomość); odpowiedź admina idzie też jako push (rodzaj „message”).
  * Wnioski o nazwy botów zostają przy głosowaniu graczy (App\Support\Office, strona Nazwy botów).
  */
 final class Messages
@@ -71,10 +71,10 @@ final class Messages
                 'topic' => $topic,
                 'subject' => trim($subject) !== '' ? trim($subject) : Conversation::labelFor($topic),
                 'last_message_at' => now(),
-                'user_read_at' => now(),
             ]);
 
-            $conversation->messages()->create(['author_id' => $user->id, 'from_admin' => false, 'body' => trim($body)]);
+            $message = $conversation->messages()->create(['author_id' => $user->id, 'from_admin' => false, 'body' => trim($body)]);
+            $conversation->forceFill(['user_read_id' => $message->id])->save();
 
             return $conversation;
         });
@@ -88,7 +88,6 @@ final class Messages
             'topic' => Conversation::OTHER,
             'subject' => trim($subject),
             'last_message_at' => now(),
-            'admin_read_at' => now(),
         ]);
 
         self::send($conversation, $admin, $body, true);
@@ -108,7 +107,7 @@ final class Messages
 
             $conversation->forceFill([
                 'last_message_at' => $message->created_at,
-                $fromAdmin ? 'admin_read_at' : 'user_read_at' => $message->created_at,
+                $fromAdmin ? 'admin_read_id' : 'user_read_id' => $message->id,
                 'closed_at' => $fromAdmin ? null : $conversation->closed_at,
             ])->save();
 
@@ -125,7 +124,8 @@ final class Messages
     /** Odczyt wątku przez gracza albo admina. */
     public static function markRead(Conversation $conversation, bool $admin): void
     {
-        $conversation->forceFill([$admin ? 'admin_read_at' : 'user_read_at' => now()])->save();
+        $last = $conversation->messages()->max('id');
+        $conversation->forceFill([$admin ? 'admin_read_id' : 'user_read_id' => $last === null ? null : (int) $last])->save();
     }
 
     public static function close(Conversation $conversation, bool $closed = true): void
