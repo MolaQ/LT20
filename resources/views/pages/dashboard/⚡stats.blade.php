@@ -8,9 +8,6 @@ use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Matchday;
 use App\Models\Season;
-use App\Models\SeasonTeam;
-use App\Models\Tip;
-use App\Models\User;
 use App\Support\AdminAlerts;
 use App\Support\Audit;
 use App\Support\Standings;
@@ -20,8 +17,10 @@ use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 /**
- * Strona główna panelu: powiadomienia (czego brakuje, żeby rozgrywki działały, App\Support\AdminAlerts)
- * z szybkimi akcjami oraz skrót stanu sezonu.
+ * Strona główna panelu (nowy pulpit, 2.12.2026): karta „Dziś” z krokami dnia meczowego najbliższej kolejki,
+ * tydzień do tygodnia z ostatnich 4 tygodni (App\Support\AdminPulse), typy na żywo (osobny komponent, co 20 s),
+ * „Do zrobienia” (czego brakuje, żeby rozgrywki działały, App\Support\AdminAlerts) z szybkimi akcjami
+ * i postęp sezonu.
  */
 new class extends Component {
     public function render(): View
@@ -93,17 +92,34 @@ new class extends Component {
             : null;
     }
 
+    /**
+     * Kroki dnia meczowego najbliższej kolejki (mecz, pytania, publikacja, typowanie, skład, wynik, rozliczenie).
+     *
+     * @return list<array{key: string, label: string, note: string, state: string, route: string, params: array<string, int|string>}>
+     */
     #[Computed]
-    public function numbers(): array
+    public function steps(): array
     {
-        $players = $this->season ? SeasonTeam::where('season_id', $this->season->id)->whereNotNull('user_id')->count() : 0;
+        return $this->nextMatchday ? \App\Support\AdminPulse::steps($this->nextMatchday) : [];
+    }
 
-        return [
-            'players' => $players,
-            'tips' => $this->nextMatchday ? Tip::where('matchday_id', $this->nextMatchday->id)->count() : 0,
-            'premium' => User::where('premium_until', '>', now())->count(),
-            'users' => User::count(),
-        ];
+    /**
+     * Tydzień do tygodnia: etykieta, wartości 4 tygodni (od najstarszego), zmiana do poprzedniego tygodnia.
+     *
+     * @return list<array{label: string, values: list<int>, change: ?int, diff: int}>
+     */
+    #[Computed]
+    public function kpis(): array
+    {
+        $weeks = \App\Support\AdminPulse::weeks();
+        $labels = ['players' => __('Active players'), 'tips' => __('Tips placed'), 'visits' => __('Visits'), 'accounts' => __('New accounts')];
+
+        return array_values(array_map(fn (string $key) => [
+            'label' => $labels[$key],
+            'values' => $weeks[$key],
+            'change' => \App\Support\AdminPulse::change($weeks[$key]),
+            'diff' => (int) end($weeks[$key]) - (int) ($weeks[$key][count($weeks[$key]) - 2] ?? 0),
+        ], array_keys($labels)));
     }
 
     /** Gracze z rolą bez miejsca na liście sezonu trafiają do Ligi podwórkowej (jak przy zmianie roli, Roster::place). */
@@ -121,7 +137,7 @@ new class extends Component {
             }
         }
 
-        unset($this->alerts, $this->nextStep, $this->numbers);
+        unset($this->alerts, $this->nextStep);
         $this->dispatch('ui-toast', text: trans_choice(':count player added to Liga podwórkowa.|:count players added to Liga podwórkowa.', $placed, ['count' => $placed]), variant: 'success');
     }
 
@@ -149,48 +165,133 @@ new class extends Component {
 <div class="flex h-full w-full flex-1 flex-col gap-6">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-            <x-ui.heading size="xl" level="1">{{ __('Dashboard') }}</x-ui.heading>
-            <x-ui.subheading>
-                {{ $this->season ? $this->season->title : __('No active season.') }}
-                @if ($this->nextMatchday)
-                    &middot; {{ __('Next: :matchday', ['matchday' => __('Matchday :number', ['number' => $this->nextMatchday->number])]) }}
-                    @if ($this->nextMatchday->isFilled())
-                        ({{ $this->nextMatchday->fixture }}, {{ $this->nextMatchday->kickoff_at->translatedFormat('j F, H:i') }})
-                    @endif
-                @endif
-            </x-ui.subheading>
+            <x-ui.subheading class="first-letter:uppercase">{{ now()->translatedFormat('l, j F') }}</x-ui.subheading>
+            <x-ui.heading size="xl" level="1">{{ __('Good morning, :name', ['name' => auth()->user()->name]) }}</x-ui.heading>
         </div>
         <x-ui.btn icon="globe-alt" :href="route('home')">{{ __('Public site') }}</x-ui.btn>
     </div>
 
-    {{-- Następny krok: najpilniejsza sprawa z powiadomień jako duża karta z jednym przyciskiem --}}
-    @if ($step = $this->nextStep)
-        <div class="lech-banner flex flex-wrap items-center gap-4 rounded-2xl p-5 text-white" wire:key="next-step">
-            <x-ui.icon :name="$step['icon']" class="size-10 shrink-0 text-white/80" />
-            <div class="min-w-0 flex-1">
-                <div class="text-xs font-semibold uppercase tracking-wider text-white/70">{{ __('Next step') }}</div>
-                <div class="text-lg font-semibold">{{ $step['title'] }}</div>
-                <div class="text-sm text-white/80">{{ $step['detail'] }}</div>
-            </div>
-            <div class="flex gap-2">
-                @if ($step['action'])
-                    <x-ui.btn variant="primary" wire:click="{{ $step['action']['method'] }}({{ $step['action']['arg'] }})">
-                        {{ $step['action']['label'] }}
-                    </x-ui.btn>
-                @endif
-                @if ($step['route'] && \Illuminate\Support\Facades\Route::has($step['route']))
-                    <x-ui.btn :variant="$step['action'] ? 'filled' : 'primary'" icon-trailing="arrow-right" :href="route($step['route'], $step['params'])" wire:navigate>
-                        {{ __('Go') }}
-                    </x-ui.btn>
+    {{-- Dziś: najbliższa kolejka, odliczanie do gwizdka i kroki dnia meczowego (zielone zrobione, niebieskie teraz) --}}
+    @if ($md = $this->nextMatchday)
+        <x-ui.card class="space-y-4" wire:key="today">
+            <div class="flex flex-wrap items-center gap-4">
+                <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-club font-display text-xl font-bold text-club-ink tabular-nums">{{ $md->number }}</span>
+                <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-ui-muted">{{ __('Today') }} · {{ __('Matchday :number', ['number' => $md->number]) }} · {{ $this->season?->title }}</div>
+                    <div class="truncate text-lg font-bold">{{ $md->isFilled() ? $md->fixture : __('No rival or date') }}</div>
+                </div>
+                @if ($md->kickoff_at && $md->kickoff_at->isFuture())
+                    <div class="text-end">
+                        <div class="text-xs text-ui-muted">{{ __('Kick-off in') }}</div>
+                        <div class="font-display text-xl font-bold tabular-nums">{{ $md->kickoff_at->diffForHumans(now(), \Carbon\CarbonInterface::DIFF_ABSOLUTE, true, 2) }}</div>
+                    </div>
                 @endif
             </div>
-        </div>
+            <ol class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                @foreach ($this->steps as $item)
+                    <li wire:key="step-{{ $item['key'] }}">
+                        <a href="{{ \Illuminate\Support\Facades\Route::has($item['route']) ? route($item['route'], $item['params']) : '#' }}" wire:navigate
+                            class="block h-full rounded-xl border border-ui-line p-2.5 transition hover:border-club/50">
+                            <span class="{{ ['done' => 'bg-green-600', 'now' => 'bg-club', 'todo' => 'bg-ui-line'][$item['state']] }} mb-2 block h-1.5 rounded-full"></span>
+                            <span class="block text-sm font-semibold">{{ $item['label'] }}</span>
+                            <span class="block truncate text-xs text-ui-muted tabular-nums">{{ $item['note'] }}</span>
+                        </a>
+                    </li>
+                @endforeach
+            </ol>
+            {{-- Następny krok: najpilniejsza sprawa z „Do zrobienia” z jednym przyciskiem --}}
+            @if ($step = $this->nextStep)
+                <div class="flex flex-wrap items-center gap-3 rounded-xl bg-club/5 p-3">
+                    <x-ui.icon :name="$step['icon']" class="size-6 shrink-0 text-club" />
+                    <div class="min-w-0 flex-1 text-sm"><span class="font-semibold">{{ __('Next step') }}:</span> {{ $step['title'] }}</div>
+                    @if ($step['action'])
+                        <x-ui.btn size="sm" variant="primary" wire:click="{{ $step['action']['method'] }}({{ $step['action']['arg'] }})">{{ $step['action']['label'] }}</x-ui.btn>
+                    @endif
+                    @if ($step['route'] && \Illuminate\Support\Facades\Route::has($step['route']))
+                        <x-ui.btn size="sm" :variant="$step['action'] ? 'filled' : 'primary'" icon-trailing="arrow-right" :href="route($step['route'], $step['params'])" wire:navigate>{{ __('Go') }}</x-ui.btn>
+                    @endif
+                </div>
+            @endif
+        </x-ui.card>
     @endif
 
+    {{-- Tydzień do tygodnia: wartość bieżącego tygodnia, zmiana i słupki 4 tygodni --}}
+    <section class="space-y-3">
+        <div>
+            <x-ui.heading size="lg">{{ __('Week to week') }}</x-ui.heading>
+            <x-ui.text size="sm">{{ __('Last 4 weeks · change against the previous week') }}</x-ui.text>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            @foreach ($this->kpis as $kpi)
+                @php
+                    $up = ($kpi['change'] ?? $kpi['diff']) >= 0;
+                    $peak = max(1, ...$kpi['values']);
+                @endphp
+                <x-ui.card class="flex items-end justify-between gap-3" wire:key="kpi-{{ $loop->index }}">
+                    <div class="min-w-0">
+                        <x-ui.text size="sm">{{ $kpi['label'] }}</x-ui.text>
+                        <div class="font-display text-3xl font-bold tabular-nums">{{ number_format(end($kpi['values']), 0, ',', ' ') }}</div>
+                        <span class="{{ $up ? 'bg-green-500/10 text-green-700 dark:text-green-400' : 'bg-red-500/10 text-red-700 dark:text-red-400' }} inline-block rounded-md px-1.5 py-0.5 text-xs font-bold tabular-nums">
+                            {{ $up ? '▲' : '▼' }} {{ $kpi['change'] !== null ? abs($kpi['change']).'%' : abs($kpi['diff']) }}
+                        </span>
+                    </div>
+                    <div class="flex h-12 shrink-0 items-end gap-1" aria-hidden="true">
+                        @foreach ($kpi['values'] as $value)
+                            <span class="{{ $loop->last ? 'bg-club' : 'bg-club/25' }} w-3 rounded-sm" style="height: {{ max(8, (int) round($value / $peak * 48)) }}px" title="{{ $value }}"></span>
+                        @endforeach
+                    </div>
+                </x-ui.card>
+            @endforeach
+        </div>
+    </section>
+
+    <div class="grid gap-4 lg:grid-cols-3">
+        {{-- Typy na żywo: osobny komponent odświeżany co 20 s --}}
+        <x-ui.card class="lg:col-span-2">
+            @if ($this->nextMatchday)
+                <livewire:pages::dashboard.tips-live :matchday-id="$this->nextMatchday->id" :key="'tips-live-'.$this->nextMatchday->id" />
+            @else
+                <x-ui.heading size="lg">{{ __('Live tips') }}</x-ui.heading>
+                <x-ui.text>{{ __('No matchday in progress.') }}</x-ui.text>
+            @endif
+        </x-ui.card>
+
+        {{-- Do zrobienia: powiadomienia z szybkimi akcjami --}}
+        <x-ui.card class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+                <x-ui.heading size="lg">{{ __('Things to do') }}</x-ui.heading>
+                <x-ui.btn size="sm" variant="ghost" icon="arrow-path" wire:click="$refresh" :aria-label="__('Check again')" />
+            </div>
+            @forelse ($this->alerts as $alert)
+                @php($dot = ['danger' => 'bg-red-600', 'warning' => 'bg-amber-500', 'info' => 'bg-club'][$alert['level']])
+                <div class="flex items-start gap-3 rounded-xl border border-ui-line p-2.5" wire:key="alert-{{ $loop->index }}">
+                    <span class="{{ $dot }} mt-1.5 size-2.5 shrink-0 rounded-full"></span>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-sm font-semibold">{{ $alert['title'] }}</div>
+                        <div class="text-xs text-ui-muted">{{ $alert['detail'] }}</div>
+                        @if ($alert['action'] || ($alert['route'] && \Illuminate\Support\Facades\Route::has($alert['route'])))
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                @if ($alert['action'])
+                                    <x-ui.btn size="xs" variant="primary" wire:click="{{ $alert['action']['method'] }}({{ $alert['action']['arg'] }})">{{ $alert['action']['label'] }}</x-ui.btn>
+                                @endif
+                                @if ($alert['route'] && \Illuminate\Support\Facades\Route::has($alert['route']))
+                                    <x-ui.btn size="xs" :href="route($alert['route'], $alert['params'])" wire:navigate>{{ __('Go') }}</x-ui.btn>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            @empty
+                <div class="flex items-center gap-3 rounded-xl bg-green-500/10 p-3">
+                    <x-ui.icon name="check-circle" class="size-6 text-green-600" />
+                    <x-ui.text size="sm">{{ __('Everything is in place. Nothing needs your attention.') }}</x-ui.text>
+                </div>
+            @endforelse
+        </x-ui.card>
+    </div>
+
     {{-- Postęp sezonu: kroki od utworzenia do zakończenia, pełna lista kontrolna pod linkiem --}}
-    @php
-        $progress = $this->seasonProgress;
-    @endphp
+    @php($progress = $this->seasonProgress)
     @if ($progress['season'])
         <x-ui.card class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -217,67 +318,4 @@ new class extends Component {
             </ol>
         </x-ui.card>
     @endif
-
-    {{-- Skrót liczb --}}
-    @php
-        $numbers = $this->numbers;
-        $tiles = [
-            ['users', __('Players in the season'), $numbers['players']],
-            ['pencil-square', __('Tips for the next matchday'), $numbers['tips'] . ($numbers['players'] ? ' / ' . $numbers['players'] : '')],
-            ['sparkles', __('Active premium'), $numbers['premium']],
-            ['user-group', __('All users'), $numbers['users']],
-        ];
-    @endphp
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        @foreach ($tiles as [$icon, $label, $value])
-            <x-ui.card class="flex items-center gap-4">
-                <x-ui.icon :name="$icon" class="size-8 text-lech-500" />
-                <div>
-                    <x-ui.text>{{ $label }}</x-ui.text>
-                    <x-ui.heading size="xl" class="tabular-nums">{{ $value }}</x-ui.heading>
-                </div>
-            </x-ui.card>
-        @endforeach
-    </div>
-
-    {{-- Powiadomienia --}}
-    <x-ui.card class="space-y-3">
-        <div class="flex items-center justify-between gap-3">
-            <x-ui.heading size="lg">{{ __('Notifications') }}</x-ui.heading>
-            <x-ui.btn size="sm" variant="ghost" icon="arrow-path" wire:click="$refresh">{{ __('Check again') }}</x-ui.btn>
-        </div>
-
-        @forelse ($this->alerts as $alert)
-            @php
-                $styles = [
-                    'danger' => 'border-red-200 bg-red-50 dark:border-red-500/30 dark:bg-red-500/10',
-                    'warning' => 'border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10',
-                    'info' => 'border-lech-100 bg-ui-raised dark:border-lech-800 ',
-                ];
-                $iconColors = ['danger' => 'text-red-600', 'warning' => 'text-amber-600', 'info' => 'text-lech-600'];
-            @endphp
-            <div class="{{ $styles[$alert['level']] }} flex flex-wrap items-center gap-3 rounded-xl border p-3" wire:key="alert-{{ $loop->index }}">
-                <x-ui.icon :name="$alert['icon']" class="{{ $iconColors[$alert['level']] }} size-6 shrink-0" />
-                <div class="min-w-0 flex-1">
-                    <div class="font-medium">{{ $alert['title'] }}</div>
-                    <x-ui.text size="sm">{{ $alert['detail'] }}</x-ui.text>
-                </div>
-                <div class="flex gap-2">
-                    @if ($alert['action'])
-                        <x-ui.btn size="sm" variant="primary" wire:click="{{ $alert['action']['method'] }}({{ $alert['action']['arg'] }})">
-                            {{ $alert['action']['label'] }}
-                        </x-ui.btn>
-                    @endif
-                    @if ($alert['route'] && \Illuminate\Support\Facades\Route::has($alert['route']))
-                        <x-ui.btn size="sm" :href="route($alert['route'], $alert['params'])" wire:navigate>{{ __('Open') }}</x-ui.btn>
-                    @endif
-                </div>
-            </div>
-        @empty
-            <div class="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-3 dark:border-green-500/30 dark:bg-green-500/10">
-                <x-ui.icon name="check-circle" class="size-6 text-green-600" />
-                <x-ui.text>{{ __('Everything is in place. Nothing needs your attention.') }}</x-ui.text>
-            </div>
-        @endforelse
-    </x-ui.card>
 </div>
