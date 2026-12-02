@@ -23,6 +23,7 @@ use Livewire\Component;
  * „Skład” podgląd zawodników na najbliższą kolejkę z ręczną poprawką (App\Support\Automats::plan).
  * Pytania (najczęstsze odpowiedzi, 2 OF i 2 DEF) są wspólne. Dla innych graczy to zwykłe zespoły: znacznik widać
  * tylko tutaj. Tylko Admin.
+ * Nowy wygląd (2.12.2026): baner z liczbami (włączone, zagrane w najbliższej kolejce, najbliższy mecz).
  */
 new class extends Component {
     /** Automat w edycji: null = brak formularza, 0 = nowy. */
@@ -356,13 +357,28 @@ new class extends Component {
 }; ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Automats') }}</x-ui.heading>
-            <x-ui.subheading>{{ __('Teams that play by themselves before each match: a tip, a squad and answers to questions. Other players see them as ordinary teams.') }}</x-ui.subheading>
+    {{-- Baner (2.12.2026): ile automatów, ile włączonych i ile zagrało już najbliższą kolejkę --}}
+    @php
+        $nextMd = $this->nextMatchday;
+        $activeCount = $this->automats->where('active', true)->count();
+        $playedNext = $nextMd ? $this->automats->where('active', true)->where('last_matchday_id', $nextMd->id)->count() : 0;
+    @endphp
+    <x-admin-hero :title="__('Automats')" icon="cpu-chip"
+        :subtitle="__('Teams that play by themselves before each match: a tip, a squad and answers to questions. Other players see them as ordinary teams.')">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <x-admin-hero-stat :label="__('Automats')" :value="$this->automats->count()" />
+            <x-admin-hero-stat :label="__('Active')" :value="$activeCount" tone="good" />
+            <x-admin-hero-stat :label="__('Played the next matchday')" :value="$nextMd ? $playedNext . ' / ' . $activeCount : '—'"
+                :percent="$nextMd && $activeCount ? $playedNext * 100 / $activeCount : null" />
+            <x-admin-hero-stat :label="__('Next kickoff')" :value="$nextMd?->kickoff_at?->translatedFormat('j M, H:i') ?? '—'" />
         </div>
-        <x-ui.btn variant="primary" icon="plus" wire:click="add">{{ __('Add an automat') }}</x-ui.btn>
-    </div>
+        <div>
+            <button type="button" wire:click="add"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105">
+                <x-ui.icon name="plus" variant="mini" class="size-4" />{{ __('Add an automat') }}
+            </button>
+        </div>
+    </x-admin-hero>
 
     {{-- Wspólne zasady automatów --}}
     <div class="grid gap-3 md:grid-cols-3">

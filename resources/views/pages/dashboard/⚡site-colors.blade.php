@@ -68,16 +68,12 @@ new class extends Component {
 @endphp
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Site colours') }}</x-ui.heading>
-            <x-ui.subheading>{{ __('Colours of the whole site and the panel. Changes show in the preview right away and on the site after saving.') }}</x-ui.subheading>
-        </div>
+    <x-admin-hero :title="__('Site colours')" icon="paint-brush" :subtitle="__('Colours of the whole site and the panel. Changes show in the preview right away and on the site after saving.')">
         <div class="flex flex-wrap gap-2">
-            <x-ui.btn variant="ghost" icon="arrow-uturn-left" wire:click="restoreAll">{{ __('Restore all defaults') }}</x-ui.btn>
-            <x-ui.btn variant="primary" icon="check" wire:click="save">{{ __('Save') }}</x-ui.btn>
+            <button type="button" wire:click="save" class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105"><x-ui.icon name="check" variant="mini" class="size-4" />{{ __('Save') }}</button>
+            <button type="button" wire:click="restoreAll" class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/20"><x-ui.icon name="arrow-uturn-left" variant="mini" class="size-4" />{{ __('Restore all defaults') }}</button>
         </div>
-    </div>
+    </x-admin-hero>
 
     @if (session('status') === 'site-colors-saved')
         <x-ui.callout variant="success" icon="check-circle">{{ __('Colours saved.') }}</x-ui.callout>

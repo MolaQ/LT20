@@ -23,8 +23,9 @@ use Livewire\Component;
  * ołówkiem przy pytaniu w zestawie, przy kafelku banku albo na liście „Popraw bank pytań”, zawsze w tym samym miejscu.
  * Bank jest pogrupowany w kategorie (Posiadanie piłki, Kartki …), a przycisk „Wylosuj” uzupełnia zestaw automatycznie:
  * z jednej kategorii najwyżej jedno pytanie (Questions::autoFill).
- * Każde pytanie z banku ma etap rozstrzygnięcia (przed meczem … koniec meczu, dogrywka, karne): w trakcie meczu lista
+ * Każde pytanie z banku ma etap rozstrzygnięcia (przed meczem, w trakcie meczu, 1. połowa … koniec meczu, dogrywka, karne): w trakcie meczu lista
  * zestawu pokazuje tylko pytania, które da się już rozstrzygnąć, a resztę odsłania „Pokaż wszystkie”.
+ * Lista „Popraw bank pytań” to edycja na żywo: wszystkie pytania jedno pod drugim, każda zmiana zapisuje się sama.
  */
 new class extends Component {
     /** Sezon: trwający albo w przygotowaniu (pytania można ułożyć przed startem). */
@@ -349,9 +350,21 @@ new class extends Component {
             'editStage' => ['required', \Illuminate\Validation\Rule::in(Questions::STAGES)],
         ]);
         $template = QuestionTemplate::findOrFail($this->editingId);
+        $template->update(['category' => $this->cleanCategory((string) $data['editCategory']), 'settles_at' => $data['editStage']]);
+        $this->changeText($template, trim($data['editText']));
+
+        $this->cancelEdit();
+        unset($this->templates, $this->allQuestions, $this->questions, $this->visibleQuestions, $this->categories, $this->bankGroups);
+    }
+
+    /** Nowa treść pytania z banku, także w pytaniach kolejek bez odpowiedzi graczy i bez rozstrzygnięcia. */
+    private function changeText(QuestionTemplate $template, string $text): void
+    {
         $old = $template->text;
-        $text = trim($data['editText']);
-        $template->update(['text' => $text, 'category' => $this->cleanCategory((string) $data['editCategory']), 'settles_at' => $data['editStage']]);
+        if ($old === $text) {
+            return;
+        }
+        $template->update(['text' => $text]);
 
         MatchdayQuestion::where('question_template_id', $template->id)
             ->whereNull('correct')->where('voided', false)
@@ -359,8 +372,39 @@ new class extends Component {
             ->update(['text' => $text]);
 
         Audit::log('questions.template_edited', null, ['text' => $old], ['text' => $text], $text);
-        $this->cancelEdit();
+    }
+
+    /**
+     * Edycja na żywo w liście banku: jedno pole pytania zapisuje się samo po zmianie
+     * ('text', 'category' albo 'stage'). Zwraca false, gdy wartość jest nieprawidłowa (pole wraca do zapisanej).
+     */
+    public function updateTemplate(int $templateId, string $field, string $value): bool
+    {
+        $this->authorizeEdit();
+
+        $template = QuestionTemplate::findOrFail($templateId);
+        $value = trim($value);
+
+        if ($field === 'text') {
+            $length = mb_strlen($value);
+            if ($length < 8 || $length > 160) {
+                $this->dispatch('ui-toast', variant: 'warning', text: __('A question needs 8 to 160 characters.'));
+                unset($this->templates);
+
+                return false;
+            }
+            $this->changeText($template, $value);
+        } elseif ($field === 'category') {
+            $template->update(['category' => $this->cleanCategory(mb_substr($value, 0, 40))]);
+        } elseif ($field === 'stage' && in_array($value, Questions::STAGES, true)) {
+            $template->update(['settles_at' => $value]);
+        } else {
+            return false;
+        }
+
         unset($this->templates, $this->allQuestions, $this->questions, $this->visibleQuestions, $this->categories, $this->bankGroups);
+
+        return true;
     }
 
     public function toggleActive(int $templateId): void
@@ -580,23 +624,51 @@ new class extends Component {
                     <x-ui.btn type="submit" variant="primary">{{ __('Add') }}</x-ui.btn>
                 </form>
 
-                <details class="text-sm" @if ($editingId && $editingWhere === 'list') open @endif>
+                {{--
+                    Lista banku z edycją na żywo: każde pytanie jako karta z treścią, kategorią, etapem rozstrzygnięcia
+                    i włącznikiem. Zmiana zapisuje się sama (treść i kategoria po wyjściu z pola, etap od razu po wyborze),
+                    a przy karcie na chwilę pojawia się „Zapisano”. Na telefonie pola układają się jedno pod drugim.
+                --}}
+                <details class="text-sm">
                     <summary class="cursor-pointer text-ui-muted">{{ __('Edit the question bank') }}</summary>
-                    <div class="mt-2 divide-y divide-ui-line">
+                    <x-ui.text class="mt-2 text-xs">{{ __('Changes save on their own. A changed question also changes in matchdays where nobody has answered it yet.') }}</x-ui.text>
+                    <div class="mt-3 flex flex-col gap-2">
                         @foreach ($this->templates as $template)
-                            <div class="flex items-center gap-2 py-1.5" wire:key="qta-{{ $template->id }}">
-                                <input type="checkbox" @checked($template->is_active) wire:click="toggleActive({{ $template->id }})" title="{{ __('Active in the bank') }}">
-                                @if ($editingId === $template->id && $editingWhere === 'list')
-                                    <div class="min-w-0 flex-1">@include('partials.question-edit-form')</div>
-                                @else
-                                    <span class="{{ $template->is_active ? '' : 'text-zinc-400 line-through' }} min-w-0 flex-1">{{ $template->text }}</span>
-                                    <span class="hidden shrink-0 text-xs text-ui-muted sm:inline">{{ $template->category ?: __('No category') }} · {{ \App\Support\Questions::stageLabel($template->settles_at) }}</span>
-                                    <button type="button" wire:click="editTemplate({{ $template->id }})" class="shrink-0 rounded-lg bg-ui-raised px-2.5 py-1 text-xs font-semibold">{{ __('Edit') }}</button>
-                                @endif
+                            <div wire:key="qta-{{ $template->id }}"
+                                x-data="{ saved: false, timer: null, save(field, el) {
+                                    $wire.updateTemplate({{ $template->id }}, field, el.value).then((ok) => {
+                                        if (!ok) return;
+                                        this.saved = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.saved = false, 1800);
+                                    });
+                                } }"
+                                class="{{ $template->is_active ? 'border-ui-line' : 'border-dashed border-ui-line opacity-60' }} flex flex-col gap-2 rounded-xl border p-2.5">
+                                <textarea rows="2" maxlength="160" aria-label="{{ __('Question') }}"
+                                    x-on:change="save('text', $el)" x-on:keydown.enter.prevent="$el.blur()"
+                                    class="{{ $template->is_active ? '' : 'line-through' }} w-full resize-none rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-sm leading-snug hover:border-ui-line focus:border-club focus:outline-none">{{ $template->text }}</textarea>
+                                <div class="grid grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                                    <input type="text" value="{{ $template->category }}" list="question-categories" maxlength="40"
+                                        placeholder="{{ __('Category') }}" aria-label="{{ __('Category') }}"
+                                        x-on:change="save('category', $el)" x-on:keydown.enter.prevent="$el.blur()"
+                                        class="min-h-10 min-w-0 rounded-lg border border-ui-line bg-ui-surface px-2.5 text-sm focus:border-club focus:outline-none">
+                                    <select aria-label="{{ __('Settled at') }}" x-on:change="save('stage', $el)"
+                                        class="min-h-10 min-w-0 rounded-lg border border-ui-line bg-ui-surface px-2 text-sm focus:border-club focus:outline-none">
+                                        @foreach (\App\Support\Questions::STAGES as $stageOption)
+                                            <option value="{{ $stageOption }}" @selected($template->settles_at === $stageOption)>{{ \App\Support\Questions::stageLabel($stageOption) }}</option>
+                                        @endforeach
+                                    </select>
+                                    <div class="col-span-2 flex items-center justify-between gap-3 sm:col-span-1 sm:justify-end">
+                                        <span x-show="saved" x-cloak x-transition.opacity class="inline-flex items-center gap-1 text-xs font-semibold text-good">
+                                            <x-ui.icon name="check" variant="micro" />{{ __('Saved') }}
+                                        </span>
+                                        <label class="ms-auto inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs text-ui-muted">
+                                            <input type="checkbox" @checked($template->is_active) wire:click="toggleActive({{ $template->id }})" class="size-4">
+                                            {{ __('Active in the bank') }}
+                                        </label>
+                                    </div>
+                                </div>
                             </div>
                         @endforeach
                     </div>
-                    <x-ui.text class="mt-2 text-xs">{{ __('A changed question also changes in matchdays where nobody has answered it yet.') }}</x-ui.text>
                 </details>
             @endif
         </x-ui.card>

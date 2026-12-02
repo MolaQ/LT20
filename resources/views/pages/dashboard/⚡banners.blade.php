@@ -216,16 +216,28 @@ new class extends Component {
 }; ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Partner banners') }}</x-ui.heading>
-            <x-ui.subheading>{{ __('Banners of partners change by themselves every few seconds, without reloading the page. A higher weight shows a banner more often. A view counts when at least half of the banner is visible for a second.') }}</x-ui.subheading>
+    {{-- Baner (2.12.2026): kampanie na żywo, wyświetlenia i kliknięcia z 30 dni oraz współczynnik klikalności --}}
+    @php
+        $views30 = (int) collect($this->totals)->sum('views30');
+        $clicks30 = (int) collect($this->totals)->sum('clicks30');
+    @endphp
+    <x-admin-hero :title="__('Partner banners')" icon="photo"
+        :subtitle="__('Banners of partners change by themselves every few seconds, without reloading the page. A higher weight shows a banner more often. A view counts when at least half of the banner is visible for a second.')">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <x-admin-hero-stat :label="__('Showing')" :value="$this->campaigns->filter->isLive()->count() . ' / ' . $this->campaigns->count()" tone="good" />
+            <x-admin-hero-stat :label="__('Views in 30 days')" :value="number_format($views30, 0, ',', ' ')" />
+            <x-admin-hero-stat :label="__('Clicks in 30 days')" :value="number_format($clicks30, 0, ',', ' ')" />
+            <x-admin-hero-stat :label="__('CTR')" :value="$views30 ? number_format($clicks30 / $views30 * 100, 1, ',', '') . '%' : '—'" />
         </div>
-
         @can(\App\Enums\Permission::SeasonEdit->value)
-            <x-ui.btn variant="primary" icon="plus" wire:click="openForm">{{ __('New banner') }}</x-ui.btn>
+            <div>
+                <button type="button" wire:click="openForm"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105">
+                    <x-ui.icon name="plus" variant="mini" class="size-4" />{{ __('New banner') }}
+                </button>
+            </div>
         @endcan
-    </div>
+    </x-admin-hero>
 
     @forelse ($this->campaigns as $campaign)
         @php

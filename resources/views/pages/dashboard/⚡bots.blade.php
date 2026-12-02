@@ -15,12 +15,18 @@ use Livewire\WithPagination;
  * Boty: pula 512 zespołów bez właścicieli. Admin zmienia nazwy wyświetlane w tabelach.
  * Domyślne nazwy pochodzą z App\Support\BotNames (BotsSeeder).
  * Uprawnienia: podgląd season-list, zmiana nazwy season-edit.
+ * Nowy wygląd (2.12.2026): baner z liczbami, filtr (wszystkie, ze zmienioną nazwą, pauzujące) i zmiana nazwy
+ * wprost w wierszu: pole zapisuje się samo po wyjściu z niego (renameInline), ołówek otwiera dotychczasowe okno.
  */
 new class extends Component {
     use WithPagination;
 
     #[Url(except: '')]
     public string $search = '';
+
+    // Filtr: '' wszystkie, 'renamed' ze zmienioną nazwą, 'resting' pauzujące (poza 512 miejscami listy).
+    #[Url(as: 'filter', except: '')]
+    public string $filter = '';
 
     // --- formularz zmiany nazwy ---
     public ?int $botId = null;
@@ -45,11 +51,15 @@ new class extends Component {
     #[Computed]
     public function stats(): array
     {
-        $bots = Bot::get(['sort_order', 'name']);
+        $bots = Bot::get(['id', 'sort_order', 'name', 'is_active']);
+        $season = \App\Models\Season::current();
 
         return [
             'total' => $bots->count(),
             'renamed' => $bots->filter(fn(Bot $bot) => $bot->isRenamed())->count(),
+            'renamedIds' => $bots->filter(fn(Bot $bot) => $bot->isRenamed())->pluck('id')->all(),
+            'resting' => $bots->where('is_active', false)->count(),
+            'onList' => $season ? \App\Models\SeasonTeam::where('season_id', $season->id)->whereNotNull('bot_id')->count() : 0,
         ];
     }
 
@@ -58,6 +68,8 @@ new class extends Component {
     {
         return Bot::query()
             ->when($this->search !== '', fn($q) => $q->where('name', 'like', '%' . $this->search . '%'))
+            ->when($this->filter === 'renamed', fn($q) => $q->whereIn('id', $this->stats['renamedIds']))
+            ->when($this->filter === 'resting', fn($q) => $q->where('is_active', false))
             ->orderBy('sort_order')
             ->paginate(25, pageName: 'botsPage');
     }
@@ -108,6 +120,32 @@ new class extends Component {
         $this->resetForm();
 
         $this->dispatch('ui-toast', text: __('Bot name saved.'), variant: 'success');
+    }
+
+    public function updatedFilter(): void
+    {
+        $this->resetPage('botsPage');
+    }
+
+    /** Zmiana nazwy wprost w wierszu (zapis po wyjściu z pola); false, gdy nazwa nie przeszła walidacji. */
+    public function renameInline(int $id, string $name): bool
+    {
+        $this->authorizeAbility(Permission::SeasonEdit);
+
+        $bot = Bot::findOrFail($id);
+        $name = Str::squish($name);
+        $validator = \Illuminate\Support\Facades\Validator::make(['name' => $name], ['name' => BotNames::rules($bot->id)], [], ['name' => __('Bot name')]);
+
+        if ($validator->fails()) {
+            $this->dispatch('ui-toast', text: $validator->errors()->first('name'), variant: 'warning');
+            unset($this->bots);
+
+            return false;
+        }
+
+        $this->rename($bot, $name);
+
+        return true;
     }
 
     /** Przywraca domyślną nazwę z BotNames, o ile nie zajął jej inny bot. */
@@ -169,41 +207,27 @@ new class extends Component {
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
 
-    {{-- Nagłówek --}}
-    <div>
-        <x-ui.heading size="xl" level="1">{{ __('Bots') }}</x-ui.heading>
-        <x-ui.subheading>{{ __('Bots fill the empty places on the team list. Here you can change their names.') }}
-        </x-ui.subheading>
-    </div>
-
-    {{-- Statystyki --}}
-    <div class="grid gap-4 md:grid-cols-2">
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="cpu-chip" class="size-8 text-zinc-400" />
-            <div>
-                <x-ui.text>{{ __('Bots in the database') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['total'] }} / {{ BotNames::COUNT }}</x-ui.heading>
-            </div>
-        </x-ui.card>
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="pencil-square" class="size-8 text-zinc-400" />
-            <div>
-                <x-ui.text>{{ __('Renamed bots') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['renamed'] }}</x-ui.heading>
-            </div>
-        </x-ui.card>
-    </div>
+    <x-admin-hero :title="__('Bots')" icon="cpu-chip" :subtitle="__('Bots fill the empty places on the team list. Here you can change their names.')">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <x-admin-hero-stat :label="__('Bots in the database')" :value="$this->stats['total'] . ' / ' . BotNames::COUNT"
+                :percent="$this->stats['total'] * 100 / BotNames::COUNT" />
+            <x-admin-hero-stat :label="__('On the current list')" :value="$this->stats['onList']" />
+            <x-admin-hero-stat :label="__('Renamed bots')" :value="$this->stats['renamed']" />
+            <x-admin-hero-stat :label="__('Resting')" :value="$this->stats['resting']" />
+        </div>
+    </x-admin-hero>
 
     @if ($this->stats['total'] < BotNames::COUNT)
-        <x-ui.text class="text-amber-600 dark:text-amber-400">
-            {{ __('Some bots are missing. Run: php artisan db:seed --class=BotsSeeder') }}
-        </x-ui.text>
+        <x-ui.callout variant="warning" icon="exclamation-triangle">{{ __('Some bots are missing. Run: php artisan db:seed --class=BotsSeeder') }}</x-ui.callout>
     @endif
 
-    {{-- Wyszukiwarka --}}
-    <div class="w-full sm:w-72">
-        <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass"
-            :placeholder="__('Search by name...')" clearable />
+    {{-- Wyszukiwarka i filtr --}}
+    <div class="flex flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3 sm:flex-row sm:items-center sm:p-4">
+        <div class="w-full sm:w-72">
+            <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Search by name...')" clearable />
+        </div>
+        <x-ui.filter-pills model="filter" :value="$filter" :counts="['' => $this->stats['total'], 'renamed' => $this->stats['renamed'], 'resting' => $this->stats['resting']]"
+            :options="['' => __('All'), 'renamed' => __('Renamed'), 'resting' => __('Resting')]" />
     </div>
 
     {{-- Tabela --}}
@@ -218,9 +242,26 @@ new class extends Component {
         <x-ui.table.rows>
             @forelse ($this->bots as $bot)
                 <x-ui.table.row :key="'bot-'.$bot->id">
-                    <x-ui.table.cell variant="strong">{{ $bot->sort_order }}</x-ui.table.cell>
                     <x-ui.table.cell>
-                        <x-ui.link :href="route('bot.show', $bot)" wire:navigate>{{ $bot->name }}</x-ui.link>
+                        <span class="grid h-7 min-w-9 place-items-center rounded-lg bg-ui-raised px-1 text-xs font-bold tabular-nums text-ui-muted">{{ $bot->sort_order }}</span>
+                    </x-ui.table.cell>
+                    <x-ui.table.cell>
+                        @can(\App\Enums\Permission::SeasonEdit->value)
+                            {{-- Nazwa do poprawienia w miejscu: zapis po wyjściu z pola (Enter też), krótkie „Zapisano” --}}
+                            <div class="flex items-center gap-2" x-data="{ saved: false, save(el) {
+                                    $wire.renameInline({{ $bot->id }}, el.value).then((ok) => { if (ok) { this.saved = true; setTimeout(() => this.saved = false, 1800); } });
+                                } }">
+                                <input type="text" value="{{ $bot->name }}" maxlength="40" aria-label="{{ __('Bot name') }}"
+                                    x-on:change="save($el)" x-on:keydown.enter.prevent="$el.blur()"
+                                    class="min-h-9 w-full min-w-40 rounded-lg border border-transparent bg-transparent px-2 text-sm font-medium hover:border-ui-line focus:border-club focus:bg-ui-surface focus:outline-none">
+                                <x-ui.icon x-show="saved" x-cloak name="check-circle" variant="mini" class="size-5 shrink-0 text-green-600" />
+                                <a href="{{ route('bot.show', $bot) }}" wire:navigate class="shrink-0 text-ui-muted hover:text-club" title="{{ __('Bot profile') }}">
+                                    <x-ui.icon name="arrow-top-right-on-square" variant="micro" />
+                                </a>
+                            </div>
+                        @else
+                            <x-ui.link :href="route('bot.show', $bot)" wire:navigate>{{ $bot->name }}</x-ui.link>
+                        @endcan
                     </x-ui.table.cell>
                     <x-ui.table.cell>
                         @if ($bot->isRenamed())

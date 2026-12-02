@@ -135,16 +135,16 @@ new class extends Component {
 @endphp
 
 <div class="flex w-full flex-col gap-6">
-    <div class="space-y-1">
-        <x-ui.heading size="xl" level="1">{{ __('Notification statistics') }}</x-ui.heading>
-        <x-ui.text>{{ __('Who gets push notifications and emails, which kinds are on and how many players use the button in the matchday summary.') }}</x-ui.text>
-    </div>
+    <x-admin-hero :title="__('Notification statistics')" icon="bell" :subtitle="__('Who gets push notifications and emails, which kinds are on and how many players use the button in the matchday summary.')">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <x-admin-hero-stat :label="__('Players')" :value="$t['players']" />
+            <x-admin-hero-stat :label="__('With push')" :value="$t['push']" :percent="$t['players'] ? $t['push'] * 100 / $t['players'] : 0" tone="good" />
+            <x-admin-hero-stat :label="__('Push devices')" :value="$t['devices']" />
+            <x-admin-hero-stat :label="__('Confirmed email')" :value="$t['verified']" :percent="$t['players'] ? $t['verified'] * 100 / $t['players'] : 0" />
+        </div>
+    </x-admin-hero>
 
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <x-ui.stat :value="$t['players']" :label="__('Players')" />
-        <x-ui.stat :value="$t['push']" :label="__('With push (:percent%)', ['percent' => $pct($t['push'], $t['players'])])" tone="good" />
-        <x-ui.stat :value="$t['devices']" :label="__('Push devices')" />
-        <x-ui.stat :value="$t['verified']" :label="__('Confirmed email')" />
+    <div class="grid grid-cols-2 gap-3">
         <x-ui.stat :value="$t['recap']" :label="__('Summary by email')" />
         <x-ui.stat :value="$t['eve']" :label="__('Email reminder before the match')" />
     </div>
