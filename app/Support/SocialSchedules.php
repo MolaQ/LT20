@@ -59,7 +59,7 @@ final class SocialSchedules
     {
         $season ??= Season::current();
 
-        return Competition::where('season_id', $season?->id ?? 0)
+        return Competition::where('season_id', $season->id ?? 0)
             ->whereIn('type', [CompetitionType::League->value, CompetitionType::Swiss->value, CompetitionType::Legends->value])
             ->orderByRaw('case type when ? then 0 when ? then 1 else 2 end', [CompetitionType::League->value, CompetitionType::Legends->value])
             ->orderBy('tier')->orderBy('division')
