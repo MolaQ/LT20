@@ -75,10 +75,29 @@ new #[Layout('layouts::shell')] class extends Component {
 }; ?>
 
 <div class="flex flex-col gap-3.5">
-    <div class="flex items-center justify-between">
-        <h1 class="font-display text-[28px] font-semibold uppercase tracking-tight">{{ __('My stats') }}</h1>
-        <x-ui.chip variant="gold">★ {{ __('Premium') }}</x-ui.chip>
-    </div>
+    @php
+        $bannerRows = $this->rows;
+        $bannerStreaks = $bannerRows !== [] ? \App\Support\PremiumStats::streaks($bannerRows) : null;
+    @endphp
+    <x-page-banner :eyebrow="'★ '.__('Premium')" :title="__('My stats')"
+        :subtitle="$this->season ? $this->season->title : null">
+        @if ($bannerStreaks)
+            <x-slot:aside>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    @foreach ([
+                        [array_sum(array_column($bannerRows, 'points')) + array_sum(array_column($bannerRows, 'bonus')), __('points')],
+                        [\App\Support\PremiumStats::form($bannerRows).'%', __('form (last 5)')],
+                        [$bannerStreaks['best'], __('best streak')],
+                    ] as [$value, $label])
+                        <div class="min-w-20 rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/10">
+                            <b class="block font-display text-2xl tabular-nums leading-none">{{ $value }}</b>
+                            <span class="text-[11px] font-semibold uppercase tracking-wider text-white/60">{{ $label }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            </x-slot:aside>
+        @endif
+    </x-page-banner>
 
     @if (!$this->premium)
         {{-- Bez premium: rozmyty podgląd i zachęta. --}}

@@ -3287,5 +3287,7 @@
     "Whole category: settled at...": "Cała kategoria: rozstrzygane…",
     ":count question changed|:count questions changed": ":count pytanie zmienione|:count pytania zmienione|:count pytań zmienionych",
     "Moved to: :category": "Przeniesione do: :category",
-    "Find a question...": "Znajdź pytanie…"
+    "Find a question...": "Znajdź pytanie…",
+    "Prestige only": "Tylko dla prestiżu",
+    "points": "punkty"
 }
