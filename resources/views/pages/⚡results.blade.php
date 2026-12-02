@@ -831,7 +831,9 @@ new #[Layout('layouts::public')] class extends Component {
             <x-partner-block :competition="$this->competition" class="xl:hidden" />
         @endif
         {{-- Na dużych ekranach ta sama wysokość co blok partnera w prawym panelu. --}}
-        <section class="comp-banner {{ $dashed }} rounded-2xl px-5 py-6 sm:px-8 xl:flex xl:min-h-[8.5rem] xl:items-center" style="{{ \App\Support\CompetitionColors::style($colorKey) }}">
+        <section class="comp-banner {{ $dashed }} relative rounded-2xl px-5 py-6 sm:px-8 xl:flex xl:min-h-[8.5rem] xl:items-center" style="{{ \App\Support\CompetitionColors::style($colorKey) }}">
+            {{-- Nowy styl (02.12.2026): ukośne pasy jak na karcie meczu na stronie głównej --}}
+            <div class="ui-stripes pointer-events-none absolute inset-0 rounded-2xl"></div>
             <div class="relative z-10 flex w-full flex-col gap-5 md:flex-row md:items-center md:justify-between">
                 <div class="flex min-w-0 items-center gap-4">
                     <div class="comp-badge {{ $dashed }} flex size-20 shrink-0 items-center justify-center rounded-full shadow-lg" title="{{ __('Trophy to win') }}">
@@ -914,15 +916,15 @@ new #[Layout('layouts::public')] class extends Component {
                 }
             }
             $leagueActive = array_key_exists($this->key, $leagueOptions);
-            $pill = 'inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold transition';
-            // Aktywna opcja: tylko obwódka w kolorze strony (lech), bez ciemnego tła.
-            $pillOn = 'text-club ring-2 ring-inset ring-lech-600 dark:ring-lech-400';
-            $pillOff = 'text-ui-muted hover:bg-ui-raised hover:text-zinc-900 dark:hover:text-white';
+            // Nowy styl (02.12.2026): ciemny pasek zakładek, aktywna zakładka ze złotym podkreśleniem (barwa akcentu klubu).
+            $pill = 'inline-flex min-h-11 shrink-0 items-center gap-2 border-b-[3px] px-3 text-sm font-semibold transition';
+            $pillOn = 'border-(--club-accent) text-white';
+            $pillOff = 'border-transparent text-white/65 hover:text-white';
         @endphp
-        <nav class="-mt-2 flex flex-wrap items-center gap-1 rounded-3xl border border-ui-line bg-ui-surface p-1 shadow-sm" aria-label="{{ __('Competition') }}">
+        <nav class="-mt-2 flex items-center gap-1 overflow-x-auto rounded-2xl bg-(--club-deep) px-2 shadow-sm [scrollbar-width:none]" aria-label="{{ __('Competition') }}">
             @if (count($leagueOptions) > 0)
                 {{-- Lista lig (z ligami podwórkowymi jest ich kilkadziesiąt): rozwijana, przewijana. --}}
-                <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+                <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false" @scroll.window="open = false" @resize.window="open = false">
                     <button type="button" @click="open = !open" :aria-expanded="open" class="{{ $pill }} {{ $leagueActive ? $pillOn : $pillOff }}">
                         @if ($leagueActive)
                             <span class="size-3 shrink-0 rounded-full" style="{{ \App\Support\CompetitionColors::dotStyle($leagueOptions[$this->key][1]) }}"></span>
@@ -932,8 +934,10 @@ new #[Layout('layouts::public')] class extends Component {
                         @endif
                         <x-ui.icon name="chevron-down" variant="micro" />
                     </button>
-                    <div x-show="open" x-cloak x-transition.origin.top.left
-                        class="absolute start-0 top-full z-30 mt-1 max-h-[60dvh] w-64 overflow-y-auto rounded-2xl border border-ui-line bg-ui-surface p-1 shadow-xl">
+                    {{-- Lista poza paskiem (pasek przewija się w bok i przycinałby rozwijaną listę): pozycja liczona od przycisku --}}
+                    <div x-show="open" x-cloak x-transition.origin.top.left x-ref="menu"
+                        x-effect="if (open) { const r = $el.previousElementSibling.getBoundingClientRect(); $el.style.left = Math.max(8, r.left) + 'px'; $el.style.top = (r.bottom + 4) + 'px'; }"
+                        class="fixed z-40 max-h-[60dvh] w-64 overflow-y-auto rounded-2xl border border-ui-line bg-ui-surface p-1 text-ui-ink shadow-xl">
                         @foreach ($leagueOptions as $optionKey => [$optionName, $optionColor])
                             <button type="button" @click="open = false" wire:click="$set('key', '{{ $optionKey }}')" wire:key="lg-opt-{{ $optionKey }}"
                                 class="flex w-full items-center rounded-xl px-3 py-2 text-start text-sm hover:bg-ui-raised">
@@ -945,7 +949,7 @@ new #[Layout('layouts::public')] class extends Component {
                         @endforeach
                     </div>
                 </div>
-                <span class="mx-1 h-5 w-px shrink-0 bg-ui-line"></span>
+                <span class="mx-1 h-5 w-px shrink-0 bg-white/15"></span>
             @endif
             @foreach ($otherOptions as $optionKey => [$optionName, $optionColor])
                 <button type="button" wire:click="$set('key', '{{ $optionKey }}')" wire:key="opt-{{ $optionKey }}"
@@ -1095,7 +1099,7 @@ new #[Layout('layouts::public')] class extends Component {
                                         $move = $this->tableMoves[$row['entry_id']] ?? 0;
                                     @endphp
                                     <tr wire:key="row-{{ $row['entry_id'] }}"
-                                        class="{{ $zoneClass }} transition-colors hover:bg-black/[.03] dark:hover:bg-white/[.04] [&>td]:border-b [&>td]:border-zinc-200/80 last:[&>td]:border-b-0 dark:[&>td]:border-white/10 {{ $this->highlighted($row['team']->id) ? 'bg-amber-50 font-semibold dark:bg-amber-900/20' : '' }}">
+                                        class="{{ $zoneClass }} transition-colors hover:bg-black/[.03] dark:hover:bg-white/[.04] [&>td]:border-b [&>td]:border-zinc-200/80 last:[&>td]:border-b-0 dark:[&>td]:border-white/10 {{ $this->highlighted($row['team']->id) ? 'bg-club/10 font-bold' : '' }}">
                                         {{-- Miejsce, a po prawej zmiana po kolejce: zielony trójkąt w górę, czerwony w dół (liczba miejsc w podpowiedzi) --}}
                                         <td class="{{ $zoneBar }} px-2 py-1.5 text-right tabular-nums text-ui-muted">
                                             <span class="inline-flex items-center justify-end gap-1">
