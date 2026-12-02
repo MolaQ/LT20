@@ -215,7 +215,7 @@ new class extends Component {
                 <x-ui.text class="text-sm">{{ __('You manage several pages. Pick the one the game posts to:') }}</x-ui.text>
                 <div class="flex flex-col gap-2">
                     @foreach ($this->pendingPages as $page)
-                        <x-ui.btn wire:click="choosePage(@js($page['id']))" wire:key="page-{{ $page['id'] }}" icon="check">{{ $page['name'] }}</x-ui.btn>
+                        <x-ui.btn wire:click="choosePage('{{ $page['id'] }}')" wire:key="page-{{ $page['id'] }}" icon="check">{{ $page['name'] }}</x-ui.btn>
                     @endforeach
                 </div>
             @elseif ($account)

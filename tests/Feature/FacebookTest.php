@@ -205,3 +205,19 @@ test('the administrator schedules a table and can cancel it', function () {
     expect($schedule->fresh()->status)->toBe(SocialSchedule::CANCELLED);
     Http::assertNothingSent();
 });
+
+test('the administrator picks one of several managed pages', function () {
+    config(['services.facebook.app_id' => '123', 'services.facebook.app_secret' => 'secret']);
+    session(['facebook.pages' => [
+        ['id' => '111', 'name' => 'Inna Strona Qaz', 'access_token' => 't1'],
+        ['id' => '222', 'name' => 'Lechtyper Wsx', 'access_token' => 't2'],
+    ]]);
+
+    Livewire::actingAs(fbAdmin())->test('pages::dashboard.social')
+        ->assertSeeHtml("choosePage('222')")
+        ->call('choosePage', '222');
+
+    expect(Facebook::account()->name)->toBe('Lechtyper Wsx')
+        ->and(Facebook::account()->token)->toBe('t2')
+        ->and(session('facebook.pages'))->toBeNull();
+});
