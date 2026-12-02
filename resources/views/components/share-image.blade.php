@@ -22,14 +22,16 @@
                 'download' => __('Download'),
                 'share' => __('Share'),
                 'close' => __('Close'),
-                'x' => __('Post on X'),
-                'xHint' => __('The image is saved: attach it to the post on X.'),
-                'xPaste' => __('The image is in the clipboard: paste it into the post on X (Ctrl+V).'),
+                'copyImage' => __('Copy image'),
+                'copyText' => __('Copy text'),
+                'imageCopied' => __('Image copied: paste it (Ctrl+V) into a post on X or Facebook or a WhatsApp message.'),
+                'textCopied' => __('Text copied: paste it next to the image.'),
+                'copyFailed' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post.'),
+                'copyFailedText' => __('The text is selected: copy it with Ctrl+C.'),
                 'hashtag' => config('club.hashtag'),
                 // Podpis każdego udostępnienia: hashtag gry i adres strony.
                 'text' => trim((config('club.hashtag') ? '#'.config('club.hashtag').' ' : '').$brand),
-                'xSteps' => __('Post on X: the button copies the image and opens a new post with the text ready. In the post press Ctrl+V (on a phone: hold and choose Paste) to add the image.'),
-                'via' => config('club.x_handle'),
+                'steps' => __('Copy the image and paste it wherever you like: a post on X or Facebook, a WhatsApp message (Ctrl+V; on a phone hold and choose Paste). Then copy the text below.'),
             ];
         @endphp
         <button type="button" data-share-hide x-data="shareImage(@js($title), @js($brand), @js($labels))"

@@ -1,11 +1,11 @@
 // Obrazek na sociale (premium, Admin zawsze): przycisk x-share-image robi PNG z najbliższego elementu
 // z atrybutem data-share-target (tabela, wyniki, kolejka, news...). Zdjęcie robi się z oczyszczonej kopii
 // (cleanCopy) z klasą is-sharing, bez elementów [data-share-hide] i ze stopką z adresem strony.
-// Gotowy obrazek pokazuje się w podglądzie z dwoma przyciskami (20.11.2026): „Pobierz” i „Opublikuj na X”
-// (na telefonie dodatkowo systemowe „Udostępnij”). Pod obrazkiem stoi instrukcja: X nie przyjmuje obrazka z linku,
-// więc „Opublikuj na X” najpierw kopiuje obrazek do schowka, a potem otwiera nowy post z gotowym tekstem
-// (labels.text, np. „#LechTYPER lechtyper.pl”) i w poście wystarczy Ctrl+V. Wspólny schowek „obraz + tekst”
-// usunęliśmy, bo X i Facebook wklejały z niego tylko obrazek. Biblioteka html-to-image ładuje się przy najechaniu na przycisk (osobny plik po npm run build).
+// Gotowy obrazek pokazuje się w podglądzie (02.12.2026, bez otwierania X w nowej karcie): „Kopiuj grafikę” wkłada
+// obrazek do schowka, „Kopiuj tekst” gotowy tekst posta (tytuł i labels.text, np. „#LechTYPER lechtyper.pl”),
+// obok „Pobierz”, a na telefonie systemowe „Udostępnij” (obraz z tekstem, np. do WhatsAppa). Wkleja się wszędzie:
+// post na X, Facebook, wiadomość na WhatsAppie. Obraz i tekst w jednym schowku nie działają (X i Facebook
+// wklejają z niego tylko jedno), stąd dwa przyciski. Biblioteka html-to-image ładuje się przy najechaniu na przycisk (osobny plik po npm run build).
 
 const slug = (text) =>
     String(text)
@@ -48,10 +48,23 @@ const showPreview = (blob, file, labels) => {
     img.alt = '';
     img.style.cssText = 'display:block;max-width:100%;max-height:60vh;object-fit:contain;border-radius:10px;border:1px solid var(--ui-line,#d6dfee)';
 
-    // Instrukcja publikacji na X (po kliknięciu zamienia się w wynik: skopiowane albo zapisane).
+    // Instrukcja (po kliknięciu zamienia się w wynik: skopiowane albo zapisane).
     const note = document.createElement('p');
-    note.textContent = labels.xSteps;
+    note.textContent = labels.steps;
     note.style.cssText = 'margin:0;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.45;background:rgba(11,78,162,.08)';
+
+    // Tekst posta do podejrzenia (zaznaczalny, kopiuje go przycisk „Kopiuj tekst”).
+    const textBox = document.createElement('pre');
+    textBox.textContent = fullText;
+    textBox.style.cssText =
+        'margin:0;padding:8px 12px;border-radius:10px;font:13px/1.45 inherit;white-space:pre-wrap;user-select:all;border:1px dashed var(--ui-line,#d6dfee)';
+
+    const done = (text, good = true) => {
+        note.textContent = text;
+        note.style.background = good ? 'rgba(22,163,74,.12)' : 'rgba(245,158,11,.15)';
+        note.style.fontWeight = '600';
+        toast(text, good ? 'success' : 'warning');
+    };
 
     const buttons = document.createElement('div');
     buttons.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end';
@@ -85,36 +98,39 @@ const showPreview = (blob, file, labels) => {
         a.click();
         a.remove();
     });
-    // X (główny kanał gry): najpierw obrazek do schowka (zanim nowa karta zabierze stronie fokus, inaczej
-    // przeglądarka odmawia zapisu), potem okno nowego posta z tekstem. Gdy schowek nie działa, obrazek
-    // zapisuje się jako plik do dołączenia. Wynik widać w instrukcji pod obrazkiem i w dymku.
-    button(labels.x, true, async () => {
-        let ok = false;
+    button(labels.copyText, false, async () => {
+        try {
+            await navigator.clipboard.writeText(fullText);
+            done(labels.textCopied);
+        } catch (e) {
+            console.warn(e);
+            // Bez dostępu do schowka: tekst zaznaczony, wystarczy Ctrl+C.
+            getSelection()?.selectAllChildren(textBox);
+            done(labels.copyFailedText, false);
+        }
+    });
+    // Grafika do schowka; gdy przeglądarka nie pozwala (np. Firefox), zapisuje się jako plik do dołączenia.
+    button(labels.copyImage, true, async () => {
         if (navigator.clipboard?.write && window.ClipboardItem) {
             try {
                 await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-                ok = true;
+                done(labels.imageCopied);
+
+                return;
             } catch (e) {
                 console.warn(e);
             }
         }
-        const text = fullText + (labels.via ? ' ' + labels.via : '');
-        window.open('https://x.com/intent/post?text=' + encodeURIComponent(text), '_blank', 'noopener');
-        if (!ok) {
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = file.name;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-        }
-        note.textContent = ok ? labels.xPaste : labels.xHint;
-        note.style.background = 'rgba(22,163,74,.12)';
-        note.style.fontWeight = '600';
-        toast(ok ? labels.xPaste : labels.xHint, 'success');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = file.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        done(labels.copyFailed, false);
     });
     // Systemowe „Udostępnij” tylko na telefonie i tablecie: na komputerze z Windows okno udostępniania często
-    // kończy się komunikatem „Spróbuj ponownie” (18.11.2026), tam lepsze są „Kopiuj obraz i tekst” i X.
+    // kończy się komunikatem „Spróbuj ponownie” (18.11.2026), tam lepsze są przyciski kopiowania.
     const touch = window.matchMedia?.('(pointer: coarse)').matches;
     if (touch && navigator.canShare?.({ files: [file] })) {
         button(labels.share, false, async () => {
@@ -132,7 +148,7 @@ const showPreview = (blob, file, labels) => {
 
     overlay.addEventListener('click', (e) => e.target === overlay && close());
     document.addEventListener('keydown', onKey);
-    box.append(heading, img, note, buttons);
+    box.append(heading, img, note, textBox, buttons);
     overlay.appendChild(box);
     document.body.appendChild(overlay);
     buttons.lastChild.focus();
