@@ -16,6 +16,8 @@ use Livewire\Component;
  * Podgląd listy na nowy sezon (Rozgrywki → Nowa lista): awanse, spadki i wypychanie botów (Promotion::applyTree)
  * liczone na aktualnych tabelach bieżącego sezonu. W trakcie sezonu to prognoza, po ostatniej kolejce wynik.
  * Nic nie zapisuje; listę buduje dopiero „Zbuduj listę z poprzedniego sezonu” w sezonach.
+ * Nowy wygląd (2.12.2026): baner z liczbami (gracze, boty, awanse, spadki, pauzujące boty), filtr ruchów
+ * i wyszukiwarka zespołu po stronie przeglądarki.
  */
 new class extends Component
 {
@@ -93,42 +95,72 @@ new class extends Component
 
 @php
     $preview = $this->preview;
+    $rows = collect($preview['leagues'])->pluck('rows')->collapse();
+    $ups = $rows->where('move', 'up')->count();
+    $downs = $rows->where('move', 'down')->count();
+    $resting = $rows->where('rests', true)->count();
 @endphp
 
-<div class="flex w-full flex-col gap-6">
-    <div class="space-y-1">
-        <x-ui.heading size="xl" level="1">{{ __('Next season list') }}</x-ui.heading>
-        <x-ui.text>{{ __('Promotions, relegations and pushing out the bots, counted on the current tables. During the season it is a forecast, after the last matchday the result. Nothing is saved here.') }}</x-ui.text>
-    </div>
+<div class="flex w-full flex-col gap-6" x-data="{ show: 'all', q: '' }">
+    <x-admin-hero :title="__('Next season list')" icon="arrows-up-down" :eyebrow="$preview['season']?->title"
+        :subtitle="__('Promotions, relegations and pushing out the bots, counted on the current tables. During the season it is a forecast, after the last matchday the result. Nothing is saved here.')">
+        @if ($preview['leagues'] !== [])
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <x-admin-hero-stat :label="__('List size')" :value="$preview['size']" />
+                <x-admin-hero-stat :label="__('Players')" :value="$preview['humans']" tone="good" />
+                <x-admin-hero-stat :label="__('Promotions') . ' / ' . __('Relegations')" :value="$ups . ' / ' . $downs" />
+                <x-admin-hero-stat :label="__('Bots resting a season')" :value="$resting" :tone="$resting > 0 ? 'warn' : null" />
+            </div>
+        @endif
+    </x-admin-hero>
 
     @if ($preview['leagues'] === [])
         <x-ui.callout icon="information-circle">{{ __('No league tables in the current season yet.') }}</x-ui.callout>
     @else
-        <div class="flex flex-wrap gap-4 text-sm">
-            <span class="rounded-lg bg-ui-raised px-3 py-1.5"><span class="font-semibold tabular-nums">{{ $preview['humans'] }}</span> {{ trans_choice('player|players', (int) $preview['humans']) }}</span>
-            <span class="rounded-lg bg-ui-raised px-3 py-1.5"><span class="font-semibold tabular-nums">{{ $preview['bots'] }}</span> {{ trans_choice('bot|bots', (int) $preview['bots']) }}</span>
-            <span class="rounded-lg bg-ui-raised px-3 py-1.5">{{ __('List size') }}: <span class="font-semibold tabular-nums">{{ $preview['size'] }}</span></span>
-            <span class="flex items-center gap-3 text-xs text-ui-muted">
-                <span class="inline-flex items-center gap-1"><x-ui.icon name="chevron-up" variant="micro" class="size-3.5 text-green-600" />{{ __('Promotion') }}</span>
-                <span class="inline-flex items-center gap-1"><x-ui.icon name="chevron-down" variant="micro" class="size-3.5 text-red-600" />{{ __('Relegation') }}</span>
-                <span class="italic">{{ __('bot') }}</span>
-                <span class="line-through">{{ __('rests a season') }}</span>
-            </span>
+        {{-- Filtr ruchów i wyszukiwarka zespołu (bez zapytań do serwera) --}}
+        <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-ui-line bg-ui-surface p-3">
+            <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="{{ __('Show') }}">
+                @foreach (['all' => [__('All'), $rows->count()], 'up' => [__('Promotion'), $ups], 'down' => [__('Relegation'), $downs], 'rests' => [__('rests a season'), $resting]] as $key => [$label, $count])
+                    <button type="button" role="radio" x-on:click="show = @js($key)" :aria-checked="show === @js($key)"
+                        class="rounded-full px-3 py-1.5 text-sm font-semibold transition first-letter:uppercase"
+                        :class="show === @js($key) ? 'bg-(--club-deep) text-white' : 'bg-ui-raised text-ui-muted hover:text-ui-ink'">
+                        {{ $label }} <span class="ms-0.5 tabular-nums opacity-70">{{ $count }}</span>
+                    </button>
+                @endforeach
+            </div>
+            <div class="w-full sm:ms-auto sm:w-64">
+                <x-ui.input x-model="q" icon="magnifying-glass" :placeholder="__('Find a team...')" :aria-label="__('Find a team')" />
+            </div>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             @foreach ($preview['leagues'] as $league)
+                @php($leagueUps = collect($league['rows'])->where('move', 'up')->count())
+                @php($leagueDowns = collect($league['rows'])->where('move', 'down')->count())
                 <section class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface" wire:key="next-{{ $loop->index }}">
-                    <h2 class="border-b border-ui-line bg-ui-raised px-4 py-2 text-sm font-semibold">{{ $league['name'] }}</h2>
+                    <header class="relative flex items-center gap-3 overflow-hidden bg-(--club-deep) px-4 py-2.5 text-white">
+                        <span class="ui-stripes pointer-events-none absolute inset-0"></span>
+                        <span class="relative grid size-7 place-items-center rounded-lg bg-white/10 text-xs font-bold tabular-nums">{{ $loop->iteration }}</span>
+                        <h2 class="relative min-w-0 flex-1 truncate font-display text-sm font-bold">{{ $league['name'] }}</h2>
+                        <span class="relative flex gap-2 text-xs font-semibold tabular-nums">
+                            @if ($leagueUps)<span class="text-emerald-300">▲ {{ $leagueUps }}</span>@endif
+                            @if ($leagueDowns)<span class="text-red-300">▼ {{ $leagueDowns }}</span>@endif
+                        </span>
+                    </header>
                     <ol class="divide-y divide-ui-line text-sm">
                         @foreach ($league['rows'] as $row)
-                            <li class="flex items-center gap-2 px-4 py-1.5">
+                            <li class="flex items-center gap-2 px-4 py-1.5 transition"
+                                x-show="(show === 'all' || show === @js($row['move']) || (show === 'rests' && @js($row['rests']))) && (q.length < 2 || @js(mb_strtolower($row['name'])).includes(q.toLowerCase()))"
+                                @class(['bg-green-500/5' => $row['move'] === 'up', 'bg-red-500/5' => $row['move'] === 'down'])>
                                 <span class="w-5 shrink-0 text-right text-xs tabular-nums text-ui-muted">{{ $loop->iteration }}.</span>
-                                <span @class(['min-w-0 flex-1 truncate', 'italic text-ui-muted' => $row['bot'], 'line-through' => $row['rests']])>{{ $row['name'] }}</span>
+                                <span @class(['min-w-0 flex-1 truncate', 'italic text-ui-muted' => $row['bot'], 'font-medium' => !$row['bot'], 'line-through' => $row['rests']])>{{ $row['name'] }}</span>
+                                @if ($row['bot'])
+                                    <x-ui.badge size="sm" color="zinc">{{ __('Bot') }}</x-ui.badge>
+                                @endif
                                 @if ($row['move'] !== 'same')
-                                    <span class="flex shrink-0 items-center gap-1 text-xs text-ui-muted" title="{{ $row['from'] }}">
-                                        <x-ui.icon :name="$row['move'] === 'up' ? 'chevron-up' : 'chevron-down'" variant="micro" @class(['size-3.5', 'text-green-600' => $row['move'] === 'up', 'text-red-600' => $row['move'] === 'down']) />
-                                        <span class="max-w-28 truncate">{{ $row['from'] }}</span>
+                                    <span @class(['flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold', 'bg-green-500/10 text-green-700 dark:text-green-400' => $row['move'] === 'up', 'bg-red-500/10 text-red-700 dark:text-red-400' => $row['move'] === 'down']) title="{{ $row['from'] }}">
+                                        <x-ui.icon :name="$row['move'] === 'up' ? 'arrow-up' : 'arrow-down'" variant="micro" class="size-3" />
+                                        <span class="max-w-24 truncate">{{ $row['from'] }}</span>
                                     </span>
                                 @endif
                             </li>

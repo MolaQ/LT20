@@ -24,6 +24,8 @@ use Livewire\Component;
  * Puchary europejskie (24 zespoły) dostają fazę grupową
  * z EuropeanCup; miejsca ustawiają się według pozycji zespołów na liście przedsezonowej (wyżej = faworyt = gospodarz).
  * Podgląd: season-list. Zmiany: season-edit.
+ * Nowy wygląd (2.12.2026): baner z liczbami, rozgrywki jako karty w barwach rozgrywek (CompetitionColors)
+ * z paskiem zapełnienia, uczestnicy jako siatka z rozstawieniem.
  */
 new class extends Component {
     #[Url(as: 'season', except: 0)]
@@ -602,43 +604,51 @@ new class extends Component {
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
 
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Competitions') }}</x-ui.heading>
-            <x-ui.subheading>
-                {{ __('All competitions, including Liga Legend and the European cups, are created when the season is approved.') }}
-            </x-ui.subheading>
-        </div>
-
-        <div class="flex items-end gap-2">
-            @if ($this->seasons->isNotEmpty())
-                <div class="w-full sm:w-56">
-                    <x-ui.select wire:model.live="seasonId" :label="__('Season')">
-                        @foreach ($this->seasons as $option)
-                            <x-ui.select.option :value="$option->id">
-                                {{ $option->title }} ({{ $option->status->label() }})
-                            </x-ui.select.option>
-                        @endforeach
-                    </x-ui.select>
-                </div>
-            @endif
-
+    @php
+        $manual = $this->competitions;
+        $teamsIn = $manual->sum('entries_count');
+        $full = $manual->filter(fn ($c) => $c->type->size() === null ? $c->entries_count > 0 : $c->entries_count >= $c->type->size())->count();
+    @endphp
+    <x-admin-hero :title="__('Competitions')" icon="trophy"
+        :subtitle="__('All competitions, including Liga Legend and the European cups, are created when the season is approved.')"
+        :eyebrow="$this->season ? $this->season->title . ' · ' . $this->season->status->label() : null">
+        @if ($this->season)
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <x-admin-hero-stat :label="__('Competitions created by hand')" :value="$manual->count()" />
+                <x-admin-hero-stat :label="__('Full line-ups')" :value="$full . ' / ' . $manual->count()" :percent="$manual->count() ? $full * 100 / $manual->count() : 0" />
+                <x-admin-hero-stat :label="__('Teams in them')" :value="$teamsIn" />
+                <x-admin-hero-stat :label="__('With fixtures')" :value="$manual->where('fixtures_count', '>', 0)->count()" tone="good" />
+            </div>
+        @endif
+        <div class="flex flex-wrap items-end gap-2">
             @if ($this->season && $this->isOpen && count($this->missingFromHistory) > 0)
                 @can(\App\Enums\Permission::SeasonEdit->value)
-                    <x-ui.btn icon="sparkles" wire:click="createFromHistory">
-                        {{ __('Create from history') }} ({{ count($this->missingFromHistory) }})
-                    </x-ui.btn>
+                    <button type="button" wire:click="createFromHistory"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/20">
+                        <x-ui.icon name="sparkles" variant="mini" class="size-4" />{{ __('Create from history') }} ({{ count($this->missingFromHistory) }})
+                    </button>
                 @endcan
             @endif
-
             @if ($this->season && $this->isOpen && count($this->availableTypes) > 0)
                 @can(\App\Enums\Permission::SeasonEdit->value)
-                    <x-ui.btn variant="primary" icon="plus" wire:click="openCreate">{{ __('New competition') }}
-                    </x-ui.btn>
+                    <button type="button" wire:click="openCreate"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105">
+                        <x-ui.icon name="plus" variant="mini" class="size-4" />{{ __('New competition') }}
+                    </button>
                 @endcan
             @endif
         </div>
-    </div>
+    </x-admin-hero>
+
+    @if ($this->seasons->count() > 1)
+        <div class="w-full sm:w-64">
+            <x-ui.select wire:model.live="seasonId" :label="__('Season')">
+                @foreach ($this->seasons as $option)
+                    <x-ui.select.option :value="$option->id">{{ $option->title }} ({{ $option->status->label() }})</x-ui.select.option>
+                @endforeach
+            </x-ui.select>
+        </div>
+    @endif
 
     <x-ui.callout icon="information-circle" variant="secondary">
         <p>
@@ -665,19 +675,26 @@ new class extends Component {
     @else
         <div class="grid gap-6 xl:grid-cols-[18rem_1fr]">
 
-            {{-- Lista rozgrywek --}}
-            <div class="space-y-2 self-start">
+            {{-- Lista rozgrywek: karty w barwach rozgrywek z paskiem zapełnienia --}}
+            <div class="grid gap-2 self-start sm:grid-cols-2 xl:grid-cols-1">
                 @foreach ($this->competitions as $competition)
-                    <button type="button" wire:click="$set('selectedId', {{ $competition->id }})"
-                        wire:key="comp-{{ $competition->id }}"
-                        class="w-full rounded-lg border p-3 text-left transition {{ $this->selected?->id === $competition->id ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/10' : 'border-ui-line hover:bg-zinc-50 dark:hover:bg-zinc-800' }}">
-                        <div class="font-medium">{{ $competition->name }}</div>
-                        <div class="text-xs text-ui-muted">
-                            {{ trans_choice(':count team|:count teams', $competition->entries_count) }}
-                            @if ($competition->fixtures_count > 0)
-                                &middot; {{ trans_choice(':count match|:count matches', $competition->fixtures_count) }}
-                            @endif
-                        </div>
+                    @php
+                        $size = $competition->type->size();
+                        $on = $this->selected?->id === $competition->id;
+                    @endphp
+                    <button type="button" wire:click="$set('selectedId', {{ $competition->id }})" wire:key="comp-{{ $competition->id }}"
+                        style="{{ \App\Support\CompetitionColors::style(\App\Support\CompetitionColors::keyOf($competition)) }}"
+                        @class(['comp-banner w-full rounded-2xl p-3 text-start transition', 'ring-2 ring-offset-2 ring-(--club-accent) ring-offset-ui-bg' => $on, 'opacity-75 hover:opacity-100' => !$on])>
+                        <span class="relative z-10 block font-display font-bold">{{ $competition->name }}</span>
+                        <span class="relative z-10 block text-xs opacity-80">
+                            {{ trans_choice(':count team|:count teams', $competition->entries_count) }}@if ($size) / {{ $size }}@endif
+                            @if ($competition->fixtures_count > 0) · {{ trans_choice(':count match|:count matches', $competition->fixtures_count) }}@endif
+                        </span>
+                        @if ($size)
+                            <span class="relative z-10 mt-2 block h-1.5 overflow-hidden rounded-full bg-black/20">
+                                <i class="comp-accent block h-full rounded-full bg-current" style="width: {{ min(100, round($competition->entries_count * 100 / $size)) }}%"></i>
+                            </span>
+                        @endif
                     </button>
                 @endforeach
             </div>
@@ -719,8 +736,8 @@ new class extends Component {
                         <x-ui.heading>{{ __('Teams') }} ({{ $selected->entries_count }})</x-ui.heading>
 
                         @forelse ($this->entries as $entry)
-                            <div class="flex items-center gap-3 text-sm" wire:key="entry-{{ $entry->id }}">
-                                <span class="w-7 text-right tabular-nums text-ui-muted">{{ $entry->seed }}.</span>
+                            <div class="flex items-center gap-3 rounded-xl bg-ui-raised/60 px-2.5 py-1.5 text-sm" wire:key="entry-{{ $entry->id }}">
+                                <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-ui-surface text-xs font-bold tabular-nums">{{ $entry->seed }}</span>
                                 <span class="min-w-0 flex-1 truncate">{{ $entry->seasonTeam->name }}</span>
                                 <span class="text-xs text-zinc-400">#{{ $entry->seasonTeam->position }}</span>
                                 @if ($entry->seasonTeam->is_bot)
