@@ -161,7 +161,7 @@ final class HallOfFame
 
     /**
      * Trofea do gabloty: klucz => nazwa, w kolejności ważności (tak je pokazujemy):
-     * Liga Legend, Ekstraklasa, Puchar Polski, MVP, Złota Piłka, Złoty But, Złote Rękawice, Liga Mistrzów, Liga Europy,
+     * Liga Legend, Ekstraklasa, Puchar Polski, MVP, Złota Piłka, Złoty But, Złote Rękawice, Boiskowi chuligani, Liga Mistrzów, Liga Europy,
      * Liga Konferencji, ligi od I ligi do podwórkowej, królowie strzelców lig (od Ekstraklasy).
      *
      * @return array<string, string>
@@ -176,6 +176,8 @@ final class HallOfFame
             'golden_ball' => __('Golden Ball'),
             'golden_boot' => __('Golden Boot'),
             'golden_gloves' => __('Golden Gloves'),
+            // Puchar do gabloty dla Boiskowych chuliganów (ikona z panelu; nagroda bez punktów Hall of Fame).
+            'hooligans' => __('Pitch hooligans'),
             CompetitionType::Champions->value => CompetitionType::Champions->label(),
             CompetitionType::Europa->value => CompetitionType::Europa->label(),
             CompetitionType::Conference->value => CompetitionType::Conference->label(),
