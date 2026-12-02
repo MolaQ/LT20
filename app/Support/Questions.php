@@ -32,8 +32,10 @@ final class Questions
     /**
      * Etapy rozstrzygnięcia pytań, po kolei: najwcześniejszy moment meczu, w którym znamy odpowiedź
      * (question_templates.settles_at). Domyślnie „koniec meczu”.
+     * „W trakcie meczu” (in_play): odpowiedź może paść w dowolnej chwili (np. 350 podań Lecha), więc pytanie
+     * jest do rozstrzygnięcia od pierwszego gwizdka.
      */
-    public const STAGES = ['pre_match', 'first_half', 'half_time', 'second_half', 'full_time', 'et_first_half', 'et_second_half', 'penalties'];
+    public const STAGES = ['pre_match', 'in_play', 'first_half', 'half_time', 'second_half', 'full_time', 'et_first_half', 'et_second_half', 'penalties'];
 
     public const DEFAULT_STAGE = 'full_time';
 
@@ -42,6 +44,7 @@ final class Questions
     {
         return match ($stage) {
             'pre_match' => __('Before the match'),
+            'in_play' => __('During the match'),
             'first_half' => __('1st half'),
             'half_time' => __('Half-time'),
             'second_half' => __('2nd half'),

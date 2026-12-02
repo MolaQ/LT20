@@ -17,6 +17,8 @@ use Livewire\WithFileUploads;
 /**
  * Ustawienia Hall of Fame (etap 14): wartości punktacji, ikony trofeów do gabloty i przeliczenie
  * zakończonych sezonów (np. po zmianie wartości). Podgląd z season-list, zmiany z season-edit.
+ * Nowy wygląd (2.12.2026): baner z liczbami (sezony, przyznane trofea i punkty, ikony, lider), wartości różne
+ * od domyślnych oznaczone kropką z podpowiedzią, wyszukiwarka trofeów.
  */
 new class extends Component {
     use WithFileUploads;
@@ -50,6 +52,27 @@ new class extends Component {
     {
         // Także sezon w trakcie: Hall of Fame liczy punkty za mecze na bieżąco.
         return Season::whereIn('status', [SeasonStatus::Active->value, SeasonStatus::Finished->value])->orderBy('number')->get();
+    }
+
+    /**
+     * Liczby do banera: przyznane trofea i punkty, lider klasyfikacji (gracz).
+     *
+     * @return array{trophies: int, points: float, leader: ?string, leaderPoints: float}
+     */
+    #[Computed]
+    public function summary(): array
+    {
+        $totals = DB::table('hall_of_fame_awards')->selectRaw('count(trophy) as trophies, coalesce(sum(points), 0) as points')->first();
+        $leader = DB::table('hall_of_fame_awards')->whereNotNull('user_id')
+            ->selectRaw('user_id, sum(points) as total')->groupBy('user_id')->orderByDesc('total')->first();
+        $user = $leader ? \App\Models\User::find($leader->user_id) : null;
+
+        return [
+            'trophies' => (int) ($totals->trophies ?? 0),
+            'points' => (float) ($totals->points ?? 0),
+            'leader' => $user ? (string) ($user->team_name ?: $user->name) : null,
+            'leaderPoints' => (float) ($leader->total ?? 0),
+        ];
     }
 
     public function saveValues(): void
@@ -100,6 +123,7 @@ new class extends Component {
             $count += $action->handle($season);
         }
 
+        unset($this->summary);
         Audit::log('hall_of_fame.recalculated', null, [], ['seasons' => $this->finishedSeasons->count(), 'awards' => $count], __('Hall of Fame'));
 
         $this->dispatch('ui-toast', variant: 'success', text: __('Hall of Fame recalculated: :seasons seasons.', ['seasons' => $this->finishedSeasons->count()]));
@@ -179,26 +203,31 @@ new class extends Component {
 }; ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Hall of Fame') }}</x-ui.heading>
-            <x-ui.subheading>
-                {{ __('Points for successes in finished seasons and the trophy icons shown in team cabinets.') }}
-            </x-ui.subheading>
+    @php
+        $summary = $this->summary;
+        $trophyCount = count(\App\Support\HallOfFame::trophies());
+    @endphp
+    <x-admin-hero :title="__('Hall of Fame')" icon="star"
+        :subtitle="__('Points for successes in finished seasons and the trophy icons shown in team cabinets.')">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <x-admin-hero-stat :label="__('Seasons counted')" :value="$this->finishedSeasons->count()" />
+            <x-admin-hero-stat :label="__('Trophies awarded')" :value="number_format($summary['trophies'], 0, ',', ' ')" />
+            <x-admin-hero-stat :label="__('Trophy icons')" :value="count($this->icons) . ' / ' . $trophyCount" :percent="count($this->icons) * 100 / max(1, $trophyCount)" />
+            <x-admin-hero-stat :label="__('Leader')" :value="$summary['leader'] ?? '—'" class="[&_b]:truncate [&_b]:text-xl sm:[&_b]:text-2xl"
+                :title="$summary['leader'] ? \App\Support\HallOfFame::format($summary['leaderPoints']) . ' ' . __('pts') : null" />
         </div>
-
         <div class="flex flex-wrap gap-2">
-            <x-ui.btn icon="eye" :href="route('hall-of-fame')" target="_blank">{{ __('Show ranking') }}</x-ui.btn>
-
+            <a href="{{ route('hall-of-fame') }}" target="_blank" class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/20">
+                <x-ui.icon name="eye" variant="mini" class="size-4" />{{ __('Show ranking') }}
+            </a>
             @can(\App\Enums\Permission::SeasonEdit->value)
-                <x-ui.modal.trigger name="confirm-recalculate">
-                    <x-ui.btn icon="arrow-path">
-                        {{ __('Recalculate seasons') }} ({{ $this->finishedSeasons->count() }})
-                    </x-ui.btn>
-                </x-ui.modal.trigger>
+                <button type="button" x-on:click="$dispatch('ui-sheet', { name: 'confirm-recalculate' })"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105">
+                    <x-ui.icon name="arrow-path" variant="mini" class="size-4" />{{ __('Recalculate seasons') }} ({{ $this->finishedSeasons->count() }})
+                </button>
             @endcan
         </div>
-    </div>
+    </x-admin-hero>
 
     {{-- Punktacja --}}
     <x-ui.card class="space-y-6">
@@ -212,8 +241,13 @@ new class extends Component {
                 <x-ui.heading>{{ $group }}</x-ui.heading>
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     @foreach ($fields as $key => $label)
-                        <x-ui.input type="number" step="0.1" min="0" wire:model="values.{{ $key }}" :label="$label"
-                            wire:key="value-{{ $key }}" />
+                        @php($default = \App\Support\HallOfFame::DEFAULTS[$key] ?? null)
+                        {{-- Kropka: wartość inna niż domyślna (podpowiedź pokazuje domyślną) --}}
+                        <div class="relative" wire:key="value-{{ $key }}" x-data="{ def: @js((string) $default) }">
+                            <x-ui.input type="number" step="0.1" min="0" wire:model="values.{{ $key }}" :label="$label" />
+                            <span x-show="$wire.values[@js($key)] !== undefined && Number($wire.values[@js($key)]) !== Number(def)" x-cloak
+                                class="absolute end-1 top-1 size-2 rounded-full bg-(--club-accent) ring-2 ring-ui-surface" title="{{ __('Default') }}: {{ $default }}"></span>
+                        </div>
                     @endforeach
                 </div>
             </div>
@@ -227,24 +261,30 @@ new class extends Component {
         @endcan
     </x-ui.card>
 
-    {{-- Ikony trofeów --}}
-    <x-ui.card class="space-y-4">
+    {{-- Ikony trofeów (wyszukiwarka po nazwie po stronie przeglądarki) --}}
+    <x-ui.card class="space-y-4" x-data="{ tq: '' }">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="space-y-1">
                 <x-ui.heading size="lg">{{ __('Trophy icons') }}</x-ui.heading>
                 <x-ui.text>{{ __('Square PNG, JPG or WebP up to 2 MB. Without an icon the cabinet shows a default trophy.') }}</x-ui.text>
             </div>
-            <x-ui.btn icon="eye" x-on:click="$dispatch('ui-sheet', { name: 'cabinet-preview' })">{{ __('Cabinet preview') }}</x-ui.btn>
+            <div class="flex w-full flex-wrap gap-2 sm:w-auto">
+                <div class="min-w-0 flex-1 sm:w-56 sm:flex-none">
+                    <x-ui.input x-model="tq" icon="magnifying-glass" :placeholder="__('Find a trophy...')" :aria-label="__('Find a trophy')" />
+                </div>
+                <x-ui.btn icon="eye" x-on:click="$dispatch('ui-sheet', { name: 'cabinet-preview' })">{{ __('Cabinet preview') }}</x-ui.btn>
+            </div>
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             @foreach (\App\Support\HallOfFame::trophies() as $key => $label)
-                <div class="flex items-center gap-3 rounded-lg border border-ui-line p-3 "
+                <div class="{{ isset($this->icons[$key]) ? 'border-ui-line' : 'border-dashed border-ui-line' }} flex items-center gap-3 rounded-xl border p-3 transition hover:border-club/40"
+                    x-show="tq.length < 2 || @js(mb_strtolower($label)).includes(tq.toLowerCase())"
                     wire:key="trophy-{{ $key }}">
                     @if (isset($this->icons[$key]))
                         <img src="{{ $this->icons[$key] }}" alt="" class="size-10 shrink-0 rounded object-contain">
                     @else
-                        <div class="flex size-10 shrink-0 items-center justify-center rounded bg-zinc-100 dark:bg-zinc-700">
+                        <div class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-ui-raised">
                             <x-ui.icon name="trophy" class="size-5 text-amber-500" />
                         </div>
                     @endif

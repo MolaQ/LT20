@@ -30,6 +30,8 @@ use Livewire\WithPagination;
  *  - edycja jest możliwa tylko, gdy sezon jest szkicem (po zatwierdzeniu lista jest zamknięta),
  *  - po zatwierdzeniu, do pierwszej rozliczonej kolejki, gracza można jeszcze zamienić z botem (Roster::swapWithBot).
  * Uprawnienia: podgląd season-list, zmiany season-edit.
+ * Nowy wygląd (2.12.2026): baner z liczbami (zapełnienie do 512, gracze, boty, bez ligi), ligi jako przyciski
+ * z licznikami i wyszukiwarka zespołu po całej liście (gracz, e-mail, bot), która pokazuje też ligę.
  */
 new class extends Component {
     use WithPagination;
@@ -40,6 +42,10 @@ new class extends Component {
 
     #[Url(as: 'league', except: 1)]
     public int $leagueTier = 1;
+
+    // Wyszukiwarka zespołu po całej liście sezonu (od 2 znaków).
+    #[Url(as: 'q', except: '')]
+    public string $search = '';
 
     // --- modal "przenieś do ligi" ---
     public ?int $moveId = null;
@@ -77,7 +83,20 @@ new class extends Component {
 
     public function updatedLeagueTier(): void
     {
+        $this->search = '';
         $this->resetPage('teamsPage');
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->resetPage('teamsPage');
+    }
+
+    /** Czy działa wyszukiwarka (wtedy lista pokazuje wyniki z całego sezonu zamiast jednej ligi). */
+    #[Computed]
+    public function searching(): bool
+    {
+        return mb_strlen(trim($this->search)) >= 2;
     }
 
     /* ==================================================================
@@ -168,10 +187,15 @@ new class extends Component {
     #[Computed]
     public function teams()
     {
+        $like = '%' . addcslashes(trim($this->search), '%_\\') . '%';
+
         return SeasonTeam::query()
             ->with(['user:id,name,email,team_name', 'bot:id,name,sort_order'])
             ->where('season_id', $this->seasonId)
-            ->inLeague($this->selectedLeague)
+            ->when(!$this->searching, fn ($q) => $q->inLeague($this->selectedLeague))
+            ->when($this->searching, fn ($q) => $q->where(fn ($w) => $w
+                ->whereHas('user', fn ($u) => $u->where('team_name', 'like', $like)->orWhere('name', 'like', $like)->orWhere('email', 'like', $like))
+                ->orWhereHas('bot', fn ($b) => $b->where('name', 'like', $like))))
             ->orderBy('position')
             ->paginate(25, pageName: 'teamsPage');
     }
@@ -912,64 +936,41 @@ new class extends Component {
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
 
-    {{-- Nagłówek i wybór sezonu --}}
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Team list') }}</x-ui.heading>
-            <x-ui.subheading>{{ __('The pre-season list decides the leagues and who is the favourite in a pair.') }}
-            </x-ui.subheading>
-        </div>
-
-        @if ($this->seasons->isNotEmpty())
-            <div class="w-full sm:w-56">
-                <x-ui.select wire:model.live="seasonId" :label="__('Season')">
-                    @foreach ($this->seasons as $option)
-                        <x-ui.select.option :value="$option->id">
-                            {{ $option->title }} ({{ $option->status->label() }})
-                        </x-ui.select.option>
-                    @endforeach
-                </x-ui.select>
+    {{-- Nagłówek: baner z liczbami listy i wybór sezonu --}}
+    <x-admin-hero :title="__('Team list')" icon="list-bullet"
+        :subtitle="__('The pre-season list decides the leagues and who is the favourite in a pair.')"
+        :eyebrow="$this->season ? $this->season->title . ' · ' . $this->season->status->label() : null">
+        @if ($this->season)
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <x-admin-hero-stat :label="__('Teams on the list')" :value="$this->stats['total'] . ' / ' . \App\Models\SeasonTeam::CUP_SIZE"
+                    :percent="$this->stats['total'] * 100 / \App\Models\SeasonTeam::CUP_SIZE" />
+                <x-admin-hero-stat :label="__('Players')" :value="$this->stats['players']" tone="good" />
+                <x-admin-hero-stat :label="__('Bots')" :value="$this->stats['bots']" />
+                <x-admin-hero-stat :label="__('Players without a league')" :value="$this->stats['unlisted']" :tone="$this->stats['unlisted'] > 0 ? 'warn' : null" />
             </div>
         @endif
-    </div>
+    </x-admin-hero>
+
+    @if ($this->seasons->count() > 1)
+        <div class="w-full sm:w-64">
+            <x-ui.select wire:model.live="seasonId" :label="__('Season')">
+                @foreach ($this->seasons as $option)
+                    <x-ui.select.option :value="$option->id">{{ $option->title }} ({{ $option->status->label() }})</x-ui.select.option>
+                @endforeach
+            </x-ui.select>
+        </div>
+    @endif
 
     @if (!$this->season)
         <x-ui.card class="space-y-4">
             <x-ui.heading>{{ __('Create a season first.') }}</x-ui.heading>
             <div>
-                <x-ui.btn variant="primary" :href="route('dashboard.seasons')" wire:navigate>
-                    {{ __('Go to season setup') }}
-                </x-ui.btn>
+                <x-ui.btn variant="primary" :href="route('dashboard.seasons')" wire:navigate>{{ __('Go to season setup') }}</x-ui.btn>
             </div>
         </x-ui.card>
     @else
-        {{-- Statystyki --}}
-        <div class="grid gap-4 md:grid-cols-3">
-            <x-ui.card class="flex items-center gap-4">
-                <x-ui.icon name="list-bullet" class="size-8 text-zinc-400" />
-                <div>
-                    <x-ui.text>{{ __('Teams on the list') }}</x-ui.text>
-                    <x-ui.heading size="xl">{{ $this->stats['total'] }}</x-ui.heading>
-                </div>
-            </x-ui.card>
-            <x-ui.card class="flex items-center gap-4">
-                <x-ui.icon name="users" class="size-8 text-zinc-400" />
-                <div>
-                    <x-ui.text>{{ __('Players') }}</x-ui.text>
-                    <x-ui.heading size="xl">{{ $this->stats['players'] }}</x-ui.heading>
-                </div>
-            </x-ui.card>
-            <x-ui.card class="flex items-center gap-4">
-                <x-ui.icon name="cpu-chip" class="size-8 text-zinc-400" />
-                <div>
-                    <x-ui.text>{{ __('Bots') }}</x-ui.text>
-                    <x-ui.heading size="xl">{{ $this->stats['bots'] }}</x-ui.heading>
-                </div>
-            </x-ui.card>
-        </div>
-
         @if (!$this->isEditable)
-            <x-ui.text class="text-amber-600 dark:text-amber-400">
+            <x-ui.callout icon="lock-closed" class="text-sm">
                 {{ __('The team list can only be changed while the season is a draft.') }}
                 @if ($this->season->status === \App\Enums\SeasonStatus::Approved)
                     {{ __('To change it, revert the approval in Season setup.') }}
@@ -977,7 +978,7 @@ new class extends Component {
                 @if ($this->canSwap)
                     {{ __('Until the first matchday is scored you can still swap a player with any bot (Swap with a bot button next to the player).') }}
                 @endif
-            </x-ui.text>
+            </x-ui.callout>
         @endif
 
         {{-- Użytkownicy bez roli: nie są graczami, dopóki admin nie nada im roli --}}
@@ -1096,18 +1097,25 @@ new class extends Component {
                 @endcan
             @endif
 
-            {{-- Wybór ligi --}}
-            <div class="flex flex-wrap items-end justify-between gap-4">
-                <div class="w-full sm:w-64">
-                    <x-ui.select wire:model.live="leagueTier" :label="__('League')">
-                        @foreach ($this->leagueCounts as $row)
-                            <x-ui.select.option :value="$row['league']->value">
-                                {{ $row['league']->label() }} ({{ $row['total'] }})
-                            </x-ui.select.option>
-                        @endforeach
-                    </x-ui.select>
-                </div>
+            {{-- Ligi jako przyciski z liczbą zespołów (na telefonie przewijane w bok) i wyszukiwarka po całej liście --}}
+            <nav class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="{{ __('League') }}">
+                @foreach ($this->leagueCounts as $row)
+                    @php
+                        $on = !$this->searching && $row['league']->value === $leagueTier;
+                    @endphp
+                    <button type="button" wire:click="$set('leagueTier', {{ $row['league']->value }})" wire:key="lg-{{ $row['league']->value }}"
+                        @if ($on) aria-current="true" @endif
+                        class="{{ $on ? 'bg-(--club-deep) text-white shadow' : 'bg-ui-raised text-ui-muted hover:text-ui-ink' }} flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition">
+                        <span class="whitespace-nowrap">{{ $row['league']->label() }}</span>
+                        <span class="{{ $on ? 'bg-white/15' : 'bg-ui-surface' }} rounded-md px-1.5 text-xs tabular-nums">{{ $row['total'] }}</span>
+                    </button>
+                @endforeach
+            </nav>
 
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="w-full sm:w-80">
+                    <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Find a team, player or e-mail...')" clearable />
+                </div>
                 @if ($this->isEditable)
                     @can(\App\Enums\Permission::SeasonEdit->value)
                         <x-ui.btn variant="ghost" size="sm" icon="trash" wire:click="confirmReset">
@@ -1125,6 +1133,9 @@ new class extends Component {
                 <x-ui.table.columns>
                     <x-ui.table.column>#</x-ui.table.column>
                     <x-ui.table.column>{{ __('Team') }}</x-ui.table.column>
+                    @if ($this->searching)
+                        <x-ui.table.column>{{ __('League') }}</x-ui.table.column>
+                    @endif
                     <x-ui.table.column>{{ __('Owner') }}</x-ui.table.column>
                     <x-ui.table.column />
                 </x-ui.table.columns>
@@ -1132,25 +1143,30 @@ new class extends Component {
                 <x-ui.table.rows>
                     @forelse ($teams as $team)
                         @php
-                            // Miejsce w lidze: w ligach 1-10 z pozycji, w podwórkowej z numeru wiersza.
-                            $rank = $this->selectedLeague->isTop()
+                            // Miejsce w lidze: w ligach 1-10 z pozycji, w podwórkowej z numeru wiersza; w wyszukiwaniu pozycja na liście.
+                            $rank = $this->searching ? $team->position : ($this->selectedLeague->isTop()
                                 ? $team->position - $this->selectedLeague->firstPosition() + 1
-                                : $teams->firstItem() + $loop->index;
+                                : $teams->firstItem() + $loop->index);
                             $isFirst = $loop->first && $teams->onFirstPage();
                             $isLast = $loop->last && !$teams->hasMorePages();
                         @endphp
 
                         <x-ui.table.row :key="'team-'.$team->id">
-                            <x-ui.table.cell variant="strong">{{ $rank }}</x-ui.table.cell>
+                            <x-ui.table.cell>
+                                <span class="{{ $team->is_bot ? 'bg-ui-raised text-ui-muted' : 'bg-club/10 text-club' }} grid h-7 min-w-7 place-items-center rounded-lg px-1 text-xs font-bold tabular-nums">{{ $rank }}</span>
+                            </x-ui.table.cell>
 
                             <x-ui.table.cell>
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span>{{ $team->name }}</span>
+                                    <span class="{{ $team->is_bot ? 'text-ui-muted' : 'font-semibold' }}">{{ $team->name }}</span>
                                     @if ($team->is_bot)
                                         <x-ui.badge size="sm" color="zinc">{{ __('Bot') }}</x-ui.badge>
                                     @endif
                                 </div>
                             </x-ui.table.cell>
+                            @if ($this->searching)
+                                <x-ui.table.cell class="text-sm">{{ $team->league?->label() }}</x-ui.table.cell>
+                            @endif
 
                             <x-ui.table.cell class="text-ui-muted">
                                 @if ($team->user)
@@ -1162,7 +1178,7 @@ new class extends Component {
                             </x-ui.table.cell>
 
                             <x-ui.table.cell align="end">
-                                @if ($this->isEditable)
+                                @if ($this->isEditable && !$this->searching)
                                     @can(\App\Enums\Permission::SeasonEdit->value)
                                         <div class="flex items-center justify-end gap-1">
                                             <x-ui.btn variant="ghost" size="sm" icon="chevron-up" inset="top bottom"
@@ -1190,8 +1206,8 @@ new class extends Component {
                         </x-ui.table.row>
                     @empty
                         <x-ui.table.row>
-                            <x-ui.table.cell colspan="4" class="py-10 text-center text-ui-muted">
-                                {{ __('No teams in this league.') }}
+                            <x-ui.table.cell colspan="5" class="py-10 text-center text-ui-muted">
+                                {{ $this->searching ? __('No team matches the search.') : __('No teams in this league.') }}
                             </x-ui.table.cell>
                         </x-ui.table.row>
                     @endforelse
