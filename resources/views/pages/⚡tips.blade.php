@@ -842,9 +842,11 @@ new #[Layout('layouts::public')] class extends Component {
                 <div class="tip-sweep" aria-hidden="true"></div>
             @endif
             <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_70%_at_100%_0%,rgb(255_255_255/0.12),transparent_60%)]"></div>
+            {{-- Nowy styl (02.12.2026): ukośne pasy i złota plakietka kolejki jak na karcie meczu na stronie głównej --}}
+            <div class="ui-stripes pointer-events-none absolute inset-0"></div>
             <div class="relative flex items-start justify-between gap-2 text-xs font-bold uppercase tracking-wider text-lech-100">
                 <span>
-                    {{ __('Matchday :number', ['number' => $md->number]) }} · {{ $md->kickoff_at ? $md->kickoff_at->translatedFormat('D j M, H:i') : __('not set yet') }}
+                    <span class="me-1 rounded-md bg-(--club-accent) px-2 py-0.5 font-extrabold text-(--club-deep)">{{ __('Matchday :number', ['number' => $md->number]) }}</span> {{ $md->kickoff_at ? $md->kickoff_at->translatedFormat('D j M, H:i') : __('not set yet') }}
                     @if ($md->competitionLabel())
                         · {{ $md->competitionLabel() }}
                     @endif
@@ -877,7 +879,7 @@ new #[Layout('layouts::public')] class extends Component {
                 @if ($needsTip && $this->canPlay)
                     <button type="button" wire:click="startTip" x-on:click="$el.classList.add('tip-tile-out')"
                         class="tip-tile relative mx-auto flex w-full max-w-sm flex-col items-center gap-1 rounded-2xl px-6 py-5 text-center transition active:scale-[0.98]">
-                        <x-ui.icon name="pencil-square" class="size-7 text-amber-300" />
+                        <x-ui.icon name="pencil-square" class="size-7 text-(--club-accent)" />
                         <span class="font-display text-xl font-bold">{{ __('Make your tip') }}</span>
                         <span class="text-xs text-lech-100">{{ __('Tap to start from 0:0, then set your score.') }}</span>
                     </button>
@@ -894,11 +896,12 @@ new #[Layout('layouts::public')] class extends Component {
 
                 <div class="relative space-y-3 border-t border-white/15 pt-4">
                     @if ($this->isOpen)
-                        <div class="flex flex-wrap justify-center gap-1.5" role="group" aria-label="{{ __('Quick scores') }}">
+                        {{-- Szybkie wyniki jako pigułki, wybrany w złocie; na telefonie jeden rząd przewijany w bok --}}
+                        <div class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap sm:justify-center" role="group" aria-label="{{ __('Quick scores') }}">
                             @foreach ([[1, 0], [2, 0], [2, 1], [3, 1], [1, 1], [0, 0], [2, 2], [0, 1], [1, 2]] as [$quickLech, $quickOpp])
                                 <button type="button" wire:click="pick({{ $quickLech }}, {{ $quickOpp }})" @class([
-                                    'ui-num rounded-lg border px-3 py-1.5 text-sm font-bold transition active:scale-95',
-                                    'border-white bg-white text-lech-900' => (int) $this->lech === $quickLech && (int) $this->opponent === $quickOpp,
+                                    'ui-num min-h-10 shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-bold transition active:scale-95',
+                                    'border-(--club-accent) bg-(--club-accent) text-(--club-deep)' => (int) $this->lech === $quickLech && (int) $this->opponent === $quickOpp,
                                     'border-white/20 bg-white/10 hover:bg-white/20' => ! ((int) $this->lech === $quickLech && (int) $this->opponent === $quickOpp),
                                 ])>{{ $quickLech }}:{{ $quickOpp }}</button>
                             @endforeach
