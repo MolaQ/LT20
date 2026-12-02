@@ -3288,6 +3288,12 @@
     ":count question changed|:count questions changed": ":count pytanie zmienione|:count pytania zmienione|:count pytań zmienionych",
     "Moved to: :category": "Przeniesione do: :category",
     "Find a question...": "Znajdź pytanie…",
+    "Pick one to three colours.": "Wybierz od jednego do trzech kolorów.",
+    "Rival saved: :name": "Zapisano rywala: :name",
+    "New rival: :name": "Nowy rywal: :name",
+    "Save the rival": "Zapisz rywala",
+    "Needs attention": "Wymaga uwagi",
+    "Waiting": "Czeka",
     "Pitch hooligans": "Boiskowi chuligani",
     "Cards of your players": "Kartki Twoich zawodników",
     "The most cards of your players in all competitions: a yellow card is :yellow point, a red card :red points.": "Najwięcej kartek Twoich zawodników we wszystkich rozgrywkach: żółta kartka to :yellow pkt, czerwona :red pkt."
