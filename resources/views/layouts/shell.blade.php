@@ -74,6 +74,20 @@
             </nav>
             <span class="flex-1 lg:hidden"></span>
 
+            {{-- Wiadomości od administratora: koperta z licznikiem nieprzeczytanych wątków (App\Support\Messages). --}}
+            @auth
+                @php($unreadMessages = \App\Support\Messages::unreadFor($user))
+                <a href="{{ route('messages') }}" wire:navigate
+                    @class(['relative grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-ui-raised hover:text-ui-ink', 'text-ui-ink' => $unreadMessages > 0, 'text-ui-muted' => $unreadMessages === 0])
+                    aria-label="{{ $unreadMessages > 0 ? trans_choice(':count unread message|:count unread messages', $unreadMessages, ['count' => $unreadMessages]) : __('Messages') }}"
+                    title="{{ __('Messages') }}">
+                    <x-ui.icon name="envelope" class="size-5" />
+                    @if ($unreadMessages > 0)
+                        <span class="absolute -end-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-club px-1 text-[10px] font-bold leading-4 text-club-ink ring-2 ring-ui-bg">{{ $unreadMessages }}</span>
+                    @endif
+                </a>
+            @endauth
+
             @if ($legacy)
                 <livewire:pages::home.global-search />
             @endif

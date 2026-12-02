@@ -47,7 +47,9 @@ Route::livewire('faq', 'pages::faq')->name('faq');
 Route::livewire('poradnik', 'pages::howto')->name('howto');
 Route::livewire('system', 'pages::system-feed')->name('system');
 Route::livewire('news/{news}', 'pages::news-show')->name('news.show');
-Route::livewire('office', 'pages::office')->name('office');
+// Wiadomości do administratora (02.12.2026) zamiast Biura skarg i wniosków (głosowanie nad nazwami botów usunięte).
+Route::livewire('wiadomosci', 'pages::messages')->middleware('auth')->name('messages');
+Route::redirect('office', 'wiadomosci', 301);
 // Przełącznik języka (pl, en) z menu „Więcej”.
 Route::post('locale/{locale}', LocaleController::class)->name('locale.switch');
 
@@ -186,9 +188,9 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
         ->middleware('role:Admin')
         ->name('dashboard.automats');
 
-    Route::livewire('panel/office', 'pages::dashboard.office')
+    Route::livewire('panel/wiadomosci', 'pages::dashboard.messages')
         ->middleware('role:Admin')
-        ->name('dashboard.office');
+        ->name('dashboard.messages');
 
     Route::livewire('panel/statistics', 'pages::dashboard.site-statistics')
         ->middleware('role:Admin')

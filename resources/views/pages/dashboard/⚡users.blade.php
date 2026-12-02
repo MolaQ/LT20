@@ -174,7 +174,7 @@ new class extends Component {
         $added = 0;
 
         foreach ($users as $user) {
-            $added += \App\Support\Office::liftRole($user, $role, __('Bulk action'));
+            $added += \App\Support\BlockingRoles::lift($user, $role, __('Bulk action'));
         }
 
         $this->checked = [];

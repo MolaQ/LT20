@@ -12,7 +12,7 @@
     $canRequests = $user->can(\App\Enums\Permission::TeamChangeName->value);
     $canLogs = $user->can(\App\Enums\Permission::LogView->value);
     $canNews = $user->can(\App\Enums\Permission::NewsCreate->value);
-    $office = $canRoles ? \App\Models\OfficeRequest::pending()->count() : 0;
+    $messages = $canRoles ? \App\Support\Messages::unreadForAdmin() : 0;
     $requests = $canRequests ? \App\Models\TeamNameChangeRequest::pending()->count() : 0;
 
     // Powiadomienia (pilne i ostrzeżenia) jako plakietka przy Pulpicie.
@@ -44,7 +44,7 @@
             $item('cpu-chip', 'dashboard.automats', __('Automats'), show: $canRoles),
             $item('user', 'dashboard.bots', __('Bots'), show: $canSeasons),
             $item('identification', 'dashboard.team-requests', __('Team requests'), badge: $requests, show: $canRequests),
-            $item('inbox', 'dashboard.office', __('Complaints and requests office'), badge: $office, show: $canRoles),
+            $item('envelope', 'dashboard.messages', __('Messages'), badge: $messages, show: $canRoles),
             $item('banknotes', 'dashboard.payments', __('Payments'), show: $canRoles),
         ]],
         ['content', __('Content and marketing'), $canNews || $canSeasons, [
