@@ -3289,5 +3289,10 @@
     "Moved to: :category": "Przeniesione do: :category",
     "Find a question...": "Znajdź pytanie…",
     "Prestige only": "Tylko dla prestiżu",
-    "points": "punkty"
+    "points": "punkty",
+    "Your badges": "Twoje odznaki",
+    "All badges and your progress are on your team page.": "Wszystkie odznaki i Twoje postępy są na stronie Twojej drużyny.",
+    "How many points your tip gets for every possible score of the match. Rows: Lech goals, columns: the rival's goals.": "Ile punktów da Twój typ przy każdym możliwym wyniku meczu. Wiersze: gole Lecha, kolumny: gole rywala.",
+    "rival": "rywal",
+    "The darkest cell is your tip. After kick-off you will also see your rival's points and who wins the duel for each score.": "Najciemniejsze pole to Twój typ. Po pierwszym gwizdku zobaczysz też punkty rywala i kto wygrywa pojedynek przy każdym wyniku."
 }

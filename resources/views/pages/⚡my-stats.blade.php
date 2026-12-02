@@ -163,20 +163,16 @@ new #[Layout('layouts::shell')] class extends Component {
             @endif
         </x-ui.card>
 
-        {{-- Odznaki --}}
-        <x-ui.section-title>{{ __('Badges') }}</x-ui.section-title>
-        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            @foreach (\App\Support\PremiumStats::badges($rows) as $badge)
-                <div wire:key="badge-{{ $badge['key'] }}" @class([
-                    'rounded-2xl border p-3 transition',
-                    'border-gold bg-gold-soft animate-ui-stamp' => $badge['earned'],
-                    'border-ui-line bg-ui-surface opacity-60' => !$badge['earned'],
-                ])>
-                    <p class="font-display text-[17px] font-semibold uppercase">{{ $badge['earned'] ? '★' : '☆' }} {{ $badge['label'] }}</p>
-                    <p class="text-xs text-ui-muted">{{ $badge['hint'] }}</p>
-                </div>
-            @endforeach
-        </div>
+        {{-- Odznaki są na profilu drużyny (zakładka „Odznaki”), tu tylko skrót, żeby nie dublować --}}
+        <a href="{{ route('team.show', ['user' => auth()->id(), 'widok' => 'odznaki']) }}" wire:navigate
+            class="group flex items-center gap-3 rounded-2xl border border-ui-line bg-ui-surface px-4 py-3 transition hover:border-club/40">
+            <span class="grid size-10 place-items-center rounded-xl bg-gold-soft text-gold"><x-ui.icon name="check-badge" class="size-6" /></span>
+            <span class="min-w-0 flex-1">
+                <span class="block font-semibold">{{ __('Your badges') }}</span>
+                <span class="block text-xs text-ui-muted">{{ __('All badges and your progress are on your team page.') }}</span>
+            </span>
+            <x-ui.icon name="arrow-right" variant="mini" class="size-5 text-ui-muted transition group-hover:translate-x-1 group-hover:text-club" />
+        </a>
 
         {{-- Co jeśli: punkty za typ dla każdego wyniku, z rywalem po pierwszym gwizdku --}}
         @if ($this->focus)
@@ -186,44 +182,48 @@ new #[Layout('layouts::shell')] class extends Component {
                 $real = $this->focus->lech_goals !== null ? [$this->focus->lech_goals, $this->focus->opponent_goals] : null;
             @endphp
             <x-ui.section-title>{{ __('What if? Matchday :number', ['number' => $this->focus->number]) }}</x-ui.section-title>
-            <x-ui.card>
+            <x-ui.card class="space-y-4">
+                <p class="text-sm text-ui-muted">{{ __('How many points your tip gets for every possible score of the match. Rows: Lech goals, columns: the rival\'s goals.') }}</p>
                 @if (!$this->myTip)
-                    <p class="text-sm text-ui-muted">{{ __('Make a tip to see your points for every result.') }}</p>
-                    <x-ui.button class="mt-3" :href="route('tips')">{{ __('Make a tip') }}</x-ui.button>
+                    <x-ui.button :href="route('tips')">{{ __('Make a tip') }}</x-ui.button>
                 @else
-                    <p class="mb-2 text-sm">
-                        {{ __('Your tip :score', ['score' => implode(':', $this->myTip)]) }}
+                    <div class="flex flex-wrap items-center gap-2 text-sm">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-club/10 px-3 py-1 font-semibold text-club ring-1 ring-club/30">{{ __('Your tip :score', ['score' => implode(':', $this->myTip)]) }}</span>
                         @if ($rival)
-                            · {{ $rival['name'] }}: {{ $rival['tip'] ? implode(':', $rival['tip']) : __('hidden until kick-off') }}
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-ui-raised px-3 py-1 font-semibold">{{ $rival['name'] }}: {{ $rival['tip'] ? implode(':', $rival['tip']) : __('hidden until kick-off') }}</span>
                         @endif
-                    </p>
+                    </div>
                     <div class="overflow-x-auto" data-no-swipe>
-                        <table class="w-full border-separate border-spacing-1 text-center text-sm">
+                        <table class="mx-auto border-separate border-spacing-1 text-center text-sm">
                             <thead>
                                 <tr>
-                                    <th class="text-xs text-ui-muted">{{ mb_strtoupper(config('club.short_name')) }} ↓</th>
+                                    <th class="px-1 text-[10px] font-bold uppercase text-ui-muted">{{ mb_strtoupper(config('club.short_name')) }} ↓ · {{ __('rival') }} →</th>
                                     @foreach (range(0, \App\Support\PremiumStats::GRID) as $opponent)
-                                        <th class="text-xs text-ui-muted">{{ $opponent }}</th>
+                                        <th class="w-12 text-xs font-bold text-ui-muted sm:w-14">{{ $opponent }}</th>
                                     @endforeach
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach ($grid as $lech => $cells)
                                     <tr>
-                                        <th class="text-xs text-ui-muted">{{ $lech }}</th>
+                                        <th class="pe-2 text-right text-xs font-bold text-ui-muted">{{ $lech }}</th>
                                         @foreach ($cells as $opponent => $cell)
                                             @php
                                                 $isReal = $real && $real[0] === $lech && $real[1] === $opponent;
+                                                $isMine = $this->myTip[0] === $lech && $this->myTip[1] === $opponent;
                                                 $tone = $cell['rival'] === null ? null : ($cell['me'] <=> $cell['rival']);
                                             @endphp
                                             <td @class([
-                                                'rounded-lg py-2 font-bold ui-num',
+                                                'size-12 rounded-lg font-bold ui-num sm:size-14',
                                                 'bg-good-soft text-good' => $tone === 1,
                                                 'bg-bad-soft text-bad' => $tone === -1,
-                                                'bg-ui-raised' => $tone === 0 || $tone === null,
+                                                'bg-club text-club-ink' => $tone === null && $isMine,
+                                                'bg-club/15 text-club' => $tone === null && !$isMine && $cell['me'] > 0,
+                                                'bg-ui-raised text-ui-muted' => ($tone === 0) || ($tone === null && !$isMine && !$cell['me']),
                                                 'ring-2 ring-gold' => $isReal,
+                                                'ring-2 ring-club' => $isMine && $tone !== null,
                                             ]) title="{{ $lech }}:{{ $opponent }}">
-                                                {{ $cell['me'] }}@if ($cell['rival'] !== null)<span class="text-[11px] font-semibold opacity-70">/{{ $cell['rival'] }}</span>@endif
+                                                <span class="text-base">{{ $cell['me'] }}</span>@if ($cell['rival'] !== null)<span class="text-[11px] font-semibold opacity-70">/{{ $cell['rival'] }}</span>@endif
                                             </td>
                                         @endforeach
                                     </tr>
@@ -231,7 +231,13 @@ new #[Layout('layouts::shell')] class extends Component {
                             </tbody>
                         </table>
                     </div>
-                    <p class="mt-2 text-xs text-ui-muted">{{ __('Your points / your rival\'s points. Green: you win the tip duel, red: your rival does.') }}</p>
+                    <p class="text-xs text-ui-muted">
+                        @if ($rival && $rival['tip'])
+                            {{ __('Your points / your rival\'s points. Green: you win the tip duel, red: your rival does.') }}
+                        @else
+                            {{ __('The darkest cell is your tip. After kick-off you will also see your rival\'s points and who wins the duel for each score.') }}
+                        @endif
+                    </p>
                 @endif
             </x-ui.card>
 
