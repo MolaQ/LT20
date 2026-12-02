@@ -106,7 +106,7 @@ final class SocialAutoPost
         $score = $matchday->is_home
             ? 'Lech Poznań '.$matchday->lech_goals.':'.$matchday->opponent_goals.' '.$matchday->opponent
             : $matchday->opponent.' '.$matchday->opponent_goals.':'.$matchday->lech_goals.' Lech Poznań';
-        $league = self::topLeague($matchday->season);
+        $league = self::topLeague(self::season($matchday));
 
         return __('Matchday :number settled!', ['number' => $matchday->number])."\n".$score."\n\n"
             .__('The :league table after the matchday is below. Check your points and the other leagues.', ['league' => $league?->name ?: $league?->type->label() ?? ''])
@@ -122,9 +122,9 @@ final class SocialAutoPost
 
     public static function results(Matchday $matchday, ?int $userId = null): SocialPost
     {
-        $league = self::topLeague($matchday->season);
+        $league = self::topLeague(self::season($matchday));
         $png = $league && Graphic::available() ? OgImage::table($league, $matchday->number) : null;
-        $link = $league ? route('results', ['season_slug' => 'sezon-'.$matchday->season->number, 'competition_slug' => $league->slug(), 'round_slug' => 'kolejka-'.$matchday->number]) : route('results');
+        $link = $league ? route('results', ['season_slug' => 'sezon-'.self::season($matchday)?->number, 'competition_slug' => $league->slug(), 'round_slug' => 'kolejka-'.$matchday->number]) : route('results');
 
         return Facebook::publish(self::resultsMessage($matchday), $png, $link, SocialPost::RESULTS, $matchday->id, $userId);
     }
@@ -134,6 +134,11 @@ final class SocialAutoPost
     {
         return $season ? Competition::where('season_id', $season->id)->where('type', CompetitionType::League->value)
             ->whereNotNull('tier')->orderBy('tier')->first() : null;
+    }
+
+    private static function season(Matchday $matchday): ?Season
+    {
+        return Season::find($matchday->season_id);
     }
 
     private static function hashtag(): string

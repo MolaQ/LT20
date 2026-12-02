@@ -27,11 +27,13 @@ class SocialPost extends Model
 
     protected $fillable = ['provider', 'kind', 'matchday_id', 'user_id', 'message', 'status', 'external_id', 'error'];
 
+    /** @return BelongsTo<Matchday, $this> */
     public function matchday(): BelongsTo
     {
         return $this->belongsTo(Matchday::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

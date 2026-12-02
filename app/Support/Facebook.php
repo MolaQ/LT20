@@ -166,7 +166,10 @@ final class Facebook
         return 'https://graph.facebook.com/'.self::version().'/'.ltrim($path, '/');
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array<string, mixed>
+     */
     private static function get(string $path, array $query): array
     {
         $response = Http::timeout(20)->get(self::url($path), $query);
