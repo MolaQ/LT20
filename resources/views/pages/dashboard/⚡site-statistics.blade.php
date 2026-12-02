@@ -37,7 +37,6 @@ new class extends Component {
         'rules' => 'Rules',
         'faq' => 'FAQ',
         'messages' => 'Messages',
-        'bot-names' => 'Bot names',
         'office' => 'Complaints and requests office',
         'system' => 'System information',
         'profile.' => 'Settings',

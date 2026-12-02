@@ -215,12 +215,6 @@ new #[Layout('layouts::public')] class extends Component {
             @else
                 <x-ui.text class="text-sm">{{ __('No conversations yet.') }}</x-ui.text>
             @endif
-
-            <a href="{{ route('bot-names') }}" wire:navigate class="flex items-center gap-2 rounded-xl border border-dashed border-ui-line px-3 py-2.5 text-xs text-ui-muted transition hover:border-club/40 hover:text-ui-ink">
-                <x-ui.icon name="hand-thumb-up" variant="micro" class="text-club" />
-                <span class="flex-1">{{ __('Bot names are proposed and voted on separately.') }}</span>
-                <x-ui.icon name="arrow-right" variant="micro" />
-            </a>
         </aside>
 
         {{-- Wątek, nowa wiadomość albo pusty stan --}}

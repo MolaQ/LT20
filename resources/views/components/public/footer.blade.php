@@ -15,7 +15,6 @@
         [route('history'), __('History')],
         [route('stars'), __('Stars')],
         [route('system'), __('System information')],
-        [route('bot-names'), __('Bot names')],
     ];
 @endphp
 

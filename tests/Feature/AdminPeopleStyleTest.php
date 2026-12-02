@@ -47,7 +47,6 @@ test('the payments banner sums this month and counts pending payments', function
     $page->assertSee('Supporters in 12 months');
 });
 
-test('team requests and the office show their banners', function () {
+test('team requests show their banner', function () {
     Livewire::actingAs(User::factory()->create())->test('pages::dashboard.team-requests')->assertSee('Approval rate');
-    Livewire::actingAs(User::factory()->create())->test('pages::dashboard.office')->assertSee('Waiting for decision');
 });

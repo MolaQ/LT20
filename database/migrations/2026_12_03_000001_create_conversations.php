@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Wiadomości wewnętrzne gracz ↔ administrator (02.12.2026), zamiast Biura skarg i wniosków. Wątek ma temat
  * (zwykła sprawa, odwołanie od bana, od statusu Inactive) i wiadomości obu stron. Stare sprawy z biura
- * (poza wnioskami o nazwy botów, które zostają przy głosowaniu) przechodzą do wątków; stare tabele zostają.
+ * (poza wnioskami o nazwy botów; głosowanie nad nazwami usunięte) przechodzą do wątków; stare tabele zostają jako archiwum.
  */
 return new class extends Migration
 {

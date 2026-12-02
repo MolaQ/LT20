@@ -12,7 +12,6 @@ use App\Enums\SeasonStatus;
 use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Matchday;
-use App\Models\OfficeRequest;
 use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\TeamNameChangeRequest;
@@ -61,11 +60,6 @@ final class AdminAlerts
         $messages = Messages::unreadForAdmin();
         if ($messages > 0) {
             $alerts[] = self::alert(self::INFO, 'envelope', trans_choice(':count unread message from players|:count unread messages from players', $messages, ['count' => $messages]), __('Questions, problems and appeals waiting for your reply.'), 'dashboard.messages', ['filter' => 'unread']);
-        }
-
-        $office = OfficeRequest::pending()->where('type', OfficeRequest::BOT_RENAME)->count();
-        if ($office > 0) {
-            $alerts[] = self::alert(self::INFO, 'inbox', trans_choice(':count bot name waits for your decision|:count bot names wait for your decision', $office, ['count' => $office]), __('Bot names after the players\' vote.'), 'dashboard.office');
         }
 
         $unverified = User::whereNull('email_verified_at')->where('created_at', '<', now()->subDay())->count();

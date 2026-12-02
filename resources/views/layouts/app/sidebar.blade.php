@@ -12,7 +12,6 @@
     $canRequests = $user->can(\App\Enums\Permission::TeamChangeName->value);
     $canLogs = $user->can(\App\Enums\Permission::LogView->value);
     $canNews = $user->can(\App\Enums\Permission::NewsCreate->value);
-    $office = $canRoles ? \App\Models\OfficeRequest::pending()->where('type', \App\Models\OfficeRequest::BOT_RENAME)->count() : 0;
     $messages = $canRoles ? \App\Support\Messages::unreadForAdmin() : 0;
     $requests = $canRequests ? \App\Models\TeamNameChangeRequest::pending()->count() : 0;
 
@@ -46,7 +45,6 @@
             $item('user', 'dashboard.bots', __('Bots'), show: $canSeasons),
             $item('identification', 'dashboard.team-requests', __('Team requests'), badge: $requests, show: $canRequests),
             $item('envelope', 'dashboard.messages', __('Messages'), badge: $messages, show: $canRoles),
-            $item('hand-thumb-up', 'dashboard.office', __('Bot names'), badge: $office, show: $canRoles),
             $item('banknotes', 'dashboard.payments', __('Payments'), show: $canRoles),
         ]],
         ['content', __('Content and marketing'), $canNews || $canSeasons, [

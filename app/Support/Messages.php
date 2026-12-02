@@ -16,9 +16,8 @@ use Throwable;
  *  - gracz zakłada wątek z tematem: zwykła sprawa, odwołanie od bana (tylko z rolą Banned) albo od statusu Inactive
  *    (tylko z rolą Inactive), potem obie strony piszą w wątku,
  *  - admin widzi wszystkie wątki w panelu, odpisuje, zamyka i otwiera; w odwołaniu jednym przyciskiem zdejmuje rolę
- *    (Office::liftRole), a gracz dostaje o tym wiadomość,
+ *    (BlockingRoles::lift), a gracz dostaje o tym wiadomość,
  *  - nieprzeczytane liczą się po user_read_id / admin_read_id (ostatnia przeczytana wiadomość); odpowiedź admina idzie też jako push (rodzaj „message”).
- * Wnioski o nazwy botów zostają przy głosowaniu graczy (App\Support\Office, strona Nazwy botów).
  */
 final class Messages
 {
@@ -150,7 +149,7 @@ final class Messages
             throw new DomainException(__('There is nothing to lift on this account.'));
         }
 
-        $added = Office::liftRole($user, $role, __('Appeal accepted'));
+        $added = BlockingRoles::lift($user, $role, __('Appeal accepted'));
 
         self::send($conversation, $admin, $role === RoleName::Banned->value
             ? __('Your appeal was accepted: the ban has been lifted. Welcome back!')

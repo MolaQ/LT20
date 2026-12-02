@@ -73,5 +73,4 @@ test('only a banned player can appeal and the administrator lifts the ban from t
 test('the old office address leads to the messages', function () {
     $this->get('/office')->assertRedirect('/wiadomosci');
     $this->actingAs(User::factory()->create())->get('/wiadomosci')->assertOk()->assertSee('Wiadomości');
-    $this->get('/nazwy-botow')->assertOk()->assertSee('Nazwy botów');
 });
