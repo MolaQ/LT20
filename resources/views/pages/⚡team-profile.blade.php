@@ -333,7 +333,25 @@ new #[Layout('layouts::public')] class extends Component {
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
-    <x-page-banner :eyebrow="__('Hall of Fame')" :title="$user->team_name ?: $user->name">
+    {{--
+        Baner drużyny (2.12.2026): herb z inicjałami, nazwa, ranga, wyświetlenia i polubienia, a pod spodem trzy kafle
+        (liga, punkty Hall of Fame, miejsce wszech czasów) na całą szerokość, więc baner nie ma pustych pól.
+    --}}
+    @php
+        $teamTitle = $user->team_name ?: $user->name;
+        $initials = collect(preg_split('/\s+/u', trim($teamTitle)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
+    @endphp
+    <section class="lech-banner relative overflow-hidden rounded-2xl px-5 py-5 text-white sm:px-7 sm:py-6">
+        <div class="ui-stripes pointer-events-none absolute inset-0 opacity-50"></div>
+        <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_90%_at_100%_0%,rgb(255_255_255/0.12),transparent_60%)]"></div>
+        <div class="relative flex flex-col gap-5">
+            <div class="flex flex-wrap items-center gap-4">
+                <span class="grid size-16 shrink-0 place-items-center rounded-2xl bg-(--club-accent) font-display text-2xl font-black text-(--club-deep) shadow-lg ring-4 ring-white/15 sm:size-20 sm:text-3xl">{{ $initials ?: '?' }}</span>
+                <div class="min-w-0 flex-1 space-y-1.5">
+                    <a href="{{ route('hall-of-fame') }}" wire:navigate class="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-widest text-lech-200 hover:text-white">
+                        <x-ui.icon name="arrow-left" variant="micro" /> {{ __('Hall of Fame') }}
+                    </a>
+                    <h1 class="truncate font-display text-2xl font-bold tracking-tight sm:text-3xl">{{ $teamTitle }}</h1>
         {{-- Ranga wspierającego (App\Support\SupporterRanks): plakietka w kolorze rangi. --}}
         @if ($supporterRank = \App\Support\SupporterRanks::forUser($user->id))
             <p><span class="supporter-name inline-flex items-center gap-1 py-0.5 text-xs font-semibold text-white" style="--sr: {{ $supporterRank->color }}">
@@ -341,15 +359,12 @@ new #[Layout('layouts::public')] class extends Component {
                 {{ __(':rank of LechTYPER', ['rank' => $supporterRank->name]) }}
             </span></p>
         @endif
-        <a href="{{ route('hall-of-fame') }}" wire:navigate class="inline-flex items-center gap-1 text-sm font-semibold text-lech-100 hover:text-white hover:underline">
-            <x-ui.icon name="arrow-left" variant="micro" /> {{ __('Full ranking') }}
-        </a>
-
+                </div>
         {{-- Wyświetlenia i polubienia klubu. --}}
         @php
             $canLike = auth()->check() && auth()->id() !== $user->id;
         @endphp
-        <div class="flex items-center gap-4 text-sm font-semibold">
+        <div class="flex items-center gap-4 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold ring-1 ring-white/15">
             <span class="inline-flex items-center gap-1.5 text-lech-100" title="{{ __('Views') }}">
                 <x-ui.icon name="eye" variant="mini" class="size-5" />
                 <span class="tabular-nums">{{ number_format($user->profile_views, 0, ',', ' ') }}</span>
@@ -370,38 +385,39 @@ new #[Layout('layouts::public')] class extends Component {
             @endif
         </div>
 
-        <x-slot:aside>
-            <div class="flex flex-wrap gap-6 rounded-xl bg-white/10 px-5 py-3">
+            </div>
+
+            <div class="grid gap-2 sm:grid-cols-3">
                 {{-- Aktualna liga zespołu (z listy sezonu), link do tabeli --}}
-                <div class="text-right">
-                    <p class="text-xs uppercase tracking-widest text-lech-200">{{ $this->currentSeason ? __('League') . ' · ' . $this->currentSeason->title : __('League') }}</p>
+                <div class="rounded-xl bg-white/[0.08] px-4 py-3 ring-1 ring-white/10">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-lech-200">{{ $this->currentSeason ? __('League') . ' · ' . $this->currentSeason->title : __('League') }}</p>
                     @if ($this->currentLeague)
                         @if ($this->currentLeague['url'])
-                            <a href="{{ $this->currentLeague['url'] }}" wire:navigate class="text-2xl font-bold hover:underline">{{ $this->currentLeague['label'] }}</a>
+                            <a href="{{ $this->currentLeague['url'] }}" wire:navigate class="mt-1 inline-flex items-center gap-1 font-display text-2xl font-bold hover:underline">{{ $this->currentLeague['label'] }}<x-ui.icon name="arrow-right" variant="micro" class="size-4 opacity-70" /></a>
                         @else
-                            <p class="text-2xl font-bold">{{ $this->currentLeague['label'] }}</p>
+                            <p class="mt-1 font-display text-2xl font-bold">{{ $this->currentLeague['label'] }}</p>
                         @endif
                     @else
-                        <p class="text-base font-semibold text-lech-100">{{ __('Not on the season list') }}</p>
+                        <p class="mt-1 text-base font-semibold text-lech-100">{{ __('Not on the season list') }}</p>
                     @endif
                 </div>
-                <div class="text-right">
-                    <p class="text-xs uppercase tracking-widest text-lech-200">{{ __('Hall of Fame points') }}</p>
-                    <p class="text-2xl font-bold tabular-nums">{{ \App\Support\HallOfFame::format($this->total) }}</p>
+                <div class="rounded-xl bg-white/[0.08] px-4 py-3 ring-1 ring-white/10">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-lech-200">{{ __('Hall of Fame points') }}</p>
+                    <p class="mt-1 font-display text-2xl font-bold tabular-nums text-(--club-accent)">{{ \App\Support\HallOfFame::format($this->total) }}</p>
                 </div>
-                <div class="text-right">
-                    <p class="text-xs uppercase tracking-widest text-lech-200">{{ __('All-time rank') }}</p>
-                    <p class="text-2xl font-bold tabular-nums">{{ $this->rank ? $this->rank . '.' : '—' }}</p>
+                <div class="rounded-xl bg-white/[0.08] px-4 py-3 ring-1 ring-white/10">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-lech-200">{{ __('All-time rank') }}</p>
+                    <p class="mt-1 font-display text-2xl font-bold tabular-nums">{{ $this->rank ? $this->rank . '.' : '—' }}</p>
                 </div>
             </div>
-        </x-slot:aside>
-    </x-page-banner>
+        </div>
+    </section>
 
     {{-- Zakładki: przegląd zespołu i kadra --}}
-    <div class="flex max-w-full gap-1 self-start overflow-x-auto rounded-2xl bg-ui-raised p-1" role="tablist">
+    <div class="grid grid-cols-4 gap-1 rounded-2xl border border-ui-line bg-ui-raised p-1" role="tablist">
         @foreach (['kadra' => [__('Roster'), 'user-group'], 'przeglad' => [__('Overview'), 'home'], 'nagrody' => [__('Awards'), 'trophy'], 'odznaki' => [__('Badges'), 'check-badge']] as $tabKey => [$tabLabel, $tabIcon])
             <button type="button" role="tab" wire:click="$set('tab', '{{ $tabKey }}')" aria-selected="{{ $tab === $tabKey ? 'true' : 'false' }}"
-                @class(['inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition', 'bg-ui-surface shadow' => $tab === $tabKey, 'text-ui-muted hover:text-ui-ink' => $tab !== $tabKey])>
+                @class(['inline-flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold transition sm:flex-row sm:gap-2 sm:px-4 sm:text-sm', 'bg-club text-club-ink shadow' => $tab === $tabKey, 'text-ui-muted hover:bg-ui-surface hover:text-ui-ink' => $tab !== $tabKey])>
                 <x-ui.icon :name="$tabIcon" variant="micro" /> {{ $tabLabel }}
             </button>
         @endforeach
