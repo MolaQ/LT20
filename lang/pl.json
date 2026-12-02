@@ -3442,5 +3442,19 @@
     "The redirect address to enter in the Meta app (Facebook Login → Settings → Valid OAuth Redirect URIs):": "Adres powrotu do wpisania w aplikacji Meta (Facebook Login → Settings → Valid OAuth Redirect URIs):",
     "Up to 7 days before the match, with the pre-match graphic.": "Najwcześniej 7 dni przed meczem, z grafiką „przed meczem”.",
     "When all top league results are in, with the table graphic.": "Gdy są wszystkie wyniki najwyższej ligi, z grafiką tabeli.",
-    "You manage several pages. Pick the one the game posts to:": "Zarządzasz kilkoma stronami. Wybierz tę, na której gra ma publikować:"
+    "You manage several pages. Pick the one the game posts to:": "Zarządzasz kilkoma stronami. Wybierz tę, na której gra ma publikować:",
+    "#LechTYPER and lechtyper.pl are added to every post when the text lacks them.": "#LechTYPER i lechtyper.pl dopisują się do każdego wpisu, gdy brakuje ich w tekście.",
+    "Any graphic: e.g. the best Ishak, Legends League results or a downloaded share image.": "Dowolna grafika: np. najlepszy Ishak, wyniki Ligi Legend albo pobrana grafika z udostępniania.",
+    "Competition table": "Tabela rozgrywek",
+    "Date and time": "Data i godzina",
+    "Graphic from a file": "Grafika z pliku",
+    "Nothing scheduled. Use the form or “Schedule” in the share preview of any graphic.": "Nic nie jest zaplanowane. Użyj formularza albo „Zaplanuj” w podglądzie udostępniania dowolnej grafiki.",
+    "Publish on Facebook at": "Opublikuj na Facebooku",
+    "Schedule": "Zaplanuj",
+    "Schedule a post": "Zaplanuj wpis",
+    "Scheduled on Facebook for :date.": "Zaplanowano na Facebooku na :date.",
+    "Scheduled post cancelled.": "Zaplanowany wpis anulowany.",
+    "Scheduled posts": "Zaplanowane wpisy",
+    "The :competition table. Where is your team?": "Tabela: :competition. Gdzie jest Twoja drużyna?",
+    "The table is drawn at publishing time, after the last played matchday.": "Tabela rysuje się w chwili publikacji, po ostatniej rozegranej kolejce."
 }

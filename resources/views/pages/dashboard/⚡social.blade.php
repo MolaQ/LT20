@@ -1,8 +1,13 @@
 <?php
 
+use App\Models\Competition;
 use App\Models\SocialPost;
+use App\Models\SocialSchedule;
 use App\Support\Facebook;
 use App\Support\SocialAutoPost;
+use App\Support\SocialSchedules;
+use Illuminate\Support\Carbon;
+use Livewire\WithFileUploads;
 use App\Models\Season;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Computed;
@@ -12,8 +17,22 @@ use Livewire\Component;
  * Strona gry na Facebooku (App\Support\Facebook, 02.12.2026): podłączenie strony, przełączniki automatycznych wpisów
  * („typowanie otwarte” i tabela po kolejce, App\Support\SocialAutoPost), podgląd najbliższych wpisów z przyciskiem
  * „Opublikuj teraz” i dziennik ostatnich wpisów. Dowolną grafikę z serwisu publikuje się z podglądu udostępniania.
+ * Planowanie (App\Support\SocialSchedules): tabela rozgrywek rysowana w chwili publikacji albo grafika z pliku,
+ * a także grafiki zaplanowane z podglądu udostępniania; lista czekających wpisów z „Opublikuj teraz” i „Anuluj”.
  */
 new class extends Component {
+    use WithFileUploads;
+
+    /** Planowanie: tabela rozgrywek albo grafika z pliku. */
+    public string $planSource = 'table';
+
+    public ?int $planCompetition = null;
+
+    public string $planAt = '';
+
+    public string $planMessage = '';
+
+    public $planImage = null;
     public bool $autoOpen = true;
 
     public bool $autoResults = true;
@@ -23,6 +42,75 @@ new class extends Component {
         $account = Facebook::account();
         $this->autoOpen = $account?->auto_open ?? true;
         $this->autoResults = $account?->auto_results ?? true;
+        $this->planAt = now()->addDay()->setTime(18, 0)->format('Y-m-d\TH:i');
+        $first = SocialSchedules::tableCompetitions()->first();
+        $this->planCompetition = $first?->id;
+        $this->planMessage = $first ? SocialSchedules::tableMessage($first) : '';
+    }
+
+    #[Computed]
+    public function tableCompetitions()
+    {
+        return SocialSchedules::tableCompetitions();
+    }
+
+    /** Czekające i nieudane zaplanowane wpisy. */
+    #[Computed]
+    public function schedules()
+    {
+        return SocialSchedule::with('competition')->whereIn('status', [SocialSchedule::PENDING, SocialSchedule::FAILED])
+            ->orderBy('publish_at')->limit(50)->get();
+    }
+
+    public function updatedPlanCompetition(): void
+    {
+        if ($competition = Competition::find($this->planCompetition)) {
+            $this->planMessage = SocialSchedules::tableMessage($competition);
+        }
+    }
+
+    public function schedule(): void
+    {
+        $this->validate([
+            'planSource' => ['required', 'in:table,image'],
+            'planAt' => ['required', 'date', 'after:now'],
+            'planMessage' => ['nullable', 'string', 'max:2000'],
+            'planCompetition' => ['required_if:planSource,table', 'nullable', 'integer'],
+            'planImage' => ['required_if:planSource,image', 'nullable', 'image', 'max:8192'],
+        ], [], ['planAt' => __('Date and time'), 'planImage' => __('Graphic'), 'planCompetition' => __('Competition')]);
+
+        $at = Carbon::parse($this->planAt, config('app.timezone'));
+
+        if ($this->planSource === 'table') {
+            $competition = $this->tableCompetitions->firstWhere('id', $this->planCompetition);
+            abort_unless($competition, 404);
+            SocialSchedules::table($competition, $this->planMessage, $at, auth()->id());
+        } else {
+            // Facebook przyjmuje PNG i JPG, plik idzie bez zmian.
+            SocialSchedules::image((string) file_get_contents($this->planImage->getRealPath()), $this->planMessage, $at, auth()->id());
+            $this->planImage = null;
+        }
+
+        unset($this->schedules);
+        $this->dispatch('ui-toast', variant: 'success', text: __('Scheduled on Facebook for :date.', ['date' => $at->format('d.m.Y H:i')]));
+    }
+
+    public function publishSchedule(int $id): void
+    {
+        $schedule = SocialSchedule::whereIn('status', [SocialSchedule::PENDING, SocialSchedule::FAILED])->findOrFail($id);
+        $schedule = SocialSchedules::publish($schedule, auth()->id());
+        unset($this->schedules, $this->posts);
+
+        $schedule->status === SocialSchedule::PUBLISHED
+            ? $this->dispatch('ui-toast', variant: 'success', text: __('Published on Facebook.'))
+            : $this->dispatch('ui-toast', variant: 'danger', text: __('Facebook error: :message', ['message' => $schedule->error]));
+    }
+
+    public function cancelSchedule(int $id): void
+    {
+        SocialSchedules::cancel(SocialSchedule::where('status', SocialSchedule::PENDING)->findOrFail($id));
+        unset($this->schedules);
+        $this->dispatch('ui-toast', text: __('Scheduled post cancelled.'));
     }
 
     public function render(): View
@@ -172,6 +260,69 @@ new class extends Component {
                 <p class="text-sm text-ui-muted">{{ __('No current season.') }}</p>
             @endforelse
             <x-ui.text class="text-xs">{{ __('Any other graphic: press the share button next to it and choose “Publish on Facebook”.') }}</x-ui.text>
+        </x-ui.card>
+    </div>
+
+    {{-- Planowanie wpisów --}}
+    <div class="grid gap-6 lg:grid-cols-2">
+        <x-ui.card class="space-y-4">
+            <x-ui.heading size="lg">{{ __('Schedule a post') }}</x-ui.heading>
+            <form wire:submit="schedule" class="space-y-4">
+                <x-ui.segmented wire:model.live="planSource" :options="['table' => __('Competition table'), 'image' => __('Graphic from a file')]" />
+
+                @if ($planSource === 'table')
+                    <x-ui.select wire:model.live="planCompetition" :label="__('Competition')">
+                        @foreach ($this->tableCompetitions as $competition)
+                            <option value="{{ $competition->id }}">{{ $competition->name ?: $competition->type->label() }}</option>
+                        @endforeach
+                    </x-ui.select>
+                    <x-ui.text class="text-xs">{{ __('The table is drawn at publishing time, after the last played matchday.') }}</x-ui.text>
+                @else
+                    <label class="flex flex-col gap-1">
+                        <span class="text-sm font-semibold">{{ __('Graphic') }}</span>
+                        <input type="file" wire:model="planImage" accept="image/png,image/jpeg"
+                            class="text-sm file:me-3 file:rounded-xl file:border-0 file:bg-club file:px-4 file:py-2 file:font-semibold file:text-club-ink" />
+                    </label>
+                    <x-ui.text class="text-xs">{{ __('Any graphic: e.g. the best Ishak, Legends League results or a downloaded share image.') }}</x-ui.text>
+                @endif
+                <x-ui.error name="planCompetition" />
+                <x-ui.error name="planImage" />
+
+                <x-ui.input type="datetime-local" wire:model="planAt" :label="__('Date and time')" />
+                <x-ui.textarea wire:model="planMessage" :label="__('Text')" rows="4" maxlength="2000" />
+                <x-ui.text class="text-xs">{{ __('#LechTYPER and lechtyper.pl are added to every post when the text lacks them.') }}</x-ui.text>
+                <x-ui.btn type="submit" variant="primary" icon="calendar" :disabled="! $account">{{ __('Schedule') }}</x-ui.btn>
+            </form>
+        </x-ui.card>
+
+        <x-ui.card class="space-y-3">
+            <x-ui.heading size="lg">{{ __('Scheduled posts') }}</x-ui.heading>
+            <ul class="divide-y divide-ui-line">
+                @forelse ($this->schedules as $schedule)
+                    <li class="space-y-1.5 py-2.5 text-sm" wire:key="schedule-{{ $schedule->id }}">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-semibold tabular-nums">{{ $schedule->publish_at->format('d.m.Y H:i') }}</span>
+                            <x-ui.badge size="sm" :color="$schedule->status === \App\Models\SocialSchedule::FAILED ? 'red' : 'blue'">
+                                {{ $schedule->source === \App\Models\SocialSchedule::TABLE ? __('Table').': '.($schedule->competition?->name ?: $schedule->competition?->type->label()) : __('Graphic') }}
+                            </x-ui.badge>
+                        </div>
+                        <p class="line-clamp-2 whitespace-pre-line text-xs text-ui-muted">{{ $schedule->message }}</p>
+                        @if ($schedule->error)
+                            <p class="text-xs text-bad">{{ $schedule->error }}</p>
+                        @endif
+                        <div class="flex gap-2">
+                            <x-ui.btn size="xs" icon="paper-airplane" wire:click="publishSchedule({{ $schedule->id }})" wire:confirm="{{ __('Publish this post on Facebook now?') }}">
+                                {{ $schedule->status === \App\Models\SocialSchedule::FAILED ? __('Try again') : __('Publish now') }}
+                            </x-ui.btn>
+                            @if ($schedule->status === \App\Models\SocialSchedule::PENDING)
+                                <x-ui.btn size="xs" variant="ghost" icon="x-mark" wire:click="cancelSchedule({{ $schedule->id }})">{{ __('Cancel') }}</x-ui.btn>
+                            @endif
+                        </div>
+                    </li>
+                @empty
+                    <li class="py-4 text-center text-sm text-ui-muted">{{ __('Nothing scheduled. Use the form or “Schedule” in the share preview of any graphic.') }}</li>
+                @endforelse
+            </ul>
         </x-ui.card>
     </div>
 
