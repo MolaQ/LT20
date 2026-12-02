@@ -132,15 +132,21 @@ new class extends Component {
 @endphp
 
 <div class="space-y-6">
-    <div class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-            <x-ui.heading size="xl">{{ __('Complaints and requests office') }}</x-ui.heading>
-            <x-ui.text>{{ __('Appeals go straight to you. Bot names come here after the players\' vote (:votes votes, at least :approval% for).', ['votes' => \App\Support\Office::VOTES_NEEDED, 'approval' => \App\Support\Office::APPROVAL]) }}</x-ui.text>
+    {{-- Baner (2.12.2026): sprawy czekające na decyzję, głosowania graczy i rozstrzygnięte; klik ustawia filtr --}}
+    <x-admin-hero :title="__('Complaints and requests office')" icon="inbox"
+        :subtitle="__('Appeals go straight to you. Bot names come here after the players\' vote (:votes votes, at least :approval% for).', ['votes' => \App\Support\Office::VOTES_NEEDED, 'approval' => \App\Support\Office::APPROVAL])">
+        <div class="grid grid-cols-3 gap-3">
+            @foreach (['pending' => [__('Waiting for decision'), 'warn'], 'voting' => [__('Players are voting'), null], 'done' => [__('Decided'), 'good']] as $key => [$label, $tone])
+                <button type="button" wire:click="$set('status', '{{ $key }}')" class="text-start">
+                    <x-admin-hero-stat :label="$label" :value="$this->stats[$key]" :tone="$this->stats[$key] > 0 ? $tone : null"
+                        :class="'h-full transition hover:bg-white/[0.12]' . ($status === $key ? ' ring-2! ring-(--club-accent)!' : '')" />
+                </button>
+            @endforeach
         </div>
-    </div>
+    </x-admin-hero>
 
     {{-- Filtry jako przyciski: stan sprawy i rodzaj (liczby dla wybranego stanu). --}}
-    <div class="space-y-2">
+    <div class="space-y-2 rounded-2xl border border-ui-line bg-ui-surface p-3 sm:p-4">
         <x-ui.filter-pills model="status" :value="$status" :label="__('Status')" :counts="$this->stats"
             :options="['pending' => __('Waiting for decision'), 'voting' => __('Players are voting'), 'done' => __('Decided')]" />
         <x-ui.filter-pills model="type" :value="$type" :label="__('Kind')" :counts="$this->typeCounts" :options="$typeLabels" />

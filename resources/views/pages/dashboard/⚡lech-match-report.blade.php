@@ -19,16 +19,21 @@ new class extends Component {
 }; ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ $lechMatch->fixture() }}</x-ui.heading>
-            <x-ui.subheading>
-                {{ $lechMatch->kickoff_at ? $lechMatch->kickoff_at->translatedFormat('j F Y, H:i') : __('not set yet') }}
-                @if ($lechMatch->competitionLabel()) &middot; {{ $lechMatch->competitionLabel() }} @endif
-            </x-ui.subheading>
+    <x-admin-hero :title="$lechMatch->fixture()" icon="document-text" :eyebrow="__('Match report')"
+        :subtitle="($lechMatch->kickoff_at ? $lechMatch->kickoff_at->translatedFormat('j F Y, H:i') : __('not set yet')).($lechMatch->competitionLabel() ? ' · '.$lechMatch->competitionLabel() : '')">
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('dashboard.lech-calendar') }}" wire:navigate
+                class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/20">
+                <x-ui.icon name="arrow-left" variant="mini" class="size-4" />{{ __('Lech calendar') }}
+            </a>
+            @if ($lechMatch->matchday)
+                <a href="{{ route('dashboard.results', ['season' => $lechMatch->matchday->season_id, 'matchday' => $lechMatch->matchday->number]) }}" wire:navigate
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105">
+                    <x-ui.icon name="clipboard-document-check" variant="mini" class="size-4" />{{ __('Results') }}
+                </a>
+            @endif
         </div>
-        <x-ui.btn icon="arrow-left" :href="route('dashboard.lech-calendar')" wire:navigate>{{ __('Lech calendar') }}</x-ui.btn>
-    </div>
+    </x-admin-hero>
 
     @if ($lechMatch->matchday)
         <x-ui.callout icon="information-circle" :heading="__('This match is a matchday of the game. Enter its result in the results panel.')">

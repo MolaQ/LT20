@@ -85,28 +85,28 @@ new class extends Component {
 @endphp
 
 <div class="flex w-full flex-col gap-6" x-data="{ fmt: 'square' }">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-        <div class="space-y-1">
-            <x-ui.heading size="xl" level="1">{{ __('Matchday summary') }}</x-ui.heading>
-            <x-ui.text>{{ __('An article for the website and images for social media after a settled matchday.') }}</x-ui.text>
-        </div>
-
-        <div class="flex flex-wrap items-end gap-2">
+    {{-- Baner (2.12.2026): kolejki jako przyciski (na telefonie przewijane w bok) i przełącznik formatu --}}
+    <x-admin-hero :title="__('Matchday summary')" icon="document-text" :subtitle="__('An article for the website and images for social media after a settled matchday.')"
+        :eyebrow="$md ? __('Matchday :number', ['number' => $md->number]) . ($md->opponent ? ' · ' . $md->opponent : '') : null">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
             @if ($this->matchdays->isNotEmpty())
-                <div class="w-full sm:w-64">
-                    <x-ui.select wire:model.live="matchdayId" :label="__('Matchday')">
-                        @foreach ($this->matchdays as $option)
-                            <x-ui.select.option :value="$option->id">{{ $option->number }}. {{ filled($option->opponent) ? $option->opponent : '–' }}</x-ui.select.option>
-                        @endforeach
-                    </x-ui.select>
-                </div>
+                <nav class="-mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1 pb-1" aria-label="{{ __('Matchday') }}">
+                    @foreach ($this->matchdays as $option)
+                        <button type="button" wire:click="$set('matchdayId', {{ $option->id }})" wire:key="mdo-{{ $option->id }}"
+                            title="{{ filled($option->opponent) ? $option->opponent : '–' }}"
+                            class="{{ $md?->id === $option->id ? 'bg-(--club-accent) text-(--club-deep)' : 'bg-white/10 text-white hover:bg-white/20' }} flex shrink-0 flex-col items-start rounded-xl px-3 py-1.5 text-start transition">
+                            <span class="font-display text-base font-bold leading-none tabular-nums">{{ $option->number }}</span>
+                            <span class="max-w-24 truncate text-[11px] opacity-80">{{ filled($option->opponent) ? $option->opponent : '–' }}</span>
+                        </button>
+                    @endforeach
+                </nav>
             @endif
-            <div class="inline-flex overflow-hidden rounded-lg border border-ui-line text-sm" role="group" aria-label="{{ __('Format') }}">
-                <button type="button" class="px-3 py-2" :class="fmt === 'square' ? 'bg-accent text-accent-foreground' : 'bg-ui-surface'" @click="fmt = 'square'">{{ __('Square 1:1') }}</button>
-                <button type="button" class="px-3 py-2" :class="fmt === 'story' ? 'bg-accent text-accent-foreground' : 'bg-ui-surface'" @click="fmt = 'story'">{{ __('Story 9:16') }}</button>
+            <div class="inline-flex shrink-0 rounded-xl bg-white/10 p-1 text-sm font-semibold" role="group" aria-label="{{ __('Format') }}">
+                <button type="button" class="rounded-lg px-3 py-1.5 transition" :class="fmt === 'square' ? 'bg-white text-(--club-deep)' : 'text-white/80'" @click="fmt = 'square'">{{ __('Square 1:1') }}</button>
+                <button type="button" class="rounded-lg px-3 py-1.5 transition" :class="fmt === 'story' ? 'bg-white text-(--club-deep)' : 'text-white/80'" @click="fmt = 'story'">{{ __('Story 9:16') }}</button>
             </div>
         </div>
-    </div>
+    </x-admin-hero>
 
     @if (!$md)
         <x-ui.card>

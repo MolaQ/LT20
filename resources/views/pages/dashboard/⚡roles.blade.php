@@ -318,44 +318,21 @@ new class extends Component {
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
 
-    {{-- Nagłówek --}}
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Roles and permissions') }}</x-ui.heading>
-            <x-ui.subheading>{{ __('Control what each group of users can do.') }}</x-ui.subheading>
+    {{-- Nagłówek (2.12.2026): baner z liczbą ról, uprawnień i kont z rolą --}}
+    <x-admin-hero :title="__('Roles and permissions')" icon="shield-check" :subtitle="__('Control what each group of users can do.')">
+        <div class="grid grid-cols-3 gap-3 sm:max-w-xl">
+            <x-admin-hero-stat :label="__('Roles')" :value="$this->stats['roles']" />
+            <x-admin-hero-stat :label="__('Permissions')" :value="$this->stats['permissions']" />
+            <x-admin-hero-stat :label="__('Users with a role')" :value="$this->stats['users']" tone="good" />
         </div>
-
-        @if ($tab === 'roles')
-            <x-ui.btn variant="primary" icon="plus" wire:click="createRole">{{ __('New role') }}</x-ui.btn>
-        @else
-            <x-ui.btn variant="primary" icon="plus" wire:click="createPermission">{{ __('New permission') }}</x-ui.btn>
-        @endif
-    </div>
-
-    {{-- Statystyki --}}
-    <div class="grid gap-4 md:grid-cols-3">
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="shield-check" class="size-8 text-zinc-400" />
-            <div>
-                <x-ui.text>{{ __('Roles') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['roles'] }}</x-ui.heading>
-            </div>
-        </x-ui.card>
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="key" class="size-8 text-zinc-400" />
-            <div>
-                <x-ui.text>{{ __('Permissions') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['permissions'] }}</x-ui.heading>
-            </div>
-        </x-ui.card>
-        <x-ui.card class="flex items-center gap-4">
-            <x-ui.icon name="users" class="size-8 text-zinc-400" />
-            <div>
-                <x-ui.text>{{ __('Users with a role') }}</x-ui.text>
-                <x-ui.heading size="xl">{{ $this->stats['users'] }}</x-ui.heading>
-            </div>
-        </x-ui.card>
-    </div>
+        <div>
+            @if ($tab === 'roles')
+                <button type="button" wire:click="createRole" class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105"><x-ui.icon name="plus" variant="mini" class="size-4" />{{ __('New role') }}</button>
+            @else
+                <button type="button" wire:click="createPermission" class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105"><x-ui.icon name="plus" variant="mini" class="size-4" />{{ __('New permission') }}</button>
+            @endif
+        </div>
+    </x-admin-hero>
 
     {{-- Zakładki + wyszukiwarka --}}
     <div class="flex flex-wrap items-center justify-between gap-4">

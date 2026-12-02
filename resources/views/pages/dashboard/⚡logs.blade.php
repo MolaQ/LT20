@@ -127,10 +127,20 @@ new class extends Component {
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
 
-    <div>
-        <x-ui.heading size="xl" level="1">{{ __('Change log') }}</x-ui.heading>
-        <x-ui.subheading>{{ __('Who changed what, and when.') }}</x-ui.subheading>
-    </div>
+    {{-- Baner (2.12.2026): zmiany dziś, w 7 dni i najaktywniejsza osoba tygodnia --}}
+    @php
+        $logToday = \App\Models\AuditLog::where('created_at', '>=', now()->startOfDay())->count();
+        $logWeek = \App\Models\AuditLog::where('created_at', '>=', now()->subDays(7))->count();
+        $topActor = \App\Models\AuditLog::with('actor:id,name')->where('created_at', '>=', now()->subDays(7))->whereNotNull('actor_id')
+            ->selectRaw('actor_id, count(*) as total')->groupBy('actor_id')->orderByDesc('total')->first();
+    @endphp
+    <x-admin-hero :title="__('Change log')" icon="clipboard-document-list" :subtitle="__('Who changed what, and when.')">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <x-admin-hero-stat :label="__('Today')" :value="$logToday" />
+            <x-admin-hero-stat :label="__('In 7 days')" :value="$logWeek" />
+            <x-admin-hero-stat :label="__('Most active this week')" :value="$topActor?->actor?->name ?? '—'" class="col-span-2 lg:col-span-1 [&_b]:truncate [&_b]:text-xl sm:[&_b]:text-2xl" />
+        </div>
+    </x-admin-hero>
 
     {{-- Filtry --}}
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

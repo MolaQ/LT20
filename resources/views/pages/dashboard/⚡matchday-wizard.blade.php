@@ -61,7 +61,14 @@ new class extends Component {
             return [];
         }
 
-        return MatchdayWizard::steps($this->matchday, Questions::for($this->matchday), Tip::where('matchday_id', $this->matchday->id)->count());
+        return MatchdayWizard::steps($this->matchday, Questions::for($this->matchday), $this->tipCount);
+    }
+
+    /** Liczba typów oddanych w wybranej kolejce (do kroku „typy” i do banera). */
+    #[Computed]
+    public function tipCount(): int
+    {
+        return $this->matchday ? Tip::where('matchday_id', $this->matchday->id)->count() : 0;
     }
 
     #[Computed]
@@ -145,11 +152,22 @@ new class extends Component {
     }
 }; ?>
 
+@php
+    $done = collect($this->steps)->where('state', 'done')->count();
+    $total = count($this->steps);
+@endphp
+
 <div class="mx-auto flex w-full max-w-3xl flex-col gap-5">
-    <div>
-        <x-ui.heading size="xl">{{ __('Matchday wizard') }}</x-ui.heading>
-        <x-ui.text>{{ __('Everything a matchday needs, step by step. Click the step to do it.') }}</x-ui.text>
-    </div>
+    <x-admin-hero :title="__('Matchday wizard')" :subtitle="__('Everything a matchday needs, step by step. Click the step to do it.')" icon="sparkles"
+        :eyebrow="$this->matchday ? __('Matchday :number', ['number' => $this->matchday->number]).' · '.$this->matchday->fixture : null">
+        @if ($this->matchday)
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <x-admin-hero-stat :value="$done.'/'.$total" :label="__('Steps done')" :percent="$total ? round($done / $total * 100) : 0" :tone="$total && $done === $total ? 'good' : null" />
+                <x-admin-hero-stat :value="$this->tipCount" :label="__('Tips')" />
+                <x-admin-hero-stat class="col-span-2 sm:col-span-1" :value="$this->matchday->kickoff_at ? $this->matchday->kickoff_at->translatedFormat('j M, H:i') : '–'" :label="__('Kickoff')" />
+            </div>
+        @endif
+    </x-admin-hero>
 
     @if ($this->matchdays->isEmpty())
         <x-ui.callout icon="information-circle">{{ __('No matchdays yet.') }}</x-ui.callout>
@@ -168,18 +186,11 @@ new class extends Component {
             @endforeach
         </div>
 
-        @php($done = collect($this->steps)->where('state', 'done')->count())
-        @php($total = count($this->steps))
-        <div class="flex items-center gap-3">
-            <div class="h-2 flex-1 overflow-hidden rounded-full bg-ui-line">
-                <div class="h-full rounded-full bg-lech-600 transition-all duration-700" style="width: {{ $total ? round($done / $total * 100) : 0 }}%"></div>
-            </div>
-            <span class="text-sm font-bold tabular-nums">{{ $done }}/{{ $total }}</span>
-        </div>
-
         <ol class="flex flex-col gap-3">
             @foreach ($this->steps as $i => $step)
-                @php([$title, $help, $action, $href] = $this->stepInfo($step['key']))
+                @php
+                    [$title, $help, $action, $href] = $this->stepInfo($step['key']);
+                @endphp
                 <li wire:key="ws-{{ $step['key'] }}" @class([
                     'flex gap-3 rounded-2xl border p-4 transition',
                     'border-lech-600 bg-ui-raised shadow-sm ' => $step['state'] === 'current',

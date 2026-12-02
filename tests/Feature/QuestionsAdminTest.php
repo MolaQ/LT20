@@ -127,3 +127,49 @@ test('before kick-off every question of the set is listed', function () {
     expect($page->instance()->stageNow)->toBeNull()
         ->and($page->instance()->visibleQuestions)->toHaveCount(1);
 });
+
+test('a during-the-match question is listed from the first whistle', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $matchday = Matchday::create(['season_id' => $season->id, 'number' => 1, 'status' => MatchdayStatus::Planned->value, 'kickoff_at' => now()->subMinutes(10)]);
+    $passes = QuestionTemplate::create(['text' => 'Czy Lech wykona 350 podań?', 'settles_at' => 'in_play']);
+    $late = QuestionTemplate::create(['text' => 'Czy Lech wygra cały mecz?', 'settles_at' => 'full_time']);
+    foreach ([$passes, $late] as $i => $template) {
+        MatchdayQuestion::create(['matchday_id' => $matchday->id, 'question_template_id' => $template->id, 'position' => $i + 1, 'text' => $template->text]);
+    }
+
+    $page = Livewire::actingAs(qaAdmin())->test('pages::dashboard.questions');
+    expect($page->instance()->stageNow)->toBe('first_half')
+        ->and($page->instance()->visibleQuestions->pluck('text')->all())->toBe(['Czy Lech wykona 350 podań?']);
+});
+
+test('the bank list saves each field on its own and refuses a too short question', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $matchday = Matchday::create(['season_id' => $season->id, 'number' => 1, 'status' => MatchdayStatus::Planned->value]);
+    $template = QuestionTemplate::create(['text' => 'Czy Lech wykona 350 podan?']);
+    $question = MatchdayQuestion::create(['matchday_id' => $matchday->id, 'question_template_id' => $template->id, 'position' => 1, 'text' => $template->text]);
+
+    Livewire::actingAs(qaAdmin())->test('pages::dashboard.questions')
+        ->assertSee('Changes save on their own.')
+        ->call('updateTemplate', $template->id, 'stage', 'in_play')->assertReturned(true)
+        ->call('updateTemplate', $template->id, 'category', ' Podania ')->assertReturned(true)
+        ->call('updateTemplate', $template->id, 'text', 'Czy Lech wykona 350 podań?')->assertReturned(true)
+        ->call('updateTemplate', $template->id, 'text', 'Krótko')->assertReturned(false)->assertDispatched('ui-toast')
+        ->call('updateTemplate', $template->id, 'stage', 'nope')->assertReturned(false);
+
+    $template->refresh();
+    expect($template->settles_at)->toBe('in_play')
+        ->and($template->category)->toBe('Podania')
+        ->and($template->text)->toBe('Czy Lech wykona 350 podań?')
+        ->and($question->fresh()->text)->toBe('Czy Lech wykona 350 podań?');
+});
+
+test('the bank list cannot be changed without the season edit permission', function () {
+    $template = QuestionTemplate::create(['text' => 'Czy Lech wykona 350 podań?']);
+    $viewer = User::factory()->create();
+
+    Livewire::actingAs($viewer)->test('pages::dashboard.questions')
+        ->call('updateTemplate', $template->id, 'stage', 'in_play')
+        ->assertForbidden();
+
+    expect($template->fresh()->settles_at)->toBe('full_time');
+});
