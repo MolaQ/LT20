@@ -29,6 +29,9 @@ use Livewire\Component;
  *    drugiej żółtej i czerwonej, punkty osi MatchReport::OFF_LABELS), 3/4: tabela zbiorcza liczona z protokołu
  *    (czas gry, gole, asysty, samobóje, kartki, czyste konto, połowy, odpoczynek, doświadczenie; MatchReport::store).
  *
+ * Telefon (poniżej lg): wynik zawsze na górze, a pod nim zakładki Zdarzenia / Skład / Etap / Pytania (Alpine, tab);
+ * na komputerze wszystko widać naraz jak dotąd. Pusty skład można wziąć z poprzedniego meczu Lecha (copyPreviousLineup).
+ *
  * Kolejka: wynik zapisuje SaveMatchdayResult (przeliczona kolejka przelicza się od razu), zmiany raportu po przycisku
  * „Przelicz ponownie”. Mecz archiwalny z kalendarza (matchdayId = 0): wynik tylko w raporcie.
  * Uwaga: nie nazywaj własności "slots" ani "rows" – Livewire rezerwuje część nazw.
@@ -334,6 +337,55 @@ new class extends Component {
         $this->afterReport();
     }
 
+    /**
+     * Poprzedni mecz Lecha z wpisanym składem (przed tym meczem), z którego można skopiować skład.
+     */
+    #[Computed]
+    public function previousMatch(): ?LechMatch
+    {
+        $match = $this->lechMatch;
+        if (!$match || !$match->kickoff_at) {
+            return null;
+        }
+
+        return LechMatch::where('id', '!=', $match->id)
+            ->where('kickoff_at', '<', $match->kickoff_at)
+            ->whereHas('appearances')
+            ->orderByDesc('kickoff_at')
+            ->first();
+    }
+
+    /**
+     * Skład z poprzedniego meczu: ta sama jedenastka i ławka (bez wykluczonych z kadry), tylko gdy skład jest pusty.
+     * Zmiany i zdarzenia się nie kopiują: ławka czeka na zmianę w protokole.
+     */
+    public function copyPreviousLineup(): void
+    {
+        $previous = $this->previousMatch;
+        if (!$this->guard() || !$previous || $this->appearances->isNotEmpty()) {
+            return;
+        }
+
+        $excluded = LechPlayer::where('status', PlayerStatus::Excluded->value)->pluck('id')->all();
+        $copied = 0;
+        foreach (MatchAppearance::where('lech_match_id', $previous->id)->orderBy('id')->get() as $old) {
+            if (in_array($old->lech_player_id, $excluded, true)) {
+                continue;
+            }
+            MatchAppearance::create([
+                'lech_match_id' => $this->lechMatchId,
+                'lech_player_id' => $old->lech_player_id,
+                'started' => $old->started,
+                'on_slot' => $old->started ? 0 : null,
+                'off_slot' => $this->end(),
+            ]);
+            $copied++;
+        }
+
+        $this->afterReport();
+        $this->dispatch('ui-toast', variant: 'success', text: trans_choice('Copied :count player from the previous match.|Copied :count players from the previous match.', $copied, ['count' => $copied]));
+    }
+
     /** Przeniesienie między wyjściową jedenastką a rezerwowymi. */
     public function toggleRole(int $playerId): void
     {
@@ -525,7 +577,7 @@ new class extends Component {
 
     private function refresh(): void
     {
-        unset($this->lechMatch, $this->matchday, $this->editable, $this->appearances, $this->events, $this->totals, $this->columns, $this->playersById, $this->warnings);
+        unset($this->lechMatch, $this->matchday, $this->editable, $this->appearances, $this->events, $this->totals, $this->columns, $this->playersById, $this->warnings, $this->previousMatch);
     }
 }; ?>
 
@@ -549,11 +601,22 @@ new class extends Component {
             $quickScores = [[0, 0], [1, 0], [2, 0], [2, 1], [3, 1], [1, 1], [2, 2], [0, 1], [1, 2]];
         @endphp
 
-        <div class="grid gap-6 lg:grid-cols-3">
+        @php
+            // Telefon: zakładki pod wynikiem (na komputerze wszystko widać naraz). Bez składu zaczynamy od składu.
+            $mobileTabs = array_filter([
+                'events' => __('Events'),
+                'squad' => __('Squad'),
+                'stage' => __('Stage'),
+                'questions' => $md && $this->liveQuestions->isNotEmpty() ? __('Questions') : null,
+            ]);
+            $only = fn (string $tab) => "{ 'max-lg:hidden': tab !== '{$tab}' }";
+        @endphp
+        <div x-data="{ tab: '{{ $appearances->isEmpty() ? 'squad' : 'events' }}' }">
+        <div class="grid gap-6 max-lg:gap-3 lg:grid-cols-3">
             {{-- 1/3: wynik --}}
-            <div class="space-y-4">
-                <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm ">
-                    <div class="space-y-4 px-4 py-5">
+            <div class="max-lg:contents lg:space-y-4">
+                <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm max-lg:order-1">
+                    <div class="space-y-4 px-4 py-5 max-lg:py-4">
                         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                             @foreach (['lech' => 'Lech Poznań', 'opponent' => $match->opponent ?: __('Opponent')] as $side => $team)
                                 @if ($side === 'opponent')
@@ -589,7 +652,7 @@ new class extends Component {
 
                     {{-- Etap meczu na żywo: napis na stronach graczy, „koniec” utrwala wynik i czyste konta (App\Support\LiveScore) --}}
                     @if ($md && $md->status !== \App\Enums\MatchdayStatus::Played)
-                        <div class="space-y-2 border-t border-ui-line px-4 py-4">
+                        <div class="space-y-2 border-t border-ui-line px-4 py-4" x-bind:class="{{ $only('stage') }}">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-xs font-semibold uppercase tracking-wide text-ui-muted">{{ __('Match stage') }}</span>
                                 @if (\App\Support\LiveScore::isLive($md))
@@ -621,7 +684,7 @@ new class extends Component {
                     @endif
 
                     {{-- Dogrywka i karne --}}
-                    <div class="space-y-3 border-t border-ui-line px-4 py-4 ">
+                    <div class="space-y-3 border-t border-ui-line px-4 py-4" x-bind:class="{{ $only('stage') }}">
                         <x-ui.checkbox :checked="$match->extra_time" wire:click="toggleExtraTime" :disabled="! $editable" :label="__('Extra time')"
                             :description="__('Players who played until the 90th minute play until the 120th.')" />
 
@@ -642,7 +705,7 @@ new class extends Component {
                         @php
                             $played = $md->status === \App\Enums\MatchdayStatus::Played;
                         @endphp
-                        <div class="space-y-2 border-t border-ui-line px-4 py-4 ">
+                        <div class="space-y-2 border-t border-ui-line px-4 py-4" x-bind:class="{{ $only('stage') }}">
                             <x-ui.text class="text-xs">
                                 @if ($md->lech_goals === null)
                                     {{ __('Enter the score, the line-up and the events, then recalculate the matchday.') }}
@@ -676,8 +739,17 @@ new class extends Component {
                     @endif
                 </div>
 
+                {{-- Telefon: zakładki pod wynikiem, przyklejone do góry przy przewijaniu --}}
+                <nav class="sticky top-0 z-20 -mx-1 grid gap-1 rounded-2xl bg-ui-bg/90 p-1 backdrop-blur max-lg:order-2 lg:hidden" style="grid-template-columns: repeat({{ count($mobileTabs) }}, minmax(0, 1fr))" aria-label="{{ __('Match report') }}">
+                    @foreach ($mobileTabs as $tabKey => $tabLabel)
+                        <button type="button" x-on:click="tab = '{{ $tabKey }}'" x-bind:aria-pressed="tab === '{{ $tabKey }}'"
+                            x-bind:class="tab === '{{ $tabKey }}' ? 'bg-club text-club-ink shadow-sm' : 'bg-ui-surface text-ui-ink'"
+                            class="min-h-11 rounded-xl border border-ui-line text-sm font-semibold">{{ $tabLabel }}</button>
+                    @endforeach
+                </nav>
+
                 @foreach ($this->warnings as $warning)
-                    <x-ui.callout variant="warning" icon="exclamation-triangle" :heading="$warning" />
+                    <div class="max-lg:order-3"><x-ui.callout variant="warning" icon="exclamation-triangle" :heading="$warning" /></div>
                 @endforeach
 
                 {{-- Pytania kolejki ze wszystkich zestawów: rozstrzygasz, gdy odpowiedź jest pewna (także w trakcie meczu) --}}
@@ -685,9 +757,9 @@ new class extends Component {
                     @php
                         $crowd = $this->liveCrowd;
                         $canSettle = auth()->user()->can(\App\Enums\Permission::SeasonEdit->value);
-                        $segBtn = 'rounded-lg px-2 py-1 text-xs font-bold transition disabled:opacity-40';
+                        $segBtn = 'min-h-10 min-w-11 rounded-lg px-2 py-1 text-sm font-bold transition disabled:opacity-40 lg:min-h-0 lg:min-w-0 lg:text-xs';
                     @endphp
-                    <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm">
+                    <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm max-lg:order-4" x-bind:class="{{ $only('questions') }}">
                         <div class="flex items-center justify-between gap-2 px-4 pt-4">
                             <x-ui.heading size="sm">{{ __('Matchday questions') }}</x-ui.heading>
                             @php $allQuestions = $this->liveQuestions->flatten(); @endphp
@@ -734,7 +806,7 @@ new class extends Component {
             </div>
 
             {{-- 2/3: kadra w czterech kolumnach --}}
-            <div class="space-y-3 lg:col-span-2">
+            <div class="space-y-3 max-lg:order-5 lg:col-span-2" x-bind:class="{{ $only('squad') }}">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="rounded-full px-3 py-1 text-sm font-bold tabular-nums {{ $starters->count() === $this::STARTERS ? 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300' }}">
                         {{ __('Starting eleven') }}: {{ $starters->count() }}/{{ $this::STARTERS }}
@@ -743,6 +815,12 @@ new class extends Component {
                         {{ __('Bench') }}: {{ $subs->count() }}
                     </span>
                     <x-ui.text class="text-xs">{{ __('Click players in the coach\'s order: the first eleven start, the next ones sit on the bench.') }}</x-ui.text>
+                    @if ($editable && $appearances->isEmpty() && ($previous = $this->previousMatch))
+                        {{-- Skład z poprzedniego meczu: najczęściej trener zmienia 1–2 zawodników, resztę poprawiasz klikiem --}}
+                        <x-ui.btn size="sm" variant="primary" icon="arrow-path" wire:click="copyPreviousLineup" class="max-lg:w-full">
+                            {{ __('Line-up from the previous match') }} ({{ $previous->opponent }})
+                        </x-ui.btn>
+                    @endif
                 </div>
 
                 <div class="grid grid-cols-2 gap-3 2xl:grid-cols-4">
@@ -763,7 +841,7 @@ new class extends Component {
                                     <li wire:key="pick-{{ $player->id }}">
                                         {{-- Wybrany: jasne tło i znacznik XI (jedenastka) albo Ł (ławka) --}}
                                         <button type="button" wire:click="togglePlayer({{ $player->id }})" @disabled(!$editable)
-                                            class="{{ $a ? 'border-lech-600 bg-lech-50 font-semibold text-lech-900 dark:bg-lech-500/10 dark:text-lech-100' : 'border-transparent text-ui-ink hover:bg-ui-raised' }} flex w-full items-center gap-2 border-l-4 px-2 py-1.5 text-left text-sm transition disabled:cursor-default">
+                                            class="{{ $a ? 'border-lech-600 bg-lech-50 font-semibold text-lech-900 dark:bg-lech-500/10 dark:text-lech-100' : 'border-transparent text-ui-ink hover:bg-ui-raised' }} flex w-full items-center gap-2 border-l-4 px-2 py-2.5 text-left text-sm transition disabled:cursor-default lg:py-1.5">
                                             <span class="w-5 shrink-0 text-right text-xs tabular-nums text-zinc-400">{{ $player->number }}</span>
                                             <span class="min-w-0 flex-1 truncate">{{ $player->name }}</span>
                                             @if ($a)
@@ -780,6 +858,15 @@ new class extends Component {
                 </div>
             </div>
         </div>
+
+        {{-- Telefon, zakładka Zdarzenia bez składu: najpierw skład --}}
+        @if ($appearances->isEmpty())
+            <div class="mt-3 lg:hidden" x-bind:class="{{ $only('events') }}">
+                <x-ui.callout icon="information-circle" :heading="__('Set the line-up first: events are added for players of the match.')">
+                    <x-slot name="actions"><x-ui.btn size="sm" x-on:click="tab = 'squad'">{{ __('Squad') }}</x-ui.btn></x-slot>
+                </x-ui.callout>
+            </div>
+        @endif
 
         {{-- Pod spodem: 1/4 protokół meczu, 3/4 tabela zbiorcza liczona z protokołu --}}
         @if ($appearances->isNotEmpty())
@@ -811,13 +898,14 @@ new class extends Component {
                 $cardLabels = ['yellow' => __('Yellow card'), 'second_yellow' => __('Second yellow card'), 'red' => __('Red card')];
                 $chipOn = 'border-lech-700 bg-club text-club-ink';
                 $chipOff = 'border-zinc-300 bg-ui-surface text-ui-ink hover:border-lech-400 dark:border-zinc-600 ';
-                $chip = 'rounded-md border px-1.5 py-0.5 text-xs font-semibold transition active:scale-95';
+                // Telefon: duże pola do kliknięcia kciukiem, komputer: zwarte jak dotąd.
+                $chip = 'min-h-10 rounded-lg border px-2.5 py-1.5 text-sm font-semibold transition active:scale-95 lg:min-h-0 lg:rounded-md lg:px-1.5 lg:py-0.5 lg:text-xs';
                 $stepLabel = 'text-[10px] font-bold uppercase tracking-wide text-ui-muted';
                 $th = 'px-2 py-2 text-center font-semibold';
             @endphp
-            <div class="mt-6 grid items-start gap-6 lg:grid-cols-4">
+            <div class="mt-6 grid items-start gap-6 max-lg:mt-3 lg:grid-cols-4">
                 {{-- 1/4: protokół --}}
-                <div class="overflow-hidden rounded-xl border border-ui-line bg-ui-surface">
+                <div class="overflow-hidden rounded-xl border border-ui-line bg-ui-surface max-lg:overflow-visible" x-bind:class="{{ $only('events') }}">
                     <div class="lech-bar px-3 py-2 text-xs font-bold uppercase tracking-wide">{{ __('Match protocol') }}</div>
 
                     @if ($editable)
@@ -825,7 +913,7 @@ new class extends Component {
                             <div class="grid grid-cols-2 gap-1">
                                 @foreach ($typeLabels as $typeKey => $typeLabel)
                                     <button type="button" wire:click="setEventType('{{ $typeKey }}')"
-                                        class="{{ $type === $typeKey ? $chipOn : $chipOff }} flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-bold transition">
+                                        class="{{ $type === $typeKey ? $chipOn : $chipOff }} flex min-h-12 items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-sm font-bold transition lg:min-h-0 lg:text-xs">
                                         @if ($typeKey === \App\Support\MatchReport::EVENT_GOAL)
                                             <x-ball />
                                         @elseif ($typeKey === \App\Support\MatchReport::EVENT_OWN_GOAL)
@@ -904,9 +992,12 @@ new class extends Component {
                                 </div>
                             @endif
 
-                            <x-ui.btn class="w-full" size="sm" variant="primary" icon="plus" wire:click="addEvent" :disabled="$this->eventPlayer === null || ($needsSlot && $this->eventSlot === null)">
-                                {{ __('Add to the protocol') }}
-                            </x-ui.btn>
+                            {{-- Telefon: przycisk przyklejony do dołu ekranu, zawsze pod kciukiem --}}
+                            <div class="max-lg:sticky max-lg:bottom-2 max-lg:z-20 max-lg:-mx-1 max-lg:rounded-2xl max-lg:bg-ui-surface/95 max-lg:p-1 max-lg:shadow-lg">
+                                <x-ui.btn class="w-full max-lg:h-12 max-lg:text-base" size="sm" variant="primary" icon="plus" wire:click="addEvent" :disabled="$this->eventPlayer === null || ($needsSlot && $this->eventSlot === null)">
+                                    {{ __('Add to the protocol') }}@if ($this->eventPlayer && isset($players[$this->eventPlayer])): {{ $players[$this->eventPlayer]->number }} {{ \App\Support\MatchSheet::surname($players[$this->eventPlayer]->name) }}@endif
+                                </x-ui.btn>
+                            </div>
                         </div>
                     @endif
 
@@ -919,8 +1010,8 @@ new class extends Component {
                     </div>
                 </div>
 
-                {{-- 3/4: tabela zbiorcza (tylko odczyt, liczona z protokołu) --}}
-                <div class="lg:col-span-3">
+                {{-- 3/4: tabela zbiorcza (tylko odczyt, liczona z protokołu); na telefonie w zakładce Skład --}}
+                <div class="lg:col-span-3" x-bind:class="{{ $only('squad') }}">
                     <div class="overflow-x-auto rounded-xl border border-ui-line bg-ui-surface">
                         <table class="w-full min-w-[46rem] text-sm">
                             <thead class="lech-bar text-xs uppercase tracking-wide">
@@ -1016,5 +1107,6 @@ new class extends Component {
                 </div>
             </div>
         @endif
+        </div>
     @endif
 </div>
