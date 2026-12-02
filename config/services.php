@@ -45,6 +45,14 @@ return [
         'sandbox' => (bool) env('P24_SANDBOX', true),
     ],
 
+    // Strona gry na Facebooku (App\Support\Facebook): aplikacja z Meta for Developers (ID i klucz tajny).
+    // Admin podłącza stronę w panelu (Promocja → Facebook); bez tych kluczy przycisk „Połącz” jest nieaktywny.
+    'facebook' => [
+        'app_id' => env('FACEBOOK_APP_ID'),
+        'app_secret' => env('FACEBOOK_APP_SECRET'),
+        'graph_version' => env('FACEBOOK_GRAPH_VERSION', 'v23.0'),
+    ],
+
     // buycoffee.to: adres profilu twórcy (np. https://buycoffee.to/lechtyper). Wpłaty stamtąd admin wpisuje
     // ręcznie w panelu (Wpłaty), a premium nalicza się według cennika. Pusty adres ukrywa przycisk.
     'buycoffee' => [

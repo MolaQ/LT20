@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\SocialPost;
+use App\Support\Facebook;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * Podłączenie strony na Facebooku (logowanie Facebooka i powrót) oraz wpis z podglądu grafiki
+ * (przycisk „Opublikuj na Facebooku” w resources/js/share-image.js). Tylko administrator.
+ */
+class FacebookController extends Controller
+{
+    public function connect(Request $request): RedirectResponse
+    {
+        if (! Facebook::configured()) {
+            return redirect()->route('dashboard.social')->with('error', __('Add FACEBOOK_APP_ID and FACEBOOK_APP_SECRET to the .env file first.'));
+        }
+
+        $state = Str::random(40);
+        $request->session()->put('facebook.state', $state);
+
+        return redirect()->away(Facebook::loginUrl($state));
+    }
+
+    public function callback(Request $request): RedirectResponse
+    {
+        $state = $request->session()->pull('facebook.state');
+        if (! $state || ! hash_equals($state, (string) $request->query('state'))) {
+            return redirect()->route('dashboard.social')->with('error', __('The Facebook login expired. Try again.'));
+        }
+        if ($request->filled('error') || ! $request->filled('code')) {
+            return redirect()->route('dashboard.social')->with('error', __('Facebook did not grant access to the page.'));
+        }
+
+        try {
+            $pages = Facebook::pagesForCode((string) $request->query('code'));
+        } catch (Throwable $e) {
+            report($e);
+
+            return redirect()->route('dashboard.social')->with('error', __('Facebook error: :message', ['message' => $e->getMessage()]));
+        }
+
+        if ($pages === []) {
+            return redirect()->route('dashboard.social')->with('error', __('No Facebook page found. Make sure you manage the page and selected it when logging in.'));
+        }
+
+        if (count($pages) === 1) {
+            Facebook::connect($pages[0], $request->user()?->id);
+
+            return redirect()->route('dashboard.social')->with('success', __('Facebook page :name connected.', ['name' => $pages[0]['name']]));
+        }
+
+        // Kilka stron: wybór w panelu (tokeny tylko w sesji, do czasu wyboru).
+        $request->session()->put('facebook.pages', $pages);
+
+        return redirect()->route('dashboard.social');
+    }
+
+    /** Wpis z grafiką z podglądu udostępniania (PNG zrobiony w przeglądarce). */
+    public function publish(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'image' => ['required', 'file', 'mimetypes:image/png', 'max:8192'],
+            'message' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $post = Facebook::publish(trim((string) ($data['message'] ?? '')), (string) $request->file('image')->get(), null, SocialPost::MANUAL, null, $request->user()?->id);
+
+        return $post->status === SocialPost::PUBLISHED
+            ? response()->json(['ok' => true, 'message' => __('Published on Facebook.'), 'url' => $post->url()])
+            : response()->json(['ok' => false, 'message' => __('Facebook error: :message', ['message' => $post->error])], 422);
+    }
+}

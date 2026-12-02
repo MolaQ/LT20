@@ -56,6 +56,11 @@ const showPreview = (blob, file, labels) => {
     // Tekst posta do podejrzenia (zaznaczalny, kopiuje go przycisk „Kopiuj tekst”).
     const textBox = document.createElement('pre');
     textBox.textContent = fullText;
+    // Administrator może poprawić tekst przed wpisem na Facebooku.
+    if (labels.facebookUrl) {
+        textBox.contentEditable = 'plaintext-only';
+        textBox.style.userSelect = 'text';
+    }
     textBox.style.cssText =
         'margin:0;padding:8px 12px;border-radius:10px;font:13px/1.45 inherit;white-space:pre-wrap;user-select:all;border:1px dashed var(--ui-line,#d6dfee)';
 
@@ -100,7 +105,7 @@ const showPreview = (blob, file, labels) => {
     });
     button(labels.copyText, false, async () => {
         try {
-            await navigator.clipboard.writeText(fullText);
+            await navigator.clipboard.writeText(textBox.textContent);
             done(labels.textCopied);
         } catch (e) {
             console.warn(e);
@@ -135,13 +140,43 @@ const showPreview = (blob, file, labels) => {
     if (touch && navigator.canShare?.({ files: [file] })) {
         button(labels.share, false, async () => {
             try {
-                await navigator.share({ files: [file], title: labels.title, text: fullText });
+                await navigator.share({ files: [file], title: labels.title, text: textBox.textContent });
             } catch (e) {
                 // Zamknięte okno udostępniania to nie błąd.
                 if (e.name !== 'AbortError') {
                     console.error(e);
                     toast(labels.error);
                 }
+            }
+        });
+    }
+
+    // Administrator z podłączoną stroną: wpis na Facebooku z tą grafiką i tekstem z pola (App\Support\Facebook).
+    if (labels.facebookUrl) {
+        const fb = button(labels.facebook, false, async () => {
+            if (!confirm(labels.facebookConfirm)) {
+                return;
+            }
+            fb.disabled = true;
+            fb.textContent = labels.facebookBusy;
+            try {
+                const form = new FormData();
+                form.append('image', file);
+                form.append('message', textBox.textContent);
+                const response = await fetch(labels.facebookUrl, {
+                    method: 'POST',
+                    body: form,
+                    headers: { 'X-CSRF-TOKEN': labels.facebookToken, Accept: 'application/json' },
+                    credentials: 'same-origin',
+                });
+                const data = await response.json().catch(() => ({}));
+                done(data.message || labels.error, Boolean(data.ok));
+            } catch (e) {
+                console.error(e);
+                done(labels.error, false);
+            } finally {
+                fb.disabled = false;
+                fb.textContent = labels.facebook;
             }
         });
     }

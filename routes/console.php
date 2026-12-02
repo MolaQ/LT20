@@ -5,6 +5,7 @@ use App\Support\EveMail;
 use App\Support\Premium;
 use App\Support\Push;
 use App\Support\RecapMail;
+use App\Support\SocialAutoPost;
 use App\Support\Unverified;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -52,6 +53,13 @@ Artisan::command('mail:recaps', function () {
 })->purpose('Email players the summary of the last settled matchday');
 
 Schedule::command('mail:recaps')->everyFiveMinutes()->withoutOverlapping();
+
+// Strona gry na Facebooku (App\Support\SocialAutoPost): wpis „typowanie otwarte” i tabela po kolejce, każdy raz na kolejkę.
+Artisan::command('social:publish', function () {
+    $this->info('Facebook posts published: '.SocialAutoPost::tick());
+})->purpose('Publish the automatic Facebook posts (tipping open, table after the matchday)');
+
+Schedule::command('social:publish')->everyFiveMinutes()->withoutOverlapping();
 
 // Stare odsłony stron (App\Models\PageView, ok. 13 miesięcy) i inne modele z Prunable.
 Schedule::command('model:prune')->daily();
