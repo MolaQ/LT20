@@ -45,3 +45,14 @@ test('a wrong colour is refused', function () {
         ->call('save')
         ->assertHasErrors('colors.0');
 });
+
+test('a link from the matchday form opens the rival or a new one with the name', function () {
+    $admin = rivalsAdmin();
+    $rival = Rival::create(['name' => 'Rywal Testowy', 'short_name' => 'RTE', 'colors' => ['#ffffff', '#00843d']]);
+
+    Livewire::withQueryParams(['rywal' => 'rywal testowy'])->actingAs($admin)->test('pages::dashboard.rivals')
+        ->assertSet('editId', $rival->id)->assertSet('name', 'Rywal Testowy');
+
+    Livewire::withQueryParams(['rywal' => 'Nowy Rywal Testowy'])->actingAs($admin)->test('pages::dashboard.rivals')
+        ->assertSet('editId', 0)->assertSet('name', 'Nowy Rywal Testowy');
+});
