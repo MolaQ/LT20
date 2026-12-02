@@ -3,7 +3,9 @@
 use App\Enums\RoleName;
 use App\Models\Conversation;
 use App\Models\User;
+use App\Notifications\PushMessage;
 use App\Support\Messages;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -73,4 +75,30 @@ test('only a banned player can appeal and the administrator lifts the ban from t
 test('the old office address leads to the messages', function () {
     $this->get('/office')->assertRedirect('/wiadomosci');
     $this->actingAs(User::factory()->create())->get('/wiadomosci')->assertOk()->assertSee('Wiadomości');
+});
+
+test('administrators get a push about a new player message, the player about the reply', function () {
+    config(['webpush.vapid.public_key' => 'public', 'webpush.vapid.private_key' => 'private']);
+    Notification::fake();
+    Role::findOrCreate(RoleName::Admin->value, 'web');
+    $admin = User::factory()->create();
+    $admin->assignRole(RoleName::Admin->value);
+    $admin->updatePushSubscription('https://push.example/admin', 'key', 'token', 'aes128gcm');
+    $quiet = User::factory()->create();
+    $quiet->forceFill(['push_prefs' => ['message' => false]])->save();
+    $quiet->assignRole(RoleName::Admin->value);
+    $quiet->updatePushSubscription('https://push.example/quiet', 'key', 'token', 'aes128gcm');
+    $player = User::factory()->create();
+    $player->updatePushSubscription('https://push.example/player', 'key', 'token', 'aes128gcm');
+
+    $conversation = Messages::start($player, Conversation::OTHER, 'Pytanie ABC', 'Jak działa bonus?');
+    Messages::send($conversation, $player, 'Jeszcze jedno.', fromAdmin: false);
+
+    // Dwie wiadomości gracza, ten sam tag wątku: telefon pokazuje jedno powiadomienie.
+    Notification::assertSentToTimes($admin, PushMessage::class, 2);
+    Notification::assertNotSentTo($quiet, PushMessage::class);
+    Notification::assertNotSentTo($player, PushMessage::class);
+
+    Messages::send($conversation, $admin, 'Odpowiedź.', fromAdmin: true);
+    Notification::assertSentToTimes($player, PushMessage::class, 1);
 });
