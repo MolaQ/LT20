@@ -34,10 +34,13 @@ new class extends Component {
 }; ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div>
-        <x-ui.heading size="xl" level="1">{{ __('Modules') }}</x-ui.heading>
-        <x-ui.subheading>{{ __('Turn whole game features on or off for all players.') }}</x-ui.subheading>
-    </div>
+    {{-- Baner (2.12.2026): ile modułów jest włączonych --}}
+    <x-admin-hero :title="__('Modules')" icon="squares-2x2" :subtitle="__('Turn whole game features on or off for all players.')">
+        <div class="grid grid-cols-2 gap-3 sm:max-w-md">
+            <x-admin-hero-stat :label="__('Turned on')" :value="count(array_filter($enabled)) . ' / ' . count($enabled)" :percent="count($enabled) ? count(array_filter($enabled)) * 100 / count($enabled) : 0" tone="good" />
+            <x-admin-hero-stat :label="__('Turned off')" :value="count($enabled) - count(array_filter($enabled))" />
+        </div>
+    </x-admin-hero>
 
     @php $canEdit = auth()->user()->can(\App\Enums\Permission::SeasonEdit->value); @endphp
 

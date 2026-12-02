@@ -66,47 +66,32 @@ new class extends Component {
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
 
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('To do') }}</x-ui.heading>
-            <x-ui.subheading>{{ __('Everything that must be set up for the season to work correctly.') }}
-            </x-ui.subheading>
-        </div>
-
-        <div class="flex items-end gap-2">
-            @if ($this->seasons->isNotEmpty())
-                <div class="w-full sm:w-56">
-                    <x-ui.select wire:model.live="seasonId" :label="__('Season')">
-                        @foreach ($this->seasons as $option)
-                            <x-ui.select.option :value="$option->id">
-                                {{ $option->title }} ({{ $option->status->label() }})
-                            </x-ui.select.option>
-                        @endforeach
-                    </x-ui.select>
-                </div>
-            @endif
-
-            <x-ui.btn icon="arrow-path" wire:click="recheck">{{ __('Check again') }}</x-ui.btn>
-        </div>
-    </div>
-
+    {{-- Baner (2.12.2026): postęp przygotowania sezonu, wybór sezonu i ponowne sprawdzenie --}}
     @php
         $progress = $this->progress;
         $percent = $progress['total'] > 0 ? round(($progress['done'] / $progress['total']) * 100) : 0;
     @endphp
+    <x-admin-hero :title="__('To do')" icon="check-circle" :subtitle="__('Everything that must be set up for the season to work correctly.')"
+        :eyebrow="$this->season ? $this->season->title . ' · ' . $this->season->status->label() : null">
+        <div class="grid grid-cols-2 gap-3 sm:max-w-lg">
+            <x-admin-hero-stat :label="__(':done of :total done', ['done' => $progress['done'], 'total' => $progress['total']])" :value="$percent . '%'" :percent="$percent"
+                :tone="$progress['done'] === $progress['total'] ? 'good' : null" />
+            <x-admin-hero-stat :label="__('Left to do')" :value="$progress['total'] - $progress['done']" :tone="$progress['done'] < $progress['total'] ? 'warn' : 'good'" />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" wire:click="recheck" class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105"><x-ui.icon name="arrow-path" variant="mini" class="size-4" />{{ __('Check again') }}</button>
+        </div>
+    </x-admin-hero>
 
-    <x-ui.card class="space-y-3">
-        <div class="flex items-center justify-between">
-            <x-ui.heading>{{ __(':done of :total done', ['done' => $progress['done'], 'total' => $progress['total']]) }}
-            </x-ui.heading>
-            @if ($progress['done'] === $progress['total'])
-                <x-ui.badge color="green">{{ __('Ready') }}</x-ui.badge>
-            @endif
+    @if ($this->seasons->count() > 1)
+        <div class="w-full sm:w-64">
+            <x-ui.select wire:model.live="seasonId" :label="__('Season')">
+                @foreach ($this->seasons as $option)
+                    <x-ui.select.option :value="$option->id">{{ $option->title }} ({{ $option->status->label() }})</x-ui.select.option>
+                @endforeach
+            </x-ui.select>
         </div>
-        <div class="h-2 w-full overflow-hidden rounded-full bg-ui-line">
-            <div class="h-full rounded-full bg-green-500" style="width: {{ $percent }}%"></div>
-        </div>
-    </x-ui.card>
+    @endif
 
     @foreach ($this->groups as $group => $items)
         <x-ui.card class="space-y-1">

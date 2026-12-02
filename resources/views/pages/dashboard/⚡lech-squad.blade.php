@@ -212,36 +212,22 @@ new class extends Component {
 }; ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Lech squad') }}</x-ui.heading>
-            <x-ui.subheading>
-                {{ __('Lech players that players will designate for the matchday.') }}
-            </x-ui.subheading>
+    {{-- Baner (2.12.2026): zawodnicy w statusach (kliknięcie ustawia filtr) i przycisk nowego zawodnika --}}
+    <x-admin-hero :title="__('Lech squad')" icon="users" :subtitle="__('Lech players that players will designate for the matchday.')">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            @foreach (\App\Enums\PlayerStatus::cases() as $case)
+                <button type="button" wire:click="$set('statusFilter', '{{ $statusFilter === $case->value ? '' : $case->value }}')" class="text-start">
+                    <x-admin-hero-stat :label="$case->label()" :value="$this->statusCounts[$case->value] ?? 0"
+                        :class="'h-full transition hover:bg-white/[0.12]' . ($statusFilter === $case->value ? ' ring-2! ring-(--club-accent)!' : '')" />
+                </button>
+            @endforeach
         </div>
-
         @can(\App\Enums\Permission::SeasonEdit->value)
-            <div class="flex gap-2">
-                <x-ui.btn variant="primary" icon="plus" wire:click="create">{{ __('New player') }}</x-ui.btn>
-            </div>
+            <div><button type="button" wire:click="create" class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105"><x-ui.icon name="plus" variant="mini" class="size-4" />{{ __('New player') }}</button></div>
         @endcan
-    </div>
+    </x-admin-hero>
 
-    {{-- Liczba zawodników w statusach: kafelek działa jak filtr --}}
-    <div class="flex flex-wrap gap-2">
-        @foreach (\App\Enums\PlayerStatus::cases() as $case)
-            @php
-                $selected = $statusFilter === $case->value;
-            @endphp
-            <button type="button" wire:click="$set('statusFilter', '{{ $selected ? '' : $case->value }}')"
-                class="{{ $selected ? 'border-lech-600 bg-lech-50 text-club dark:bg-lech-950/50 ' : 'border-ui-line hover:border-zinc-300 ' }} flex items-center gap-2 rounded-full border px-3 py-1 text-sm">
-                <span>{{ $case->label() }}</span>
-                <span class="tabular-nums text-ui-muted">{{ $this->statusCounts[$case->value] ?? 0 }}</span>
-            </button>
-        @endforeach
-    </div>
-
-    <div class="flex flex-wrap items-end gap-3">
+    <div class="flex flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3 sm:p-4">
         <div class="w-full sm:w-64">
             <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Search player...')" />
         </div>

@@ -289,12 +289,7 @@ new class extends Component {
 @endphp
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Visit statistics') }}</x-ui.heading>
-            <x-ui.subheading>{{ __('Public pages only, without robots, the panel and admins. No IP addresses or cookies: a visitor counts once a day.') }}</x-ui.subheading>
-        </div>
-    </div>
+    <x-admin-hero :title="__('Visit statistics')" icon="chart-bar" :subtitle="__('Public pages only, without robots, the panel and admins. No IP addresses or cookies: a visitor counts once a day.')" />
 
     <x-ui.filter-pills model="days" :value="$days" :label="__('Period')" :options="$periods" />
 

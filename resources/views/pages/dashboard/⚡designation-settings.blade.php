@@ -108,10 +108,7 @@ new class extends Component {
 }; ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div>
-        <x-ui.heading size="xl" level="1">{{ __('Line-ups') }}</x-ui.heading>
-        <x-ui.subheading>{{ __('Rules for fielding Lech players: line-up size, bots, clean sheets, rest and experience.') }}</x-ui.subheading>
-    </div>
+    <x-admin-hero :title="__('Line-ups')" icon="user-group" :subtitle="__('Rules for fielding Lech players: line-up size, bots, clean sheets, rest and experience.')" />
 
     @php
         $canEdit = auth()->user()->can(\App\Enums\Permission::SeasonEdit->value);
