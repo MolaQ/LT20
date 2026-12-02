@@ -1,9 +1,11 @@
 <?php
 
+use App\Enums\MatchdayStatus;
 use App\Enums\SeasonStatus;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\Fixture;
+use App\Models\Matchday;
 use App\Models\News;
 use App\Models\Season;
 use App\Models\SeasonTeam;
@@ -32,6 +34,8 @@ test('the fixtures page counts the season and the competition and finds a team',
     Fixture::create(['competition_id' => $league->id, 'round' => 1, 'home_entry_id' => $entries[0]->id, 'away_entry_id' => $entries[1]->id, 'home_goals' => 4, 'away_goals' => 0]);
     Fixture::create(['competition_id' => $league->id, 'round' => 1, 'home_entry_id' => $entries[2]->id, 'away_entry_id' => $entries[0]->id, 'home_goals' => 3, 'away_goals' => 3]);
     Fixture::create(['competition_id' => $league->id, 'round' => 2, 'home_entry_id' => $entries[1]->id, 'away_entry_id' => $entries[2]->id]);
+    Matchday::create(['season_id' => $season->id, 'number' => 1, 'status' => MatchdayStatus::Played->value]);
+    Matchday::create(['season_id' => $season->id, 'number' => 2, 'status' => MatchdayStatus::Planned->value]);
 
     $page = Livewire::actingAs(User::factory()->create())->test('pages::dashboard.fixtures', ['seasonId' => $season->id]);
 
@@ -40,7 +44,8 @@ test('the fixtures page counts the season and the competition and finds a team',
     expect([$stats['home'], $stats['draw'], $stats['away']])->toBe([1, 1, 0])
         ->and($stats['biggest']?->home_goals)->toBe(4)
         ->and($stats['wildest']?->home_goals)->toBe(3)
-        ->and($page->instance()->table->first()['team']->name)->toBe('Kolejorz FC');
+        ->and($page->instance()->table->first()['team']->name)->toBe('Kolejorz FC')
+        ->and($page->instance()->nextRound)->toBe(2);
 
     $page->assertSee('Biggest win')->assertSee('Up next')
         ->set('team', 'lwy')
