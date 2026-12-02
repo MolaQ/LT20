@@ -1,7 +1,9 @@
 {{--
-    Karta meczu Pucharu Polski (strona wyników). Dwa wiersze: miejsce w drabince, zespół, gole.
-    Zwycięzca na zielono z paskiem z lewej, przegrany wyszarzony; remis rozstrzygnięty czasem typu jako „po karnych”.
-    Parametry: $fixture (Fixture z home/away.seasonTeam), $mine (mecz zalogowanego gracza).
+    Karta meczu pucharowego (Puchar Polski i faza pucharowa pucharów europejskich na stronie wyników).
+    W barwach rozgrywek (CompetitionColors, jak karty kolejek lig, 02.12.2026): granatowe tło Pucharu Polski,
+    zwycięzca pogrubiony z paskiem i wynikiem w kolorze akcentu, przegrany przygaszony. Bez zielonego i czerwonego.
+    Remis rozstrzygnięty czasem typu jako „po karnych”. Mecz zalogowanego gracza w bursztynowej ramce.
+    Parametry: $fixture (Fixture z home/away.seasonTeam), $mine (mecz zalogowanego gracza), $colorKey (domyślnie 'cup').
 --}}
 @php
     $played = $fixture->isPlayed();
@@ -11,30 +13,36 @@
     ];
 @endphp
 <button type="button" wire:click="showFixture({{ $fixture->id }})" title="{{ __('Match details') }}"
-    class="{{ $mine ? 'ring-2 ring-amber-400 dark:ring-amber-500' : '' }} group flex w-full flex-col overflow-hidden rounded-lg border border-ui-line bg-ui-surface text-left text-sm shadow-xs transition hover:-translate-y-px hover:shadow-md">
+    style="{{ \App\Support\CompetitionColors::style($colorKey ?? 'cup') }} background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink);"
+    class="{{ $mine ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-ui-surface' : 'ring-1 ring-black/10' }} group flex w-full flex-col overflow-hidden rounded-xl text-left text-sm shadow-md transition hover:-translate-y-px hover:shadow-lg">
     @foreach ($sides as $side)
         @php
             $won = $played && $fixture->winner_entry_id && $fixture->winner_entry_id === $side['entry_id'];
             $lost = $played && $fixture->winner_entry_id && !$won;
-            $rowClass = match (true) {
-                $won => 'border-l-green-500 bg-green-50 font-semibold text-green-900 dark:bg-green-900/20 dark:text-green-200',
-                $lost => 'border-l-red-300 text-zinc-400 dark:border-l-red-800',
-                default => 'border-l-zinc-200 dark:border-l-zinc-700',
-            };
         @endphp
-        <div class="{{ $rowClass }} flex items-center gap-2 border-l-4 px-2 py-1.5 {{ $loop->first ? 'border-b border-b-zinc-100 dark:border-b-zinc-800' : '' }}">
-            <span class="w-7 shrink-0 rounded bg-ui-raised py-0.5 text-center text-[10px] tabular-nums text-ui-muted">{{ $side['seat'] }}</span>
+        <div @class([
+                'flex items-center gap-2 border-l-4 px-2 py-1.5',
+                'border-b border-b-white/10' => $loop->first,
+                'bg-white/10 font-bold' => $won,
+                'opacity-50' => $lost,
+                'border-l-transparent' => ! $won,
+            ]) @if ($won) style="border-left-color: var(--c-accent)" @endif>
+            <span class="w-7 shrink-0 rounded bg-black/25 py-0.5 text-center text-[10px] font-semibold tabular-nums opacity-80">{{ $side['seat'] }}</span>
             <span class="flex min-w-0 flex-1 items-center gap-1">
                 <span class="truncate {{ $side['entry']?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $side['entry']?->seasonTeam->name ?? __('Seat :number', ['number' => $side['seat']]) }}</span>
                 <x-champion-trophies :team="$side['entry']?->seasonTeam" :size="14" />
             </span>
             @if ($won)
-                <x-ui.icon name="chevron-double-right" variant="micro" class="shrink-0 text-green-600 dark:text-green-400" />
+                <x-ui.icon name="chevron-double-right" variant="micro" class="comp-accent shrink-0" />
             @endif
-            <span class="w-5 shrink-0 text-right font-bold tabular-nums {{ $played ? '' : 'text-zinc-300 dark:text-zinc-600' }}">{{ $side['goals'] ?? '–' }}</span>
+            @if ($won)
+                <span class="comp-badge min-w-7 shrink-0 rounded-md px-1 text-center text-sm font-black leading-5 tabular-nums" style="border-width: 2px">{{ $side['goals'] }}</span>
+            @else
+                <span class="min-w-7 shrink-0 text-center font-bold tabular-nums {{ $played ? '' : 'opacity-50' }}">{{ $side['goals'] ?? '–' }}</span>
+            @endif
         </div>
     @endforeach
     @if ($fixture->decided_by_time)
-        <div class="bg-zinc-50 px-2 py-0.5 text-right text-[10px] italic text-ui-muted dark:bg-zinc-800/60">{{ __('after penalties') }}</div>
+        <div class="bg-black/25 px-2 py-0.5 text-right text-[10px] italic opacity-80">{{ __('after penalties') }}</div>
     @endif
 </button>

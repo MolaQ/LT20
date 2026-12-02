@@ -1363,9 +1363,14 @@ new #[Layout('layouts::public')] class extends Component {
                             {{ __('The number next to the team is its seed in this round.') }}
                         </p>
                         <p class="flex flex-wrap gap-4 not-italic">
-                            <span class="flex items-center gap-1"><span class="inline-block h-3 w-3 rounded bg-green-500"></span>{{ __('Goes through') }}</span>
-                            <span class="flex items-center gap-1"><span class="inline-block h-3 w-3 rounded bg-red-400"></span>{{ __('Eliminated') }}</span>
-                            <span class="flex items-center gap-1"><span class="inline-block h-3 w-3 rounded bg-amber-400"></span>{{ __('Your match / not played yet') }}</span>
+                            {{-- Legenda w barwach karty: przechodzi = pasek akcentu, odpada = przygaszony, swój mecz = bursztynowa ramka --}}
+                            <span class="flex items-center gap-1.5" style="{{ \App\Support\CompetitionColors::style('cup') }}">
+                                <span class="inline-block h-3.5 w-5 rounded-sm border-l-4" style="border-left-color: var(--c-accent); background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2))"></span>{{ __('Goes through') }}
+                            </span>
+                            <span class="flex items-center gap-1.5" style="{{ \App\Support\CompetitionColors::style('cup') }}">
+                                <span class="inline-block h-3.5 w-5 rounded-sm opacity-50" style="background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2))"></span>{{ __('Eliminated') }}
+                            </span>
+                            <span class="flex items-center gap-1.5"><span class="inline-block h-3.5 w-5 rounded-sm ring-2 ring-amber-400"></span>{{ __('Your match') }}</span>
                         </p>
                     </div>
                 </div>
