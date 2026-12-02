@@ -3206,5 +3206,10 @@
     ":count answer to questions|:count answers to questions": ":count odpowiedź na pytania|:count odpowiedzi na pytania|:count odpowiedzi na pytania",
     "Kick-off in": "Start meczu za",
     "No matchday in progress.": "Brak kolejki w toku.",
-    "Things to do": "Do zrobienia"
+    "Things to do": "Do zrobienia",
+    "Events": "Zdarzenia",
+    "Stage": "Etap",
+    "Line-up from the previous match": "Skład z poprzedniego meczu",
+    "Copied :count player from the previous match.|Copied :count players from the previous match.": "Skopiowano :count zawodnika z poprzedniego meczu.|Skopiowano :count zawodników z poprzedniego meczu.|Skopiowano :count zawodników z poprzedniego meczu.",
+    "Set the line-up first: events are added for players of the match.": "Najpierw ustaw skład: zdarzenia dodajesz zawodnikom meczu."
 }
