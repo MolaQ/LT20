@@ -69,10 +69,13 @@ new class extends Component {
             $phase = \App\Support\Rivals::phase($this->matchday);
             $isPremium = \App\Support\Premium::isActive(auth()->user());
             $trophyIcons = \App\Support\HallOfFame::iconUrls();
+            // Stan kolejki jako pigułka z kropką (02.12.2026): przy otwartym typowaniu od razu termin zamknięcia.
+            $kickoff = $this->matchday->kickoff_at?->timezone(config('app.timezone'));
             $phaseBadge = match ($phase) {
-                \App\Support\Rivals::OPEN => ['green', __('Tipping open')],
-                \App\Support\Rivals::CLOSED => ['amber', __('Tipping closed')],
-                default => ['blue', __('Settled')],
+                \App\Support\Rivals::OPEN => ['bg-green-500/15 text-green-700 dark:text-green-300', 'bg-green-500', true,
+                    $kickoff ? __('Tips until :time', ['time' => $kickoff->isToday() ? $kickoff->format('H:i') : $kickoff->translatedFormat('D H:i')]) : __('Tipping open')],
+                \App\Support\Rivals::CLOSED => ['bg-amber-400/20 text-amber-800 dark:text-amber-300', 'bg-amber-500', false, __('Tipping closed')],
+                default => ['bg-ui-raised text-ui-muted', 'bg-zinc-400', false, __('Settled')],
             };
             $formClasses = ['W' => 'bg-green-600', 'D' => 'bg-zinc-400', 'L' => 'bg-red-600'];
         @endphp
@@ -80,7 +83,14 @@ new class extends Component {
             <div class="space-y-1">
                 <div class="flex items-center justify-between gap-2">
                     <x-ui.heading>{{ __('Your rivals') }}</x-ui.heading>
-                    <x-ui.badge size="sm" :color="$phaseBadge[0]">{{ $phaseBadge[1] }}</x-ui.badge>
+                    <span class="{{ $phaseBadge[0] }} inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold"
+                        @if ($kickoff) title="{{ $kickoff->translatedFormat('l, j F, H:i') }}" @endif>
+                        <span class="relative flex size-2">
+                            @if ($phaseBadge[2])<span class="{{ $phaseBadge[1] }} absolute inline-flex size-full animate-ping rounded-full opacity-60"></span>@endif
+                            <span class="{{ $phaseBadge[1] }} relative inline-flex size-2 rounded-full"></span>
+                        </span>
+                        {{ $phaseBadge[3] }}
+                    </span>
                 </div>
                 <x-ui.text size="sm">
                     {{ __('Matchday :number', ['number' => $this->matchday->number]) }}: {{ $this->matchday->fixture }}
