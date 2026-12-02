@@ -3211,5 +3211,8 @@
     "Stage": "Etap",
     "Line-up from the previous match": "Skład z poprzedniego meczu",
     "Copied :count player from the previous match.|Copied :count players from the previous match.": "Skopiowano :count zawodnika z poprzedniego meczu.|Skopiowano :count zawodników z poprzedniego meczu.|Skopiowano :count zawodników z poprzedniego meczu.",
-    "Set the line-up first: events are added for players of the match.": "Najpierw ustaw skład: zdarzenia dodajesz zawodnikom meczu."
+    "Set the line-up first: events are added for players of the match.": "Najpierw ustaw skład: zdarzenia dodajesz zawodnikom meczu.",
+    "Void": "Unieważnij",
+    "Saved. Tap again to undo.": "Zapisane. Dotknij jeszcze raz, by cofnąć.",
+    "Settle a question as soon as the answer is certain; tapping the same button again undoes it. “Void” cancels the question for everyone.": "Rozstrzygaj pytanie, gdy odpowiedź jest pewna; ponowne dotknięcie tego samego przycisku cofa wybór. „Unieważnij” anuluje pytanie dla wszystkich."
 }

@@ -1,10 +1,16 @@
 <?php
 
+use App\Enums\MatchdayStatus;
 use App\Enums\Permission;
 use App\Enums\PlayerStatus;
+use App\Enums\SeasonStatus;
 use App\Models\LechMatch;
 use App\Models\LechPlayer;
 use App\Models\MatchAppearance;
+use App\Models\Matchday;
+use App\Models\MatchdayQuestion;
+use App\Models\QuestionTemplate;
+use App\Models\Season;
 use App\Models\User;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission as PermissionModel;
@@ -55,4 +61,23 @@ test('the previous line-up is not copied over an existing one', function () {
         ->call('copyPreviousLineup');
 
     expect(MatchAppearance::where('lech_match_id', $match->id)->pluck('lech_player_id')->all())->toBe([$striker->id]);
+});
+
+test('matchday questions in the match report carry their settling stage and wait for it during the match', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $match = LechMatch::create(['opponent' => 'Wisła', 'kickoff_at' => now()->subMinutes(55)]);
+    $matchday = Matchday::create(['season_id' => $season->id, 'number' => 1, 'status' => MatchdayStatus::Planned->value,
+        'opponent' => 'Wisła', 'kickoff_at' => $match->kickoff_at, 'lech_match_id' => $match->id, 'is_draft' => false]);
+    $early = QuestionTemplate::create(['text' => 'Czy Lech strzeli w 1. połowie?', 'settles_at' => 'half_time']);
+    $late = QuestionTemplate::create(['text' => 'Czy Lech wygra mecz?', 'settles_at' => 'full_time']);
+    $first = MatchdayQuestion::create(['matchday_id' => $matchday->id, 'score_set' => 'league', 'question_template_id' => $early->id, 'position' => 1, 'text' => $early->text]);
+    $second = MatchdayQuestion::create(['matchday_id' => $matchday->id, 'score_set' => 'league', 'question_template_id' => $late->id, 'position' => 2, 'text' => $late->text]);
+
+    $page = Livewire::actingAs(reportAdmin())->test('pages::dashboard.match-report', ['lechMatchId' => $match->id, 'matchdayId' => $matchday->id]);
+
+    expect($page->instance()->liveStages)->toBe([$first->id => 'half_time', $second->id => 'full_time']);
+    $page->assertSee('1 question settles later')
+        ->call('settleQuestion', $first->id, 'yes');
+
+    expect($first->fresh()->correct)->toBeTrue();
 });
