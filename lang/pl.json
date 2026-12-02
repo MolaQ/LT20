@@ -3356,5 +3356,8 @@
     "Text copied: paste it next to the image.": "Tekst skopiowany: wklej go obok grafiki.",
     "The browser does not allow copying images, so the image was downloaded: attach it to the post.": "Przeglądarka nie pozwala kopiować obrazków, więc grafika się pobrała: dołącz ją do posta.",
     "The text is selected: copy it with Ctrl+C.": "Tekst jest zaznaczony: skopiuj go Ctrl+C.",
-    "Copy the image and paste it wherever you like: a post on X or Facebook, a WhatsApp message (Ctrl+V; on a phone hold and choose Paste). Then copy the text below.": "Skopiuj grafikę i wklej ją, gdzie chcesz: w poście na X, na Facebooku czy w wiadomości na WhatsAppie (Ctrl+V, na telefonie przytrzymaj i wybierz Wklej). Potem skopiuj tekst poniżej."
+    "Copy the image and paste it wherever you like: a post on X or Facebook, a WhatsApp message (Ctrl+V; on a phone hold and choose Paste). Then copy the text below.": "Skopiuj grafikę i wklej ją, gdzie chcesz: w poście na X, na Facebooku czy w wiadomości na WhatsAppie (Ctrl+V, na telefonie przytrzymaj i wybierz Wklej). Potem skopiuj tekst poniżej.",
+    "New message from :team": "Nowa wiadomość od :team",
+    "New appeal from :team": "Nowe odwołanie od :team",
+    "A player writes to you or the administrator replies to your message.": "Gracz pisze do Ciebie albo administrator odpowiada na Twoją wiadomość."
 }

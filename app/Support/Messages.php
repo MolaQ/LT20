@@ -64,7 +64,7 @@ final class Messages
             throw new DomainException(__('You already have an open appeal. Write in that conversation.'));
         }
 
-        return DB::transaction(function () use ($user, $topic, $subject, $body): Conversation {
+        $conversation = DB::transaction(function () use ($user, $topic, $subject, $body): Conversation {
             $conversation = Conversation::create([
                 'user_id' => $user->id,
                 'topic' => $topic,
@@ -77,6 +77,10 @@ final class Messages
 
             return $conversation;
         });
+
+        self::notifyAdmins($conversation, $user);
+
+        return $conversation;
     }
 
     /** Nowy wątek od administratora do gracza (ostrzeżenie, pytanie, informacja); gracz dostaje push. */
@@ -115,6 +119,8 @@ final class Messages
 
         if ($fromAdmin) {
             self::notify($conversation);
+        } else {
+            self::notifyAdmins($conversation, $author);
         }
 
         return $message;
@@ -169,6 +175,35 @@ final class Messages
     public static function unreadForAdmin(): int
     {
         return Conversation::unreadByAdmin()->count();
+    }
+
+    /**
+     * Push do administratorów o nowej wiadomości gracza (rodzaj „message”, ten sam co u gracza). Tag wątku sprawia,
+     * że kolejne wiadomości w tym samym wątku zastępują poprzednie powiadomienie zamiast się mnożyć.
+     */
+    private static function notifyAdmins(Conversation $conversation, User $author): void
+    {
+        if (! Push::enabled()) {
+            return;
+        }
+
+        $admins = User::role(RoleName::Admin->value)->whereHas('pushSubscriptions')->whereKeyNot($author->id)->get()
+            ->filter(fn (User $admin) => $admin->wantsPush('message'));
+
+        foreach ($admins as $admin) {
+            try {
+                $admin->notify((new PushMessage(
+                    $conversation->topic === Conversation::OTHER ? 'New message from :team' : 'New appeal from :team',
+                    ':subject',
+                    route('dashboard.messages', ['watek' => $conversation->id]),
+                    'admin-message-'.$conversation->id,
+                    ['team' => $author->team_name ?: $author->name],
+                    ['subject' => $conversation->subject],
+                ))->locale($admin->locale ?: config('app.locale')));
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
     }
 
     /** Push do gracza o odpowiedzi admina (jeśli ma powiadomienia i nie wyłączył tego rodzaju). */
