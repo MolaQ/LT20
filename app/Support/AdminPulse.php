@@ -10,6 +10,7 @@ use App\Models\PageView;
 use App\Models\Season;
 use App\Models\Tip;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -64,7 +65,7 @@ final class AdminPulse
     /**
      * Narastająca liczba typów kolejki co godzinę w ostatnich CURVE_HOURS godzinach przed gwizdkiem (albo przed teraz).
      *
-     * @return array{points: list<int>, from: Carbon, to: Carbon, total: int}
+     * @return array{points: list<int>, from: CarbonInterface, to: CarbonInterface, total: int}
      */
     public static function tipsCurve(Matchday $matchday): array
     {
@@ -111,7 +112,7 @@ final class AdminPulse
             ['publish', __('Publication'), $matchday->is_draft ? __('Draft') : __('Published'), ! $matchday->is_draft, 'dashboard.matchdays', []],
             ['tips', __('Tipping'), $live['tips'].' / '.$live['players'], $kicked || $played, 'dashboard.tips-overview', []],
             ['lineup', __('Lech lineup'), $lineup ? __('Entered') : __('An hour before the match'), $lineup || $played, $lech ? 'dashboard.lech-match-report' : 'dashboard.lech-calendar', $lech ? ['lechMatch' => $lech->id] : []],
-            ['result', __('Result and match report'), $result ? $lech?->lech_goals.':'.$lech?->opponent_goals : __('After the match'), $result || $played, $lech ? 'dashboard.lech-match-report' : 'dashboard.lech-calendar', $lech ? ['lechMatch' => $lech->id] : []],
+            ['result', __('Result and match report'), $result ? $lech->lech_goals.':'.$lech->opponent_goals : __('After the match'), $result || $played, $lech ? 'dashboard.lech-match-report' : 'dashboard.lech-calendar', $lech ? ['lechMatch' => $lech->id] : []],
             ['settle', __('Settlement'), $played ? __('Done') : __('After the match report'), $played, 'dashboard.results', []],
         ];
 
