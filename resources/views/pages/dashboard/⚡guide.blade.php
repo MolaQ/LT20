@@ -151,25 +151,43 @@ new class extends Component {
     }
 }; ?>
 
-<div class="flex h-full w-full flex-1 flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Rules, FAQ and coffee') }}</x-ui.heading>
-            <x-ui.subheading>{{ __('Texts of the Rules of the game, FAQ and coffee pages. An empty line starts a new paragraph; simple HTML (bold, links, lists) works too.') }}</x-ui.subheading>
+<div class="flex h-full w-full flex-1 flex-col gap-6" x-data="{ gq: '' }">
+    {{-- Baner (2.12.2026): zakładki stron jako przyciski z liczbą pozycji, wyszukiwarka po tytułach i treści --}}
+    @php
+        $kindCounts = \App\Models\GuideItem::query()->selectRaw('kind, count(*) as total')->groupBy('kind')->pluck('total', 'kind');
+    @endphp
+    <x-admin-hero :title="__('Rules, FAQ and coffee')" icon="book-open"
+        :subtitle="__('Texts of the Rules of the game, FAQ and coffee pages. An empty line starts a new paragraph; simple HTML (bold, links, lists) works too.')">
+        <div class="grid grid-cols-3 gap-3">
+            @foreach (['rules' => __('Rules of the game'), 'faq' => __('FAQ'), 'coffee' => __('Coffee')] as $key => $label)
+                <button type="button" wire:click="$set('kind', '{{ $key }}')" class="text-start">
+                    <x-admin-hero-stat :label="$label" :value="(int) ($kindCounts[$key] ?? 0)"
+                        :class="'h-full transition hover:bg-white/[0.12]' . ($kind === $key ? ' ring-2! ring-(--club-accent)!' : '')" />
+                </button>
+            @endforeach
         </div>
         <div class="flex flex-wrap gap-2">
-            <x-ui.btn variant="ghost" icon="arrow-top-right-on-square" :href="route(match ($kind) { 'faq' => 'faq', 'coffee' => 'support', default => 'rules' })" target="_blank">{{ __('Open the page') }}</x-ui.btn>
             @if ($kind !== 'coffee')
-                <x-ui.btn variant="primary" icon="plus" wire:click="add">{{ __('Add an item') }}</x-ui.btn>
+                <button type="button" wire:click="add"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105">
+                    <x-ui.icon name="plus" variant="mini" class="size-4" />{{ __('Add an item') }}
+                </button>
             @endif
+            <a href="{{ route(match ($kind) { 'faq' => 'faq', 'coffee' => 'support', default => 'rules' }) }}" target="_blank"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/20">
+                <x-ui.icon name="arrow-top-right-on-square" variant="mini" class="size-4" />{{ __('Open the page') }}
+            </a>
         </div>
-    </div>
+    </x-admin-hero>
 
-    <x-ui.segmented wire:model.live="kind" class="max-w-md" :options="['rules' => __('Rules of the game'), 'faq' => __('FAQ'), 'coffee' => __('Coffee')]" />
+    <div class="w-full sm:w-80" x-show="$wire.editId === null">
+        <x-ui.input x-model="gq" icon="magnifying-glass" :placeholder="__('Search in titles and texts...')" :aria-label="__('Search')" />
+    </div>
 
     <div class="space-y-2">
         @foreach ($this->items as $item)
-            <div wire:key="guide-{{ $item->id }}" class="rounded-2xl border border-ui-line bg-ui-surface shadow-sm">
+            <div wire:key="guide-{{ $item->id }}" class="rounded-2xl border border-ui-line bg-ui-surface shadow-sm transition hover:border-club/40"
+                x-show="gq.length < 2 || @js(mb_strtolower($item->title . ' ' . strip_tags($item->body))).includes(gq.toLowerCase())">
                 @if ($editId === $item->id)
                     @include('partials.guide-edit-form')
                 @else
