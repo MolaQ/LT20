@@ -113,19 +113,31 @@ new class extends Component {
 
 }; ?>
 
+@php
+    $played = $this->matchdays->where('status', \App\Enums\MatchdayStatus::Played)->count();
+    $all = $this->matchdays->count();
+@endphp
+
 <div class="flex h-full w-full flex-1 flex-col gap-6">
+    <x-admin-hero :title="__('Results')" icon="clipboard-document-check"
+        :subtitle="__('Enter the Lech score, the line-up and the events. Every click is saved at once, then recalculate the matchday.')"
+        :eyebrow="$this->matchday ? __('Matchday :number', ['number' => $this->matchday->number]).' · '.$this->matchday->fixture : null">
+        @if ($all > 0)
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <x-admin-hero-stat :value="$played.'/'.$all" :label="__('Played matchdays')" :percent="round($played / $all * 100)" />
+                @if ($this->matchday)
+                    <x-admin-hero-stat :value="$this->matchday->status->label()" :label="__('Status')"
+                        :tone="$this->matchday->status === \App\Enums\MatchdayStatus::Played ? 'good' : ($this->blocker ? 'warn' : null)" />
+                    <x-admin-hero-stat class="col-span-2 sm:col-span-1" :value="$this->matchday->kickoff_at ? $this->matchday->kickoff_at->translatedFormat('j M, H:i') : __('not set yet')" :label="__('Kickoff')" />
+                @endif
+            </div>
+        @endif
+    </x-admin-hero>
 
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <x-ui.heading size="xl" level="1">{{ __('Results') }}</x-ui.heading>
-            <x-ui.subheading>
-                {{ __('Enter the Lech score, the line-up and the events. Every click is saved at once, then recalculate the matchday.') }}
-            </x-ui.subheading>
-        </div>
-
-        <div class="flex flex-wrap items-end gap-2">
+    @if ($this->seasons->isNotEmpty() || $this->matchdays->isNotEmpty())
+        <div class="flex flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3 sm:flex-row sm:items-end sm:p-4">
             @if ($this->seasons->isNotEmpty())
-                <div class="w-full sm:w-48">
+                <div class="w-full shrink-0 sm:w-56">
                     <x-ui.select wire:model.live="seasonId" :label="__('Season')">
                         @foreach ($this->seasons as $option)
                             <x-ui.select.option :value="$option->id">{{ $option->title }} ({{ $option->status->label() }})
@@ -136,11 +148,11 @@ new class extends Component {
             @endif
 
             @if ($this->matchdays->isNotEmpty())
-                <x-ui.filter-pills model="number" :value="$number" :label="__('Matchday')" class="w-full"
+                <x-ui.filter-pills model="number" :value="$number" :label="__('Matchday')" class="min-w-0 flex-1"
                     :options="$this->matchdays->mapWithKeys(fn ($o) => [$o->number => $o->number.'. '.(filled($o->opponent) ? $o->opponent : '–')])->all()" />
             @endif
         </div>
-    </div>
+    @endif
 
     @if (!$this->season || !$this->matchday)
         <x-ui.card class="space-y-4">
@@ -150,14 +162,6 @@ new class extends Component {
             </div>
         </x-ui.card>
     @else
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="space-y-1">
-                <x-ui.heading size="lg">{{ __('Matchday :number', ['number' => $this->matchday->number]) }}: {{ $this->matchday->fixture }}</x-ui.heading>
-                <x-ui.text>{{ $this->matchday->kickoff_at ? $this->matchday->kickoff_at->translatedFormat('j F Y, H:i') : __('not set yet') }}</x-ui.text>
-            </div>
-            <x-ui.badge :color="$this->matchday->status->color()">{{ $this->matchday->status->label() }}</x-ui.badge>
-        </div>
-
         @if ($this->blocker)
             <x-ui.callout variant="warning" icon="lock-closed" :heading="$this->blocker" />
         @endif
