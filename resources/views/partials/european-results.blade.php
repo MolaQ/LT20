@@ -154,6 +154,7 @@
                         <div wire:key="euro-cell-{{ $fixture->id }}">
                             @include('partials.cup-fixture-card', [
                                 'fixture' => $fixture,
+                                'colorKey' => $this->competition->trophyKey(),
                                 'mine' => $this->highlighted($fixture->home?->season_team_id) || $this->highlighted($fixture->away?->season_team_id),
                             ])
                             @if ($round === \App\Support\EuropeanCup::GROUP_ROUNDS + 1)
