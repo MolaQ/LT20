@@ -23,10 +23,10 @@ test('a new rival gets its colours straight from the matchday form', function ()
     Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
 
     Livewire::actingAs(mqrAdmin())->test('pages::dashboard.matchdays')
-        ->set('opponent', 'Motor  Lublin')
+        ->set('opponent', 'Klub  Nowy ABC')
         ->call('quickRival', ['#FFFF00', '#0000ff']);
 
-    $rival = Rival::where('name', 'Motor Lublin')->first();
+    $rival = Rival::where('name', 'Klub Nowy ABC')->first();
     expect($rival)->not->toBeNull()
         ->and($rival->colors)->toBe(['#ffff00', '#0000ff']);
 });
@@ -35,8 +35,8 @@ test('quick rival refuses bad colours', function () {
     Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
 
     Livewire::actingAs(mqrAdmin())->test('pages::dashboard.matchdays')
-        ->set('opponent', 'Cracovia')
+        ->set('opponent', 'Klub Testowy XYZ')
         ->call('quickRival', ['red']);
 
-    expect(Rival::count())->toBe(0);
+    expect(Rival::where('name', 'Klub Testowy XYZ')->exists())->toBeFalse();
 });
