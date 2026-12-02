@@ -335,16 +335,27 @@ new #[Layout('layouts::public')] class extends Component {
             <section data-share-target class="lech-bar-shadow overflow-hidden rounded-2xl border border-ui-line bg-ui-surface">
                 {{-- Belka: rodzaj kolejki, numer i rozgrywki, stan --}}
                 <div class="lech-bar flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-                    <div class="flex items-center gap-2">
-                        <x-ui.icon :name="$played ? 'flag' : 'clock'" variant="mini" class="text-lech-200" />
-                        <span class="text-xs font-semibold uppercase tracking-wider">{{ $played ? __('Last matchday') : __('Next matchday') }}</span>
+                    {{-- Jeden styl plakietek: numer kolejki złotym tekstem w tytule, rozgrywki i stan jako równe pigułki, stan z kropką --}}
+                    <div class="flex min-w-0 items-center gap-2.5">
+                        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 ring-1 ring-white/15">
+                            <x-ui.icon :name="$played ? 'flag' : 'clock'" variant="mini" class="size-4 text-lech-100" />
+                        </span>
+                        <span class="min-w-0 leading-tight">
+                            <span class="block text-[10px] font-semibold uppercase tracking-widest text-lech-200">{{ $played ? __('Last matchday') : __('Next matchday') }}</span>
+                            <span class="block truncate font-display text-base font-bold text-(--club-accent)">{{ __('Matchday :number', ['number' => $matchday->number]) }}</span>
+                        </span>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 text-xs [&>span]:whitespace-nowrap">
-                        <span class="rounded-md bg-(--club-accent) px-2.5 py-1 font-extrabold uppercase tracking-wide text-(--club-deep)">{{ __('Matchday :number', ['number' => $matchday->number]) }}</span>
                         @if ($matchday->competitionLabel())
-                            <span class="rounded-full bg-white/10 px-2.5 py-1 text-lech-100">{{ $matchday->competitionLabel() }}</span>
+                            <span class="inline-flex h-7 items-center rounded-full bg-white/10 px-3 font-semibold text-lech-100 ring-1 ring-white/15">{{ $matchday->competitionLabel() }}</span>
                         @endif
-                        <span class="{{ $played ? 'bg-zinc-200 text-zinc-800' : ($open ? 'bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-200' : 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200') }} rounded-full px-2.5 py-1 font-bold uppercase">
+                        <span class="inline-flex h-7 items-center gap-1.5 rounded-full bg-white/10 px-3 font-semibold text-white ring-1 ring-white/15">
+                            <span class="relative flex size-2">
+                                @if ($open)
+                                    <span class="absolute inline-flex size-full animate-ping rounded-full bg-green-400 opacity-60 motion-reduce:hidden"></span>
+                                @endif
+                                <span class="{{ $played ? 'bg-zinc-300' : ($open ? 'bg-green-400' : 'bg-amber-400') }} relative inline-flex size-2 rounded-full"></span>
+                            </span>
                             {{ $played ? __('Full time') : ($open ? __('Tipping open') : __('Tipping closed')) }}
                         </span>
                         <x-share-image :title="__('Matchday :number', ['number' => $matchday->number])" class="text-white" />
