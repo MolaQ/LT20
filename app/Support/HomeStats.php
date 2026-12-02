@@ -15,6 +15,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Liczby na stronę główną (16.11.2026): puls bieżącej kolejki (odświeżany na żywo), ciekawostki sezonu
@@ -23,6 +24,9 @@ use Illuminate\Support\Collection;
  */
 final class HomeStats
 {
+    /** Ile sekund puls kolejki jest wspólny dla wszystkich oglądających. */
+    public const LIVE_TTL = 15;
+
     /**
      * Składy kolejki (30.11.2026): skład to gracz w jednych swoich rozgrywkach tej kolejki (np. 4 u gracza w lidze,
      * Pucharze Polski, pucharach europejskich i Lidze Legend). Liczymy tylko tych, którzy już typowali (automaty też);
@@ -64,6 +68,13 @@ final class HomeStats
      */
     public static function live(Matchday $matchday): array
     {
+        // Wspólne dla wszystkich oglądających (puls odświeża się co 20 s u każdego): liczymy raz na 15 s.
+        return Cache::remember('home:live:'.$matchday->id, self::LIVE_TTL, fn () => self::computeLive($matchday));
+    }
+
+    /** @return array{tips: int, players: int, percent: int, squads: int, squads_total: int, answers: int, duels: int, recent: array<int, string>} */
+    private static function computeLive(Matchday $matchday): array
+    {
         $tips = Tip::where('matchday_id', $matchday->id)->count();
         $players = Players::eligible()->count();
         $questionIds = MatchdayQuestion::where('matchday_id', $matchday->id)->pluck('id');
@@ -94,6 +105,16 @@ final class HomeStats
      *   top: array<int, array{team: string, user_id: int, tips: int, exact: int, outcome: int, percent: int}>}|null
      */
     public static function season(Season $season): ?array
+    {
+        // Zmienia się tylko po rozliczeniu kolejki (PageCache::flush).
+        return PageCache::remember('home:season:'.$season->id, fn () => self::computeSeason($season));
+    }
+
+    /**
+     * @return array{matchdays: int, tips: int, outcome: int, exact: int, exact_count: int,
+     *   top: array<int, array{team: string, user_id: int, tips: int, exact: int, outcome: int, percent: int}>}|null
+     */
+    private static function computeSeason(Season $season): ?array
     {
         $played = Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played->value)
             ->whereNotNull('lech_goals')->whereNotNull('opponent_goals')->get(['id', 'lech_goals', 'opponent_goals'])->keyBy('id');
@@ -190,6 +211,13 @@ final class HomeStats
      * @return array<int, array{key: string, title: string, hint: string, rows: array<int, array{team: string, user_id: int, value: string, note: string}>}>
      */
     public static function boards(Season $season): array
+    {
+        // Tytuły rankingów są tłumaczone, więc pamięć osobno dla każdego języka.
+        return PageCache::remember('home:boards:'.$season->id.':'.app()->getLocale(), fn () => self::computeBoards($season));
+    }
+
+    /** @return array<int, array{key: string, title: string, hint: string, rows: array<int, array{team: string, user_id: int, value: string, note: string}>}> */
+    private static function computeBoards(Season $season): array
     {
         $played = self::played($season);
         if ($played->isEmpty()) {
@@ -317,11 +345,19 @@ final class HomeStats
      */
     public static function numbers(): array
     {
+        // Same liczby w pamięci na minutę (wspólne dla wszystkich), etykiety w języku oglądającego.
+        [$players, $tips, $duels, $trophies] = Cache::remember('home:numbers', 60, fn () => [
+            Players::eligible()->count(),
+            Tip::count(),
+            Fixture::whereNotNull('home_goals')->count(),
+            HallOfFameAward::whereNotNull('trophy')->count(),
+        ]);
+
         return [
-            ['icon' => 'users', 'value' => Players::eligible()->count(), 'label' => __('Players')],
-            ['icon' => 'pencil-square', 'value' => Tip::count(), 'label' => __('Tips given')],
-            ['icon' => 'bolt', 'value' => Fixture::whereNotNull('home_goals')->count(), 'label' => __('Duels played')],
-            ['icon' => 'trophy', 'value' => HallOfFameAward::whereNotNull('trophy')->count(), 'label' => __('Trophies won')],
+            ['icon' => 'users', 'value' => (int) $players, 'label' => __('Players')],
+            ['icon' => 'pencil-square', 'value' => (int) $tips, 'label' => __('Tips given')],
+            ['icon' => 'bolt', 'value' => (int) $duels, 'label' => __('Duels played')],
+            ['icon' => 'trophy', 'value' => (int) $trophies, 'label' => __('Trophies won')],
         ];
     }
 }
