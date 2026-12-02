@@ -1,7 +1,7 @@
 {{--
     Karta meczu pucharowego (Puchar Polski i faza pucharowa pucharów europejskich na stronie wyników).
     W barwach rozgrywek (CompetitionColors, jak karty kolejek lig, 02.12.2026): granatowe tło Pucharu Polski,
-    zwycięzca pogrubiony z paskiem i wynikiem w kolorze akcentu, przegrany przygaszony. Bez zielonego i czerwonego.
+    zwycięzca pogrubiony na jaśniejszym tle z wynikiem w kolorze akcentu (bez paska z boku), przegrany przygaszony. Bez zielonego i czerwonego.
     Remis rozstrzygnięty czasem typu jako „po karnych”. Mecz zalogowanego gracza w bursztynowej ramce.
     Parametry: $fixture (Fixture z home/away.seasonTeam), $mine (mecz zalogowanego gracza), $colorKey (domyślnie 'cup').
 --}}
@@ -21,12 +21,11 @@
             $lost = $played && $fixture->winner_entry_id && !$won;
         @endphp
         <div @class([
-                'flex items-center gap-2 border-l-4 px-2 py-1.5',
+                'flex items-center gap-2 px-2.5 py-1.5',
                 'border-b border-b-white/10' => $loop->first,
                 'bg-white/10 font-bold' => $won,
                 'opacity-50' => $lost,
-                'border-l-transparent' => ! $won,
-            ]) @if ($won) style="border-left-color: var(--c-accent)" @endif>
+            ])>
             <span class="w-7 shrink-0 rounded bg-black/25 py-0.5 text-center text-[10px] font-semibold tabular-nums opacity-80">{{ $side['seat'] }}</span>
             <span class="flex min-w-0 flex-1 items-center gap-1">
                 <span class="truncate {{ $side['entry']?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $side['entry']?->seasonTeam->name ?? __('Seat :number', ['number' => $side['seat']]) }}</span>
