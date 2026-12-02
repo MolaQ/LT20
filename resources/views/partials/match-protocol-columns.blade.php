@@ -19,15 +19,21 @@
         3 => 'sm:grid-cols-3',
         default => 'sm:grid-cols-2 md:grid-cols-4',
     };
+    // Jedna kolumna (np. same zmiany): wpisy jako kafelki w kilku kolumnach zamiast wąskiej listy przez całą szerokość.
+    $inner = $columns->count() === 1 ? 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3' : 'grid gap-2';
 @endphp
 @if ($columns->isNotEmpty())
-    <div class="{{ $grid }} grid gap-x-6 gap-y-3 text-xs">
+    <div class="{{ $grid }} grid gap-x-5 gap-y-4 text-sm">
         @foreach ($columns as $type => $title)
-            <div class="min-w-0 space-y-1">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-lech-700/80 dark:text-lech-300/80">{{ $title }}</div>
+            <div class="min-w-0 space-y-2">
+                <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
+                    {{ $title }}
+                    <span class="rounded-full bg-ui-raised px-1.5 text-[10px] tabular-nums">{{ $groups[$type]->count() }}</span>
+                </div>
+                <div class="{{ $inner }}">
                 @foreach ($groups[$type] as $event)
-                    <div class="flex min-w-0 items-center gap-1.5" wire:key="pc-{{ $event->id }}">
-                        <span class="flex w-4 shrink-0 justify-center">
+                    <div class="flex min-w-0 items-center gap-2.5 rounded-xl bg-ui-raised/50 px-3 py-2 ring-1 ring-inset ring-ui-line/60" wire:key="pc-{{ $event->id }}">
+                        <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-ui-surface">
                             @switch($type)
                                 @case(\App\Support\MatchReport::EVENT_GOAL)
                                     <x-ball class="size-3.5" />
@@ -69,6 +75,7 @@
                         @endif
                     </div>
                 @endforeach
+                </div>
             </div>
         @endforeach
     </div>
