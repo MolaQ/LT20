@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\CompetitionType;
+use App\Enums\League;
 use App\Enums\MatchdayStatus;
 use App\Enums\Permission;
 use App\Enums\RoleName;
@@ -312,4 +313,17 @@ test('the publishing calendar shows the week and edits a scheduled post', functi
         ->and($schedule->fresh()->publish_at->isSameDay($at->copy()->addDay()))->toBeTrue();
 
     $this->actingAs($admin)->get(route('dashboard.facebook.schedule-image', $schedule))->assertOk();
+});
+
+test('backyard leagues come last in their own group, loaded on demand', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    Competition::create(['season_id' => $season->id, 'type' => CompetitionType::League->value, 'tier' => League::Podworkowa->value, 'division' => 1, 'name' => 'Podwórko']);
+    Competition::create(['season_id' => $season->id, 'type' => CompetitionType::League->value, 'tier' => 1, 'name' => 'Ekstraklasa Gal']);
+
+    $sources = SocialGallery::sources();
+    $last = end($sources);
+    expect($last['lazy'] ?? false)->toBeTrue()
+        ->and($last['url'])->toContain('liga-podworkowa-1-1')
+        ->and(collect($sources)->where('lazy', true)->count())->toBe(1)
+        ->and(collect($sources)->firstWhere('label', 'Ekstraklasa Gal'))->not->toHaveKey('lazy');
 });
