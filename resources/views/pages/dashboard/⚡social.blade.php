@@ -96,7 +96,7 @@ new class extends Component {
             $this->planImage = null;
         }
 
-        unset($this->schedules);
+        unset($this->schedules, $this->calendar);
         $this->dispatch('ui-toast', variant: 'success', text: __('Scheduled on Facebook for :date.', ['date' => $at->format('d.m.Y H:i')]));
     }
 
@@ -104,7 +104,7 @@ new class extends Component {
     {
         $schedule = SocialSchedule::whereIn('status', [SocialSchedule::PENDING, SocialSchedule::FAILED])->findOrFail($id);
         $schedule = SocialSchedules::publish($schedule, auth()->id());
-        unset($this->schedules, $this->posts);
+        unset($this->schedules, $this->posts, $this->calendar);
 
         $schedule->status === SocialSchedule::PUBLISHED
             ? $this->dispatch('ui-toast', variant: 'success', text: __('Published on Facebook.'))
@@ -115,14 +115,100 @@ new class extends Component {
     #[On('social-scheduled')]
     public function refreshSchedules(): void
     {
-        unset($this->schedules);
+        unset($this->schedules, $this->calendar);
     }
 
     public function cancelSchedule(int $id): void
     {
         SocialSchedules::cancel(SocialSchedule::where('status', SocialSchedule::PENDING)->findOrFail($id));
-        unset($this->schedules);
+        unset($this->schedules, $this->calendar);
         $this->dispatch('ui-toast', text: __('Scheduled post cancelled.'));
+    }
+
+    /** Kalendarz publikacji: przesunięcie w tygodniach od bieżącego i edytowany zaplanowany wpis. */
+    public int $week = 0;
+
+    public ?int $editId = null;
+
+    public string $editAt = '';
+
+    public string $editMessage = '';
+
+    public function shiftWeek(int $by): void
+    {
+        $this->week = $by === 0 ? 0 : $this->week + $by;
+        unset($this->calendar);
+    }
+
+    /**
+     * Tydzień od poniedziałku: zaplanowane (czekające i nieudane) i opublikowane wpisy, po godzinie.
+     *
+     * @return array{from: Carbon, days: list<array{date: Carbon, items: list<array<string, mixed>>}>}
+     */
+    #[Computed]
+    public function calendar(): array
+    {
+        $from = now()->startOfWeek()->addWeeks($this->week);
+        $to = $from->copy()->endOfWeek();
+
+        $schedules = SocialSchedule::with('competition')->whereIn('status', [SocialSchedule::PENDING, SocialSchedule::FAILED])
+            ->whereBetween('publish_at', [$from, $to])->get()
+            ->map(fn (SocialSchedule $s) => [
+                'key' => 's'.$s->id,
+                'id' => $s->id,
+                'at' => $s->publish_at,
+                'kind' => 'schedule',
+                'status' => $s->status,
+                'label' => $s->source === SocialSchedule::TABLE ? __('Table').': '.($s->competition?->name ?: $s->competition?->type->label()) : __('Graphic'),
+                'message' => $s->message,
+                'thumb' => $s->image_path ? route('dashboard.facebook.schedule-image', $s) : null,
+                'url' => null,
+            ]);
+
+        $posts = SocialPost::whereBetween('created_at', [$from, $to])->get()
+            ->map(fn (SocialPost $p) => [
+                'key' => 'p'.$p->id,
+                'id' => $p->id,
+                'at' => $p->created_at,
+                'kind' => $p->provider,
+                'status' => $p->status,
+                'label' => $p->provider === 'instagram' ? 'Instagram' : 'Facebook',
+                'message' => $p->message,
+                'thumb' => null,
+                'url' => $p->status === SocialPost::PUBLISHED && $p->external_id ? $p->url() : null,
+            ]);
+
+        $items = $schedules->concat($posts)->sortBy(fn ($i) => $i['at']->timestamp)->values();
+        $days = [];
+        for ($d = 0; $d < 7; $d++) {
+            $date = $from->copy()->addDays($d);
+            $days[] = ['date' => $date, 'items' => $items->filter(fn ($i) => $i['at']->isSameDay($date))->values()->all()];
+        }
+
+        return ['from' => $from, 'days' => $days];
+    }
+
+    public function editSchedule(int $id): void
+    {
+        $schedule = SocialSchedule::where('status', SocialSchedule::PENDING)->findOrFail($id);
+        $this->editId = $schedule->id;
+        $this->editAt = $schedule->publish_at->format('Y-m-d\TH:i');
+        $this->editMessage = $schedule->message;
+    }
+
+    public function saveSchedule(): void
+    {
+        $this->validate([
+            'editAt' => ['required', 'date', 'after:now'],
+            'editMessage' => ['nullable', 'string', 'max:2000'],
+        ], [], ['editAt' => __('Date and time')]);
+
+        $schedule = SocialSchedule::where('status', SocialSchedule::PENDING)->findOrFail($this->editId);
+        $schedule->update(['publish_at' => Carbon::parse($this->editAt, config('app.timezone')), 'message' => trim($this->editMessage)]);
+
+        $this->editId = null;
+        unset($this->calendar, $this->schedules);
+        $this->dispatch('ui-toast', variant: 'success', text: __('Scheduled post updated.'));
     }
 
     public function render(): View
@@ -465,6 +551,69 @@ new class extends Component {
         </x-ui.card>
     </div>
 
+    {{-- Kalendarz publikacji: tydzień od poniedziałku, zaplanowane i opublikowane wpisy (Facebook i Instagram) --}}
+    @php($calendar = $this->calendar)
+    <x-ui.card class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <x-ui.heading size="lg">{{ __('Publishing calendar') }}</x-ui.heading>
+                <x-ui.text class="text-xs">{{ $calendar['from']->format('d.m') }} – {{ $calendar['from']->copy()->addDays(6)->format('d.m.Y') }}</x-ui.text>
+            </div>
+            <div class="flex gap-1.5">
+                <x-ui.btn size="sm" variant="ghost" icon="chevron-left" wire:click="shiftWeek(-1)" :aria-label="__('Previous week')" />
+                <x-ui.btn size="sm" variant="ghost" wire:click="shiftWeek(0)">{{ __('This week') }}</x-ui.btn>
+                <x-ui.btn size="sm" variant="ghost" icon="chevron-right" wire:click="shiftWeek(1)" :aria-label="__('Next week')" />
+            </div>
+        </div>
+
+        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-7">
+            @foreach ($calendar['days'] as $day)
+                <div wire:key="day-{{ $day['date']->format('Ymd') }}"
+                    @class(['min-h-24 space-y-1.5 rounded-xl border p-2', 'border-club' => $day['date']->isToday(), 'border-ui-line' => ! $day['date']->isToday()])>
+                    <p class="text-xs font-semibold text-ui-muted">
+                        <span class="capitalize">{{ $day['date']->translatedFormat('D') }}</span> {{ $day['date']->format('d.m') }}
+                    </p>
+                    @forelse ($day['items'] as $item)
+                        <div wire:key="cal-{{ $item['key'] }}" class="space-y-1 rounded-lg bg-ui-raised p-1.5 text-xs">
+                            @if ($item['thumb'])
+                                <img src="{{ $item['thumb'] }}" alt="" loading="lazy" class="aspect-[4/3] w-full rounded object-contain" />
+                            @endif
+                            <div class="flex flex-wrap items-center gap-1">
+                                <span class="font-semibold tabular-nums">{{ $item['at']->format('H:i') }}</span>
+                                <x-ui.badge size="sm" :color="match (true) {
+                                    $item['status'] === 'failed' => 'red',
+                                    $item['kind'] === 'schedule' => 'amber',
+                                    $item['kind'] === 'instagram' => 'pink',
+                                    default => 'blue',
+                                }">{{ $item['kind'] === 'schedule' ? __('Scheduled') : $item['label'] }}</x-ui.badge>
+                            </div>
+                            <p class="line-clamp-2 text-ui-muted" title="{{ $item['message'] }}">{{ $item['kind'] === 'schedule' ? $item['label'].' · ' : '' }}{{ $item['message'] }}</p>
+                            @if ($item['kind'] === 'schedule' && $item['status'] === 'pending')
+                                <button type="button" wire:click="editSchedule({{ $item['id'] }})" class="font-semibold text-club hover:underline">{{ __('Edit') }}</button>
+                            @elseif ($item['url'])
+                                <a href="{{ $item['url'] }}" target="_blank" rel="noopener" class="font-semibold text-club hover:underline">{{ __('View post') }}</a>
+                            @endif
+                        </div>
+                    @empty
+                        <p class="text-xs text-ui-muted">—</p>
+                    @endforelse
+                </div>
+            @endforeach
+        </div>
+
+        @if ($editId)
+            <form wire:submit="saveSchedule" class="space-y-3 rounded-xl border border-ui-line p-3">
+                <p class="text-sm font-semibold">{{ __('Edit scheduled post') }}</p>
+                <x-ui.input type="datetime-local" wire:model="editAt" :label="__('Date and time')" />
+                <x-ui.textarea wire:model="editMessage" rows="4" :label="__('Text')" />
+                <div class="flex gap-2">
+                    <x-ui.btn type="submit" size="sm" variant="primary">{{ __('Save') }}</x-ui.btn>
+                    <x-ui.btn size="sm" variant="ghost" wire:click="$set('editId', null)">{{ __('Cancel') }}</x-ui.btn>
+                </div>
+            </form>
+        @endif
+    </x-ui.card>
+
     <x-ui.card class="space-y-3">
         <x-ui.heading size="lg">{{ __('Recent posts') }}</x-ui.heading>
         <ul class="divide-y divide-ui-line">
@@ -479,7 +628,7 @@ new class extends Component {
                     </div>
                     @if ($post->status === \App\Models\SocialPost::PUBLISHED)
                         @if ($post->url())
-                            <a href="{{ $post->url() }}" target="_blank" rel="noopener" class="text-xs font-semibold text-club hover:underline">{{ __('Open') }}</a>
+                            <a href="{{ $post->url() }}" target="_blank" rel="noopener" class="text-xs font-semibold text-club hover:underline">{{ __('View post') }}</a>
                         @endif
                     @else
                         <x-ui.badge size="sm" color="red">{{ __('Failed') }}</x-ui.badge>

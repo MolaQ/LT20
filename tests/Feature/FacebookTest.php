@@ -281,3 +281,35 @@ test('the old panel address redirects to the social media panel', function () {
     $this->actingAs(fbAdmin())->get('/panel/facebook')->assertRedirect('/panel/media');
     expect(route('dashboard.facebook.callback'))->toEndWith('/panel/facebook/callback');
 });
+
+test('the publishing calendar shows the week and edits a scheduled post', function () {
+    fbConnect();
+    Storage::fake('local');
+    $at = now()->startOfWeek()->addDays(2)->setTime(18, 0);
+    if ($at->isPast()) {
+        $at = now()->startOfWeek()->addWeek()->addDays(2)->setTime(18, 0);
+    }
+    $schedule = SocialSchedules::image('png', 'Plan kalendarza', $at, null);
+    SocialPost::create(['provider' => 'instagram', 'kind' => SocialPost::MANUAL, 'message' => 'Wpis z Insta', 'status' => SocialPost::PUBLISHED, 'external_id' => 'https://www.instagram.com/p/x/']);
+
+    $week = $at->isSameWeek(now()) ? 0 : 1;
+    $admin = fbAdmin();
+    $component = Livewire::actingAs($admin)->test('pages::dashboard.social')
+        ->call('shiftWeek', $week)
+        ->assertSee('Plan kalendarza')
+        ->assertSeeHtml(route('dashboard.facebook.schedule-image', $schedule));
+    if ($week === 0) {
+        $component->assertSee('Wpis z Insta');
+    }
+
+    $component->call('editSchedule', $schedule->id)
+        ->set('editAt', $at->copy()->addDay()->format('Y-m-d\TH:i'))
+        ->set('editMessage', 'Nowy tekst')
+        ->call('saveSchedule')
+        ->assertHasNoErrors();
+
+    expect($schedule->fresh()->message)->toBe('Nowy tekst')
+        ->and($schedule->fresh()->publish_at->isSameDay($at->copy()->addDay()))->toBeTrue();
+
+    $this->actingAs($admin)->get(route('dashboard.facebook.schedule-image', $schedule))->assertOk();
+});
