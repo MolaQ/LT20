@@ -194,10 +194,12 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
         ->middleware('role:Admin')
         ->name('dashboard.automats');
 
-    // Strona gry na Facebooku (App\Support\Facebook): podłączenie, automatyczne wpisy i wpis z podglądu grafiki.
-    Route::livewire('panel/facebook', 'pages::dashboard.social')
+    // Media społecznościowe (App\Support\Facebook, App\Support\Instagram): podłączenie, automatyczne wpisy, galeria i plan.
+    // Adresy panel/facebook/* zostają, bo adres powrotu z logowania jest wpisany w aplikacji Meta.
+    Route::livewire('panel/media', 'pages::dashboard.social')
         ->middleware('role:Admin')
         ->name('dashboard.social');
+    Route::redirect('panel/facebook', '/panel/media');
     Route::get('panel/facebook/polacz', [FacebookController::class, 'connect'])
         ->middleware('role:Admin')
         ->name('dashboard.facebook.connect');
@@ -210,6 +212,9 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
     Route::post('panel/facebook/plan', [FacebookController::class, 'schedule'])
         ->middleware(['role:Admin', 'throttle:20,1'])
         ->name('dashboard.facebook.schedule');
+    Route::get('panel/facebook/plan/{schedule}/obraz', [FacebookController::class, 'scheduleImage'])
+        ->middleware('role:Admin')
+        ->name('dashboard.facebook.schedule-image');
 
     Route::livewire('panel/wiadomosci', 'pages::dashboard.messages')
         ->middleware('role:Admin')
