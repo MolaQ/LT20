@@ -34,6 +34,24 @@ new #[Layout('layouts::public')] class extends Component {
             'author' => $news->author ? ['@type' => 'Person', 'name' => $news->author->name] : ['@id' => route('home').'#organization'],
             'publisher' => ['@id' => route('home').'#organization'],
         ]));
+
+        // Zapowiedź kolejki (App\Support\MatchPreview): mecz jako wydarzenie sportowe z datą i drużynami.
+        $matchday = $news->kind === News::PREVIEW && $news->matchday_id ? \App\Models\Matchday::find($news->matchday_id) : null;
+        if ($matchday && $matchday->kickoff_at && filled($matchday->opponent)) {
+            $lech = ['@type' => 'SportsTeam', 'name' => (string) config('club.name')];
+            $rival = ['@type' => 'SportsTeam', 'name' => $matchday->opponent];
+            \App\Support\Seo::schema([
+                '@type' => 'SportsEvent',
+                'name' => $matchday->fixture,
+                'sport' => 'Soccer',
+                'startDate' => $matchday->kickoff_at->toIso8601String(),
+                'eventStatus' => 'https://schema.org/EventScheduled',
+                'homeTeam' => $matchday->is_home ? $lech : $rival,
+                'awayTeam' => $matchday->is_home ? $rival : $lech,
+                'competitor' => [$lech, $rival],
+                'url' => route('news.show', $news),
+            ]);
+        }
     }
 
     #[Computed]

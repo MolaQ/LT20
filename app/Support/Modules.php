@@ -20,8 +20,11 @@ final class Modules
     /** Podsumowanie kolejki e-mailem (App\Support\RecapMail). */
     public const RECAP_MAIL = 'recap_mail';
 
+    /** Zapowiedź kolejki jako news na stronie (App\Support\MatchPreview). */
+    public const MATCH_PREVIEWS = 'match_previews';
+
     /** Wartości domyślne: moduł => włączony. */
-    public const DEFAULTS = [self::FRIENDLIES => true, self::RECAP_MAIL => true];
+    public const DEFAULTS = [self::FRIENDLIES => true, self::RECAP_MAIL => true, self::MATCH_PREVIEWS => true];
 
     private const CACHE = 'modules';
 
@@ -64,6 +67,7 @@ final class Modules
     {
         return [
             self::FRIENDLIES => [__('Friendlies'), __('Players challenge each other to friendlies in a free competition type. Turned off: the page, the links, the tiles on the tips page and the notifications disappear and friendlies are not scored. Results and records stay and come back when you turn it on again.')],
+            self::MATCH_PREVIEWS => [__('Matchday previews in the news'), __('When tipping opens, the site publishes a news item about the match: date, Lech form, previous meetings, the questions and a link to tip. It helps people find the game on Google. Turned off: no new previews, the published ones stay.')],
             self::RECAP_MAIL => [__('Matchday summary by email'), __('The morning after the match players get an email with the score, their results in every competition, the squad players who scored and a reminder about an empty squad. Turned off: nobody gets it and the option disappears from the settings.')],
         ];
     }

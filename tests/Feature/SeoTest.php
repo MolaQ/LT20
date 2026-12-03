@@ -86,3 +86,8 @@ test('the home page carries the search console verification code', function () {
     $this->get(route('home'))->assertSee('<meta name="google-site-verification" content="kod-google">', false);
     $this->get(route('rules'))->assertDontSee('google-site-verification', false);
 });
+
+test('the predictor landing page is public and in the sitemap', function () {
+    $this->get(route('typer'))->assertOk()->assertSee('<link rel="canonical"', false);
+    $this->get('/sitemap.xml')->assertSee(route('typer'), false);
+});
