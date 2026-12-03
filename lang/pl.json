@@ -3650,5 +3650,17 @@
     "still clean": "czyste",
     "voided": "unieważnione",
     "winning": "wygrywa",
-    "won": "wygrana"
+    "won": "wygrana",
+    "Chances of :team": "Szanse: :team",
+    "win :win%, draw :draw%, loss :loss%": "wygrana :win%, remis :draw%, porażka :loss%",
+    "win": "wygrana",
+    "loss": "porażka",
+    "How is this counted?": "Jak to jest liczone?",
+    "About :minutes minutes left. On average Lech scores :for and concedes :against per match (played matchdays).": "Zostało ok. :minutes min. Lech strzela średnio :for i traci :against gola na mecz (rozegrane kolejki).",
+    "Each further Lech goal gives :team a point (goal or assist) with a :chance% chance: fielded players on the pitch, forwards most often, substitutes only if they still come on.": "Każdy kolejny gol Lecha daje drużynie :team punkt (gol albo asysta) z szansą :chance%: liczą się wystawieni zawodnicy na boisku, najczęściej napastnicy, rezerwowi tylko, jeśli jeszcze wejdą.",
+    "For :team the chance is :chance%.": "Dla drużyny :team ta szansa to :chance%.",
+    "A goal of Lech's rival takes away the clean sheets.": "Gol rywala Lecha zabiera czyste konta.",
+    "{0} No question is waiting.|{1} :count question is waiting: 50/50.|[2,4] :count questions are waiting: 50/50 each.|[5,*] :count questions are waiting: 50/50 each.": "{0} Żadne pytanie nie czeka na rozstrzygnięcie.|{1} :count pytanie czeka na rozstrzygnięcie: pół na pół.|[2,4] :count pytania czekają na rozstrzygnięcie: każde pół na pół.|[5,*] :count pytań czeka na rozstrzygnięcie: każde pół na pół.",
+    "A draw goes to the side with more experience, then to the earlier tip.": "Remis wygrywa strona z większym doświadczeniem, a przy równym ta z wcześniejszym typem.",
+    "Chances during the match": "Szanse w trakcie meczu"
 }

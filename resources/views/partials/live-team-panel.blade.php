@@ -100,6 +100,68 @@
             <p class="rounded-xl bg-good-soft px-3 py-2 text-center text-sm font-semibold text-good">{{ __('This result can no longer change.') }}</p>
         @endif
 
+        {{-- Szanse na zwycięstwo (App\Support\LiveOdds) i ich zmiana w trakcie meczu --}}
+        @php
+            $odds = $panel['odds'] ?? null;
+            $history = $panel['history'] ?? [];
+        @endphp
+        @if ($odds && !$decided)
+            <div class="space-y-2">
+                <div class="flex items-end justify-between gap-2">
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Chances of :team', ['team' => $home['name']]) }}</p>
+                    <p class="font-display text-3xl font-bold leading-none tabular-nums text-good">{{ $odds['win'] }}%</p>
+                </div>
+                <div class="flex h-3 overflow-hidden rounded-full bg-ui-raised" role="img" aria-label="{{ __('win :win%, draw :draw%, loss :loss%', ['win' => $odds['win'], 'draw' => $odds['draw'], 'loss' => $odds['loss']]) }}">
+                    <span class="bg-good" style="width: {{ $odds['win'] }}%"></span>
+                    <span class="bg-ui-muted/40" style="width: {{ $odds['draw'] }}%"></span>
+                    <span class="bg-bad" style="width: {{ $odds['loss'] }}%"></span>
+                </div>
+                <div class="flex justify-between text-xs font-semibold tabular-nums">
+                    <span class="text-good">{{ __('win') }} {{ $odds['win'] }}%</span>
+                    @if (!$panel['tiebreak'])
+                        <span class="text-ui-muted">{{ __('draw') }} {{ $odds['draw'] }}%</span>
+                    @endif
+                    <span class="text-bad">{{ __('loss') }} {{ $odds['loss'] }}%</span>
+                </div>
+                <details class="text-xs text-ui-muted">
+                    <summary class="cursor-pointer font-semibold">{{ __('How is this counted?') }}</summary>
+                    <ul class="mt-1 list-disc space-y-0.5 ps-4">
+                        <li>{{ __('About :minutes minutes left. On average Lech scores :for and concedes :against per match (played matchdays).', ['minutes' => $odds['rest_minutes'], 'for' => number_format($odds['rates'][0], 1, ',', ''), 'against' => number_format($odds['rates'][1], 1, ',', '')]) }}</li>
+                        <li>{{ __('Each further Lech goal gives :team a point (goal or assist) with a :chance% chance: fielded players on the pitch, forwards most often, substitutes only if they still come on.', ['team' => $home['name'], 'chance' => (int) round($odds['per_goal'][0] * 100)]) }}</li>
+                        @unless ($virtual)
+                            <li>{{ __('For :team the chance is :chance%.', ['team' => $away['name'], 'chance' => (int) round($odds['per_goal'][1] * 100)]) }}</li>
+                        @endunless
+                        <li>{{ __('A goal of Lech\'s rival takes away the clean sheets.') }}</li>
+                        <li>{{ trans_choice('{0} No question is waiting.|{1} :count question is waiting: 50/50.|[2,4] :count questions are waiting: 50/50 each.|[5,*] :count questions are waiting: 50/50 each.', $odds['open'], ['count' => $odds['open']]) }}</li>
+                        @if ($panel['tiebreak'])
+                            <li>{{ __('A draw goes to the side with more experience, then to the earlier tip.') }}</li>
+                        @endif
+                    </ul>
+                </details>
+            </div>
+        @endif
+        @if (count($history) > 1)
+            @php
+                $count = count($history);
+                $pts = fn (string $key) => collect($history)->map(fn ($row, $i) => round($i / ($count - 1) * 300, 1).','.round(100 - $row[$key], 1))->implode(' ');
+            @endphp
+            <div class="space-y-1">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Chances during the match') }}</p>
+                <svg viewBox="-4 -4 308 108" class="h-28 w-full" preserveAspectRatio="none" role="img" aria-label="{{ __('Chances during the match') }}">
+                    <line x1="0" y1="50" x2="300" y2="50" class="stroke-ui-line" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" />
+                    <polyline points="{{ $pts('loss') }}" fill="none" class="stroke-bad" stroke-width="2" vector-effect="non-scaling-stroke" />
+                    <polyline points="{{ $pts('win') }}" fill="none" class="stroke-good" stroke-width="2.5" vector-effect="non-scaling-stroke" />
+                    @foreach ($history as $i => $row)
+                        <circle cx="{{ round($i / ($count - 1) * 300, 1) }}" cy="{{ 100 - $row['win'] }}" r="2.5" class="fill-good"><title>{{ $row['label'] }}: {{ $row['win'] }}%</title></circle>
+                    @endforeach
+                </svg>
+                <div class="flex justify-between text-[11px] text-ui-muted">
+                    <span>{{ $history[0]['label'] }}</span>
+                    <span>{{ $history[$count - 1]['label'] }}</span>
+                </div>
+            </div>
+        @endif
+
         {{-- Skąd gole: atak minus obrona rywala, na liczbach z tej chwili --}}
         <div class="space-y-1 rounded-xl bg-ui-raised/60 px-3 py-2 text-sm">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Where the goals come from') }}</p>
