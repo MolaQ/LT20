@@ -210,6 +210,9 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
     Route::post('panel/facebook/plan', [FacebookController::class, 'schedule'])
         ->middleware(['role:Admin', 'throttle:20,1'])
         ->name('dashboard.facebook.schedule');
+    Route::get('panel/facebook/plan/{schedule}/obraz', [FacebookController::class, 'scheduleImage'])
+        ->middleware('role:Admin')
+        ->name('dashboard.facebook.schedule-image');
 
     Route::livewire('panel/wiadomosci', 'pages::dashboard.messages')
         ->middleware('role:Admin')

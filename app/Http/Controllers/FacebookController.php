@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\SocialPost;
+use App\Models\SocialSchedule;
 use App\Support\Facebook;
 use App\Support\Instagram;
 use App\Support\SocialSchedules;
@@ -74,6 +75,14 @@ class FacebookController extends Controller
         abort_unless(Storage::disk('local')->exists($path), 404);
 
         return response((string) Storage::disk('local')->get($path), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'no-store']);
+    }
+
+    /** Miniatura zaplanowanej grafiki w kalendarzu publikacji (plik w storage/app/social, usuwany po publikacji). */
+    public function scheduleImage(SocialSchedule $schedule): Response
+    {
+        abort_unless($schedule->image_path && Storage::disk('local')->exists($schedule->image_path), 404);
+
+        return response((string) Storage::disk('local')->get($schedule->image_path), 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, max-age=3600']);
     }
 
     /** Zaplanowanie grafiki z podglądu udostępniania na wybrany termin (App\Support\SocialSchedules). */
