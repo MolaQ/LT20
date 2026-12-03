@@ -206,7 +206,7 @@ final class LiveTeam
         $hits = is_array($tip) ? Scoring::tip((int) $tip[0], (int) $tip[1], $score[0], $score[1]) : null;
 
         return [
-            'name' => $team?->name ?? '',
+            'name' => $team->name ?? '',
             'bot' => $team !== null && $team->user_id === null,
             'numbers' => $numbers,
             'tip_hits' => $hits,
