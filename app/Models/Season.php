@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $sponsor_banner_path
  * @property string|null $sponsor_url
  * @property SeasonStatus $status
+ * @property int $rotated_bots ile najsłabszych botów z każdej ligi ostatniego poziomu rotuje z kolejką oczekujących (0 = bez rotacji)
  * @property-read string $title nazwa sezonu, np. „IV sezon” (akcesor title())
  * @property-read string $roman_number
  */
@@ -37,11 +38,13 @@ class Season extends Model
         'sponsor_banner_path',
         'sponsor_url',
         'status',
+        'rotated_bots',
     ];
 
     /** Nowy sezon domyślnie jest szkicem (także zanim zapisze się do bazy). */
     protected $attributes = [
         'status' => 'draft',
+        'rotated_bots' => 3,
     ];
 
     protected function casts(): array
@@ -49,6 +52,7 @@ class Season extends Model
         return [
             'number' => 'integer',
             'status' => SeasonStatus::class,
+            'rotated_bots' => 'integer',
         ];
     }
 

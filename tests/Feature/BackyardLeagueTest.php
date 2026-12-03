@@ -87,3 +87,10 @@ test('the lowest bots of each league of the last level rotate with the waiting b
         ->and(BuildListFromPrevious::rotationSlots([105, 110], 520))->toBe([])
         ->and(BuildListFromPrevious::rotationSlots([90, 100], 100))->toBe([]);
 });
+
+test('the last level counts its open leagues', function () {
+    expect(BuildListFromPrevious::lastLevelLeagues(520))->toBe(22)
+        ->and(BuildListFromPrevious::lastLevelLeagues(140))->toBe(4)
+        ->and(BuildListFromPrevious::lastLevelLeagues(100))->toBe(0)
+        ->and(BuildListFromPrevious::rotationSlots([309, 310], 520, 0))->toBe([]);
+});
