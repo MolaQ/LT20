@@ -222,7 +222,7 @@ final class LiveOdds
             }
         }
 
-        return array_map(fn (array $row) => array_diff_key($row, ['stamp' => true]), $history);
+        return self::clean($history);
     }
 
     /**
@@ -232,10 +232,21 @@ final class LiveOdds
      */
     public static function history(Matchday $matchday, string $key): array
     {
-        /** @var list<array{at: int, win: int, draw: int, loss: int, label: string}> $history */
+        /** @var list<array{at: int, win: int, draw: int, loss: int, label: string, stamp?: string}> $history */
         $history = Cache::get('live.odds.'.$matchday->id.'.'.$key, []);
 
-        return array_map(fn (array $row) => array_diff_key($row, ['stamp' => true]), $history);
+        return self::clean($history);
+    }
+
+    /**
+     * Historia bez znacznika wersji.
+     *
+     * @param  list<array{at: int, win: int, draw: int, loss: int, label: string, stamp?: string}>  $history
+     * @return list<array{at: int, win: int, draw: int, loss: int, label: string}>
+     */
+    private static function clean(array $history): array
+    {
+        return array_map(fn (array $row) => ['at' => $row['at'], 'win' => $row['win'], 'draw' => $row['draw'], 'loss' => $row['loss'], 'label' => $row['label']], $history);
     }
 
     /**
@@ -299,7 +310,12 @@ final class LiveOdds
         return [$out[0], $out[1]];
     }
 
-    /** Remis w pucharze: true, gdy wygrywa strona po lewej (doświadczenie, potem czas typu). */
+    /**
+     * Remis w pucharze: true, gdy wygrywa strona po lewej (doświadczenie, potem czas typu).
+     *
+     * @param  array<string, mixed>  $home
+     * @param  array<string, mixed>  $away
+     */
     private static function tiebreak(array $home, array $away): bool
     {
         $he = round((float) $home['experience'], 1);
