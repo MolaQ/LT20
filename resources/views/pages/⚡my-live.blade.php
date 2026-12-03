@@ -91,12 +91,25 @@ new #[Layout('layouts::shell')] class extends Component {
     @else
         @php
             [$lech, $opponent] = $data['live'] ? $data['snapshot']['score'] : [(int) $data['matchday']->lech_goals, (int) $data['matchday']->opponent_goals];
+            $played = $data['live'] || $data['matchday']->status === \App\Enums\MatchdayStatus::Played;
+            $upcoming = $data['upcoming'] ?? null;
         @endphp
         <x-page-banner :eyebrow="($data['live'] ? '● '.__('LIVE').' · '.\App\Support\LiveScore::phaseLabel($data['snapshot']['phase']) : __('Matchday :n', ['n' => $data['matchday']->number])).($data['eyebrow'] ? ' · '.$data['eyebrow'] : '')"
             :title="$data['title']"
-            :subtitle="'Lech '.$lech.':'.$opponent.' '.$data['matchday']->opponent" />
+            :subtitle="$played ? 'Lech '.$lech.':'.$opponent.' '.$data['matchday']->opponent : 'Lech – '.$data['matchday']->opponent" />
 
-        @if ($data['panels'] === [] && !$this->fixture)
+        {{-- Przed gwizdkiem najbliższej kolejki: szanse przed meczem (App\Support\PreMatch) --}}
+        @if ($upcoming && $upcoming['panels'] !== [])
+            <x-ui.section-title>{{ __('Before the match: Lech – :opponent, :date', ['opponent' => $upcoming['matchday']->opponent, 'date' => $upcoming['matchday']->kickoff_at?->format('d.m H:i')]) }}</x-ui.section-title>
+            @foreach ($upcoming['panels'] as $pre)
+                @include('partials.pre-match-panel', ['panel' => $pre])
+            @endforeach
+            @if ($played && $data['panels'] !== [])
+                <x-ui.section-title>{{ __('Last matchday') }}</x-ui.section-title>
+            @endif
+        @endif
+
+        @if ($data['panels'] === [] && !$this->fixture && $played)
             <x-ui.card>{{ __('Your team has no game in this matchday.') }}</x-ui.card>
         @endif
 

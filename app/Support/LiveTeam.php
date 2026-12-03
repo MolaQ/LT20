@@ -46,7 +46,7 @@ final class LiveTeam
         if (LiveScore::current($season->id) !== null) {
             return ['label' => __(':team is playing', ['team' => $team->name]), 'url' => route('my-live'), 'live' => true];
         }
-        if (! Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played->value)->exists()) {
+        if (! Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played->value)->exists() && PreMatch::matchday($season->id) === null) {
             return null;
         }
 
@@ -56,7 +56,7 @@ final class LiveTeam
     /**
      * Strona drużyny: kolejka na żywo albo ostatnia przeliczona, nazwa zespołu i panele pojedynków.
      *
-     * @return array{live: bool, matchday: Matchday, team: string, panels: list<array<string, mixed>>, snapshot: array<string, mixed>|null}|null
+     * @return array{live: bool, matchday: Matchday, team: string, panels: list<array<string, mixed>>, snapshot: array<string, mixed>|null, upcoming: array{matchday: Matchday, panels: list<array<string, mixed>>}|null}|null
      */
     public static function view(User $user): ?array
     {
@@ -71,12 +71,16 @@ final class LiveTeam
             $snapshot = LiveScore::snapshot($matchday);
             $panels = self::withOdds($matchday, self::livePanels($matchday, $team, $snapshot), $snapshot);
 
-            return ['live' => true, 'matchday' => $matchday, 'team' => $team->name, 'panels' => $panels, 'snapshot' => $snapshot];
+            return ['live' => true, 'matchday' => $matchday, 'team' => $team->name, 'panels' => $panels, 'snapshot' => $snapshot, 'upcoming' => null];
         }
+
+        // Przed gwizdkiem najbliższej kolejki: szanse przed meczem (App\Support\PreMatch), nad ostatnimi wynikami.
+        $next = PreMatch::matchday($season->id);
+        $upcoming = $next ? ['matchday' => $next, 'panels' => PreMatch::panels($next, $team)] : null;
 
         $matchday = Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played->value)->orderByDesc('number')->first();
         if ($matchday === null) {
-            return null;
+            return $next ? ['live' => false, 'matchday' => $next, 'team' => $team->name, 'panels' => [], 'snapshot' => null, 'upcoming' => $upcoming] : null;
         }
 
         $panels = self::finalPanels($matchday, $team);
@@ -84,7 +88,7 @@ final class LiveTeam
             $panels[$i]['history'] = LiveOdds::history($matchday, self::historyKey($panel));
         }
 
-        return ['live' => false, 'matchday' => $matchday, 'team' => $team->name, 'panels' => $panels, 'snapshot' => null];
+        return ['live' => false, 'matchday' => $matchday, 'team' => $team->name, 'panels' => $panels, 'snapshot' => null, 'upcoming' => $upcoming];
     }
 
     /**
@@ -478,7 +482,7 @@ final class LiveTeam
         return ['competition', 'home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'];
     }
 
-    private static function teamOf(Fixture $fixture, string $side): ?SeasonTeam
+    public static function teamOf(Fixture $fixture, string $side): ?SeasonTeam
     {
         $team = $fixture->{$side}?->seasonTeam;
 
