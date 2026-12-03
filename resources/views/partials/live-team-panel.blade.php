@@ -234,35 +234,54 @@
                 <section class="space-y-3 rounded-xl border border-ui-line p-3">
                     <h3 class="truncate font-display text-lg font-semibold">{{ $side['name'] }}</h3>
 
-                    {{-- Typ: każdy składnik pewny, jest teraz, jeszcze możliwy albo już przepadł --}}
+                    {{-- Typ: kafelek z punktami (dymek: ile teraz, ile najwyżej) i trzy małe kafelki składników --}}
                     <div class="text-sm">
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Tip') }}</p>
-                        @if ($n && $n['tip_score'])
-                            @php
-                                $outlook = \App\Support\LiveOdds::tipOutlook([(int) $n['tip_score'][0], (int) $n['tip_score'][1]], [(int) $lech[0], (int) $lech[1]], $ended);
-                            @endphp
-                            <p>
-                                <b class="font-display tabular-nums">{{ $n['tip_score'][0] }}:{{ $n['tip_score'][1] }}</b>
-                                <span class="text-ui-muted">{{ $ended ? __('final score :score', ['score' => $lech[0].':'.$lech[1]]) : __('at the current score :score', ['score' => $lech[0].':'.$lech[1]]) }}</span>
-                            </p>
-                            <div class="mt-1 flex flex-wrap gap-1 text-xs font-semibold">
+                        @php
+                            $outlook = $n && $n['tip_score'] ? \App\Support\LiveOdds::tipOutlook([(int) $n['tip_score'][0], (int) $n['tip_score'][1]], [(int) $lech[0], (int) $lech[1]], $ended) : null;
+                            $tipOpen = $outlook !== null && !$ended && $outlook['now'] !== $outlook['max'];
+                            $tipTile = match (true) {
+                                $outlook === null => 'bg-ui-raised text-ui-muted',
+                                $tipOpen => 'live-open bg-lech-50 text-club dark:bg-lech-950/40',
+                                $outlook['now'] > 0 => 'bg-good text-white',
+                                default => 'bg-ui-raised text-ui-muted',
+                            };
+                            $tipInfo = match (true) {
+                                $outlook === null => $side['bot'] ? __('Bot: random tip') : __('no tip'),
+                                $tipOpen => __('Now :now, at most :max by the final whistle.', ['now' => $outlook['now'], 'max' => $outlook['max']]),
+                                default => trans_choice('{0} The tip gives nothing.|{1} The tip gives :count point.|[2,*] The tip gives :count points.', $outlook['now'], ['count' => $outlook['now']]),
+                            };
+                        @endphp
+                        <div class="flex items-center gap-2 border-b border-ui-line pb-1">
+                            <span class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Tip') }}</span>
+                            <span class="flex-1 truncate">
+                                @if ($outlook)
+                                    <b class="font-display text-base tabular-nums">{{ $n['tip_score'][0] }}:{{ $n['tip_score'][1] }}</b>
+                                    <span class="text-xs text-ui-muted">{{ $ended ? __('final score :score', ['score' => $lech[0].':'.$lech[1]]) : __('at the current score :score', ['score' => $lech[0].':'.$lech[1]]) }}</span>
+                                @else
+                                    <span class="text-ui-muted">{{ $tipInfo }}</span>
+                                @endif
+                            </span>
+                            <span class="relative shrink-0" x-data="{ o: false }" x-on:click.outside="o = false">
+                                <button type="button" x-on:click="o = !o" class="grid h-8 min-w-9 place-items-center rounded-lg px-1.5 font-display text-base font-bold tabular-nums {{ $tipTile }}" aria-label="{{ $tipInfo }}">{{ $outlook['now'] ?? 0 }}</button>
+                                <span x-show="o" x-cloak x-transition.opacity class="absolute right-0 top-full z-20 mt-1 w-60 rounded-xl bg-ui-surface p-2.5 text-xs text-ui-muted shadow-lg ring-1 ring-ui-line">{{ $tipInfo }}</span>
+                            </span>
+                        </div>
+                        @if ($outlook)
+                            {{-- Składniki typu: zielony pewny, zielony z ramką na razie, pulsująca ramka możliwy, szary już nie --}}
+                            <div class="mt-1.5 grid grid-cols-3 gap-1.5 text-center text-[11px] font-semibold leading-tight">
                                 @foreach (['outcome' => __('outcome'), 'diff' => __('goal difference'), 'exact' => __('exact score')] as $part => $what)
                                     @php
                                         $state = $outlook['parts'][$part];
-                                        $note = ['sure' => '+1', 'now' => '+1 '.__('for now'), 'possible' => __('still possible'), 'lost' => __('no longer possible')][$state];
+                                        $partTile = ['sure' => 'bg-good text-white', 'now' => 'live-dash bg-good-soft text-good', 'possible' => 'live-open bg-lech-50 text-club dark:bg-lech-950/40', 'lost' => 'bg-ui-raised text-ui-muted'][$state];
+                                        $mark = ['sure' => '+1', 'now' => '+1', 'possible' => '?', 'lost' => '0'][$state];
+                                        $hint = ['sure' => __('certain'), 'now' => __('for now'), 'possible' => __('still possible'), 'lost' => __('no longer possible')][$state];
                                     @endphp
-                                    <span class="rounded-lg px-2 py-0.5 {{ $chip[$state] }}">{{ $what }} {{ $note }}</span>
+                                    <span class="flex flex-col items-center rounded-lg px-1 py-1 {{ $partTile }}" title="{{ $what }}: {{ $hint }}">
+                                        <span class="font-display text-sm font-bold">{{ $mark }}</span>
+                                        <span>{{ $what }}</span>
+                                    </span>
                                 @endforeach
                             </div>
-                            <p class="mt-1 text-xs text-ui-muted">
-                                @if ($ended || $outlook['now'] === $outlook['max'])
-                                    {{ trans_choice('{0} The tip gives nothing.|{1} The tip gives :count point.|[2,*] The tip gives :count points.', $outlook['now'], ['count' => $outlook['now']]) }}
-                                @else
-                                    {{ __('Now :now, at most :max by the final whistle.', ['now' => $outlook['now'], 'max' => $outlook['max']]) }}
-                                @endif
-                            </p>
-                        @else
-                            <p class="text-ui-muted">{{ $side['bot'] ? __('Bot: random tip') : __('no tip') }}</p>
                         @endif
                     </div>
 
