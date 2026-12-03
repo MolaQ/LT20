@@ -52,7 +52,7 @@ test('settings keep the saved order, add new items at the end and remember switc
     SocialRecap::save($page, ['rags', 'fans', 'unknown'], ['badges']);
 
     $settings = SocialRecap::settings($page->fresh());
-    expect(array_column($settings, 'key'))->toStartWith(['rags', 'fans'])
+    expect(array_slice(array_column($settings, 'key'), 0, 2))->toBe(['rags', 'fans'])
         ->and(count($settings))->toBe(count(SocialRecap::items()))
         ->and(collect($settings)->firstWhere('key', 'badges')['on'])->toBeFalse()
         ->and(collect($settings)->firstWhere('key', 'fans')['on'])->toBeTrue();
