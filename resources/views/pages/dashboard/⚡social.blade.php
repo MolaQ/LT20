@@ -159,7 +159,11 @@ new class extends Component {
                 'at' => $s->publish_at,
                 'kind' => 'schedule',
                 'status' => $s->status,
-                'label' => $s->source === SocialSchedule::TABLE ? __('Table').': '.($s->competition?->name ?: $s->competition?->type->label()) : __('Graphic'),
+                'label' => match ($s->source) {
+                    SocialSchedule::TABLE => __('Table').': '.($s->competition?->name ?: $s->competition?->type->label()),
+                    SocialSchedule::RECAP => \App\Support\SocialRecap::items()[$s->recap] ?? __('Graphic'),
+                    default => __('Graphic'),
+                },
                 'message' => $s->message,
                 'thumb' => $s->image_path ? route('dashboard.facebook.schedule-image', $s) : null,
                 'url' => null,
@@ -284,6 +288,54 @@ new class extends Component {
     }
 
     /** Ręczne „Opublikuj teraz” wpisu automatycznego (także ponowienie nieudanego). */
+    /** Seria po kolejce (App\Support\SocialRecap): kolejność i włączone wpisy. */
+    #[Computed]
+    public function recap(): array
+    {
+        return \App\Support\SocialRecap::settings();
+    }
+
+    public function moveRecap(string $key, int $by): void
+    {
+        $account = Facebook::account();
+        abort_unless($account, 404);
+        $items = $this->recap;
+        $keys = array_column($items, 'key');
+        $from = array_search($key, $keys, true);
+        $to = $from === false ? false : $from + $by;
+        if ($from === false || $to < 0 || $to >= count($keys)) {
+            return;
+        }
+        [$keys[$from], $keys[$to]] = [$keys[$to], $keys[$from]];
+        $off = array_column(array_filter($items, fn ($i) => ! $i['on']), 'key');
+        \App\Support\SocialRecap::save($account, $keys, $off);
+        unset($this->recap);
+    }
+
+    public function toggleRecap(string $key): void
+    {
+        $account = Facebook::account();
+        abort_unless($account, 404);
+        $items = $this->recap;
+        $off = array_column(array_filter($items, fn ($i) => ! $i['on']), 'key');
+        $off = in_array($key, $off, true) ? array_values(array_diff($off, [$key])) : [...$off, $key];
+        \App\Support\SocialRecap::save($account, array_column($items, 'key'), $off);
+        unset($this->recap);
+    }
+
+    /** Zaplanowanie serii od razu (bez czekania na harmonogram). */
+    public function planRecap(): void
+    {
+        $matchday = $this->season ? SocialAutoPost::resultsCandidate($this->season) : null;
+        abort_unless($matchday, 404);
+        if (\App\Support\SocialRecap::planned($matchday)) {
+            return;
+        }
+        $count = \App\Support\SocialRecap::plan($matchday);
+        unset($this->schedules, $this->calendar);
+        $this->dispatch('ui-toast', variant: 'success', text: trans_choice(':n post scheduled.|:n posts scheduled.', $count, ['n' => $count]));
+    }
+
     public function publishNow(string $kind): void
     {
         $season = $this->season;
@@ -309,7 +361,7 @@ new class extends Component {
     $season = $this->season;
     $upcoming = $season ? [
         \App\Models\SocialPost::OPEN => [__('Tipping open'), \App\Support\SocialAutoPost::openCandidate($season)],
-        \App\Models\SocialPost::RESULTS => [__('Table after the matchday'), \App\Support\SocialAutoPost::resultsCandidate($season)],
+        \App\Models\SocialPost::RESULTS => [__('Series after the matchday'), \App\Support\SocialAutoPost::resultsCandidate($season)],
     ] : [];
 @endphp
 
@@ -356,7 +408,7 @@ new class extends Component {
                 </div>
                 <x-ui.separator />
                 <x-ui.switch wire:model.live="autoOpen" :label="__('Post when tipping opens')" :description="__('Up to 7 days before the match, with the pre-match graphic.')" />
-                <x-ui.switch wire:model.live="autoResults" :label="__('Post the table after the matchday')" :description="__('When all top league results are in, with the table graphic.')" />
+                <x-ui.switch wire:model.live="autoResults" :label="__('Series of posts after the matchday')" :description="__('When all top league results are in: graphics every 30 minutes, set up in the Series card.')" />
                 <x-ui.separator />
                 {{-- Instagram połączony z fanpage'em: ta sama grafika i opis co na Facebooku --}}
                 @if ($igAccount = \App\Support\Instagram::account())
@@ -380,14 +432,22 @@ new class extends Component {
                 <div class="space-y-2 rounded-xl border border-ui-line p-3" wire:key="next-{{ $kind }}">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="text-sm font-semibold">{{ $label }}</span>
-                        @if ($matchday && \App\Support\SocialAutoPost::posted($kind, $matchday))
+                        @if ($matchday && $kind === \App\Models\SocialPost::RESULTS && \App\Support\SocialRecap::planned($matchday))
+                            <x-ui.badge size="sm" color="green">{{ __('Scheduled') }}</x-ui.badge>
+                        @elseif ($matchday && \App\Support\SocialAutoPost::posted($kind, $matchday))
                             <x-ui.badge size="sm" color="green">{{ __('Published') }}</x-ui.badge>
+                        @elseif ($matchday && $account && $kind === \App\Models\SocialPost::RESULTS)
+                            <x-ui.btn size="sm" icon="calendar" wire:click="planRecap">{{ __('Schedule the series now') }}</x-ui.btn>
                         @elseif ($matchday && $account)
                             <x-ui.btn size="sm" icon="paper-airplane" wire:click="publishNow('{{ $kind }}')" wire:confirm="{{ __('Publish this post on Facebook now?') }}">{{ __('Publish now') }}</x-ui.btn>
                         @endif
                     </div>
                     @if ($matchday)
-                        <pre class="whitespace-pre-wrap font-sans text-xs text-ui-muted">{{ $kind === \App\Models\SocialPost::OPEN ? \App\Support\SocialAutoPost::openMessage($matchday) : \App\Support\SocialAutoPost::resultsMessage($matchday) }}</pre>
+                        @if ($kind === \App\Models\SocialPost::OPEN)
+                            <pre class="whitespace-pre-wrap font-sans text-xs text-ui-muted">{{ \App\Support\SocialAutoPost::openMessage($matchday) }}</pre>
+                        @else
+                            <p class="text-xs text-ui-muted">{{ __('Matchday :n: one post every 30 minutes between 8:00 and 22:00, in the order set below.', ['n' => $matchday->number]) }}</p>
+                        @endif
                     @else
                         <p class="text-xs text-ui-muted">{{ __('Nothing to post right now.') }}</p>
                     @endif
@@ -528,7 +588,11 @@ new class extends Component {
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="font-semibold tabular-nums">{{ $schedule->publish_at->format('d.m.Y H:i') }}</span>
                             <x-ui.badge size="sm" :color="$schedule->status === \App\Models\SocialSchedule::FAILED ? 'red' : 'blue'">
-                                {{ $schedule->source === \App\Models\SocialSchedule::TABLE ? __('Table').': '.($schedule->competition?->name ?: $schedule->competition?->type->label()) : __('Graphic') }}
+                                {{ match ($schedule->source) {
+                                    \App\Models\SocialSchedule::TABLE => __('Table').': '.($schedule->competition?->name ?: $schedule->competition?->type->label()),
+                                    \App\Models\SocialSchedule::RECAP => \App\Support\SocialRecap::items()[$schedule->recap] ?? __('Graphic'),
+                                    default => __('Graphic'),
+                                } }}
                             </x-ui.badge>
                         </div>
                         <p class="line-clamp-2 whitespace-pre-line text-xs text-ui-muted">{{ $schedule->message }}</p>
@@ -550,6 +614,30 @@ new class extends Component {
             </ul>
         </x-ui.card>
     </div>
+
+    {{-- Seria po kolejce: kolejność wpisów (strzałki) i przełącznik każdego wpisu --}}
+    @if ($account)
+        <x-ui.card class="space-y-3">
+            <div>
+                <x-ui.heading size="lg">{{ __('Series after the matchday') }}</x-ui.heading>
+                <x-ui.text class="text-xs">{{ __('After the matchday is settled: one post every 30 minutes from the nearest full or half hour, between 8:00 and 22:00 (the rest the next day from 8:00). A post with nothing to show is skipped, long lists are split evenly into several graphics.') }}</x-ui.text>
+            </div>
+            <ol class="divide-y divide-ui-line">
+                @foreach ($this->recap as $i => $item)
+                    <li class="flex items-center gap-2 py-1.5" wire:key="recap-{{ $item['key'] }}">
+                        <span class="w-6 text-right text-xs font-semibold tabular-nums text-ui-muted">{{ $i + 1 }}.</span>
+                        <span @class(['min-w-0 flex-1 truncate text-sm font-semibold', 'text-ui-muted line-through' => ! $item['on']])>{{ $item['label'] }}</span>
+                        <x-ui.btn size="xs" variant="ghost" icon="chevron-up" wire:click="moveRecap('{{ $item['key'] }}', -1)" :disabled="$i === 0" :aria-label="__('Move up')" />
+                        <x-ui.btn size="xs" variant="ghost" icon="chevron-down" wire:click="moveRecap('{{ $item['key'] }}', 1)" :disabled="$loop->last" :aria-label="__('Move down')" />
+                        <button type="button" role="switch" aria-checked="{{ $item['on'] ? 'true' : 'false' }}" wire:click="toggleRecap('{{ $item['key'] }}')"
+                            @class(['relative h-6 w-11 shrink-0 rounded-full transition', 'bg-club' => $item['on'], 'bg-ui-line' => ! $item['on']])>
+                            <span @class(['absolute top-0.5 size-5 rounded-full bg-white shadow transition-all', 'left-5' => $item['on'], 'left-0.5' => ! $item['on']])></span>
+                        </button>
+                    </li>
+                @endforeach
+            </ol>
+        </x-ui.card>
+    @endif
 
     {{-- Kalendarz publikacji: tydzień od poniedziałku, zaplanowane i opublikowane wpisy (Facebook i Instagram) --}}
     @php($calendar = $this->calendar)

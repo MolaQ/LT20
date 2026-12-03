@@ -15,10 +15,11 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool $enabled
  * @property bool $auto_open
  * @property bool $auto_results
+ * @property array{order?: list<string>, off?: list<string>}|null $recap ustawienia serii po kolejce (App\Support\SocialRecap)
  */
 class SocialAccount extends Model
 {
-    protected $fillable = ['provider', 'account_id', 'name', 'token', 'enabled', 'auto_open', 'auto_results', 'connected_by'];
+    protected $fillable = ['provider', 'account_id', 'name', 'token', 'enabled', 'auto_open', 'auto_results', 'recap', 'connected_by'];
 
     protected $hidden = ['token'];
 
@@ -29,6 +30,7 @@ class SocialAccount extends Model
             'enabled' => 'boolean',
             'auto_open' => 'boolean',
             'auto_results' => 'boolean',
+            'recap' => 'array',
         ];
     }
 }

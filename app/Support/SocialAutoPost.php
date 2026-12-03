@@ -47,8 +47,10 @@ final class SocialAutoPost
             $sent += (int) (self::open($matchday)->status === SocialPost::PUBLISHED);
         }
 
-        if ($autoResults && ($matchday = self::resultsCandidate($season)) && ! self::posted(SocialPost::RESULTS, $matchday)) {
-            $sent += (int) (self::results($matchday)->status === SocialPost::PUBLISHED);
+        // Po rozliczeniu kolejki: seria wpisów (SocialRecap) zamiast jednego wpisu z tabelą; kolejka, dla której
+        // poszedł jeszcze stary wpis z tabelą, nie dostaje serii.
+        if ($autoResults && ($matchday = self::resultsCandidate($season)) && ! self::posted(SocialPost::RESULTS, $matchday) && ! SocialRecap::planned($matchday)) {
+            SocialRecap::plan($matchday);
         }
 
         return $sent;
