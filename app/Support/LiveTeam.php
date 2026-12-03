@@ -1,0 +1,384 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\MatchdayStatus;
+use App\Enums\PlayerPosition;
+use App\Models\Competition;
+use App\Models\DesignatedPlayer;
+use App\Models\Fixture;
+use App\Models\Friendly;
+use App\Models\Matchday;
+use App\Models\MatchdayQuestion;
+use App\Models\QuestionAnswer;
+use App\Models\Season;
+use App\Models\SeasonTeam;
+use App\Models\TeamScore;
+use App\Models\User;
+
+/**
+ * „Moja drużyna gra” (03.12.2026): wszystkie pojedynki zespołu gracza w kolejce na jednej stronie, po panelu na rozgrywki
+ * (i sparing). Na żywo liczby i zakresy z App\Support\LiveScore, po przeliczeniu kolejki wyniki zapisane w team_scores.
+ * Przy każdej stronie pojedynku rozpiska, skąd są punkty: typ (co trafiony), każdy wystawiony zawodnik (gol, asysta,
+ * czyste konto, samo doświadczenie, odpoczynek) i każde pytanie (trafione, czeka, pudło, które zeruje bonus strony).
+ *
+ * Link w menu „Więcej”: w trakcie meczu „{drużyna} gra” z kropką na żywo, potem „{drużyna}: ostatnie spotkania”.
+ */
+final class LiveTeam
+{
+    /**
+     * Link do strony w menu „Więcej” (null: gracz bez zespołu w sezonie albo jeszcze żadnej kolejki).
+     *
+     * @return array{label: string, url: string, live: bool}|null
+     */
+    public static function link(?User $user): ?array
+    {
+        if ($user === null) {
+            return null;
+        }
+        $season = Season::current();
+        $team = $season ? SeasonTeam::where('season_id', $season->id)->where('user_id', $user->id)->first() : null;
+        if ($season === null || $team === null) {
+            return null;
+        }
+        if (LiveScore::current($season->id) !== null) {
+            return ['label' => __(':team is playing', ['team' => $team->name]), 'url' => route('my-live'), 'live' => true];
+        }
+        if (! Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played->value)->exists()) {
+            return null;
+        }
+
+        return ['label' => __(':team: recent games', ['team' => $team->name]), 'url' => route('my-live'), 'live' => false];
+    }
+
+    /**
+     * Strona drużyny: kolejka na żywo albo ostatnia przeliczona, nazwa zespołu i panele pojedynków.
+     *
+     * @return array{live: bool, matchday: Matchday, team: string, panels: list<array<string, mixed>>, snapshot: array<string, mixed>|null}|null
+     */
+    public static function view(User $user): ?array
+    {
+        $season = Season::current();
+        $team = $season ? SeasonTeam::where('season_id', $season->id)->where('user_id', $user->id)->first() : null;
+        if ($season === null || $team === null) {
+            return null;
+        }
+
+        $matchday = LiveScore::current($season->id);
+        if ($matchday !== null) {
+            $snapshot = LiveScore::snapshot($matchday);
+
+            return ['live' => true, 'matchday' => $matchday, 'team' => $team->name, 'panels' => self::livePanels($matchday, $team, $snapshot), 'snapshot' => $snapshot];
+        }
+
+        $matchday = Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played->value)->orderByDesc('number')->first();
+        if ($matchday === null) {
+            return null;
+        }
+
+        return ['live' => false, 'matchday' => $matchday, 'team' => $team->name, 'panels' => self::finalPanels($matchday, $team), 'snapshot' => null];
+    }
+
+    /**
+     * Panele na żywo: pojedynki zespołu w rozgrywkach kolejki i sparingi, zespół gracza zawsze po lewej.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @return list<array<string, mixed>>
+     */
+    private static function livePanels(Matchday $matchday, SeasonTeam $team, array $snapshot): array
+    {
+        $club = Squad::clubKey($team->user_id, $team->bot_id);
+        /** @var array<int, array<string, mixed>> $fixtures */
+        $fixtures = $snapshot['fixtures'] ?? [];
+        /** @var array<string, array<string, mixed>> $sides */
+        $sides = $snapshot['sides'] ?? [];
+        [$lech, $opponent] = $snapshot['score'];
+        $final = ($snapshot['phase'] ?? '') === 'full_time';
+
+        $mine = array_filter($fixtures, fn (array $f) => str_starts_with((string) $f['home_key'], $club.'|') || str_starts_with((string) ($f['away_key'] ?? ''), $club.'|'));
+        $models = Fixture::with(self::teamRelations())->whereIn('id', array_keys($mine))->get()->keyBy('id');
+
+        $panels = [];
+        foreach ($mine as $id => $fx) {
+            $model = $models->get($id);
+            if (! $model instanceof Fixture || ! $model->competition instanceof Competition) {
+                continue;
+            }
+            $set = $model->competition->type->scoreSet()->value;
+            $home = self::teamOf($model, 'home');
+            $away = self::teamOf($model, 'away');
+            $panel = [
+                'key' => 'f'.$id,
+                'kind' => 'fixture',
+                'competition' => $model->competition->name ?: $model->competition->type->label(),
+                'tiebreak' => $model->competition->type->decidedByTime($model->round),
+                'fixture' => $fx,
+                'home' => self::side($matchday, $home, $set, $sides[$fx['home_key']] ?? null, [$lech, $opponent], $final),
+                'away' => $fx['away_key'] ? self::side($matchday, $away, $set, $sides[$fx['away_key']] ?? null, [$lech, $opponent], $final) : self::virtual($lech, $opponent),
+            ];
+            $panels[] = $home?->id === $team->id ? $panel : self::swap($panel);
+        }
+
+        foreach ($snapshot['friendlies'] ?? [] as $id => $fx) {
+            if (! str_starts_with((string) $fx['home_key'], $club.'|') && ! str_starts_with((string) $fx['away_key'], $club.'|')) {
+                continue;
+            }
+            $friendly = Friendly::with(['challenger:id,name,team_name', 'opponent:id,name,team_name'])->find($id);
+            if (! $friendly instanceof Friendly) {
+                continue;
+            }
+            $panel = [
+                'key' => 's'.$id,
+                'kind' => 'friendly',
+                'competition' => __('Friendly'),
+                'tiebreak' => false,
+                'fixture' => $fx,
+                'home' => self::side($matchday, self::userTeam($friendly->challenger, $matchday), (string) $friendly->challenger_set, $sides[$fx['home_key']] ?? null, [$lech, $opponent], $final),
+                'away' => self::side($matchday, self::userTeam($friendly->opponent, $matchday), (string) $friendly->opponent_set, $sides[$fx['away_key']] ?? null, [$lech, $opponent], $final),
+            ];
+            $panels[] = $friendly->challenger_id === $team->user_id ? $panel : self::swap($panel);
+        }
+
+        return $panels;
+    }
+
+    /**
+     * Panele po przeliczeniu kolejki: wyniki meczów z bazy, rozpiska z team_scores i zapisanych wyborów zawodników.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function finalPanels(Matchday $matchday, SeasonTeam $team): array
+    {
+        $fixtures = Fixture::with(self::teamRelations())
+            ->whereHas('competition', fn ($q) => $q->where('season_id', $matchday->season_id))
+            ->where('round', $matchday->number)
+            ->whereNotNull('home_goals')
+            ->where(fn ($q) => $q->whereHas('home', fn ($h) => $h->where('season_team_id', $team->id))
+                ->orWhereHas('away', fn ($a) => $a->where('season_team_id', $team->id)))
+            ->get();
+        $scores = TeamScore::where('matchday_id', $matchday->id)->get()->groupBy('season_team_id');
+        $score = [(int) $matchday->lech_goals, (int) $matchday->opponent_goals];
+
+        $panels = [];
+        foreach ($fixtures as $model) {
+            if (! $model->competition instanceof Competition) {
+                continue;
+            }
+            $set = $model->competition->type->scoreSet()->value;
+            $home = self::teamOf($model, 'home');
+            $away = self::teamOf($model, 'away');
+            $homeGoals = (int) $model->home_goals;
+            $awayGoals = (int) $model->away_goals;
+            $panel = [
+                'key' => 'f'.$model->id,
+                'kind' => 'fixture',
+                'competition' => $model->competition->name ?: $model->competition->type->label(),
+                'tiebreak' => $model->competition->type->decidedByTime($model->round),
+                'fixture' => [
+                    'home' => ['now' => $homeGoals, 'min' => $homeGoals, 'max' => $homeGoals],
+                    'away' => ['now' => $awayGoals, 'min' => $awayGoals, 'max' => $awayGoals],
+                    'worst' => [$homeGoals, $awayGoals],
+                    'best' => [$homeGoals, $awayGoals],
+                    'decided' => true,
+                    'winner' => $model->winner_entry_id === null ? null : ($model->winner_entry_id === $model->home_entry_id ? 'home' : 'away'),
+                    'by_time' => (bool) $model->decided_by_time,
+                ],
+                'home' => self::side($matchday, $home, $set, self::fromScore($home ? $scores->get($home->id)?->firstWhere('score_set.value', $set) : null), $score, true),
+                'away' => $model->isBye() ? self::virtual($score[0], $score[1]) : self::side($matchday, $away, $set, self::fromScore($away ? $scores->get($away->id)?->firstWhere('score_set.value', $set) : null), $score, true),
+            ];
+            $panels[] = $home?->id === $team->id ? $panel : self::swap($panel);
+        }
+
+        return $panels;
+    }
+
+    /**
+     * Strona pojedynku z nazwą, liczbami (LiveScore::side albo z team_scores) i rozpiską składu oraz pytań.
+     *
+     * @param  array<string, mixed>|null  $numbers
+     * @param  array{0: int, 1: int}  $score
+     * @return array<string, mixed>
+     */
+    private static function side(Matchday $matchday, ?SeasonTeam $team, string $set, ?array $numbers, array $score, bool $final): array
+    {
+        $players = $team ? self::players($matchday, $team->user_id, $team->bot_id, $set, $final) : [];
+        $tip = $numbers['tip_score'] ?? null;
+        $hits = is_array($tip) ? Scoring::tip((int) $tip[0], (int) $tip[1], $score[0], $score[1]) : null;
+
+        return [
+            'name' => $team?->name ?? '',
+            'bot' => $team !== null && $team->user_id === null,
+            'numbers' => $numbers,
+            'tip_hits' => $hits,
+            'players' => $players,
+            'experience' => round(array_sum(array_column($players, 'experience')), 1),
+            'questions' => $team?->user_id ? self::questions($matchday, $team->user_id, $set) : ['attack' => [], 'defense' => []],
+        ];
+    }
+
+    /**
+     * Wirtualny rywal w lidze z nieparzystą liczbą zespołów: Lech Poznań z golami prawdziwego meczu.
+     *
+     * @return array<string, mixed>
+     */
+    private static function virtual(int $lech, int $opponent): array
+    {
+        return ['name' => Fixture::VIRTUAL_OPPONENT, 'bot' => false, 'virtual' => true, 'numbers' => null, 'tip_hits' => null, 'players' => [], 'experience' => 0.0,
+            'questions' => ['attack' => [], 'defense' => []], 'lech' => [$lech, $opponent]];
+    }
+
+    /**
+     * Liczby strony z zapisanego wyniku zespołu (wszystko pewne).
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function fromScore(?TeamScore $row): ?array
+    {
+        if (! $row instanceof TeamScore) {
+            return null;
+        }
+        $sure = fn (int $v, string $state = 'sure') => ['now' => $v, 'min' => $v, 'max' => $v, 'state' => $v > 0 ? $state : 'none'];
+        $players = $row->offense_bonus - $row->question_offense;
+        $clean = $row->defense_bonus - $row->question_defense;
+
+        return [
+            'has_tip' => $row->has_tip,
+            'tip_score' => $row->has_tip ? [(int) $row->tip_lech, (int) $row->tip_opponent] : null,
+            'tip' => $sure($row->tip_points),
+            'players' => $sure($players),
+            'qa' => $sure($row->question_offense) + ['hits' => $row->question_offense, 'open' => 0],
+            'clean' => $sure($clean),
+            'qd' => $sure($row->question_defense) + ['hits' => $row->question_defense, 'open' => 0],
+            'attack' => $sure($row->offense),
+            'defense' => $sure($row->defense_bonus),
+            'own_goals' => $row->own_goals,
+        ];
+    }
+
+    /**
+     * Wystawieni zawodnicy klubu w typie rozgrywek: stan i wkład każdego (na żywo z protokołu, po przeliczeniu z zapisu).
+     *
+     * @return list<array{name: string, position: string, status: string, goals: int, assists: int, own_goals: int, clean: bool|null, attack: int, defense: int, experience: float}>
+     */
+    public static function players(Matchday $matchday, ?int $userId, ?int $botId, string $set, bool $final): array
+    {
+        $picks = DesignatedPlayer::with('player:id,name,position,is_academy')
+            ->where('matchday_id', $matchday->id)
+            ->where('score_set', $set)
+            ->when($userId !== null, fn ($q) => $q->where('user_id', $userId), fn ($q) => $q->whereNull('user_id')->where('bot_id', $botId))
+            ->get();
+        if ($picks->isEmpty()) {
+            return [];
+        }
+
+        $settled = $matchday->status === MatchdayStatus::Played && $picks->every(fn (DesignatedPlayer $p) => $p->counted !== null);
+        $report = Squad::report($matchday);
+        $locks = $settled ? [] : (Squad::locksForClubs($matchday, $userId ? [$userId] : [], $botId && ! $userId ? [$botId] : [])[Squad::clubKey($userId, $botId)] ?? []);
+
+        $out = [];
+        foreach ($picks as $pick) {
+            if ($settled) {
+                $v = [
+                    'counted' => (bool) $pick->counted, 'goals' => $pick->goals, 'assists' => $pick->assists, 'own_goals' => $pick->own_goals,
+                    'clean_sheet' => $pick->clean_sheet, 'attack' => $pick->attack, 'defense' => $pick->defense, 'experience' => $pick->experience,
+                    'played' => $pick->play_time > 0,
+                ];
+            } else {
+                $v = Squad::pickValues($pick, $report, $locks[$pick->lech_player_id] ?? null, $matchday);
+                $v['played'] = $v['play_time'] > 0 || ($report[$pick->lech_player_id]['played'] ?? false);
+            }
+            $inSquad = isset($report[$pick->lech_player_id]);
+            $status = match (true) {
+                ! $v['counted'] => 'resting',
+                $v['played'] => 'played',
+                $inSquad => 'bench',
+                default => 'absent',
+            };
+            $out[] = [
+                'name' => (string) $pick->player?->name,
+                'position' => $pick->player?->position instanceof PlayerPosition ? $pick->player->position->value : '',
+                'status' => $status,
+                'goals' => (int) $v['goals'],
+                'assists' => (int) $v['assists'],
+                'own_goals' => (int) $v['own_goals'],
+                'clean' => $v['clean_sheet'] === null ? null : (bool) $v['clean_sheet'],
+                'attack' => (int) $v['attack'],
+                'defense' => (int) $v['defense'],
+                'experience' => round((float) $v['experience'], 1),
+            ];
+        }
+        // Najpierw ci, którzy dają punkty, potem grający, ławka, poza kadrą i odpoczywający.
+        $order = ['played' => 0, 'bench' => 1, 'absent' => 2, 'resting' => 3];
+        usort($out, fn ($a, $b) => [-($a['attack'] + $a['defense']), $order[$a['status']]] <=> [-($b['attack'] + $b['defense']), $order[$b['status']]]);
+
+        return $out;
+    }
+
+    /**
+     * Pytania zestawu z odpowiedzią gracza, po stronach: trafione, czekające, pudło (zeruje bonus strony), unieważnione.
+     *
+     * @return array{attack: list<array{text: string, answer: bool, status: string}>, defense: list<array{text: string, answer: bool, status: string}>}
+     */
+    public static function questions(Matchday $matchday, int $userId, string $set): array
+    {
+        $questions = MatchdayQuestion::where('matchday_id', $matchday->id)->where('score_set', $set)->orderBy('position')->get();
+        $answers = QuestionAnswer::where('user_id', $userId)->where('score_set', $set)->whereIn('matchday_question_id', $questions->pluck('id'))
+            ->get()->keyBy('matchday_question_id');
+
+        $out = ['attack' => [], 'defense' => []];
+        foreach ($questions as $question) {
+            $answer = $answers->get($question->id);
+            if (! $answer instanceof QuestionAnswer) {
+                continue;
+            }
+            $side = $answer->side === 'defense' ? 'defense' : 'attack';
+            $out[$side][] = [
+                'text' => (string) $question->text,
+                'answer' => (bool) $answer->answer,
+                'status' => match (true) {
+                    (bool) $question->voided => 'void',
+                    $question->correct === null => 'open',
+                    (bool) $answer->answer === (bool) $question->correct => 'hit',
+                    default => 'miss',
+                },
+            ];
+        }
+
+        return $out;
+    }
+
+    /** @return list<string> */
+    private static function teamRelations(): array
+    {
+        return ['competition', 'home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'];
+    }
+
+    private static function teamOf(Fixture $fixture, string $side): ?SeasonTeam
+    {
+        $team = $fixture->{$side}?->seasonTeam;
+
+        return $team instanceof SeasonTeam ? $team : null;
+    }
+
+    private static function userTeam(?User $user, Matchday $matchday): ?SeasonTeam
+    {
+        return $user ? SeasonTeam::where('season_id', $matchday->season_id)->where('user_id', $user->id)->first() : null;
+    }
+
+    /**
+     * Zamiana stron, żeby zespół gracza był po lewej (najgorszy wynik gospodarza to odwrócony najlepszy gościa).
+     *
+     * @param  array<string, mixed>  $panel
+     * @return array<string, mixed>
+     */
+    private static function swap(array $panel): array
+    {
+        $fx = $panel['fixture'];
+        $winner = $fx['winner'] ?? null;
+        $panel['fixture'] = ['home' => $fx['away'], 'away' => $fx['home'], 'worst' => array_reverse($fx['best']), 'best' => array_reverse($fx['worst']),
+            'winner' => $winner === null ? null : ($winner === 'home' ? 'away' : 'home')] + $fx;
+        [$panel['home'], $panel['away']] = [$panel['away'], $panel['home']];
+
+        return $panel;
+    }
+}

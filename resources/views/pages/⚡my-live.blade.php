@@ -1,0 +1,84 @@
+<?php
+
+use App\Support\LiveScore;
+use App\Support\LiveTeam;
+use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+
+/**
+ * „Moja drużyna gra” (03.12.2026, App\Support\LiveTeam): wszystkie pojedynki zespołu gracza w kolejce, po panelu na
+ * rozgrywki. W trakcie meczu co 20 sekund sprawdzamy numer wersji kolejki i przeładowujemy dane dopiero po zmianie
+ * w protokole albo w pytaniach (jak strona wyników). Po przeliczeniu: wyniki końcowe ostatniej kolejki.
+ */
+new #[Layout('layouts::shell')] class extends Component {
+    public int $liveVersion = 0;
+
+    public string $livePhase = '';
+
+    public function render(): View
+    {
+        return $this->view()->title($this->data ? ($this->data['live'] ? __(':team is playing', ['team' => $this->data['team']]) : __(':team: recent games', ['team' => $this->data['team']])) : __('My games'));
+    }
+
+    /** @return array<string, mixed>|null */
+    #[Computed]
+    public function data(): ?array
+    {
+        return LiveTeam::view(auth()->user());
+    }
+
+    /** Co 20 sekund (gdy strona jest widoczna): przeładowanie tylko wtedy, gdy admin coś zmienił. */
+    public function livePing(): void
+    {
+        $matchday = $this->data['matchday'] ?? null;
+        $version = $matchday ? LiveScore::version($matchday) : 0;
+        $phase = $matchday ? LiveScore::phase($matchday) : '';
+        if ($version === $this->liveVersion && $phase === $this->livePhase) {
+            $this->skipRender();
+
+            return;
+        }
+        $this->liveVersion = $version;
+        $this->livePhase = $phase;
+        unset($this->data);
+    }
+}; ?>
+
+<div class="flex flex-col gap-3.5" @if ($this->data['live'] ?? false) wire:poll.20s.visible="livePing" @endif>
+    @php
+        $data = $this->data;
+    @endphp
+    @if (!$data)
+        <x-page-banner :title="__('My games')" />
+        <x-ui.card>{{ __('Your team has no games in this season yet.') }}</x-ui.card>
+    @else
+        @php
+            [$lech, $opponent] = $data['live'] ? $data['snapshot']['score'] : [(int) $data['matchday']->lech_goals, (int) $data['matchday']->opponent_goals];
+        @endphp
+        <x-page-banner :eyebrow="$data['live'] ? '● '.__('LIVE').' · '.\App\Support\LiveScore::phaseLabel($data['snapshot']['phase']) : __('Matchday :n', ['n' => $data['matchday']->number])"
+            :title="$data['live'] ? __(':team is playing', ['team' => $data['team']]) : __(':team: recent games', ['team' => $data['team']])"
+            :subtitle="'Lech '.$lech.':'.$opponent.' '.$data['matchday']->opponent" />
+
+        @if ($data['panels'] === [])
+            <x-ui.card>{{ __('Your team has no game in this matchday.') }}</x-ui.card>
+        @endif
+
+        @foreach ($data['panels'] as $panel)
+            @include('partials.live-team-panel', ['panel' => $panel, 'live' => $data['live'], 'open' => $loop->first, 'lech' => [$lech, $opponent]])
+        @endforeach
+
+        <x-ui.card class="space-y-2">
+            <div class="flex flex-wrap gap-1.5 text-xs font-semibold">
+                <span class="rounded-lg bg-good-soft px-2 py-0.5 text-good">{{ __('certain') }}</span>
+                @if ($data['live'])
+                    <span class="live-dash rounded-lg bg-lech-50 px-2 py-0.5 text-club dark:bg-lech-950/40">{{ __('range: what can still happen') }}</span>
+                @endif
+                <span class="rounded-lg bg-bad-soft px-2 py-0.5 text-bad">{{ __('a miss') }}</span>
+                <span class="rounded-lg bg-ui-raised px-2 py-0.5 text-ui-muted line-through">{{ __('lost') }}</span>
+            </div>
+            <x-ui.text size="sm">{{ __('Goals = your attack (tip + goals and assists of your players + attack questions) minus the rival\'s defence (clean sheets + defence questions). One miss in a question wipes the whole bonus of its side.') }}</x-ui.text>
+        </x-ui.card>
+    @endif
+</div>
