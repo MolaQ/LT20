@@ -8,6 +8,9 @@ use Livewire\Component;
 new #[Layout('layouts::public')] class extends Component {
     public function render(): View
     {
+        // Opis dla wyszukiwarek i podglądu linku (App\Support\Seo).
+        \App\Support\Seo::description(__('Frequently asked questions about #LechTYPER: tipping, squads, competitions, premium and your account.'));
+
         return $this->view()->title(__('FAQ'));
     }
 }; ?>

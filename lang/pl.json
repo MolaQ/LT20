@@ -3456,5 +3456,8 @@
     "Scheduled post cancelled.": "Zaplanowany wpis anulowany.",
     "Scheduled posts": "Zaplanowane wpisy",
     "The :competition table. Where is your team?": "Tabela: :competition. Gdzie jest Twoja drużyna?",
-    "The table is drawn at publishing time, after the last played matchday.": "Tabela rysuje się w chwili publikacji, po ostatniej rozegranej kolejce."
+    "The table is drawn at publishing time, after the last played matchday.": "Tabela rysuje się w chwili publikacji, po ostatniej rozegranej kolejce.",
+    "Lech Poznań match predictor": "Typer meczów Lecha Poznań",
+    "Rules of #LechTYPER: how the tip is scored, how your squad plays, leagues, cups, promotions and trophies.": "Zasady #LechTYPER: jak liczą się punkty za typ, jak gra Twój skład, ligi, puchary, awanse i trofea.",
+    "Frequently asked questions about #LechTYPER: tipping, squads, competitions, premium and your account.": "Najczęstsze pytania o #LechTYPER: typowanie, składy, rozgrywki, premium i konto."
 }

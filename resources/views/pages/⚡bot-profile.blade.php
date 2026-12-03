@@ -31,6 +31,9 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function render(): View
     {
+        // Opis dla wyszukiwarek i podglądu linku (App\Support\Seo).
+        \App\Support\Seo::description($this->bot->name.' · '.__('Bots always play: they tip a random score.'));
+
         return $this->view()->title($this->bot->name);
     }
 

@@ -41,3 +41,34 @@ test('descriptions are clipped without cutting words', function () {
     expect(Seo::clip(str_repeat('słowo ', 60)))->toEndWith('…')
         ->and(mb_strlen(Seo::clip(str_repeat('słowo ', 60))))->toBeLessThanOrEqual(160);
 });
+
+test('pages carry structured data for google', function () {
+    $this->get(route('rules'))
+        ->assertOk()
+        ->assertSee('<script type="application/ld+json">', false)
+        ->assertSee('"@type":"WebSite"', false);
+});
+
+test('a news page is an article with absolute image and dates', function () {
+    $news = News::create(['title' => 'Artykuł', 'body' => '<p>Treść.</p><p><img src="/storage/news/a.jpg"></p>', 'published_at' => now()->subHour()]);
+
+    $this->get(route('news.show', $news))
+        ->assertOk()
+        ->assertSee('<meta property="og:type" content="article">', false)
+        ->assertSee('<meta property="og:image" content="'.url('/storage/news/a.jpg').'">', false)
+        ->assertSee('article:published_time', false)
+        ->assertSee('"@type":"NewsArticle"', false);
+});
+
+test('player zone pages are hidden from search engines', function () {
+    $this->get('/robots.txt')
+        ->assertSee('Disallow: /tips')
+        ->assertSee('Disallow: /wiadomosci')
+        ->assertDontSee('Disallow: /poradnik');
+});
+
+test('the sitemap lists the awards race and competition history', function () {
+    $this->get('/sitemap.xml')
+        ->assertOk()
+        ->assertSee(route('awards'), false);
+});

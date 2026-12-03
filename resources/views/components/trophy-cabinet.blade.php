@@ -16,7 +16,7 @@
             <div class="flex h-24 w-full items-end justify-center border-b-2 border-amber-700/30 pb-0.5 dark:border-amber-300/20">
                 <div class="relative" style="height: {{ $height }}px">
                     @if (isset($icons[$item['key']]))
-                        <img src="{{ $icons[$item['key']] }}" alt="" class="h-full w-auto object-contain drop-shadow-md">
+                        <img loading="lazy" decoding="async" src="{{ $icons[$item['key']] }}" alt="" class="h-full w-auto object-contain drop-shadow-md">
                     @else
                         <x-ui.icon name="trophy" class="h-full w-auto text-amber-500" />
                     @endif

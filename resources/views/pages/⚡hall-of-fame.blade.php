@@ -49,6 +49,9 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function render(): View
     {
+        // Opis dla wyszukiwarek i podglądu linku (App\Support\Seo).
+        \App\Support\Seo::description(__('All-time ranking: points for won matches and cup rounds are added after every matchday, titles, promotions and trophies at the end of the season.'));
+
         return $this->view()->title(__('Hall of Fame'));
     }
 
@@ -265,7 +268,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 @foreach (array_slice($row['trophies'], 0, 4, true) as $key => $count)
                                     <span class="inline-flex items-center" title="{{ $trophyNames[$key] ?? $key }}">
                                         @if (isset($this->icons[$key]))
-                                            <img src="{{ $this->icons[$key] }}" alt="" class="size-7 object-contain drop-shadow">
+                                            <img loading="lazy" decoding="async" src="{{ $this->icons[$key] }}" alt="" class="size-7 object-contain drop-shadow">
                                         @else
                                             <x-ui.icon name="trophy" variant="mini" class="text-amber-300" />
                                         @endif
@@ -333,7 +336,7 @@ new #[Layout('layouts::public')] class extends Component {
                             @forelse ($row['trophies'] as $key => $count)
                                 <span class="inline-flex items-center gap-0.5" title="{{ $trophyNames[$key] ?? $key }}">
                                     @if (isset($this->icons[$key]))
-                                        <img src="{{ $this->icons[$key] }}" alt="{{ $trophyNames[$key] ?? $key }}" class="size-6 object-contain">
+                                        <img loading="lazy" decoding="async" src="{{ $this->icons[$key] }}" alt="{{ $trophyNames[$key] ?? $key }}" class="size-6 object-contain">
                                     @else
                                         <x-ui.icon name="trophy" variant="micro" class="text-amber-500" />
                                     @endif

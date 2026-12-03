@@ -1024,7 +1024,7 @@ new #[Layout('layouts::public')] class extends Component {
                         <x-share-image :title="__('Table').' · '.($this->competition->name ?: $this->competition->type->label()).' · '.$this->season->title.' · '.__('After matchday :number', ['number' => max(1, $round)])" class="ms-auto" />
                         <span class="comp-badge {{ $dashed }} flex size-9 shrink-0 items-center justify-center rounded-full shadow">
                             @if (isset($bannerIcons[$colorKey]))
-                                <img src="{{ $bannerIcons[$colorKey] }}" alt="" class="size-6 object-contain">
+                                <img loading="lazy" decoding="async" src="{{ $bannerIcons[$colorKey] }}" alt="" class="size-6 object-contain">
                             @else
                                 <x-ui.icon name="trophy" variant="micro" />
                             @endif

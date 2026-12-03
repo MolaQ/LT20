@@ -17,6 +17,9 @@ use Livewire\Component;
 new #[Layout('layouts::public')] class extends Component {
     public function render(): View
     {
+        // Opis dla wyszukiwarek i podglądu linku (App\Support\Seo).
+        \App\Support\Seo::description(__('Five short parts: from your first tip to the questions. Read it once and you know everything you need for the season.'));
+
         return $this->view()->title(__('How to play: a guide for beginners'));
     }
 }; ?>

@@ -8,6 +8,9 @@ use Livewire\Component;
 new #[Layout('layouts::public')] class extends Component {
     public function render(): View
     {
+        // Opis dla wyszukiwarek i podglądu linku (App\Support\Seo).
+        \App\Support\Seo::description(__('Rules of #LechTYPER: how the tip is scored, how your squad plays, leagues, cups, promotions and trophies.'));
+
         return $this->view()->title(__('Rules of the game'));
     }
 }; ?>

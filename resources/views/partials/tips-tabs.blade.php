@@ -32,7 +32,7 @@
             <div class="lech-bar flex flex-wrap items-center gap-3 px-4 py-3">
                 <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-ui-surface shadow-xs">
                     @if (isset($trophyIcons[$row['trophy']]))
-                        <img src="{{ $trophyIcons[$row['trophy']] }}" alt="" class="size-7 object-contain" title="{{ __('Trophy to win') }}">
+                        <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['trophy']] }}" alt="" class="size-7 object-contain" title="{{ __('Trophy to win') }}">
                     @else
                         <x-ui.icon name="trophy" class="text-amber-500" />
                     @endif
@@ -193,7 +193,7 @@
                     @forelse ($extras['competitions'] as $row)
                         <div class="flex items-center gap-2 text-sm" wire:key="cfav-{{ $loop->index }}">
                             @if (isset($trophyIcons[$row['trophy']]))
-                                <img src="{{ $trophyIcons[$row['trophy']] }}" alt="" class="size-5 object-contain">
+                                <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['trophy']] }}" alt="" class="size-5 object-contain">
                             @else
                                 <x-ui.icon name="trophy" variant="micro" class="text-amber-500" />
                             @endif

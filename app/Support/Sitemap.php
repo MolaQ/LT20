@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Mapa strony dla wyszukiwarek (sitemap.xml) i robots.txt: strony publiczne, opublikowane newsy i kluby graczy.
- * Panel, ustawienia, logowanie i żądania Livewire są wyłączone z indeksowania. Mapa w cache na godzinę.
+ * Panel, ustawienia, logowanie, strefa gracza (typowanie, wiadomości) i żądania Livewire są wyłączone z indeksowania.
+ * Mapa w cache na godzinę.
  */
 final class Sitemap
 {
@@ -22,6 +23,21 @@ final class Sitemap
             'Disallow: /livewire',
             'Disallow: /login',
             'Disallow: /register',
+            'Disallow: /forgot-password',
+            'Disallow: /reset-password',
+            'Disallow: /user/',
+            'Disallow: /email/',
+            'Disallow: /tips',
+            'Disallow: /my-stats',
+            'Disallow: /sparing',
+            'Disallow: /wiadomosci',
+            'Disallow: /partner/',
+            'Disallow: /payments/',
+            'Disallow: /locale/',
+            'Disallow: /offline',
+            // Przekierowania banerów i partnerów (liczą kliknięcia, nie mają treści).
+            'Disallow: /b/',
+            'Disallow: /p/',
             '',
             'Sitemap: '.route('sitemap'),
             '',
@@ -32,9 +48,13 @@ final class Sitemap
     {
         return Cache::remember('sitemap.xml', 3600, function () {
             $urls = [];
-            foreach (['home' => 'daily', 'results' => 'daily', 'hall-of-fame' => 'weekly', 'history' => 'weekly', 'stars' => 'weekly',
+            foreach (['home' => 'daily', 'results' => 'daily', 'awards' => 'daily', 'hall-of-fame' => 'weekly', 'history' => 'weekly', 'stars' => 'weekly',
                 'howto' => 'monthly', 'rules' => 'monthly', 'faq' => 'monthly', 'support' => 'monthly', 'system' => 'daily'] as $route => $freq) {
                 $urls[] = [route($route), null, $freq];
+            }
+            // Historia każdych rozgrywek i nagrody ma własny adres (/history/{slug}); Ekstraklasa jest też pod samym /history.
+            foreach (array_keys(CompetitionHistory::keys()) as $key) {
+                $urls[] = [route('history', CompetitionHistory::slug($key)), null, 'weekly'];
             }
             foreach (News::published()->latest('published_at')->limit(500)->get(['id', 'title', 'updated_at']) as $news) {
                 $urls[] = [route('news.show', $news), $news->updated_at, 'monthly'];
