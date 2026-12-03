@@ -6,6 +6,7 @@
 @php
     $brand = config('club.brand.prefix').config('club.brand.suffix');
     $links = [
+        [route('typer'), __('Lech Poznań predictor')],
         [route('howto'), __('Guide for beginners')],
         [route('rules'), __('Rules')],
         [route('faq'), __('FAQ')],

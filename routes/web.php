@@ -46,6 +46,8 @@ Route::livewire('rules', 'pages::rules')->name('rules');
 Route::livewire('faq', 'pages::faq')->name('faq');
 // Poradnik dla nowych graczy: typ, skład, pytania (16.11.2026).
 Route::livewire('poradnik', 'pages::howto')->name('howto');
+// Strona opisowa pod wyszukiwarki: czym jest typer Lecha i jak w niego grać (03.12.2026).
+Route::livewire('typer-lecha-poznan', 'pages::typer')->name('typer');
 Route::livewire('system', 'pages::system-feed')->name('system');
 Route::livewire('news/{news}', 'pages::news-show')->name('news.show');
 // Wiadomości do administratora (02.12.2026) zamiast Biura skarg i wniosków (głosowanie nad nazwami botów usunięte).

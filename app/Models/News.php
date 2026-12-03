@@ -12,6 +12,8 @@ use Illuminate\Support\Str;
 /**
  * News na stronie głównej, pisany w panelu (uprawnienie news-create). Bez daty publikacji to szkic.
  *
+ * @property int|null $matchday_id kolejka, której dotyczy news pisany automatycznie
+ * @property string|null $kind rodzaj newsa pisanego automatycznie (self::PREVIEW) albo null
  * @property string $title
  * @property string $body
  * @property CarbonInterface|null $published_at
@@ -20,7 +22,10 @@ class News extends Model
 {
     protected $table = 'news';
 
-    protected $fillable = ['user_id', 'title', 'body', 'published_at'];
+    protected $fillable = ['user_id', 'matchday_id', 'kind', 'title', 'body', 'published_at'];
+
+    /** Rodzaj newsa pisanego automatycznie: zapowiedź kolejki (App\Support\MatchPreview). */
+    public const PREVIEW = 'preview';
 
     protected function casts(): array
     {
