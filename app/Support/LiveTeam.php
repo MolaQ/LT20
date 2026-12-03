@@ -379,7 +379,7 @@ final class LiveTeam
     /**
      * Wystawieni zawodnicy klubu w typie rozgrywek: stan i wkład każdego (na żywo z protokołu, po przeliczeniu z zapisu).
      *
-     * @return list<array{id: int, name: string, position: string, status: string, goals: int, assists: int, own_goals: int, clean: bool|null, attack: int, defense: int, experience: float, bank: float}>
+     * @return list<array{id: int, name: string, position: string, status: string, goals: int, assists: int, own_goals: int, clean: bool|null, attack: int, defense: int, experience: float, bank: float, on: int, off: int|null}>
      */
     public static function players(Matchday $matchday, ?int $userId, ?int $botId, string $set, bool $final): array
     {
@@ -433,6 +433,9 @@ final class LiveTeam
                 'defense' => (int) $v['defense'],
                 'experience' => round((float) $v['experience'], 1),
                 'bank' => $v['counted'] ? round((float) ($bank[$pick->lech_player_id] ?? 0), 1) : 0.0,
+                // Czas gry jak w protokole (zegar): punkt wejścia (-1 = nie wszedł) i zejścia.
+                'on' => isset($report[$pick->lech_player_id]['on']) ? (int) $report[$pick->lech_player_id]['on'] : -1,
+                'off' => isset($report[$pick->lech_player_id]['off']) ? (int) $report[$pick->lech_player_id]['off'] : null,
             ];
         }
         // Najpierw ci, którzy dają punkty, potem grający, ławka, poza kadrą i odpoczywający.

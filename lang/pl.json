@@ -3716,5 +3716,13 @@
     "Both teams count from their averages: tips, lineups and answers stay secret until kick-off.": "Obie drużyny liczymy z ich średnich: typy, składy i odpowiedzi są tajne do pierwszego gwizdka.",
     "Goals of players": "Gole",
     "up to :max": "do :max",
-    "may grow": "może dojść"
+    "may grow": "może dojść",
+    "goals: +:n": "gole: +:n",
+    "assists: +:n": "asysty: +:n",
+    "own goals: +:n for the rival": "samobóje: +:n dla rywala",
+    "clean sheet: +:n": "czyste konto: +:n",
+    "clean sheet: +1 if Lech does not concede": "czyste konto: +1, jeśli Lech nie straci gola",
+    "clean sheet lost: no defence bonus": "czyste konto stracone: bez bonusu defensywnego",
+    "no defence bonus": "bez bonusu defensywnego",
+    "Every hit question gives 1 point.": "Każde trafione pytanie daje 1 punkt."
 }
