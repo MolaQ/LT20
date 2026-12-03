@@ -25,29 +25,41 @@
     };
     $tone = ['win' => 'bg-good-soft text-good', 'loss' => 'bg-bad-soft text-bad', 'draw' => 'bg-ui-raised text-ui-ink'][$verdict[0]];
 
-    // Komórka z liczbą: stan teraz i zakres albo „pewne” / „przepadło”.
+    // Kafelek z liczbą: pewne (pełny kolor), jeszcze otwarte (pulsująca przerywana ramka i „do N”), nic (przygaszone).
     $cell = function (?array $r) use ($live) {
-        $base = 'flex min-w-14 flex-col items-center rounded-xl px-1 py-1 font-display text-xl font-bold leading-tight tabular-nums';
+        $base = 'flex min-w-16 flex-col items-center justify-center rounded-xl px-1 py-1 font-display text-2xl font-bold leading-tight tabular-nums';
         if ($r === null) {
             return [$base.' bg-ui-raised text-ui-muted', '—', ''];
         }
         $state = $r['state'] ?? null;
+        $open = $live && ($r['min'] !== $r['max'] || ($r['open'] ?? false));
 
         return match (true) {
-            $state === 'lost' => [$base.' bg-ui-raised text-ui-muted line-through', $r['now'], __('lost')],
-            $state === 'none' && $r['min'] === $r['max'] => [$base.' bg-ui-raised text-ui-muted', $r['now'], ''],
-            $r['min'] === $r['max'] => [$base.' bg-good-soft text-good', $r['now'], $live ? __('certain') : ''],
-            default => [$base.' live-dash bg-lech-50 dark:bg-lech-950/40', $r['now'], $r['min'].'–'.$r['max']],
+            $state === 'lost' => [$base.' bg-ui-raised text-ui-muted', $r['now'], __('lost')],
+            $open => [$base.' live-open bg-lech-50 text-club dark:bg-lech-950/40', $r['now'], $r['min'] !== $r['max'] ? __('up to :max', ['max' => $r['max']]) : __('may grow')],
+            (int) $r['now'] === 0 => [$base.' bg-ui-raised text-ui-muted', $r['now'], ''],
+            default => [$base.' bg-good text-white', $r['now'], $live ? __('certain') : ''],
         };
     };
-    $rows = [
-        [__('Tip'), $hn['tip'] ?? null, $an['tip'] ?? null],
-        [__('Goals and assists'), $hn['players'] ?? null, $an['players'] ?? null],
-        [__('Attack questions'), $hn['qa'] ?? null, $an['qa'] ?? null],
-        [__('Attack'), $hn['attack'] ?? null, $an['attack'] ?? null, true],
-        [__('Clean sheets'), $hn['clean'] ?? null, $an['clean'] ?? null],
-        [__('Defence questions'), $hn['qd'] ?? null, $an['qd'] ?? null],
-        [__('Defence'), $hn['defense'] ?? null, $an['defense'] ?? null, true],
+    // Gole i asysty wystawionych zawodników strony (już zdobyte; w trakcie meczu mogą dojść kolejne).
+    $tally = function (array $side, string $key) use ($live) {
+        $n = (int) array_sum(array_column($side['players'], $key));
+        $more = $live && ($side['numbers']['players']['max'] ?? 0) > ($side['numbers']['players']['now'] ?? 0);
+
+        return ['now' => $n, 'min' => $n, 'max' => $n, 'open' => $more];
+    };
+    // Trzy główne wiersze; atak i obronę można rozwinąć, żeby zobaczyć, za co są punkty.
+    $groups = [
+        [__('Tip'), $hn['tip'] ?? null, $an['tip'] ?? null, []],
+        [__('Attack'), $hn['attack'] ?? null, $an['attack'] ?? null, [
+            [__('Goals of players'), $tally($home, 'goals'), $tally($away, 'goals')],
+            [__('Assists'), $tally($home, 'assists'), $tally($away, 'assists')],
+            [__('Attack questions'), $hn['qa'] ?? null, $an['qa'] ?? null],
+        ]],
+        [__('Defence'), $hn['defense'] ?? null, $an['defense'] ?? null, [
+            [__('Clean sheets'), $hn['clean'] ?? null, $an['clean'] ?? null],
+            [__('Defence questions'), $hn['qd'] ?? null, $an['qd'] ?? null],
+        ]],
     ];
 
     // Stany elementów: pewne, szansa (może jeszcze dać), na pewno nic, pudło.
@@ -55,7 +67,7 @@
         'sure' => 'bg-good-soft text-good',
         'now' => 'live-dash bg-good-soft text-good',
         'possible' => 'live-dash bg-lech-50 text-club dark:bg-lech-950/40',
-        'lost' => 'bg-ui-raised text-ui-muted line-through',
+        'lost' => 'bg-ui-raised text-ui-muted',
         'miss' => 'bg-bad-soft text-bad',
         'plain' => 'bg-ui-raised text-ui-muted',
     ];
@@ -181,18 +193,34 @@
                     <span></span>
                     <span class="truncate">{{ $away['name'] }}</span>
                 </div>
-                @foreach ($rows as $row)
+                @foreach ($groups as [$label, $left, $right, $parts])
                     @php
-                        [$label, $left, $right] = $row;
-                        $total = $row[3] ?? false;
                         [$lClass, $lNow, $lSub] = $cell($left);
                         [$rClass, $rNow, $rSub] = $cell($right);
                     @endphp
-                    <div class="grid grid-cols-[4.5rem_1fr_4.5rem] items-center gap-2 border-t border-ui-line py-1.5 {{ $total ? 'bg-ui-raised/40' : '' }}">
-                        <span class="{{ $lClass }}">{{ $lNow }}<span class="font-sans text-[11px] font-medium text-ui-muted">{{ $lSub }}</span></span>
-                        <span class="text-center text-sm {{ $total ? 'font-bold uppercase tracking-wide' : 'font-medium' }}">{{ $label }}</span>
-                        <span class="{{ $rClass }}">{{ $rNow }}<span class="font-sans text-[11px] font-medium text-ui-muted">{{ $rSub }}</span></span>
-                    </div>
+                    <details class="group/row border-t border-ui-line">
+                        <summary @class(['grid grid-cols-[4.5rem_1fr_4.5rem] items-center gap-2 py-2 list-none [&::-webkit-details-marker]:hidden', 'cursor-pointer' => $parts !== []])>
+                            <span class="{{ $lClass }}">{{ $lNow }}<span class="font-sans text-[11px] font-medium opacity-80">{{ $lSub }}</span></span>
+                            <span class="flex items-center justify-center gap-1 text-center text-base font-bold uppercase tracking-wide">
+                                {{ $label }}
+                                @if ($parts !== [])
+                                    <x-ui.icon name="chevron-down" variant="micro" class="shrink-0 opacity-60 transition group-open/row:rotate-180" />
+                                @endif
+                            </span>
+                            <span class="{{ $rClass }}">{{ $rNow }}<span class="font-sans text-[11px] font-medium opacity-80">{{ $rSub }}</span></span>
+                        </summary>
+                        @foreach ($parts as [$partLabel, $pl, $pr])
+                            @php
+                                [$plClass, $plNow, $plSub] = $cell($pl);
+                                [$prClass, $prNow, $prSub] = $cell($pr);
+                            @endphp
+                            <div class="grid grid-cols-[4.5rem_1fr_4.5rem] items-center gap-2 border-t border-dashed border-ui-line py-1.5 pl-0 [&>span:first-child]:scale-90 [&>span:last-child]:scale-90">
+                                <span class="{{ $plClass }}">{{ $plNow }}<span class="font-sans text-[11px] font-medium opacity-80">{{ $plSub }}</span></span>
+                                <span class="text-center text-sm font-medium text-ui-muted">{{ $partLabel }}</span>
+                                <span class="{{ $prClass }}">{{ $prNow }}<span class="font-sans text-[11px] font-medium opacity-80">{{ $prSub }}</span></span>
+                            </div>
+                        @endforeach
+                    </details>
                 @endforeach
             </div>
         @endunless
@@ -256,7 +284,7 @@
                             @endphp
                             <div class="flex items-center gap-2 border-t border-ui-line py-1 first:border-t-0">
                                 <span class="w-7 shrink-0 text-[11px] font-semibold text-ui-muted">{{ $p['position'] ? \App\Enums\PlayerPosition::from($p['position'])->short() : '' }}</span>
-                                <span class="min-w-0 flex-1 truncate {{ $nothing ? 'text-ui-muted line-through' : '' }}">{{ $p['name'] }}</span>
+                                <span class="min-w-0 flex-1 truncate {{ $nothing ? 'text-ui-muted' : '' }}">{{ $p['name'] }}</span>
                                 <span class="flex shrink-0 flex-wrap justify-end gap-1 text-[11px] font-semibold">
                                     @if ($p['goals'])
                                         <span class="rounded-md px-1.5 {{ $chip['sure'] }}">⚽ +{{ $p['goals'] }}</span>

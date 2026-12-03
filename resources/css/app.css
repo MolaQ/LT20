@@ -711,6 +711,19 @@
     outline-offset: -1.5px;
 }
 
+/* Kafelek z liczbą, która jeszcze może się zmienić: przerywana ramka, która pulsuje. */
+.live-open {
+    outline: 2px dashed var(--ui-club);
+    outline-offset: -2px;
+    animation: live-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes live-breathe {
+    50% {
+        outline-color: color-mix(in srgb, var(--ui-club) 25%, transparent);
+    }
+}
+
 @keyframes live-sweep {
     to {
         background-position: -220% 0;
