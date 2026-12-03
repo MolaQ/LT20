@@ -490,11 +490,24 @@ new class extends Component {
                 </svg>
                 <span x-text="progress"></span>
             </p>
-            <p x-show="!loading && items.length === 0" x-cloak class="text-sm text-ui-muted">{{ __('No graphics found.') }}</p>
+            <p x-show="!loading && items.length === 0" x-cloak class="text-sm text-ui-muted"
+                x-text="loaded.length === 0 ? @js(__('Pick a group or a single page to load its graphics.')) : @js(__('No graphics found.'))"></p>
 
             {{-- Miniatura mieści całą grafikę (size-full + object-contain), opublikowany plik to zawsze pełny obraz. --}}
             {{-- Grupy tematyczne (Kolejka, Ligi, Puchary, Nagrody) i sekcje po stronie, z której pochodzi grafika --}}
-            <div class="flex flex-wrap gap-2" x-show="items.length > 0" x-cloak>
+            {{-- Najpierw wybór: cała grupa (przycisk) albo jedna strona z listy; wczytują się tylko jej grafiki --}}
+            <select x-on:change="pickPage($event.target.value); $event.target.value = ''"
+                class="h-9 w-full rounded-lg border border-ui-line bg-ui-surface px-2.5 text-sm text-ui-ink focus:border-club focus:outline-none sm:w-80">
+                <option value="">{{ __('Load one page…') }}</option>
+                <template x-for="name in groups" :key="name">
+                    <optgroup x-bind:label="name">
+                        <template x-for="source in sources.filter((s) => s.group === name)" :key="source.url">
+                            <option x-bind:value="source.url" x-text="source.label"></option>
+                        </template>
+                    </optgroup>
+                </template>
+            </select>
+            <div class="flex flex-wrap gap-2">
                 <button type="button" x-on:click="group = ''" class="rounded-full border px-3 py-1 text-sm transition"
                     x-bind:class="group === '' ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
                     {{ __('All') }} <span class="tabular-nums opacity-70" x-text="count('')"></span>
