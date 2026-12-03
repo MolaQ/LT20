@@ -43,6 +43,7 @@ new class extends Component {
     public ?int $seasonId = null;
     public string $number = '';
     public string $slogan = '';
+    public string $rotatedBots = '3'; // ile botów z każdej ligi ostatniego poziomu rotuje z kolejką oczekujących
     public string $sponsorName = '';
     public string $sponsorLabel = ''; // napis przy logo, puste = „powered by”
     public string $sponsorUrl = '';
@@ -105,6 +106,19 @@ new class extends Component {
             ->withCount(['teams', 'competitions', 'matchdays as played_count' => fn ($q) => $q->where('status', MatchdayStatus::Played->value)])
             ->orderBy($this->safeSortBy(), $this->safeDirection())
             ->paginate(10, pageName: 'seasonsPage');
+    }
+
+    /**
+     * Ostrzeżenie w formularzu: pauzujących botów jest za mało, żeby z każdej ligi ostatniego poziomu spadło tyle samo.
+     *
+     * @return array{waiting: int, needed: int, leagues: int}|null
+     */
+    #[Computed]
+    public function rotationShortage(): ?array
+    {
+        $perLeague = filter_var($this->rotatedBots, FILTER_VALIDATE_INT);
+
+        return is_int($perLeague) && $perLeague > 0 ? \App\Actions\Seasons\BuildListFromPrevious::rotationShortage($perLeague) : null;
     }
 
     /** Podgląd zapisu rzymskiego obok pola numeru (null, gdy numer niepoprawny). */
@@ -207,6 +221,7 @@ new class extends Component {
             // Liczba 1-3999 (zakres zapisu rzymskiego), unikalna wśród sezonów.
             'number' => ['required', 'integer', 'min:' . Roman::MIN, 'max:' . Roman::MAX, Rule::unique('seasons', 'number')->ignore($this->seasonId)],
             'slogan' => ['nullable', 'string', 'max:120'],
+            'rotatedBots' => ['required', 'integer', 'min:0', 'max:' . \App\Actions\Seasons\BuildListFromPrevious::ROTATED_MAX],
             'sponsorName' => ['nullable', 'string', 'max:80'],
             'sponsorLabel' => ['nullable', 'string', 'max:40'],
             // Tylko http/https: wyklucza adresy typu javascript:...
@@ -230,6 +245,7 @@ new class extends Component {
         return [
             'number' => __('Season number'),
             'slogan' => __('Slogan'),
+            'rotatedBots' => __('Bots rotating from each league of the last level'),
             'sponsorName' => __('Sponsor name'),
             'sponsorLabel' => __('Label next to the logo'),
             'sponsorUrl' => __('Sponsor website'),
@@ -241,7 +257,7 @@ new class extends Component {
     /** Walidacja na żywo: numer, slogan, sponsor i logo sprawdzają się od razu po zmianie. */
     public function updated(string $property): void
     {
-        if (!in_array($property, ['number', 'slogan', 'sponsorName', 'sponsorLabel', 'sponsorUrl', 'logo', 'banner'], true)) {
+        if (!in_array($property, ['number', 'slogan', 'rotatedBots', 'sponsorName', 'sponsorLabel', 'sponsorUrl', 'logo', 'banner'], true)) {
             return;
         }
 
@@ -282,6 +298,7 @@ new class extends Component {
         $this->seasonId = $season->id;
         $this->number = (string) $season->number;
         $this->slogan = (string) $season->slogan;
+        $this->rotatedBots = (string) $season->rotated_bots;
         $this->sponsorName = (string) $season->sponsor_name;
         $this->sponsorLabel = (string) $season->sponsor_label;
         $this->sponsorUrl = (string) $season->sponsor_url;
@@ -328,6 +345,7 @@ new class extends Component {
                 ->fill([
                     'number' => (int) $this->number,
                     'slogan' => $this->slogan !== '' ? $this->slogan : null,
+                    'rotated_bots' => (int) $this->rotatedBots,
                     'sponsor_name' => $this->sponsorName !== '' ? $this->sponsorName : null,
                     'sponsor_label' => $this->sponsorLabel !== '' ? $this->sponsorLabel : null,
                     'sponsor_url' => $this->sponsorUrl !== '' ? $this->sponsorUrl : null,
@@ -417,7 +435,7 @@ new class extends Component {
 
     public function resetForm(): void
     {
-        $this->reset('seasonId', 'number', 'slogan', 'sponsorName', 'sponsorLabel', 'sponsorUrl', 'logo', 'currentLogoPath', 'removeLogo', 'banner', 'currentBannerPath', 'removeBanner');
+        $this->reset('seasonId', 'number', 'slogan', 'rotatedBots', 'sponsorName', 'sponsorLabel', 'sponsorUrl', 'logo', 'currentLogoPath', 'removeLogo', 'banner', 'currentBannerPath', 'removeBanner');
         $this->resetValidation();
     }
 
@@ -425,6 +443,7 @@ new class extends Component {
     {
         $this->number = trim($this->number);
         $this->slogan = Str::squish($this->slogan);
+        $this->rotatedBots = trim($this->rotatedBots);
         $this->sponsorName = Str::squish($this->sponsorName);
         $this->sponsorLabel = Str::squish($this->sponsorLabel);
         $this->sponsorUrl = trim($this->sponsorUrl);
@@ -436,6 +455,7 @@ new class extends Component {
         return [
             'number' => $season->number,
             'slogan' => $season->slogan,
+            'rotated_bots' => $season->rotated_bots,
             'sponsor_name' => $season->sponsor_name,
             'sponsor_label' => $season->sponsor_label,
             'sponsor_url' => $season->sponsor_url,
@@ -849,6 +869,18 @@ new class extends Component {
 
             <x-ui.input wire:model.live.blur="slogan" :label="__('Slogan')" maxlength="120"
                 :placeholder="__('e.g. Rising from the ashes')" />
+
+            {{-- Rotacja botów: najsłabsze boty z każdej ligi ostatniego poziomu Ligi podwórkowej schodzą do kolejki oczekujących --}}
+            <div>
+                <x-ui.input wire:model.live.debounce.400ms="rotatedBots" type="number" min="0" max="{{ \App\Actions\Seasons\BuildListFromPrevious::ROTATED_MAX }}"
+                    :label="__('Bots rotating from each league of the last level')" />
+                <x-ui.text class="mt-1 text-sm">{{ __('When the list is built, this many weakest bots of each league of the last level of Liga podwórkowa go to the waiting queue and the bots that have waited longest take their places. 0 turns rotation off.') }}</x-ui.text>
+                @if ($this->rotationShortage)
+                    <p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                        {{ __('Only :waiting bots are waiting, but :needed are needed to rotate the same number from each of :leagues leagues. Some leagues will rotate fewer bots.', $this->rotationShortage) }}
+                    </p>
+                @endif
+            </div>
 
             <x-ui.separator :text="__('Sponsor')" />
 
