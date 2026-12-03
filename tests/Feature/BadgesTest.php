@@ -4,6 +4,8 @@ use App\Enums\MatchdayStatus;
 use App\Enums\SeasonStatus;
 use App\Models\Friendly;
 use App\Models\Matchday;
+use App\Models\MatchdayQuestion;
+use App\Models\QuestionAnswer;
 use App\Models\Season;
 use App\Models\TeamLike;
 use App\Models\Tip;
@@ -122,4 +124,29 @@ test('tips in consecutive matchdays earn the regular badge and won friendlies th
         ->and(Badges::forUser($bob->id)['regular']['progress'])->toBe(2)
         ->and(Badges::forUser($ada->id)['sparring']['tier'])->toBe(1)
         ->and(Badges::forUser($bob->id)['sparring']['progress'])->toBe(0);
+});
+
+test('a set answered only on attack earns no visor and only on defense double guard', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $matchday = badgeMatchday($season, 1, 2, 1);
+    $questions = collect(range(1, 5))->map(fn ($i) => MatchdayQuestion::create(['matchday_id' => $matchday->id, 'score_set' => 'league', 'position' => $i, 'text' => 'Pytanie '.$i, 'correct' => true]));
+    $attacker = User::factory()->create(['team_name' => 'Atak FC']);
+    $guard = User::factory()->create(['team_name' => 'Garda FC']);
+    $mixed = User::factory()->create(['team_name' => 'Mieszany FC']);
+    foreach ([$attacker, $guard, $mixed] as $order => $user) {
+        badgeTip($matchday, $user, 2, 1, $order + 1);
+    }
+    foreach ($questions as $i => $q) {
+        QuestionAnswer::create(['matchday_question_id' => $q->id, 'user_id' => $attacker->id, 'score_set' => 'league', 'answer' => true, 'side' => 'attack']);
+        QuestionAnswer::create(['matchday_question_id' => $q->id, 'user_id' => $guard->id, 'score_set' => 'league', 'answer' => false, 'side' => 'defense']);
+        QuestionAnswer::create(['matchday_question_id' => $q->id, 'user_id' => $mixed->id, 'score_set' => 'league', 'answer' => true, 'side' => $i === 0 ? 'defense' : 'attack']);
+    }
+
+    Badges::rebuild($matchday);
+
+    expect(Badges::forUser($attacker->id)['no_visor']['tier'])->toBe(1)
+        ->and(Badges::forUser($attacker->id)['double_guard']['tier'])->toBe(0)
+        ->and(Badges::forUser($guard->id)['double_guard']['tier'])->toBe(1)
+        ->and(Badges::forUser($mixed->id)['no_visor']['tier'])->toBe(0)
+        ->and(collect(Badges::earnedIn($matchday))->where('name', 'Atak FC')->pluck('badge')->all())->toContain('no_visor');
 });
