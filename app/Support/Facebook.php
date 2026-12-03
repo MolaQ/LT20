@@ -20,8 +20,11 @@ final class Facebook
 {
     public const PROVIDER = 'facebook';
 
-    /** Uprawnienia potrzebne do listy stron i publikowania na nich oraz na połączonym Instagramie (App\Support\Instagram). */
-    public const SCOPES = ['pages_show_list', 'pages_manage_posts', 'pages_read_engagement', 'instagram_basic', 'instagram_content_publish'];
+    /**
+     * Uprawnienia potrzebne do listy stron i publikowania na nich oraz na połączonym Instagramie (App\Support\Instagram).
+     * business_management: strona należąca do portfolio firmy (Meta Business) pojawia się w /me/accounts dopiero z nim.
+     */
+    public const SCOPES = ['pages_show_list', 'pages_manage_posts', 'pages_read_engagement', 'instagram_basic', 'instagram_content_publish', 'business_management'];
 
     /** Czy są klucze aplikacji (bez nich nie da się podłączyć strony). */
     public static function configured(): bool
