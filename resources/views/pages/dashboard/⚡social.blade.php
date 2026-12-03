@@ -127,7 +127,7 @@ new class extends Component {
 
     public function render(): View
     {
-        return $this->view()->title('Facebook');
+        return $this->view()->title(__('Social media'));
     }
 
     /** Strony do wyboru po zalogowaniu (gdy admin zarządza kilkoma). */
@@ -228,8 +228,8 @@ new class extends Component {
 @endphp
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <x-admin-hero title="Facebook" icon="megaphone"
-        :subtitle="__('Posts on the game\'s Facebook page: automatic ones before and after each matchday, and any graphic from the share preview.')">
+    <x-admin-hero :title="__('Social media')" icon="megaphone"
+        :subtitle="__('Posts on the game\'s Facebook page and Instagram: automatic ones before and after each matchday, the graphics gallery and scheduled posts.')">
         <div class="grid grid-cols-2 gap-3 sm:max-w-md">
             <x-admin-hero-stat :label="__('Page')" :value="$account?->name ?? '—'" :tone="$account ? 'good' : 'warn'" />
             <x-admin-hero-stat :label="__('Published')" :value="\App\Models\SocialPost::where('status', \App\Models\SocialPost::PUBLISHED)->count()" />

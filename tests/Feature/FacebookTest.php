@@ -276,3 +276,8 @@ test('a text-only post and a switched-off Instagram stay on Facebook', function 
     expect(SocialPost::where('provider', 'instagram')->count())->toBe(0);
     Http::assertNotSent(fn ($request) => str_contains($request->url(), '/555/'));
 });
+
+test('the old panel address redirects to the social media panel', function () {
+    $this->actingAs(fbAdmin())->get('/panel/facebook')->assertRedirect('/panel/media');
+    expect(route('dashboard.facebook.callback'))->toEndWith('/panel/facebook/callback');
+});
