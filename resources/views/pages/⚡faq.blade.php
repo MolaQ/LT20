@@ -11,6 +11,16 @@ new #[Layout('layouts::public')] class extends Component {
         // Opis dla wyszukiwarek i podglądu linku (App\Support\Seo).
         \App\Support\Seo::description(__('Frequently asked questions about #LechTYPER: tipping, squads, competitions, premium and your account.'));
 
+        // Pytania i odpowiedzi jako FAQPage w danych strukturalnych (Google, Bing, asystenci AI).
+        \App\Support\Seo::schema([
+            '@type' => 'FAQPage',
+            'mainEntity' => array_map(fn (array $item) => [
+                '@type' => 'Question',
+                'name' => $item[0],
+                'acceptedAnswer' => ['@type' => 'Answer', 'text' => \App\Support\NewsHtml::plain($item[1])],
+            ], \App\Support\Guide::faq()),
+        ]);
+
         return $this->view()->title(__('FAQ'));
     }
 }; ?>

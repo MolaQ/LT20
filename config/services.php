@@ -59,4 +59,11 @@ return [
         'url' => env('BUYCOFFEE_URL'),
     ],
 
+    // Weryfikacja strony w Google Search Console i Bing Webmaster Tools: sam kod z metatagu (content="…").
+    // partials/head wypisuje metatag tylko na stronie głównej, gdy kod jest wpisany.
+    'search_verification' => [
+        'google' => env('GOOGLE_SITE_VERIFICATION'),
+        'bing' => env('BING_SITE_VERIFICATION'),
+    ],
+
 ];
