@@ -1,0 +1,153 @@
+// Galeria grafik w panelu Facebooka (03.12.2026, App\Support\SocialGallery): strony serwisu otwierają się po kolei
+// w ukrytej ramce (ten sam adres i to samo logowanie), a każdy element [data-share-target] z przyciskiem
+// udostępniania zamienia się w miniaturę tym samym kodem co przycisk (window.shareCapture w share-image.js).
+// Przy każdej grafice: tekst wpisu, termin i przyciski „Zaplanuj”, „Opublikuj teraz”, „Pobierz”.
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Strona w ukrytej ramce o szerokości komputera (układ jak na dużym ekranie), gotowa po wczytaniu i chwili na Livewire.
+const openFrame = (url) =>
+    new Promise((resolve, reject) => {
+        const frame = document.createElement('iframe');
+        frame.setAttribute('aria-hidden', 'true');
+        frame.tabIndex = -1;
+        frame.style.cssText = 'position:fixed;left:-20000px;top:0;width:1280px;height:2400px;border:0;pointer-events:none';
+        const timer = setTimeout(() => reject(new Error('timeout')), 30000);
+        frame.addEventListener('load', async () => {
+            clearTimeout(timer);
+            await wait(2500);
+            resolve(frame);
+        });
+        frame.src = url;
+        document.body.appendChild(frame);
+    });
+
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('fbGallery', (sources, config) => ({
+        items: [],
+        loading: false,
+        progress: '',
+        // Wybrana grupa (Kolejka, Ligi, Puchary, Nagrody) albo pusta: wszystkie.
+        group: '',
+
+        get groups() {
+            return [...new Set(sources.map((s) => s.group))];
+        },
+
+        // Grafiki pogrupowane po stronie, z której pochodzą (nagłówek sekcji), w wybranej grupie.
+        get sections() {
+            return sources
+                .filter((s) => !this.group || s.group === this.group)
+                .map((s) => ({ ...s, items: this.items.filter((i) => i.url === s.url) }))
+                .filter((s) => s.items.length > 0);
+        },
+
+        count(group) {
+            const urls = sources.filter((s) => !group || s.group === group).map((s) => s.url);
+
+            return this.items.filter((i) => urls.includes(i.url)).length;
+        },
+
+        init() {
+            this.load();
+        },
+
+        async load() {
+            if (this.loading) {
+                return;
+            }
+            this.items.forEach((item) => item.thumb && URL.revokeObjectURL(item.thumb));
+            this.items = [];
+            this.loading = true;
+
+            for (const [index, source] of sources.entries()) {
+                this.progress = config.progress.replace(':current', index + 1).replace(':total', sources.length).replace(':page', source.label);
+                let frame = null;
+                try {
+                    frame = await openFrame(source.url);
+                    const win = frame.contentWindow;
+                    const targets = [...frame.contentDocument.querySelectorAll('[data-share-target]')];
+                    for (const target of targets) {
+                        const button = target.querySelector('[data-share-title]');
+                        if (!button || !win.shareCapture || target.getBoundingClientRect().width === 0) {
+                            continue;
+                        }
+                        const title = button.dataset.shareTitle;
+                        const item = {
+                            key: this.items.length + 1,
+                            title,
+                            source: source.label,
+                            url: source.url,
+                            thumb: null,
+                            blob: null,
+                            error: false,
+                            busy: false,
+                            message: title + '\n\n' + source.url,
+                            at: config.defaultAt,
+                        };
+                        this.items.push(item);
+                        try {
+                            const blob = await win.shareCapture(target, button.dataset.shareBrand || '');
+                            const added = this.items.find((i) => i.key === item.key);
+                            added.blob = blob;
+                            added.thumb = URL.createObjectURL(blob);
+                        } catch (e) {
+                            console.warn('fb-gallery', title, e);
+                            this.items.find((i) => i.key === item.key).error = true;
+                        }
+                    }
+                } catch (e) {
+                    console.warn('fb-gallery', source.url, e);
+                } finally {
+                    frame?.remove();
+                }
+            }
+
+            this.loading = false;
+            this.progress = '';
+        },
+
+        async send(item, url, withDate) {
+            if (!item.blob || item.busy) {
+                return;
+            }
+            if (!withDate && !confirm(config.confirmNow)) {
+                return;
+            }
+            item.busy = true;
+            try {
+                const form = new FormData();
+                form.append('image', new File([item.blob], 'lechtyper.png', { type: 'image/png' }));
+                form.append('message', item.message);
+                if (withDate) {
+                    form.append('publish_at', item.at);
+                }
+                const response = await fetch(url, {
+                    method: 'POST',
+                    body: form,
+                    headers: { 'X-CSRF-TOKEN': config.token, Accept: 'application/json' },
+                    credentials: 'same-origin',
+                });
+                const data = await response.json().catch(() => ({}));
+                window.dispatchEvent(new CustomEvent('ui-toast', { detail: { text: data.message || config.error, variant: data.ok ? 'success' : 'danger' } }));
+                if (data.ok && withDate) {
+                    // Lista zaplanowanych wpisów w panelu odświeża się sama.
+                    window.Livewire?.dispatch('social-scheduled');
+                }
+            } catch (e) {
+                console.error(e);
+                window.dispatchEvent(new CustomEvent('ui-toast', { detail: { text: config.error, variant: 'danger' } }));
+            } finally {
+                item.busy = false;
+            }
+        },
+
+        schedule(item) {
+            return this.send(item, config.scheduleUrl, true);
+        },
+
+        publish(item) {
+            return this.send(item, config.publishUrl, false);
+        },
+    }));
+});

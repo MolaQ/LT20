@@ -11,6 +11,7 @@ use Livewire\WithFileUploads;
 use App\Models\Season;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -104,6 +105,13 @@ new class extends Component {
         $schedule->status === SocialSchedule::PUBLISHED
             ? $this->dispatch('ui-toast', variant: 'success', text: __('Published on Facebook.'))
             : $this->dispatch('ui-toast', variant: 'danger', text: __('Facebook error: :message', ['message' => $schedule->error]));
+    }
+
+    /** Grafika z galerii trafiła do zaplanowanych: lista od nowa. */
+    #[On('social-scheduled')]
+    public function refreshSchedules(): void
+    {
+        unset($this->schedules);
     }
 
     public function cancelSchedule(int $id): void
@@ -262,6 +270,87 @@ new class extends Component {
             <x-ui.text class="text-xs">{{ __('Any other graphic: press the share button next to it and choose “Publish on Facebook”.') }}</x-ui.text>
         </x-ui.card>
     </div>
+
+    {{-- Galeria: wszystkie grafiki do udostępnienia z miniaturami (App\Support\SocialGallery, resources/js/fb-gallery.js) --}}
+    @if ($account)
+        @php
+            $galleryConfig = [
+                'token' => csrf_token(),
+                'scheduleUrl' => route('dashboard.facebook.schedule'),
+                'publishUrl' => route('dashboard.facebook.publish'),
+                'defaultAt' => now()->addDay()->setTime(18, 0)->format('Y-m-d\TH:i'),
+                'confirmNow' => __('Publish this post on Facebook now?'),
+                'error' => __('Could not create the image. Try again.'),
+                'progress' => __('Loading graphics: :page (:current of :total)…'),
+            ];
+        @endphp
+        <x-ui.card class="space-y-4" wire:ignore x-data="fbGallery(@js(\App\Support\SocialGallery::sources()), @js($galleryConfig))">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <x-ui.heading size="lg">{{ __('Graphics gallery') }}</x-ui.heading>
+                    <x-ui.text class="text-xs">{{ __('Every graphic that can be shared on the site, ready to schedule or publish.') }}</x-ui.text>
+                </div>
+                <x-ui.btn size="sm" variant="ghost" icon="arrow-path" x-on:click="load()" x-bind:disabled="loading">{{ __('Refresh') }}</x-ui.btn>
+            </div>
+
+            <p x-show="loading" class="flex items-center gap-2 text-sm text-ui-muted">
+                <svg class="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25" />
+                    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                </svg>
+                <span x-text="progress"></span>
+            </p>
+            <p x-show="!loading && items.length === 0" x-cloak class="text-sm text-ui-muted">{{ __('No graphics found.') }}</p>
+
+            {{-- Grupy tematyczne (Kolejka, Ligi, Puchary, Nagrody) i sekcje po stronie, z której pochodzi grafika --}}
+            <div class="flex flex-wrap gap-2" x-show="items.length > 0" x-cloak>
+                <button type="button" x-on:click="group = ''" class="rounded-full border px-3 py-1 text-sm transition"
+                    x-bind:class="group === '' ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
+                    {{ __('All') }} <span class="tabular-nums opacity-70" x-text="count('')"></span>
+                </button>
+                <template x-for="name in groups" :key="name">
+                    <button type="button" x-on:click="group = name" class="rounded-full border px-3 py-1 text-sm transition"
+                        x-bind:class="group === name ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
+                        <span x-text="name"></span> <span class="tabular-nums opacity-70" x-text="count(name)"></span>
+                    </button>
+                </template>
+            </div>
+
+            <template x-for="section in sections" :key="section.url">
+                <section class="space-y-3">
+                    <h3 class="flex items-center gap-2 text-sm font-bold">
+                        <span class="rounded-full bg-ui-raised px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ui-muted" x-text="section.group"></span>
+                        <span x-text="section.label"></span>
+                    </h3>
+                    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        <template x-for="item in section.items" :key="item.key">
+                            <article class="flex flex-col gap-2 rounded-xl border border-ui-line p-3">
+                                <a x-bind:href="item.thumb" target="_blank" rel="noopener" class="grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-ui-raised">
+                                    <img x-show="item.thumb" x-bind:src="item.thumb" alt="" class="max-h-full max-w-full object-contain" />
+                                    <span x-show="!item.thumb && !item.error" class="text-xs text-ui-muted">{{ __('Creating the image…') }}</span>
+                                    <span x-show="item.error" class="text-xs text-bad">{{ __('Could not create the image. Try again.') }}</span>
+                                </a>
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-semibold" x-text="item.title"></p>
+                                    <p class="truncate text-xs text-ui-muted" x-text="item.source"></p>
+                                </div>
+                                <textarea x-model="item.message" rows="3" maxlength="2000"
+                                    class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2.5 py-1.5 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
+                                <input type="datetime-local" x-model="item.at"
+                                    class="h-9 rounded-lg border border-ui-line bg-ui-surface px-2.5 text-xs text-ui-ink focus:border-club focus:outline-none" />
+                                <div class="flex flex-wrap gap-1.5">
+                                    <x-ui.btn size="xs" variant="primary" icon="calendar" x-on:click="schedule(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Schedule') }}</x-ui.btn>
+                                    <x-ui.btn size="xs" icon="paper-airplane" x-on:click="publish(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Publish now') }}</x-ui.btn>
+                                    <a x-show="item.thumb" x-bind:href="item.thumb" x-bind:download="'lechtyper-' + item.key + '.png'"
+                                        class="inline-flex h-7 items-center rounded-lg px-2.5 text-xs font-semibold text-ui-muted hover:bg-ui-raised">{{ __('Download') }}</a>
+                                </div>
+                            </article>
+                        </template>
+                    </div>
+                </section>
+            </template>
+        </x-ui.card>
+    @endif
 
     {{-- Planowanie wpisów --}}
     <div class="grid gap-6 lg:grid-cols-2">

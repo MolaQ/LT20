@@ -279,6 +279,49 @@ const cleanCopy = (target) => {
     return { holder, copy };
 };
 
+// Zdjęcie elementu [data-share-target] jako PNG (Blob). Używa go przycisk udostępniania i galeria grafik
+// w panelu Facebooka (window.shareCapture, wołane z ukrytej ramki ze stroną serwisu).
+const capture = async (target, brand) => {
+    const footer = document.createElement('div');
+    footer.className = 'share-footer';
+    footer.textContent = brand + ' · ' + new Date().toLocaleDateString('pl-PL');
+
+    const { toBlob } = await loadLibrary();
+    const { holder, copy } = cleanCopy(target);
+    try {
+        // Grafika o stałej szerokości (data-share-size, np. grafiki kolejki 1080 px): bez stopki,
+        // bo ma własną markę, a skala obrazka wynika z żądanej szerokości.
+        const size = Number(target.dataset.shareSize || 0);
+        if (!size) {
+            copy.appendChild(footer);
+        }
+
+        const options = {
+            pixelRatio: size ? size / target.getBoundingClientRect().width : 2,
+            // Obrazek, który się nie wczyta (np. z innej domeny), zamienia się w przezroczysty zamiast przerywać zdjęcie.
+            imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
+            backgroundColor: getComputedStyle(document.body).backgroundColor,
+        };
+        let blob = null;
+        try {
+            blob = await toBlob(copy, options);
+        } catch (e) {
+            // Czcionki, których nie da się wczytać, nie mogą blokować obrazka: druga próba bez nich.
+            console.warn(e);
+            blob = await toBlob(copy, { ...options, skipFonts: true });
+        }
+        if (!blob) {
+            throw new Error('empty image');
+        }
+
+        return blob;
+    } finally {
+        holder.remove();
+    }
+};
+
+window.shareCapture = capture;
+
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('shareImage', (title, brand, labels) => ({
         busy: false,
@@ -295,41 +338,8 @@ document.addEventListener('alpine:init', () => {
             }
             this.busy = true;
 
-            const footer = document.createElement('div');
-            footer.className = 'share-footer';
-            footer.textContent = brand + ' · ' + new Date().toLocaleDateString('pl-PL');
-
-            let holder = null;
             try {
-                const { toBlob } = await loadLibrary();
-                const prepared = cleanCopy(target);
-                holder = prepared.holder;
-                const copy = prepared.copy;
-                // Grafika o stałej szerokości (data-share-size, np. grafiki kolejki 1080 px): bez stopki,
-                // bo ma własną markę, a skala obrazka wynika z żądanej szerokości.
-                const size = Number(target.dataset.shareSize || 0);
-                if (!size) {
-                    copy.appendChild(footer);
-                }
-
-                const options = {
-                    pixelRatio: size ? size / target.getBoundingClientRect().width : 2,
-                    // Obrazek, który się nie wczyta (np. z innej domeny), zamienia się w przezroczysty zamiast przerywać zdjęcie.
-                    imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
-                    backgroundColor: getComputedStyle(document.body).backgroundColor,
-                };
-                let blob = null;
-                try {
-                    blob = await toBlob(copy, options);
-                } catch (e) {
-                    // Czcionki, których nie da się wczytać, nie mogą blokować obrazka: druga próba bez nich.
-                    console.warn(e);
-                    blob = await toBlob(copy, { ...options, skipFonts: true });
-                }
-                if (!blob) {
-                    throw new Error('empty image');
-                }
-
+                const blob = await capture(target, brand);
                 showPreview(blob, new File([blob], slug(title) + '.png', { type: 'image/png' }), { ...labels, title });
             } catch (e) {
                 // Szczegóły błędu w konsoli (F12) i w dymku, żeby łatwiej było zgłosić problem.
@@ -337,7 +347,6 @@ document.addEventListener('alpine:init', () => {
                 const reason = e instanceof Error ? e.message : e?.type ?? String(e);
                 toast(labels.error + (reason ? ' (' + reason + ')' : ''));
             } finally {
-                holder?.remove();
                 this.busy = false;
             }
         },
