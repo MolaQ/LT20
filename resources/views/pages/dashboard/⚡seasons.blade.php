@@ -108,8 +108,6 @@ new class extends Component {
             ->paginate(10, pageName: 'seasonsPage');
     }
 
-    /** Podgląd zapisu rzymskiego obok pola numeru (null, gdy numer niepoprawny). */
-    #[Computed]
     /**
      * Ostrzeżenie w formularzu: pauzujących botów jest za mało, żeby z każdej ligi ostatniego poziomu spadło tyle samo.
      *
@@ -123,6 +121,8 @@ new class extends Component {
         return is_int($perLeague) && $perLeague > 0 ? \App\Actions\Seasons\BuildListFromPrevious::rotationShortage($perLeague) : null;
     }
 
+    /** Podgląd zapisu rzymskiego obok pola numeru (null, gdy numer niepoprawny). */
+    #[Computed]
     public function romanPreview(): ?string
     {
         $n = trim($this->number);
