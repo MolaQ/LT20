@@ -270,7 +270,7 @@ class Roster
 
         $bot = Bot::query()
             ->whereNotIn('id', SeasonTeam::where('season_id', $team->season_id)->whereNotNull('bot_id')->select('bot_id'))
-            ->bestFirst()
+            ->queue()
             ->first();
 
         // Bot nie gra w Lidze Legend.
@@ -285,7 +285,7 @@ class Roster
         if ($bot) {
             $team->update(['user_id' => null, 'bot_id' => $bot->id]);
             // Bot z puli (także pauzujący) wraca do gry.
-            $bot->update(['is_active' => true]);
+            $bot->update(['is_active' => true, 'waiting_since' => null]);
 
             return true;
         }
