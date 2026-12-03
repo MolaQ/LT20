@@ -345,6 +345,7 @@ new class extends Component {
             </p>
             <p x-show="!loading && items.length === 0" x-cloak class="text-sm text-ui-muted">{{ __('No graphics found.') }}</p>
 
+            {{-- Miniatura mieści całą grafikę (size-full + object-contain), opublikowany plik to zawsze pełny obraz. --}}
             {{-- Grupy tematyczne (Kolejka, Ligi, Puchary, Nagrody) i sekcje po stronie, z której pochodzi grafika --}}
             <div class="flex flex-wrap gap-2" x-show="items.length > 0" x-cloak>
                 <button type="button" x-on:click="group = ''" class="rounded-full border px-3 py-1 text-sm transition"
@@ -369,7 +370,7 @@ new class extends Component {
                         <template x-for="item in section.items" :key="item.key">
                             <article class="flex flex-col gap-2 rounded-xl border border-ui-line p-3">
                                 <a x-bind:href="item.thumb" target="_blank" rel="noopener" class="grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-ui-raised">
-                                    <img x-show="item.thumb" x-bind:src="item.thumb" alt="" class="max-h-full max-w-full object-contain" />
+                                    <img x-show="item.thumb" x-bind:src="item.thumb" alt="" class="size-full object-contain" />
                                     <span x-show="!item.thumb && !item.error" class="text-xs text-ui-muted">{{ __('Creating the image…') }}</span>
                                     <span x-show="item.error" class="text-xs text-bad">{{ __('Could not create the image. Try again.') }}</span>
                                 </a>
