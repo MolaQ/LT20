@@ -28,6 +28,9 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function render(): View
     {
+        // Opis dla wyszukiwarek i podglądu linku (App\Support\Seo).
+        \App\Support\Seo::description($this->free ? __('Tipping and premium are free for everyone. A coffee supports the development of LechTYPER.') : __('Tipping is always free. Premium gives extras and supports the development of LechTYPER.'));
+
         return $this->view()->title(__('Premium and support'));
     }
 

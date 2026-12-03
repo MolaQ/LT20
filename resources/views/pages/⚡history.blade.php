@@ -23,6 +23,9 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function render(): View
     {
+        // Opis dla wyszukiwarek i podglądu linku (App\Support\Seo).
+        \App\Support\Seo::description(__('Champions season by season and all-time records of every competition.'));
+
         return $this->view()->title(__('History and records') . ' – ' . (CompetitionHistory::keys()[$this->key] ?? ''));
     }
 

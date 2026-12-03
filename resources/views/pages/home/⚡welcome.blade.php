@@ -19,7 +19,8 @@ use Livewire\Component;
 new #[Layout('layouts::public')] class extends Component {
     public function render(): View
     {
-        return $this->view()->title(config('app.name'));
+        // Tytuł z frazą, której szukają kibice; nazwa gry dochodzi w partials/head.
+        return $this->view()->title(__('Lech Poznań match predictor'));
     }
 
     #[Computed]
@@ -870,7 +871,7 @@ new #[Layout('layouts::public')] class extends Component {
                         class="comp-banner group flex items-center gap-4 rounded-2xl px-4 py-4 transition hover:brightness-110" style="{{ \App\Support\CompetitionColors::style($ck) }}">
                         <span class="comp-badge relative z-10 grid size-12 shrink-0 place-items-center rounded-full">
                             @if (isset($trophyIcons[$row['key']]))
-                                <img src="{{ $trophyIcons[$row['key']] }}" alt="" class="size-10 object-contain">
+                                <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['key']] }}" alt="" class="size-10 object-contain">
                             @else
                                 <x-ui.icon name="trophy" class="size-7" />
                             @endif

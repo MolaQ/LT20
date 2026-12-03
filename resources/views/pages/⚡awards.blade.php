@@ -62,6 +62,9 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function render(): View
     {
+        // Opis dla wyszukiwarek i podglądu linku (App\Support\Seo).
+        \App\Support\Seo::description(__('Who will win the Season MVP, the Golden Ball, the Golden Boot and the Golden Gloves? The tables are updated after every settled matchday. The awards go to the trophy cabinet and give Hall of Fame points.'));
+
         return $this->view()->title(__('Race for the awards'));
     }
 
@@ -359,7 +362,7 @@ new #[Layout('layouts::public')] class extends Component {
                             <span class="block text-[11px] text-white/75">{{ $meta[$key]['short'] }}</span>
                         </span>
                         @if (isset($this->icons[$key]))
-                            <img src="{{ $this->icons[$key] }}" alt="" class="pointer-events-none -mt-1 size-14 shrink-0 object-contain drop-shadow-lg">
+                            <img loading="lazy" decoding="async" src="{{ $this->icons[$key] }}" alt="" class="pointer-events-none -mt-1 size-14 shrink-0 object-contain drop-shadow-lg">
                         @else
                             <x-ui.icon name="trophy" class="pointer-events-none -mt-1 size-12 shrink-0 text-white/25" />
                         @endif

@@ -104,7 +104,7 @@ new class extends Component {
                         <summary class="flex cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">
                             <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-ui-raised">
                                 @if (isset($trophyIcons[$rival['trophy']]))
-                                    <img src="{{ $trophyIcons[$rival['trophy']] }}" alt="" class="size-6 object-contain">
+                                    <img loading="lazy" decoding="async" src="{{ $trophyIcons[$rival['trophy']] }}" alt="" class="size-6 object-contain">
                                 @else
                                     <x-ui.icon name="trophy" variant="micro" class="text-amber-500" />
                                 @endif

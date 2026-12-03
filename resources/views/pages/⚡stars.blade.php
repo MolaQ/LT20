@@ -77,6 +77,9 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function render(): View
     {
+        // Opis dla wyszukiwarek i podglądu linku (App\Support\Seo).
+        \App\Support\Seo::description(__('Compare your Lech players with those of other clubs: every club has its own numbers, counted from the matchdays in which it fielded the player.'));
+
         return $this->view()->title(__('Game stars'));
     }
 
