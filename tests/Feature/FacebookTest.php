@@ -340,3 +340,32 @@ test('the Instagram image is a 4:5 portrait JPEG with the whole graphic inside',
             ->and($size['mime'])->toBe('image/jpeg');
     }
 });
+
+test('several gallery graphics scheduled together go out as one album', function () {
+    fbConnect();
+    Storage::fake('local');
+    Http::fake([
+        'graph.facebook.com/*/999/photos' => Http::sequence()->push(['id' => 'g1'])->push(['id' => 'g2'])->push(['id' => 'g3'])->push(['id' => 'g4']),
+        'graph.facebook.com/*/999/feed' => Http::response(['id' => '999_88']),
+    ]);
+
+    $this->actingAs(fbAdmin())
+        ->post(route('dashboard.facebook.schedule'), [
+            'images' => collect(range(1, 4))->map(fn ($i) => UploadedFile::fake()->image('g'.$i.'.png'))->all(),
+            'message' => 'Liga Mistrzów: wszystkie grupy',
+            'publish_at' => now()->addHour()->format('Y-m-d\TH:i'),
+        ])
+        ->assertOk()
+        ->assertJson(['ok' => true]);
+
+    $schedule = SocialSchedule::sole();
+    expect($schedule->images)->toHaveCount(4)
+        ->and($schedule->image_path)->toBe($schedule->images[0]);
+
+    $this->travel(2)->hours();
+    SocialSchedules::due();
+
+    expect($schedule->fresh()->status)->toBe(SocialSchedule::PUBLISHED)
+        ->and(SocialPost::where('provider', 'facebook')->sole()->external_id)->toBe('999_88');
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/999/feed') && str_contains((string) $request['attached_media[3]'], 'g4'));
+});

@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -88,14 +89,13 @@ class FacebookController extends Controller
     /** Zaplanowanie grafiki z podglądu udostępniania na wybrany termin (App\Support\SocialSchedules). */
     public function schedule(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'image' => ['required', 'file', 'mimetypes:image/png', 'max:8192'],
+        $data = $request->validate(self::imageRules() + [
             'message' => ['nullable', 'string', 'max:2000'],
             'publish_at' => ['required', 'date', 'after:now'],
         ]);
 
         $at = Carbon::parse($data['publish_at'], config('app.timezone'));
-        SocialSchedules::image((string) $request->file('image')->get(), (string) ($data['message'] ?? ''), $at, $request->user()?->id);
+        SocialSchedules::images(self::pngs($request), (string) ($data['message'] ?? ''), $at, $request->user()?->id);
 
         return response()->json(['ok' => true, 'message' => __('Scheduled on Facebook for :date.', ['date' => $at->format('d.m.Y H:i')])]);
     }
@@ -103,15 +103,36 @@ class FacebookController extends Controller
     /** Wpis z grafiką z podglądu udostępniania (PNG zrobiony w przeglądarce). */
     public function publish(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'image' => ['required', 'file', 'mimetypes:image/png', 'max:8192'],
+        $data = $request->validate(self::imageRules() + [
             'message' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $post = Facebook::publish(trim((string) ($data['message'] ?? '')), (string) $request->file('image')->get(), null, SocialPost::MANUAL, null, $request->user()?->id);
+        $post = Facebook::publishMany(trim((string) ($data['message'] ?? '')), self::pngs($request), null, SocialPost::MANUAL, null, $request->user()?->id);
 
         return $post->status === SocialPost::PUBLISHED
             ? response()->json(['ok' => true, 'message' => __('Published on Facebook.'), 'url' => $post->url()])
             : response()->json(['ok' => false, 'message' => __('Facebook error: :message', ['message' => $post->error])], 422);
+    }
+
+    /**
+     * Jedna grafika (image) albo kilka naraz (images[]: album na Facebooku i karuzela na Instagramie).
+     *
+     * @return array<string, list<string>>
+     */
+    private static function imageRules(): array
+    {
+        return [
+            'image' => ['required_without:images', 'file', 'mimetypes:image/png', 'max:8192'],
+            'images' => ['required_without:image', 'array', 'max:'.Instagram::CAROUSEL_MAX],
+            'images.*' => ['file', 'mimetypes:image/png', 'max:8192'],
+        ];
+    }
+
+    /** @return list<string> */
+    private static function pngs(Request $request): array
+    {
+        $files = $request->hasFile('images') ? (array) $request->file('images') : [$request->file('image')];
+
+        return array_values(array_map(fn (UploadedFile $file) => (string) $file->get(), array_filter($files, fn ($file) => $file instanceof UploadedFile)));
     }
 }

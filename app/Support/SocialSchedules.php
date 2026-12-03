@@ -27,12 +27,28 @@ final class SocialSchedules
 
     public static function image(string $png, string $message, Carbon $at, ?int $userId = null): SocialSchedule
     {
-        $path = 'social/'.now()->format('Ymd-His').'-'.Str::random(8).'.png';
-        Storage::disk(self::DISK)->put($path, $png);
+        return self::images([$png], $message, $at, $userId);
+    }
+
+    /**
+     * Wpis z kilkoma grafikami naraz (np. wszystkie grupy Ligi Mistrzów): album na Facebooku i karuzela na Instagramie.
+     * Pierwsza grafika jest też podglądem w kalendarzu.
+     *
+     * @param  list<string>  $pngs
+     */
+    public static function images(array $pngs, string $message, Carbon $at, ?int $userId = null): SocialSchedule
+    {
+        $paths = [];
+        foreach (array_slice($pngs, 0, Instagram::CAROUSEL_MAX) as $png) {
+            $path = 'social/'.now()->format('Ymd-His').'-'.Str::random(8).'.png';
+            Storage::disk(self::DISK)->put($path, $png);
+            $paths[] = $path;
+        }
 
         return SocialSchedule::create([
             'source' => SocialSchedule::IMAGE,
-            'image_path' => $path,
+            'image_path' => $paths[0] ?? null,
+            'images' => count($paths) > 1 ? $paths : null,
             'message' => trim($message),
             'publish_at' => $at,
             'user_id' => $userId,
@@ -106,13 +122,12 @@ final class SocialSchedules
             $png = (string) Storage::disk(self::DISK)->get($schedule->image_path);
         }
 
-        if ($schedule->source === SocialSchedule::RECAP) {
+        if ($schedule->source === SocialSchedule::IMAGE && count($schedule->images ?? []) > 1) {
+            // Kilka grafik z galerii w jednym wpisie.
+            $post = Facebook::publishMany($schedule->message, self::load($schedule->images ?? []), null, SocialPost::MANUAL, null, $userId ?? $schedule->user_id);
+        } elseif ($schedule->source === SocialSchedule::RECAP) {
             // Seria po kolejce: gotowe grafiki (jedna albo kilka: album i karuzela) i link zapisany przy planowaniu.
-            $pngs = array_values(array_filter(array_map(
-                fn (string $path) => Storage::disk(self::DISK)->exists($path) ? (string) Storage::disk(self::DISK)->get($path) : null,
-                $schedule->images ?? [],
-            )));
-            $post = Facebook::publishMany($schedule->message, $pngs, $schedule->link, SocialPost::RECAP, $schedule->matchday_id, $userId ?? $schedule->user_id);
+            $post = Facebook::publishMany($schedule->message, self::load($schedule->images ?? []), $schedule->link, SocialPost::RECAP, $schedule->matchday_id, $userId ?? $schedule->user_id);
         } else {
             $post = Facebook::publish($schedule->message, $png, $link, SocialPost::MANUAL, null, $userId ?? $schedule->user_id);
         }
@@ -134,6 +149,20 @@ final class SocialSchedules
     {
         self::deleteFiles($schedule);
         $schedule->forceFill(['status' => SocialSchedule::CANCELLED])->save();
+    }
+
+    /**
+     * Zapisane grafiki wpisu (brakujące pliki pomijamy).
+     *
+     * @param  list<string>  $paths
+     * @return list<string>
+     */
+    private static function load(array $paths): array
+    {
+        return array_values(array_filter(array_map(
+            fn (string $path) => Storage::disk(self::DISK)->exists($path) ? (string) Storage::disk(self::DISK)->get($path) : null,
+            $paths,
+        )));
     }
 
     /** Pliki grafik wpisu (pojedyncza i wszystkie z serii po kolejce). */

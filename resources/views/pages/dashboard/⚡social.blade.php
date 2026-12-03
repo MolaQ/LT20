@@ -471,6 +471,7 @@ new class extends Component {
                 'confirmNow' => __('Publish this post on Facebook now?'),
                 'error' => __('Could not create the image. Try again.'),
                 'progress' => __('Loading graphics: :page (:current of :total)…'),
+                'max' => \App\Support\Instagram::CAROUSEL_MAX,
             ];
         @endphp
         <x-ui.card class="space-y-4" wire:ignore x-data="fbGallery({{ \Illuminate\Support\Js::from(\App\Support\SocialGallery::sources()) }}, {{ \Illuminate\Support\Js::from($galleryConfig) }})">
@@ -518,6 +519,22 @@ new class extends Component {
                         <span class="min-w-0 flex-1 truncate" x-text="section.label"></span>
                         <span class="tabular-nums text-xs font-semibold text-ui-muted" x-text="section.items.length"></span>
                     </button>
+                    {{-- Kilka grafik sekcji (np. 4 grupy Ligi Mistrzów) jako jeden wpis: album na Facebooku i karuzela na Instagramie --}}
+                    <div x-show="isOpen(section.url) && section.items.length > 1" class="mx-3 mb-2 flex flex-col gap-2 rounded-xl bg-ui-raised p-3 sm:flex-row sm:items-start">
+                        <div class="min-w-0 flex-1 space-y-2">
+                            <p class="text-xs font-semibold">{{ __('All graphics of this section in one post (album on Facebook, carousel on Instagram)') }}</p>
+                            <textarea x-model="album(section).message" rows="2" maxlength="2000"
+                                class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2.5 py-1.5 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <input type="datetime-local" x-model="album(section).at"
+                                class="h-9 rounded-lg border border-ui-line bg-ui-surface px-2.5 text-xs text-ui-ink focus:border-club focus:outline-none" />
+                            <div class="flex flex-wrap gap-1.5">
+                                <x-ui.btn size="xs" variant="primary" icon="calendar" x-on:click="scheduleAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Schedule together') }}</x-ui.btn>
+                                <x-ui.btn size="xs" icon="paper-airplane" x-on:click="publishAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Publish together') }}</x-ui.btn>
+                            </div>
+                        </div>
+                    </div>
                     <div x-show="isOpen(section.url)" class="grid gap-4 p-3 pt-1 sm:grid-cols-2 xl:grid-cols-3">
                         <template x-for="item in section.items" :key="item.key">
                             <article class="flex flex-col gap-2 rounded-xl border border-ui-line p-3">

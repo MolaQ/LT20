@@ -34,6 +34,16 @@ document.addEventListener('alpine:init', () => {
         // Adresy już wczytanych stron i otwarte grupy leniwe.
         loaded: [],
         opened: [],
+        // Wpis z całą sekcją naraz (album i karuzela): tekst, termin i stan wysyłki po adresie sekcji.
+        albums: {},
+
+        album(section) {
+            if (!this.albums[section.url]) {
+                this.albums[section.url] = { message: section.label + '\n\n' + section.url, at: config.defaultAt, busy: false };
+            }
+
+            return this.albums[section.url];
+        },
 
         isOpen(url) {
             return this.open.includes(url);
@@ -159,6 +169,38 @@ document.addEventListener('alpine:init', () => {
                 if (withDate) {
                     form.append('publish_at', item.at);
                 }
+                await this.post(url, form, withDate);
+            } finally {
+                item.busy = false;
+            }
+        },
+
+        // Wszystkie gotowe grafiki sekcji w jednym wpisie (np. 4 grupy Ligi Mistrzów).
+        async sendAll(section, url, withDate) {
+            const album = this.album(section);
+            const blobs = section.items.filter((i) => i.blob).map((i) => i.blob).slice(0, config.max);
+            if (blobs.length === 0 || album.busy) {
+                return;
+            }
+            if (!withDate && !confirm(config.confirmNow)) {
+                return;
+            }
+            album.busy = true;
+            try {
+                const form = new FormData();
+                blobs.forEach((blob, i) => form.append('images[]', new File([blob], 'lechtyper-' + (i + 1) + '.png', { type: 'image/png' })));
+                form.append('message', album.message);
+                if (withDate) {
+                    form.append('publish_at', album.at);
+                }
+                await this.post(url, form, withDate);
+            } finally {
+                album.busy = false;
+            }
+        },
+
+        async post(url, form, withDate) {
+            try {
                 const response = await fetch(url, {
                     method: 'POST',
                     body: form,
@@ -174,9 +216,15 @@ document.addEventListener('alpine:init', () => {
             } catch (e) {
                 console.error(e);
                 window.dispatchEvent(new CustomEvent('ui-toast', { detail: { text: config.error, variant: 'danger' } }));
-            } finally {
-                item.busy = false;
             }
+        },
+
+        scheduleAll(section) {
+            return this.sendAll(section, config.scheduleUrl, true);
+        },
+
+        publishAll(section) {
+            return this.sendAll(section, config.publishUrl, false);
         },
 
         schedule(item) {
