@@ -3470,5 +3470,7 @@
     "Also publish on Instagram :name": "Publikuj też na Instagramie :name",
     "Every Facebook post with a graphic goes to Instagram too, with the same text.": "Każdy wpis z grafiką na Facebooku trafia też na Instagram, z tym samym tekstem.",
     "Instagram: no business account linked to the page yet. Link it on Facebook, then click Reconnect (and tick the Instagram account).": "Instagram: strona nie ma jeszcze połączonego konta firmowego. Połącz je na Facebooku, potem kliknij „Połącz ponownie” (i zaznacz konto na Instagramie).",
-    "Check Instagram": "Sprawdź Instagram"
+    "Check Instagram": "Sprawdź Instagram",
+    "Your page is missing? In the Facebook window choose “Edit settings” and tick it; a page owned by a business portfolio also needs the business_management permission in the Meta app.": "Brakuje Twojej strony? W oknie Facebooka wybierz „Edytuj ustawienia” i ją zaznacz. Strona należąca do portfolio firmy wymaga też uprawnienia business_management w aplikacji Meta.",
+    "Keep :name": "Zostaw :name"
 }

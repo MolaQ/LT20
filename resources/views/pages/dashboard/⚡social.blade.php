@@ -160,6 +160,13 @@ new class extends Component {
         $this->dispatch('ui-toast', variant: 'success', text: __('Facebook page :name connected.', ['name' => $page['name']]));
     }
 
+    /** Rezygnacja z wyboru strony po ponownym logowaniu: zostaje dotychczasowa. */
+    public function cancelPages(): void
+    {
+        session()->forget('facebook.pages');
+        unset($this->pendingPages);
+    }
+
     public function disconnect(): void
     {
         Facebook::disconnect();
@@ -246,6 +253,10 @@ new class extends Component {
                         <x-ui.btn wire:click="choosePage('{{ $page['id'] }}')" wire:key="page-{{ $page['id'] }}" icon="check">{{ $page['name'] }}</x-ui.btn>
                     @endforeach
                 </div>
+                <x-ui.text class="text-xs">{{ __('Your page is missing? In the Facebook window choose “Edit settings” and tick it; a page owned by a business portfolio also needs the business_management permission in the Meta app.') }}</x-ui.text>
+                @if ($account)
+                    <x-ui.btn size="sm" variant="ghost" icon="x-mark" wire:click="cancelPages">{{ __('Keep :name', ['name' => $account->name]) }}</x-ui.btn>
+                @endif
             @elseif ($account)
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
