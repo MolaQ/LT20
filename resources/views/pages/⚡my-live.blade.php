@@ -34,7 +34,8 @@ new #[Layout('layouts::shell')] class extends Component {
     {
         $matchday = $this->data['matchday'] ?? null;
         $version = $matchday ? LiveScore::version($matchday) : 0;
-        $phase = $matchday ? LiveScore::phase($matchday) : '';
+        // Etap i pięciominutowy odcinek zegara: szanse zmieniają się też z upływem czasu.
+        $phase = $matchday ? LiveScore::phase($matchday).'.'.intdiv(now()->getTimestamp(), 300) : '';
         if ($version === $this->liveVersion && $phase === $this->livePhase) {
             $this->skipRender();
 

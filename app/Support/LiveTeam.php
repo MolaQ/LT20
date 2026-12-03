@@ -14,6 +14,7 @@ use App\Models\QuestionAnswer;
 use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\TeamScore;
+use App\Models\Tip;
 use App\Models\User;
 
 /**
@@ -67,8 +68,17 @@ final class LiveTeam
         $matchday = LiveScore::current($season->id);
         if ($matchday !== null) {
             $snapshot = LiveScore::snapshot($matchday);
+            $panels = self::livePanels($matchday, $team, $snapshot);
+            $score = [(int) $snapshot['score'][0], (int) $snapshot['score'][1]];
+            $phase = (string) $snapshot['phase'];
+            $label = 'Lech '.$score[0].':'.$score[1].' · '.LiveScore::phaseLabel($phase);
+            foreach ($panels as $i => $panel) {
+                $odds = LiveOdds::duel($matchday, $panel, $score, $phase);
+                $panels[$i]['odds'] = $odds;
+                $panels[$i]['history'] = LiveOdds::track($matchday, $panel['key'].'.'.$team->id, $odds, $label);
+            }
 
-            return ['live' => true, 'matchday' => $matchday, 'team' => $team->name, 'panels' => self::livePanels($matchday, $team, $snapshot), 'snapshot' => $snapshot];
+            return ['live' => true, 'matchday' => $matchday, 'team' => $team->name, 'panels' => $panels, 'snapshot' => $snapshot];
         }
 
         $matchday = Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played->value)->orderByDesc('number')->first();
@@ -76,7 +86,12 @@ final class LiveTeam
             return null;
         }
 
-        return ['live' => false, 'matchday' => $matchday, 'team' => $team->name, 'panels' => self::finalPanels($matchday, $team), 'snapshot' => null];
+        $panels = self::finalPanels($matchday, $team);
+        foreach ($panels as $i => $panel) {
+            $panels[$i]['history'] = LiveOdds::history($matchday, $panel['key'].'.'.$team->id);
+        }
+
+        return ['live' => false, 'matchday' => $matchday, 'team' => $team->name, 'panels' => $panels, 'snapshot' => null];
     }
 
     /**
@@ -212,6 +227,8 @@ final class LiveTeam
             'tip_hits' => $hits,
             'players' => $players,
             'experience' => round(array_sum(array_column($players, 'experience')), 1),
+            // Numer zapisu typu (remis w pucharze przy równym doświadczeniu: wcześniejszy typ wygrywa).
+            'tip_order' => $team?->user_id ? Tip::where('matchday_id', $matchday->id)->where('user_id', $team->user_id)->value('save_order') : null,
             'questions' => $team?->user_id ? self::questions($matchday, $team->user_id, $set) : ['attack' => [], 'defense' => []],
         ];
     }
@@ -317,7 +334,7 @@ final class LiveTeam
     /**
      * Pytania zestawu z odpowiedzią gracza, po stronach: trafione, czekające, pudło (zeruje bonus strony), unieważnione.
      *
-     * @return array{attack: list<array{text: string, answer: bool, status: string}>, defense: list<array{text: string, answer: bool, status: string}>}
+     * @return array{attack: list<array{id: int, text: string, answer: bool, status: string}>, defense: list<array{id: int, text: string, answer: bool, status: string}>}
      */
     public static function questions(Matchday $matchday, int $userId, string $set): array
     {
@@ -333,6 +350,7 @@ final class LiveTeam
             }
             $side = $answer->side === 'defense' ? 'defense' : 'attack';
             $out[$side][] = [
+                'id' => $question->id,
                 'text' => (string) $question->text,
                 'answer' => (bool) $answer->answer,
                 'status' => match (true) {
