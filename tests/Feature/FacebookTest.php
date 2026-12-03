@@ -13,7 +13,9 @@ use App\Models\SocialPost;
 use App\Models\SocialSchedule;
 use App\Models\User;
 use App\Support\Facebook;
+use App\Support\Instagram;
 use App\Support\SocialAutoPost;
+use App\Support\SocialGallery;
 use App\Support\SocialSchedules;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -112,6 +114,7 @@ test('the login callback connects the only managed page', function () {
     Http::fake([
         'graph.facebook.com/*/oauth/access_token*' => Http::response(['access_token' => 'user-token']),
         'graph.facebook.com/*/me/accounts*' => Http::response(['data' => [['id' => '777', 'name' => 'LechTYPER Fby', 'access_token' => 'pt']]]),
+        'graph.facebook.com/*/777*' => Http::response(['id' => '777', 'instagram_business_account' => ['id' => '555', 'username' => 'lechtyper_igx']]),
     ]);
 
     $this->actingAs(fbAdmin())
@@ -120,7 +123,9 @@ test('the login callback connects the only managed page', function () {
         ->assertRedirect(route('dashboard.social'));
 
     expect(Facebook::account()->name)->toBe('LechTYPER Fby')
-        ->and(Facebook::account()->token)->toBe('pt');
+        ->and(Facebook::account()->token)->toBe('pt')
+        ->and(Instagram::account()->name)->toBe('@lechtyper_igx')
+        ->and(Instagram::account()->account_id)->toBe('555');
 });
 
 test('the login callback rejects a wrong state', function () {
@@ -208,6 +213,7 @@ test('the administrator schedules a table and can cancel it', function () {
 
 test('the administrator picks one of several managed pages', function () {
     config(['services.facebook.app_id' => '123', 'services.facebook.app_secret' => 'secret']);
+    Http::fake(['graph.facebook.com/*' => Http::response(['id' => '222'])]);
     session(['facebook.pages' => [
         ['id' => '111', 'name' => 'Inna Strona Qaz', 'access_token' => 't1'],
         ['id' => '222', 'name' => 'Lechtyper Wsx', 'access_token' => 't2'],
@@ -220,4 +226,52 @@ test('the administrator picks one of several managed pages', function () {
     expect(Facebook::account()->name)->toBe('Lechtyper Wsx')
         ->and(Facebook::account()->token)->toBe('t2')
         ->and(session('facebook.pages'))->toBeNull();
+});
+
+test('the graphics gallery lists the site pages with shareable graphics', function () {
+    fbConnect();
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    Competition::create(['season_id' => $season->id, 'type' => CompetitionType::League->value, 'tier' => 1, 'name' => 'Ekstraklasa Gal']);
+
+    $urls = array_column(SocialGallery::sources(), 'url');
+    expect($urls)->toContain(route('home'))
+        ->toContain(route('results', ['season_slug' => 'sezon-1', 'competition_slug' => 'ekstraklasa', 'round_slug' => 'kolejka-1']));
+
+    Livewire::actingAs(fbAdmin())->test('pages::dashboard.social')
+        ->assertSee('Graphics gallery')
+        ->assertSeeHtml('fbGallery(');
+});
+
+test('a post with a graphic also goes to the linked Instagram as a JPEG', function () {
+    fbConnect();
+    Storage::fake('local');
+    SocialAccount::create(['provider' => 'instagram', 'account_id' => '555', 'name' => '@lechtyper', 'token' => 'page-token']);
+    Http::fake([
+        'graph.facebook.com/*/999/photos' => Http::response(['id' => '1', 'post_id' => '999_1']),
+        'graph.facebook.com/*/555/media_publish' => Http::response(['id' => 'm1']),
+        'graph.facebook.com/*/555/media' => Http::response(['id' => 'c1']),
+        'graph.facebook.com/*/c1*' => Http::response(['status_code' => 'FINISHED']),
+        'graph.facebook.com/*/m1*' => Http::response(['permalink' => 'https://www.instagram.com/p/abc/']),
+    ]);
+    $png = UploadedFile::fake()->image('g.png', 40, 40)->get();
+
+    Facebook::publish('Tabela ligi', $png);
+
+    $ig = SocialPost::where('provider', 'instagram')->sole();
+    expect($ig->status)->toBe(SocialPost::PUBLISHED)
+        ->and($ig->url())->toBe('https://www.instagram.com/p/abc/')
+        ->and(Storage::disk('local')->allFiles(Instagram::DIR))->toBe([]);
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/555/media') && str_contains((string) $request['image_url'], '/media/ig/'));
+});
+
+test('a text-only post and a switched-off Instagram stay on Facebook', function () {
+    fbConnect();
+    SocialAccount::create(['provider' => 'instagram', 'account_id' => '555', 'name' => '@lechtyper', 'token' => 'page-token', 'enabled' => false]);
+    Http::fake(['graph.facebook.com/*' => Http::response(['id' => '1', 'post_id' => '999_1'])]);
+
+    Facebook::publish('Sam tekst');
+    Facebook::publish('Z grafiką', UploadedFile::fake()->image('g.png', 20, 20)->get());
+
+    expect(SocialPost::where('provider', 'instagram')->count())->toBe(0);
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/555/'));
 });

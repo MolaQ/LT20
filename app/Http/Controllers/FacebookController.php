@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\SocialPost;
 use App\Support\Facebook;
+use App\Support\Instagram;
 use App\Support\SocialSchedules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -62,6 +65,15 @@ class FacebookController extends Controller
         $request->session()->put('facebook.pages', $pages);
 
         return redirect()->route('dashboard.social');
+    }
+
+    /** JPEG dla Instagrama (App\Support\Instagram): publiczny tylko pod losową nazwą i tylko na czas publikacji. */
+    public function instagramImage(string $name): Response
+    {
+        $path = Instagram::DIR.'/'.$name;
+        abort_unless(Storage::disk('local')->exists($path), 404);
+
+        return response((string) Storage::disk('local')->get($path), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'no-store']);
     }
 
     /** Zaplanowanie grafiki z podglądu udostępniania na wybrany termin (App\Support\SocialSchedules). */

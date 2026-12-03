@@ -48,7 +48,7 @@
                 ];
             }
         @endphp
-        <button type="button" data-share-hide x-data="shareImage(@js($title), @js($brand), @js($labels))"
+        <button type="button" data-share-hide data-share-title="{{ $title }}" data-share-brand="{{ $brand }}" x-data="shareImage(@js($title), @js($brand), @js($labels))"
             @mouseenter.once="prepare()" @touchstart.passive.once="prepare()" @click="make()" :disabled="busy" title="{{ __('Image for social media') }}" aria-label="{{ __('Image for social media') }}"
             {{ $attributes->class($base) }}>
             <x-ui.icon name="share" variant="micro" class="size-4" x-show="!busy" />

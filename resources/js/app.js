@@ -3,6 +3,7 @@
 
 import './news-editor';
 import './share-image';
+import './fb-gallery';
 import { registerImageCropper } from './image-cropper';
 import { registerBannerRotator } from './banner-rotator';
 
