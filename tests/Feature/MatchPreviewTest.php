@@ -42,3 +42,10 @@ test('the preview article links to tipping with a relative link', function () {
     expect($article['body'])->toContain('href="/tips"')
         ->and($article['body'])->not->toContain('nofollow');
 });
+
+test('no summary news before the matchday is settled', function () {
+    previewMatchday();
+
+    expect(\App\Support\MatchRecap::tick())->toBe(0)
+        ->and(News::where('kind', News::RECAP)->count())->toBe(0);
+});
