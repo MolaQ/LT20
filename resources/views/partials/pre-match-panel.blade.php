@@ -1,9 +1,12 @@
 {{--
     Szanse na zwycięstwo przed pierwszym gwizdkiem (App\Support\PreMatch). Zespół gracza po lewej, liczony z tego, co już
-    ustawił; rywal ze średnich, bo jego typ, skład i odpowiedzi są tajne do gwizdka. Parametry: $panel.
+    ustawił; rywal ze średnich, bo jego typ, skład i odpowiedzi są tajne do gwizdka. Gdy ogląda ktoś spoza pojedynku
+    ($panel['own'] false), obie strony ze średnich. Parametry: $panel, $compact (bez nagłówka, np. w oknie pojedynku).
 --}}
 @php
     [$mine, $rival] = [$panel['mine'], $panel['rival']];
+    $own = $panel['own'] ?? true;
+    $compact ??= false;
     $odds = $panel['odds'];
     $num = fn (float $v) => rtrim(rtrim(number_format($v, 2, ',', ''), '0'), ',');
     $rows = [
@@ -22,10 +25,12 @@
     }
 @endphp
 <div class="space-y-3 rounded-2xl border border-ui-line bg-ui-surface px-4 py-3">
-    <div>
-        <span class="block truncate text-xs font-semibold uppercase tracking-wide text-ui-muted">{{ $panel['competition'] }}</span>
-        <span class="block truncate font-semibold">{{ $mine['name'] }} – {{ $rival['name'] }}</span>
-    </div>
+    @if (!$compact)
+        <div>
+            <span class="block truncate text-xs font-semibold uppercase tracking-wide text-ui-muted">{{ $panel['competition'] }}</span>
+            <span class="block truncate font-semibold">{{ $mine['name'] }} – {{ $rival['name'] }}</span>
+        </div>
+    @endif
 
     <div class="space-y-2">
         <div class="flex items-end justify-between gap-2">
@@ -45,15 +50,17 @@
     <div class="space-y-1.5 rounded-xl bg-ui-raised/60 px-3 py-2 text-sm">
         <div class="grid grid-cols-[1fr_auto_auto] gap-x-3 text-[11px] font-semibold uppercase tracking-wide text-ui-muted">
             <span>{{ __('Chance points') }}</span>
-            <span class="w-12 truncate text-right">{{ __('You') }}</span>
-            <span class="w-12 truncate text-right">{{ __('Rival') }}</span>
+            <span class="w-12 truncate text-right">{{ $own ? __('You') : $mine['name'] }}</span>
+            <span class="w-12 truncate text-right">{{ $own ? __('Rival') : $rival['name'] }}</span>
         </div>
         @foreach ($rows as [$label, $a, $b, $why])
             <div class="grid grid-cols-[1fr_auto_auto] gap-x-3">
                 <span class="font-semibold">{{ $label }}</span>
                 <span class="w-12 text-right tabular-nums">{{ $num($a) }}</span>
                 <span class="w-12 text-right tabular-nums text-ui-muted">{{ $num($b) }}</span>
-                <span class="col-span-3 text-xs text-ui-muted">{{ $why }}</span>
+                @if ($own)
+                    <span class="col-span-3 text-xs text-ui-muted">{{ $why }}</span>
+                @endif
             </div>
         @endforeach
         <div class="grid grid-cols-[1fr_auto_auto] gap-x-3 border-t border-ui-line pt-1.5 font-semibold">
@@ -64,8 +71,10 @@
     </div>
 
     <p class="text-xs text-ui-muted">
-        {{ $rival['average']
+        {{ !$own
+            ? __('Both teams count from their averages: tips, lineups and answers stay secret until kick-off.')
+            : ($rival['average']
             ? __('The rival counts from the averages of all teams (no game in this competition yet): their tip, lineup and answers stay secret until kick-off.')
-            : __('The rival counts from their averages: their tip, lineup and answers stay secret until kick-off.') }}
+            : __('The rival counts from their averages: their tip, lineup and answers stay secret until kick-off.')) }}
     </p>
 </div>

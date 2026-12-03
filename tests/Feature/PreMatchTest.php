@@ -66,3 +66,19 @@ test('a team without a game in the competition counts with the averages of all t
 test('the rules explain the chances to win', function () {
     expect(array_column(Guide::rules(), 0))->toContain(__('Chances to win'));
 });
+
+test('the duel window shows the chances before kick-off, from averages for someone outside the duel', function () {
+    [$next, $me, $rival] = preMatchSetup();
+    Tip::create(['matchday_id' => $next->id, 'user_id' => $me->id, 'lech_goals' => 1, 'opponent_goals' => 1, 'saved_at' => now()]);
+    $fixture = Fixture::where('round', 2)->firstOrFail();
+
+    // Mój zespół gra na wyjeździe, ale w oknie jest po lewej i liczy się z wysłanym typem.
+    $mine = PreMatch::fixture($next, $fixture, SeasonTeam::where('user_id', $me->id)->first());
+    expect($mine)->toMatchArray(['own' => true])->and($mine['mine']['tip'])->toBe(3.0);
+
+    // Ktoś spoza pojedynku: obie strony ze średnich, gospodarz po lewej.
+    $outside = PreMatch::fixture($next, $fixture, null);
+    expect($outside['own'])->toBeFalse()
+        ->and($outside['mine']['name'])->toBe('Pyra KKS')
+        ->and($outside['rival']['tip'])->toBe(2.0);
+});

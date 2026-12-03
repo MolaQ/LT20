@@ -317,6 +317,11 @@
         @endforeach
     </div>
 
+    {{-- Przed gwizdkiem: szanse na zwycięstwo (App\Support\PreMatch) --}}
+    @if (!empty($card['pre_match']))
+        @include('partials.pre-match-panel', ['panel' => $card['pre_match'], 'compact' => true])
+    @endif
+
     @if (!$card['premium'] && $phase !== \App\Support\Rivals::PLAYED)
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-purple-50 px-3 py-2 text-sm dark:bg-purple-500/10">
             <span class="flex items-center gap-2"><x-premium-badge /> {{ __('Premium shows the rival\'s tip before the results.') }}</span>

@@ -2,6 +2,8 @@
 
 use App\Models\Fixture;
 use App\Models\Matchday;
+use App\Models\SeasonTeam;
+use App\Support\PreMatch;
 use App\Support\Rivals;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
@@ -44,7 +46,16 @@ new class extends Component {
             'competition_name' => $competition->name ?: $competition->type->label(),
             'round_label' => $competition->type->stageLabel($fixture->round),
             'is_cup' => $isCup,
+            // Przed gwizdkiem szanse na zwycięstwo: zespół oglądającego z jego ustawień, reszta ze średnich.
+            'pre_match' => $matchday && $matchday->isOpenForTips() ? PreMatch::fixture($matchday, $fixture, $this->viewerTeam($competition->season_id)) : null,
         ];
+    }
+
+    private function viewerTeam(int $seasonId): ?SeasonTeam
+    {
+        $user = auth()->user();
+
+        return $user ? SeasonTeam::where('season_id', $seasonId)->where('user_id', $user->id)->first() : null;
     }
 }; ?>
 

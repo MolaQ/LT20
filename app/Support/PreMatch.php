@@ -54,7 +54,7 @@ final class PreMatch
     /**
      * Pojedynki zespołu w kolejce z szansami przed meczem (zespół gracza po lewej).
      *
-     * @return list<array{key: string, competition: string, tiebreak: bool, mine: array<string, mixed>, rival: array<string, mixed>, odds: array{win: int, loss: int}}>
+     * @return list<array{key: string, competition: string, tiebreak: bool, own: bool, mine: array<string, mixed>, rival: array<string, mixed>, odds: array{win: int, loss: int}}>
      */
     public static function panels(Matchday $matchday, SeasonTeam $team): array
     {
@@ -69,36 +69,52 @@ final class PreMatch
 
         $panels = [];
         foreach ($fixtures as $fixture) {
-            $competition = $fixture->competition;
-            $home = LiveTeam::teamOf($fixture, 'home');
-            $away = LiveTeam::teamOf($fixture, 'away');
-            if (! $competition instanceof Competition || ! $home instanceof SeasonTeam || ! $away instanceof SeasonTeam) {
-                continue;
+            $panel = self::fixture($matchday, $fixture, $team);
+            if ($panel !== null) {
+                $panels[] = $panel;
             }
-            $rival = $home->id === $team->id ? $away : $home;
-            $set = $competition->type->scoreSet()->value;
-            $tiebreak = $competition->type->decidedByTime($fixture->round);
-
-            $mine = self::side($matchday, $team, $set, true);
-            $theirs = self::side($matchday, $rival, $set, false);
-            if ($tiebreak) {
-                $mine['bonus'] = $mine['experience'] > $theirs['experience'] ? 1.0 : 0.0;
-                $theirs['bonus'] = $theirs['experience'] > $mine['experience'] ? 1.0 : 0.0;
-            }
-            $mine['total'] = round($mine['tip'] + $mine['squad'] + $mine['questions'] + $mine['bonus'], 2);
-            $theirs['total'] = round($theirs['tip'] + $theirs['squad'] + $theirs['questions'] + $theirs['bonus'], 2);
-
-            $panels[] = [
-                'key' => 'f'.$fixture->id,
-                'competition' => $competition->name ?: $competition->type->label(),
-                'tiebreak' => $tiebreak,
-                'mine' => $mine,
-                'rival' => $theirs,
-                'odds' => self::odds($mine['total'], $theirs['total']),
-            ];
         }
 
         return $panels;
+    }
+
+    /**
+     * Jeden pojedynek przed meczem (też okno pojedynku na stronie wyników). Zespół oglądającego po lewej i liczony z tego,
+     * co ustawił; gdy ogląda ktoś spoza pojedynku, obie strony ze średnich (gospodarz po lewej).
+     *
+     * @return array{key: string, competition: string, tiebreak: bool, own: bool, mine: array<string, mixed>, rival: array<string, mixed>, odds: array{win: int, loss: int}}|null
+     */
+    public static function fixture(Matchday $matchday, Fixture $fixture, ?SeasonTeam $viewer): ?array
+    {
+        $competition = $fixture->competition;
+        $home = LiveTeam::teamOf($fixture, 'home');
+        $away = LiveTeam::teamOf($fixture, 'away');
+        if (! $competition instanceof Competition || ! $home instanceof SeasonTeam || ! $away instanceof SeasonTeam || ! $matchday->isOpenForTips()) {
+            return null;
+        }
+        $own = $viewer !== null && in_array($viewer->id, [$home->id, $away->id], true);
+        [$left, $right] = $own && $away->id === $viewer->id ? [$away, $home] : [$home, $away];
+        $set = $competition->type->scoreSet()->value;
+        $tiebreak = $competition->type->decidedByTime($fixture->round);
+
+        $mine = self::side($matchday, $left, $set, $own);
+        $theirs = self::side($matchday, $right, $set, false);
+        if ($tiebreak) {
+            $mine['bonus'] = $mine['experience'] > $theirs['experience'] ? 1.0 : 0.0;
+            $theirs['bonus'] = $theirs['experience'] > $mine['experience'] ? 1.0 : 0.0;
+        }
+        $mine['total'] = round($mine['tip'] + $mine['squad'] + $mine['questions'] + $mine['bonus'], 2);
+        $theirs['total'] = round($theirs['tip'] + $theirs['squad'] + $theirs['questions'] + $theirs['bonus'], 2);
+
+        return [
+            'key' => 'f'.$fixture->id,
+            'competition' => $competition->name ?: $competition->type->label(),
+            'tiebreak' => $tiebreak,
+            'own' => $own,
+            'mine' => $mine,
+            'rival' => $theirs,
+            'odds' => self::odds($mine['total'], $theirs['total']),
+        ];
     }
 
     /**
