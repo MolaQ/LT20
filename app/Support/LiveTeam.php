@@ -325,7 +325,8 @@ final class LiveTeam
             'numbers' => $numbers,
             'tip_hits' => $hits,
             'players' => $players,
-            'experience' => round(array_sum(array_column($players, 'experience')), 1),
+            // Doświadczenie wystawionych zawodników w klubie razem z tym meczem (remis w pucharze).
+            'experience' => round(array_sum(array_map(fn (array $p) => $p['status'] === 'resting' ? 0.0 : $p['bank'] + $p['experience'], $players)), 1),
             // Numer zapisu typu (remis w pucharze przy równym doświadczeniu: wcześniejszy typ wygrywa).
             'tip_order' => $team?->user_id ? Tip::where('matchday_id', $matchday->id)->where('user_id', $team->user_id)->value('save_order') : null,
             'questions' => $team?->user_id ? self::questions($matchday, $team->user_id, $set) : ['attack' => [], 'defense' => []],
@@ -374,7 +375,7 @@ final class LiveTeam
     /**
      * Wystawieni zawodnicy klubu w typie rozgrywek: stan i wkład każdego (na żywo z protokołu, po przeliczeniu z zapisu).
      *
-     * @return list<array{name: string, position: string, status: string, goals: int, assists: int, own_goals: int, clean: bool|null, attack: int, defense: int, experience: float}>
+     * @return list<array{id: int, name: string, position: string, status: string, goals: int, assists: int, own_goals: int, clean: bool|null, attack: int, defense: int, experience: float, bank: float}>
      */
     public static function players(Matchday $matchday, ?int $userId, ?int $botId, string $set, bool $final): array
     {
@@ -389,6 +390,10 @@ final class LiveTeam
 
         $settled = $matchday->status === MatchdayStatus::Played && $picks->every(fn (DesignatedPlayer $p) => $p->counted !== null);
         $report = Squad::report($matchday);
+        // Kadra meczowa Lecha jeszcze niewpisana: nie wiadomo, kto zagra.
+        $unknown = ! $settled && $report === [];
+        // Doświadczenie zawodników zebrane w klubie przed tą kolejką (remis w pucharze liczy je razem z tym meczem).
+        $bank = Squad::experienceBefore($matchday, $userId ? [$userId] : [], $botId && ! $userId ? [$botId] : [])[Squad::clubKey($userId, $botId)] ?? [];
         $locks = $settled ? [] : (Squad::locksForClubs($matchday, $userId ? [$userId] : [], $botId && ! $userId ? [$botId] : [])[Squad::clubKey($userId, $botId)] ?? []);
 
         $out = [];
@@ -406,11 +411,13 @@ final class LiveTeam
             $inSquad = isset($report[$pick->lech_player_id]);
             $status = match (true) {
                 ! $v['counted'] => 'resting',
+                $unknown => 'unknown',
                 $v['played'] => 'played',
                 $inSquad => 'bench',
                 default => 'absent',
             };
             $out[] = [
+                'id' => (int) $pick->lech_player_id,
                 'name' => (string) $pick->player?->name,
                 'position' => $pick->player?->position instanceof PlayerPosition ? $pick->player->position->value : '',
                 'status' => $status,
@@ -421,10 +428,11 @@ final class LiveTeam
                 'attack' => (int) $v['attack'],
                 'defense' => (int) $v['defense'],
                 'experience' => round((float) $v['experience'], 1),
+                'bank' => $v['counted'] ? round((float) ($bank[$pick->lech_player_id] ?? 0), 1) : 0.0,
             ];
         }
         // Najpierw ci, którzy dają punkty, potem grający, ławka, poza kadrą i odpoczywający.
-        $order = ['played' => 0, 'bench' => 1, 'absent' => 2, 'resting' => 3];
+        $order = ['played' => 0, 'unknown' => 1, 'bench' => 2, 'absent' => 3, 'resting' => 4];
         usort($out, fn ($a, $b) => [-($a['attack'] + $a['defense']), $order[$a['status']]] <=> [-($b['attack'] + $b['defense']), $order[$b['status']]]);
 
         return $out;

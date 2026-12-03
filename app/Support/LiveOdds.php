@@ -2,204 +2,345 @@
 
 namespace App\Support;
 
-use App\Enums\MatchdayStatus;
-use App\Models\LechMatch;
 use App\Models\Matchday;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Szanse na zwycięstwo w pojedynku na żywo (03.12.2026, strona „Moja drużyna gra”, App\Support\LiveTeam).
+ * Szanse na zwycięstwo w pojedynku na żywo (03.12.2026, wzór ustalony z MolaQ na symulacji w wątku „Moja drużyna gra”).
  *
- * Przeglądamy wszystkie możliwe dalsze przebiegi i ważymy je prawdopodobieństwem:
- *  - bramki do końca meczu Lecha: rozkład Poissona z średniej Lecha i jego rywali w rozegranych kolejkach
- *    (z ostrożnym założeniem na start: 1,6 i 1,1 na mecz), przemnożonej przez pozostały czas gry (minuta z zegara od
- *    pierwszego gwizdka i etapu w protokole, plus doliczony czas i dogrywka, gdy jest zaznaczona),
- *  - kolejny gol Lecha: z szansą zależną od pozycji wystawieni zawodnicy na boisku (napastnik najczęściej, bramkarz
- *    prawie nigdy, rezerwowy tylko, jeśli jeszcze wejdzie) dają klubowi punkt za gola albo asystę,
- *  - gol rywala Lecha zabiera czyste konta,
- *  - pytanie bez rozstrzygnięcia: pół na pół; to samo pytanie liczy się raz dla obu stron (odpowiedzi mogą być różne),
- *  - remis w pucharze rozstrzyga doświadczenie wystawionych zawodników, a przy równym czas zapisu typu.
- * Gole i asysty już wpisane, trafione i spudłowane pytania oraz typ przy każdym wyniku są pewne.
+ * Każda strona zbiera punkty szans, a szansa = moje punkty / (moje + rywala):
+ *  - typ: punkty przy obecnym wyniku plus to, co dałby następny gol (najwyżej 1); gdy rozstrzygnięcie jeszcze się nie
+ *    zgadza, połowa tego (też najwyżej 1). Typ 2:0: przy 0:0 0,5, przy 1:0 2, przy 2:0 3, przy 1:1 0,5, przy 0:1 0,
+ *  - zawodnik na boisku: napastnik 1,5, pomocnik 1,25, obrońca i bramkarz 1; na ławce 0,5; kadra Lecha jeszcze
+ *    nieznana 0,75; poza kadrą meczową albo odpoczywa 0. Każdy gol i asysta +1. Bramkarz i obrońca na boisku +1 za
+ *    czyste konto, dopóki Lech nie stracił gola. Samobój zawodnika +1 dla rywala,
+ *  - zawodnik wystawiony przez obie strony nie liczy się żadnej z nich,
+ *  - pytanie trafione 1, czekające 0,5, unieważnione 0; pudło zeruje pytania swojej strony (jak w rozliczeniu:
+ *    zawodnicy liczą się dalej),
+ *  - w rundzie pucharowej +1 dla strony z większym doświadczeniem wystawionych zawodników (w klubie, z tym meczem).
+ * Gdy wynik pojedynku już się nie zmieni: 100 albo 0. Po końcowym gwizdku, gdy czekają jeszcze pytania, sprawdzamy każdą
+ * kombinację odpowiedzi (każda pół na pół) i rozliczamy pojedynek według zasad gry.
  *
  * Każdy nowy stan (numer wersji kolejki) dopisujemy do historii pojedynku: z niej rysuje się wykres szans.
  */
 final class LiveOdds
 {
-    /** Średnie na start (zanim sezon da własne): gole Lecha i rywala na mecz. */
-    private const PRIOR_FOR = 1.6;
+    /** Zawodnik na boisku według pozycji. */
+    public const ON_PITCH = ['forward' => 1.5, 'midfielder' => 1.25, 'defender' => 1.0, 'goalkeeper' => 1.0];
 
-    private const PRIOR_AGAINST = 1.1;
+    public const BENCH = 0.5;
 
-    /** Waga założenia na start w meczach (im więcej rozegranych kolejek, tym mniej znaczy). */
-    private const PRIOR_WEIGHT = 5;
+    /** Kadra meczowa Lecha jeszcze nieznana. */
+    public const UNKNOWN = 0.75;
 
-    /**
-     * Ile punktów (gol albo asysta) daje średnio zawodnik na boisku przy jednym golu Lecha, według pozycji.
-     * Razem jedenastka daje ok. 1,7 punktu na gola (gol i zwykle asysta).
-     */
-    public const PER_GOAL = ['forward' => 0.29, 'midfielder' => 0.2, 'defender' => 0.08, 'goalkeeper' => 0.01];
+    public const QUESTION_OPEN = 0.5;
 
-    /** Rezerwowy (jeszcze nie grał): szansa, że wejdzie i zdąży, przed i po przerwie. */
-    private const BENCH_FIRST = 0.3;
-
-    private const BENCH_SECOND = 0.12;
-
-    /** Najwięcej kolejnych goli każdej strony, które bierzemy pod uwagę. */
-    private const MAX_EXTRA = 6;
+    /** Najwięcej czekających pytań, których kombinacje przeglądamy po końcowym gwizdku. */
+    private const MAX_OPEN = 12;
 
     /** Jak długo trzymamy historię szans (wykres). */
     private const HISTORY_TTL = 14 * 86400;
 
     /**
-     * Ile meczu zostało (w 90-minutowych meczach) i minuta teraz.
+     * Szanse pojedynku dla strony po lewej: wygrana, remis, porażka (w procentach, razem 100).
+     * Tryb: points (punkty szans), questions (po gwizdku, kombinacje czekających pytań), decided (wynik przesądzony).
      *
-     * @return array{rest: float, minute: int}
-     */
-    public static function clock(Matchday $matchday, string $phase): array
-    {
-        $elapsed = $matchday->kickoff_at ? max(0, $matchday->kickoff_at->diffInMinutes(now(), false)) : 0;
-        $extra = $matchday->lechMatch instanceof LechMatch && $matchday->lechMatch->extra_time;
-        // Minuta gry: przerwa ok. 15 minut, doliczony czas po 3 minuty na połowę.
-        $minute = match ($phase) {
-            'first_half' => min(45, (int) $elapsed),
-            'half_time' => 45,
-            'second_half' => (int) min(90, max(45, $elapsed - 18)),
-            'extra_time' => (int) min(120, max(90, $elapsed - 23)),
-            default => $extra ? 120 : 90,
-        };
-        if ($phase === 'full_time') {
-            return ['rest' => 0.0, 'minute' => $minute];
-        }
-        $end = $extra ? 120 : 90;
-        // Doliczony czas: w każdej połowie, która jeszcze trwa albo się nie zaczęła, po 3 minuty.
-        $stoppage = ($minute < 45 ? 6 : ($minute < 90 ? 3 : 0)) + ($extra && $minute < 120 ? 2 : 0);
-
-        return ['rest' => max(0.02, ($end - $minute + $stoppage) / 90), 'minute' => $minute];
-    }
-
-    /**
-     * Średnie gole Lecha i jego rywali na mecz: rozegrane kolejki ważone z założeniem na start.
-     *
-     * @return array{0: float, 1: float}
-     */
-    public static function rates(): array
-    {
-        return Cache::remember('live.odds.rates', 3600, function () {
-            $played = Matchday::where('status', MatchdayStatus::Played->value)->whereNotNull('lech_goals')->get(['lech_goals', 'opponent_goals']);
-            $n = $played->count();
-
-            return [
-                ($played->sum('lech_goals') + self::PRIOR_FOR * self::PRIOR_WEIGHT) / ($n + self::PRIOR_WEIGHT),
-                ($played->sum('opponent_goals') + self::PRIOR_AGAINST * self::PRIOR_WEIGHT) / ($n + self::PRIOR_WEIGHT),
-            ];
-        });
-    }
-
-    /**
-     * Szansa, że przy kolejnym golu Lecha klub dostanie punkt (gol albo asysta wystawionego zawodnika).
-     *
-     * @param  list<array<string, mixed>>  $players  LiveTeam::players
-     */
-    public static function perGoal(array $players, int $minute): float
-    {
-        $sum = 0.0;
-        foreach ($players as $p) {
-            $share = self::PER_GOAL[(string) $p['position']] ?? 0.0;
-            $sum += match ($p['status']) {
-                'played' => $share,
-                'bench' => $share * ($minute < 45 ? self::BENCH_FIRST : ($minute < 75 ? self::BENCH_SECOND : 0.0)),
-                default => 0.0,
-            };
-        }
-
-        return min(0.9, $sum);
-    }
-
-    /**
-     * Szanse pojedynku dla strony po lewej: wygrana, remis, porażka (w procentach, razem 100) i opis założeń.
-     *
-     * @param  array<string, mixed>  $panel  LiveTeam (strony z numbers, players, questions, experience, tip_order)
+     * @param  array<string, mixed>  $panel  LiveTeam (fixture, strony z numbers, players, questions, experience, tip_order)
      * @param  array{0: int, 1: int}  $score  wynik meczu Lecha teraz
-     * @return array{win: int, draw: int, loss: int, rest_minutes: int, rates: array{0: float, 1: float}, per_goal: array{0: float, 1: float}, open: int}
+     * @return array{win: int, draw: int, loss: int, mode: string, open: int, points: array{0: float, 1: float}}
      */
     public static function duel(Matchday $matchday, array $panel, array $score, string $phase): array
     {
-        $clock = self::clock($matchday, $phase);
-        $rates = self::rates();
+        /** @var array<string, mixed> $home */
         $home = $panel['home'];
+        /** @var array<string, mixed> $away */
         $away = $panel['away'];
         $virtual = (bool) ($away['virtual'] ?? false);
+        $final = $phase === 'full_time';
+        $tiebreak = (bool) ($panel['tiebreak'] ?? false);
 
-        // Kolejne gole Lecha i rywala: Poisson z ucięciem na MAX_EXTRA.
-        $pLech = self::poisson($rates[0] * $clock['rest']);
-        $pOpp = self::poisson($rates[1] * $clock['rest']);
+        $points = [
+            self::points($home, $virtual ? [] : $away, $score, $final, $tiebreak),
+            $virtual ? self::virtualPoints($home, $score, $final) : self::points($away, $home, $score, $final, $tiebreak),
+        ];
+        $open = self::openQuestions($home) + ($virtual ? 0 : self::openQuestions($away));
 
-        $h = self::sideModel($home, $clock['minute']);
-        $a = $virtual ? null : self::sideModel($away, $clock['minute']);
+        // Wynik pojedynku, którego nic już nie zmieni.
+        /** @var array<string, mixed> $fx */
+        $fx = $panel['fixture'] ?? [];
+        if (($fx['decided'] ?? false) && isset($fx['home']['now'], $fx['away']['now'])) {
+            $winner = is_string($fx['winner'] ?? null) ? $fx['winner'] : null;
+            $result = self::result((int) $fx['home']['now'], (int) $fx['away']['now'], $winner, $tiebreak && ! $virtual ? self::tiebreak($home, $away) : null);
 
-        // Pytania bez rozstrzygnięcia z obu stron (to samo pytanie raz). Dalej liczy się tylko, ile każda strona ma z pytań,
-        // więc rozstrzygnięcia o tym samym skutku sklejamy (mniej przebiegów do przejrzenia).
-        $open = array_values(array_unique(array_merge($h['open'], $a['open'] ?? [])));
-        $outcomes = 1 << count($open);
-        $byBonus = [];
-        for ($mask = 0; $mask < $outcomes; $mask++) {
-            $truth = [];
-            foreach ($open as $i => $id) {
-                $truth[$id] = (bool) ($mask & (1 << $i));
-            }
-            $bonus = array_merge(self::questionPoints($h, $truth), $a ? self::questionPoints($a, $truth) : [0, 0]);
-            $key = implode(',', $bonus);
-            $byBonus[$key] = ['bonus' => $bonus, 'p' => ($byBonus[$key]['p'] ?? 0) + 1 / $outcomes];
+            return $result + ['mode' => 'decided', 'open' => 0, 'points' => $points];
         }
 
-        $tiebreak = $a !== null && $panel['tiebreak'] ? self::tiebreak($home, $away) : null;
-        $win = $draw = $loss = 0.0;
-        foreach ($byBonus as ['bonus' => [$hqa, $hqd, $aqa, $aqd], 'p' => $pq]) {
-            foreach ($pLech as $k => $pk) {
-                foreach ($pOpp as $j => $pj) {
-                    $p = $pq * $pk * $pj;
-                    if ($p < 1e-9) {
-                        continue;
-                    }
-                    $lech = $score[0] + $k;
-                    $opp = $score[1] + $j;
-                    $hTip = $h['tip'] ? Scoring::tip($h['tip'][0], $h['tip'][1], $lech, $opp)['points'] : 0;
-                    $hClean = $j === 0 ? $h['clean'] : 0;
-                    $hx = self::binomial($k, $h['per_goal']);
+        // Po końcowym gwizdku znamy wszystko poza czekającymi pytaniami: każda kombinacja odpowiedzi pół na pół.
+        if ($final && ! $virtual && $open <= self::MAX_OPEN) {
+            [$w, $d, $l] = self::percents(self::settleQuestions($home, $away, $tiebreak));
 
-                    if ($a === null) {
-                        // Wirtualny Lech: jego gole (i samobóje gracza) minus obrona gracza.
-                        $theirs = Scoring::goals($lech + $h['own_goals'], $hClean + $hqd);
-                        foreach ($hx as $x => $px) {
-                            self::add($win, $draw, $loss, $hTip + $h['players'] + $x + $hqa, $theirs, $p * $px, null);
-                        }
+            return ['win' => $w, 'draw' => $d, 'loss' => $l, 'mode' => 'questions', 'open' => $open, 'points' => $points];
+        }
 
-                        continue;
-                    }
+        $sum = $points[0] + $points[1];
+        $win = $sum > 0 ? (int) round($points[0] / $sum * 100) : 50;
 
-                    $aTip = $a['tip'] ? Scoring::tip($a['tip'][0], $a['tip'][1], $lech, $opp)['points'] : 0;
-                    $aClean = $j === 0 ? $a['clean'] : 0;
-                    $ax = self::binomial($k, $a['per_goal']);
-                    foreach ($hx as $x => $px) {
-                        foreach ($ax as $y => $py) {
-                            $mine = Scoring::goals($hTip + $h['players'] + $x + $hqa + $a['own_goals'], $aClean + $aqd);
-                            $theirs = Scoring::goals($aTip + $a['players'] + $y + $aqa + $h['own_goals'], $hClean + $hqd);
-                            self::add($win, $draw, $loss, $mine, $theirs, $p * $px * $py, $tiebreak);
-                        }
+        return ['win' => $win, 'draw' => 0, 'loss' => 100 - $win, 'mode' => 'points', 'open' => $open, 'points' => $points];
+    }
+
+    /**
+     * Wartość typu teraz: punkty przy obecnym wyniku plus to, co dałby następny gol (najwyżej 1, połowa, gdy
+     * rozstrzygnięcie jeszcze się nie zgadza). Po końcowym gwizdku same punkty.
+     *
+     * @param  array{0: int, 1: int}  $tip
+     * @param  array{0: int, 1: int}  $score
+     */
+    public static function tipValue(array $tip, array $score, bool $final = false): float
+    {
+        $now = Scoring::tip($tip[0], $tip[1], $score[0], $score[1])['points'];
+        if ($final) {
+            return (float) $now;
+        }
+        $next = max(Scoring::tip($tip[0], $tip[1], $score[0] + 1, $score[1])['points'], Scoring::tip($tip[0], $tip[1], $score[0], $score[1] + 1)['points']);
+        $gain = max(0, $next - $now);
+        $outcome = ($tip[0] <=> $tip[1]) === ($score[0] <=> $score[1]);
+
+        return $now + min($outcome ? (float) $gain : $gain / 2, 1.0);
+    }
+
+    /**
+     * Typ przy obecnym wyniku: punkty teraz, najwięcej możliwych do końca meczu i stan każdego składnika
+     * (sure: pewne po meczu, now: jest teraz, ale wynik może się zmienić, possible: jeszcze możliwe, lost: już nie).
+     *
+     * @param  array{0: int, 1: int}  $tip
+     * @param  array{0: int, 1: int}  $score
+     * @return array{now: int, max: int, parts: array{outcome: string, diff: string, exact: string}}
+     */
+    public static function tipOutlook(array $tip, array $score, bool $final): array
+    {
+        $now = Scoring::tip($tip[0], $tip[1], $score[0], $score[1]);
+        $reach = ['outcome' => false, 'diff' => false, 'exact' => false];
+        $max = $now['points'];
+        // Gole tylko przybywają: sprawdzamy wyniki końcowe nie mniejsze niż teraz.
+        for ($l = $score[0]; ! $final && $l <= max($score[0], $tip[0]) + 3; $l++) {
+            for ($o = $score[1]; $o <= max($score[1], $tip[1]) + 3; $o++) {
+                $t = Scoring::tip($tip[0], $tip[1], $l, $o);
+                $max = max($max, $t['points']);
+                foreach ($reach as $k => $v) {
+                    $reach[$k] = $v || $t[$k];
+                }
+            }
+        }
+        $parts = [];
+        foreach (['outcome', 'diff', 'exact'] as $k) {
+            $parts[$k] = match (true) {
+                $now[$k] => $final ? 'sure' : 'now',
+                $reach[$k] => 'possible',
+                default => 'lost',
+            };
+        }
+
+        return ['now' => $now['points'], 'max' => $max, 'parts' => $parts];
+    }
+
+    /**
+     * Punkty szans jednej strony.
+     *
+     * @param  array<string, mixed>  $side
+     * @param  array<string, mixed>  $other  rywal (wspólni zawodnicy nie liczą się nikomu); pusty przy wirtualnym rywalu
+     * @param  array{0: int, 1: int}  $score
+     */
+    public static function points(array $side, array $other, array $score, bool $final, bool $tiebreak): float
+    {
+        $tip = $side['numbers']['tip_score'] ?? null;
+        $total = is_array($tip) ? self::tipValue([(int) $tip[0], (int) $tip[1]], $score, $final) : 0.0;
+
+        foreach (['attack', 'defense'] as $s) {
+            $sum = 0.0;
+            $missed = false;
+            foreach ($side['questions'][$s] ?? [] as $q) {
+                $sum += match ($q['status']) {
+                    'hit' => 1.0,
+                    'open' => self::QUESTION_OPEN,
+                    default => 0.0,
+                };
+                $missed = $missed || $q['status'] === 'miss';
+            }
+            $total += $missed ? 0.0 : $sum;
+        }
+
+        $mine = self::playerIds($side);
+        $theirs = self::playerIds($other);
+        foreach ($side['players'] ?? [] as $p) {
+            if (! isset($theirs[(int) ($p['id'] ?? 0)])) {
+                $total += self::presence($p) + (int) ($p['goals'] ?? 0) + (int) ($p['assists'] ?? 0) + self::cleanChance($p, $score);
+            }
+        }
+        // Samobóje zawodników rywala to gole dla tej strony.
+        foreach ($other['players'] ?? [] as $p) {
+            if (! isset($mine[(int) ($p['id'] ?? 0)])) {
+                $total += (int) ($p['own_goals'] ?? 0);
+            }
+        }
+        if ($tiebreak && $other !== [] && round((float) ($side['experience'] ?? 0), 1) > round((float) ($other['experience'] ?? 0), 1)) {
+            $total += 1;
+        }
+
+        return $total;
+    }
+
+    /**
+     * Obecność zawodnika: szansa na gola albo asystę według pozycji i miejsca w meczu.
+     *
+     * @param  array<string, mixed>  $p
+     */
+    public static function presence(array $p): float
+    {
+        return match ($p['status'] ?? '') {
+            'played' => self::ON_PITCH[(string) ($p['position'] ?? '')] ?? 1.0,
+            'bench' => self::BENCH,
+            'unknown' => self::UNKNOWN,
+            default => 0.0,
+        };
+    }
+
+    /**
+     * Czyste konto jeszcze możliwe: bramkarz albo obrońca na boisku (albo przed wpisaniem kadry), Lech bez straconego gola.
+     *
+     * @param  array<string, mixed>  $p
+     * @param  array{0: int, 1: int}  $score
+     */
+    public static function cleanChance(array $p, array $score): float
+    {
+        if ($score[1] > 0 || ! in_array($p['position'] ?? '', ['goalkeeper', 'defender'], true)) {
+            return 0.0;
+        }
+
+        return match ($p['status'] ?? '') {
+            'played' => 1.0,
+            'unknown' => self::UNKNOWN,
+            default => 0.0,
+        };
+    }
+
+    /**
+     * Id wystawionych zawodników strony (do wykrycia wspólnych).
+     *
+     * @param  array<string, mixed>  $side
+     * @return array<int, true>
+     */
+    private static function playerIds(array $side): array
+    {
+        $out = [];
+        foreach ($side['players'] ?? [] as $p) {
+            if (isset($p['id'])) {
+                $out[(int) $p['id']] = true;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Wirtualny Lech Poznań (liga z nieparzystą liczbą zespołów): gole Lecha i samobóje zawodników gracza, a do końca
+     * meczu jeszcze jeden możliwy gol.
+     *
+     * @param  array<string, mixed>  $home
+     * @param  array{0: int, 1: int}  $score
+     */
+    private static function virtualPoints(array $home, array $score, bool $final): float
+    {
+        return $score[0] + (int) ($home['numbers']['own_goals'] ?? 0) + ($final ? 0 : 1);
+    }
+
+    /** @param  array<string, mixed>  $side */
+    private static function openQuestions(array $side): int
+    {
+        $n = 0;
+        foreach (['attack', 'defense'] as $s) {
+            foreach ($side['questions'][$s] ?? [] as $q) {
+                $n += $q['status'] === 'open' ? 1 : 0;
+            }
+        }
+
+        return $n;
+    }
+
+    /**
+     * Rozliczenie po końcowym gwizdku przy każdej kombinacji czekających pytań: wygrana, remis, porażka (ułamki).
+     * To samo pytanie liczy się raz dla obu stron (odpowiedzi mogą być różne).
+     *
+     * @param  array<string, mixed>  $home
+     * @param  array<string, mixed>  $away
+     * @return array{0: float, 1: float, 2: float}
+     */
+    private static function settleQuestions(array $home, array $away, bool $tiebreak): array
+    {
+        $ids = [];
+        foreach ([$home, $away] as $side) {
+            foreach (['attack', 'defense'] as $s) {
+                foreach ($side['questions'][$s] ?? [] as $q) {
+                    if ($q['status'] === 'open') {
+                        $ids[(int) $q['id']] = true;
                     }
                 }
             }
         }
+        $ids = array_keys($ids);
+        $n = 1 << count($ids);
+        $hn = is_array($home['numbers'] ?? null) ? $home['numbers'] : [];
+        $an = is_array($away['numbers'] ?? null) ? $away['numbers'] : [];
+        $winner = $tiebreak ? self::tiebreak($home, $away) : null;
+        $out = [0.0, 0.0, 0.0];
+        for ($mask = 0; $mask < $n; $mask++) {
+            $truth = [];
+            foreach ($ids as $i => $id) {
+                $truth[$id] = (bool) ($mask & (1 << $i));
+            }
+            [$ha, $hd] = self::questionPoints($home, $truth);
+            [$aa, $ad] = self::questionPoints($away, $truth);
+            $mine = Scoring::goals(self::sure($hn, 'tip') + self::sure($hn, 'players') + $ha + (int) ($an['own_goals'] ?? 0), self::sure($an, 'clean') + $ad);
+            $theirs = Scoring::goals(self::sure($an, 'tip') + self::sure($an, 'players') + $aa + (int) ($hn['own_goals'] ?? 0), self::sure($hn, 'clean') + $hd);
+            $r = self::result($mine, $theirs, null, $winner);
+            $out[0] += $r['win'] / 100 / $n;
+            $out[1] += $r['draw'] / 100 / $n;
+            $out[2] += $r['loss'] / 100 / $n;
+        }
 
-        [$w, $d, $l] = self::percents([$win, $draw, $loss]);
+        return $out;
+    }
 
-        return [
-            'win' => $w, 'draw' => $d, 'loss' => $l,
-            'rest_minutes' => (int) round($clock['rest'] * 90),
-            'rates' => $rates,
-            'per_goal' => [$h['per_goal'], $a['per_goal'] ?? 0.0],
-            'open' => count($open),
-        ];
+    /**
+     * Liczba z LiveScore::side (typ, gole i asysty, czyste konta) w tej chwili.
+     *
+     * @param  array<string, mixed>  $numbers
+     */
+    private static function sure(array $numbers, string $key): int
+    {
+        $v = $numbers[$key] ?? null;
+
+        return is_array($v) ? (int) ($v['now'] ?? 0) : 0;
+    }
+
+    /**
+     * Wynik pojedynku jako 100 / 0: wygrana, remis albo porażka strony po lewej.
+     *
+     * @return array{win: int, draw: int, loss: int}
+     */
+    private static function result(int $mine, int $theirs, ?string $winner, ?bool $tiebreak): array
+    {
+        $win = match (true) {
+            $winner === 'home' => true,
+            $winner === 'away' => false,
+            $mine !== $theirs => $mine > $theirs,
+            default => $tiebreak,
+        };
+
+        return match ($win) {
+            true => ['win' => 100, 'draw' => 0, 'loss' => 0],
+            false => ['win' => 0, 'draw' => 0, 'loss' => 100],
+            null => ['win' => 0, 'draw' => 100, 'loss' => 0],
+        };
     }
 
     /**
@@ -250,53 +391,22 @@ final class LiveOdds
     }
 
     /**
-     * Strona pojedynku jako liczby do symulacji.
-     *
-     * @param  array<string, mixed>  $side
-     * @return array{tip: array{0: int, 1: int}|null, players: int, clean: int, own_goals: int, per_goal: float, open: list<int>, questions: array<string, list<array<string, mixed>>>}
-     */
-    private static function sideModel(array $side, int $minute): array
-    {
-        $players = $side['players'];
-        $numbers = $side['numbers'] ?? [];
-        $open = [];
-        foreach (['attack', 'defense'] as $s) {
-            foreach ($side['questions'][$s] as $q) {
-                if ($q['status'] === 'open') {
-                    $open[] = (int) $q['id'];
-                }
-            }
-        }
-        $tip = $numbers['tip_score'] ?? null;
-
-        return [
-            'tip' => is_array($tip) ? [(int) $tip[0], (int) $tip[1]] : null,
-            'players' => (int) array_sum(array_column($players, 'attack')),
-            'clean' => (int) array_sum(array_column($players, 'defense')),
-            'own_goals' => (int) ($numbers['own_goals'] ?? 0),
-            'per_goal' => self::perGoal($players, $minute),
-            'open' => $open,
-            'questions' => $side['questions'],
-        ];
-    }
-
-    /**
      * Bonus z pytań strony przy danym rozstrzygnięciu otwartych pytań: pudło zeruje stronę.
      *
-     * @param  array<string, mixed>  $model
+     * @param  array<string, mixed>  $side
      * @param  array<int, bool>  $truth
      * @return array{0: int, 1: int}
      */
-    private static function questionPoints(array $model, array $truth): array
+    private static function questionPoints(array $side, array $truth): array
     {
         $out = [];
         foreach (['attack', 'defense'] as $s) {
             $hits = 0;
             $missed = false;
-            foreach ($model['questions'][$s] as $q) {
+            foreach ($side['questions'][$s] ?? [] as $q) {
                 $status = $q['status'];
                 if ($status === 'open') {
-                    $status = $truth[(int) $q['id']] === (bool) $q['answer'] ? 'hit' : 'miss';
+                    $status = ($truth[(int) $q['id']] ?? false) === (bool) $q['answer'] ? 'hit' : 'miss';
                 }
                 if ($status === 'hit') {
                     $hits++;
@@ -318,61 +428,10 @@ final class LiveOdds
      */
     private static function tiebreak(array $home, array $away): bool
     {
-        $he = round((float) $home['experience'], 1);
-        $ae = round((float) $away['experience'], 1);
+        $he = round((float) ($home['experience'] ?? 0), 1);
+        $ae = round((float) ($away['experience'] ?? 0), 1);
 
         return $he !== $ae ? $he > $ae : Scoring::homeWinsOnTime($home['tip_order'] ?? null, $away['tip_order'] ?? null);
-    }
-
-    private static function add(float &$win, float &$draw, float &$loss, int $mine, int $theirs, float $p, ?bool $tiebreak): void
-    {
-        if ($mine > $theirs || ($mine === $theirs && $tiebreak === true)) {
-            $win += $p;
-        } elseif ($mine < $theirs || ($mine === $theirs && $tiebreak === false)) {
-            $loss += $p;
-        } else {
-            $draw += $p;
-        }
-    }
-
-    /**
-     * Rozkład Poissona 0..MAX_EXTRA (ostatnia wartość zbiera resztę).
-     *
-     * @return array<int, float>
-     */
-    private static function poisson(float $lambda): array
-    {
-        $out = [];
-        $term = exp(-$lambda);
-        $sum = 0.0;
-        for ($k = 0; $k < self::MAX_EXTRA; $k++) {
-            $out[$k] = $term;
-            $sum += $term;
-            $term *= $lambda / ($k + 1);
-        }
-        $out[self::MAX_EXTRA] = max(0.0, 1 - $sum);
-
-        return $out;
-    }
-
-    /**
-     * Rozkład dwumianowy: ile z $n goli Lecha da klubowi punkt.
-     *
-     * @return array<int, float>
-     */
-    private static function binomial(int $n, float $p): array
-    {
-        if ($n === 0 || $p <= 0) {
-            return [0 => 1.0];
-        }
-        $out = [];
-        $c = 1.0;
-        for ($x = 0; $x <= $n; $x++) {
-            $out[$x] = $c * ($p ** $x) * ((1 - $p) ** ($n - $x));
-            $c = $c * ($n - $x) / ($x + 1);
-        }
-
-        return $out;
     }
 
     /**
