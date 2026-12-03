@@ -145,6 +145,9 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
     Route::livewire('panel/graphics', 'pages::dashboard.matchday-graphics')
         ->middleware('permission:season-list')
         ->name('dashboard.matchday-graphics');
+    Route::livewire('panel/player-graphics', 'pages::dashboard.player-graphics')
+        ->middleware('permission:season-list')
+        ->name('dashboard.player-graphics');
     Route::livewire('panel/summary', 'pages::dashboard.matchday-summary')
         ->middleware('permission:season-list')
         ->name('dashboard.matchday-summary');
