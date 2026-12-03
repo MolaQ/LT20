@@ -3456,5 +3456,12 @@
     "Scheduled post cancelled.": "Zaplanowany wpis anulowany.",
     "Scheduled posts": "Zaplanowane wpisy",
     "The :competition table. Where is your team?": "Tabela: :competition. Gdzie jest Twoja drużyna?",
-    "The table is drawn at publishing time, after the last played matchday.": "Tabela rysuje się w chwili publikacji, po ostatniej rozegranej kolejce."
+    "The table is drawn at publishing time, after the last played matchday.": "Tabela rysuje się w chwili publikacji, po ostatniej rozegranej kolejce.",
+    "Creating the image…": "Tworzę grafikę…",
+    "Every graphic that can be shared on the site, ready to schedule or publish.": "Wszystkie grafiki do udostępnienia z serwisu, gotowe do zaplanowania albo publikacji.",
+    "Graphics gallery": "Galeria grafik",
+    "Home page": "Strona główna",
+    "Loading graphics: :page (:current of :total)…": "Wczytuję grafiki: :page (:current z :total)…",
+    "No graphics found.": "Nie znaleziono grafik.",
+    "Refresh": "Odśwież"
 }

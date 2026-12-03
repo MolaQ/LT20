@@ -14,6 +14,7 @@ use App\Models\SocialSchedule;
 use App\Models\User;
 use App\Support\Facebook;
 use App\Support\SocialAutoPost;
+use App\Support\SocialGallery;
 use App\Support\SocialSchedules;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -220,4 +221,18 @@ test('the administrator picks one of several managed pages', function () {
     expect(Facebook::account()->name)->toBe('Lechtyper Wsx')
         ->and(Facebook::account()->token)->toBe('t2')
         ->and(session('facebook.pages'))->toBeNull();
+});
+
+test('the graphics gallery lists the site pages with shareable graphics', function () {
+    fbConnect();
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    Competition::create(['season_id' => $season->id, 'type' => CompetitionType::League->value, 'tier' => 1, 'name' => 'Ekstraklasa Gal']);
+
+    $urls = array_column(SocialGallery::sources(), 'url');
+    expect($urls)->toContain(route('home'))
+        ->toContain(route('results', ['season_slug' => 'sezon-1', 'competition_slug' => 'ekstraklasa', 'round_slug' => 'kolejka-1']));
+
+    Livewire::actingAs(fbAdmin())->test('pages::dashboard.social')
+        ->assertSee('Graphics gallery')
+        ->assertSeeHtml('fbGallery(');
 });
