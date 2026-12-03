@@ -3662,5 +3662,7 @@
     "A goal of Lech's rival takes away the clean sheets.": "Gol rywala Lecha zabiera czyste konta.",
     "{0} No question is waiting.|{1} :count question is waiting: 50/50.|[2,4] :count questions are waiting: 50/50 each.|[5,*] :count questions are waiting: 50/50 each.": "{0} Żadne pytanie nie czeka na rozstrzygnięcie.|{1} :count pytanie czeka na rozstrzygnięcie: pół na pół.|[2,4] :count pytania czekają na rozstrzygnięcie: każde pół na pół.|[5,*] :count pytań czeka na rozstrzygnięcie: każde pół na pół.",
     "A draw goes to the side with more experience, then to the earlier tip.": "Remis wygrywa strona z większym doświadczeniem, a przy równym ta z wcześniejszym typem.",
-    "Chances during the match": "Szanse w trakcie meczu"
+    "Chances during the match": "Szanse w trakcie meczu",
+    "Full duel view: players, questions and chances": "Pełny podgląd: zawodnicy, pytania i szanse",
+    "This duel has no live view yet.": "Ten pojedynek nie ma jeszcze podglądu."
 }
