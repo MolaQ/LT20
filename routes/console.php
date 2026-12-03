@@ -2,6 +2,7 @@
 
 use App\Support\Automats;
 use App\Support\EveMail;
+use App\Support\MatchPreview;
 use App\Support\Premium;
 use App\Support\Push;
 use App\Support\RecapMail;
@@ -62,6 +63,13 @@ Artisan::command('social:publish', function () {
 })->purpose('Publish the automatic Facebook posts (tipping open, table after the matchday)');
 
 Schedule::command('social:publish')->everyFiveMinutes()->withoutOverlapping();
+
+// Zapowiedź kolejki jako news (App\Support\MatchPreview): raz na kolejkę, gdy otwiera się typowanie (moduł „Zapowiedzi kolejek”).
+Artisan::command('news:previews', function () {
+    $this->info('Matchday previews published: '.MatchPreview::tick());
+})->purpose('Publish a news preview of the next matchday when tipping opens');
+
+Schedule::command('news:previews')->everyFifteenMinutes()->withoutOverlapping();
 
 // Stare odsłony stron (App\Models\PageView, ok. 13 miesięcy) i inne modele z Prunable.
 Schedule::command('model:prune')->daily();
