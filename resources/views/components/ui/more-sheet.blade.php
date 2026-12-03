@@ -30,10 +30,28 @@
     if (auth()->user()?->can(\App\Enums\Permission::DashboardAccess->value)) {
         $links[] = [route('dashboard'), 'squares-2x2', __('Dashboard')];
     }
+    // Moja drużyna: w trakcie meczu „{drużyna} gra” z kropką na żywo, potem ostatnie spotkania (App\Support\LiveTeam).
+    $teamLink = \App\Support\LiveTeam::link(auth()->user());
     $themes = ['system' => ['device-phone-mobile', __('Phone')], 'light' => ['sun', __('Light')], 'dark' => ['moon', __('Dark')]];
 @endphp
 
 <x-ui.sheet name="more" :title="__('More')">
+    @if ($teamLink)
+        <a href="{{ $teamLink['url'] }}" wire:navigate
+            @class(['flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition',
+                'live-sweep text-white' => $teamLink['live'],
+                'border border-ui-line hover:border-club/40 hover:bg-ui-raised' => !$teamLink['live']])>
+            @if ($teamLink['live'])
+                <span class="live-dot size-3 shrink-0 rounded-full bg-red-500"></span>
+            @else
+                <x-ui.icon name="clock" variant="mini" class="size-5 text-club" />
+            @endif
+            <span class="min-w-0 flex-1 truncate">{{ $teamLink['label'] }}</span>
+            @if ($teamLink['live'])
+                <span class="shrink-0 font-display text-xs font-bold tracking-[.12em]">{{ __('LIVE') }}</span>
+            @endif
+        </a>
+    @endif
     <nav class="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="{{ __('More') }}">
         <x-coffee-button variant="tile" />
         @foreach ($links as [$href, $icon, $label])
