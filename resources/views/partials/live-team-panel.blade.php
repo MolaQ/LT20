@@ -73,7 +73,7 @@
     ];
 @endphp
 
-<details @if ($open) open @endif class="group overflow-hidden rounded-2xl border border-ui-line bg-ui-surface">
+<details @if ($open) open @endif class="group rounded-2xl border border-ui-line bg-ui-surface">
     <summary class="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
         @if ($live && !$decided)
             <span class="live-dot size-2.5 shrink-0 rounded-full bg-red-500"></span>
@@ -269,45 +269,56 @@
                     {{-- Skład: co pewne (gole, asysty, czyste konto po meczu), co jeszcze może przyjść, kto już nic nie da --}}
                     <div class="text-sm">
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Fielded players') }}</p>
-                        @forelse ($side['players'] as $p)
+                        @php
+                            // Zawodnicy wystawieni przez obie drużyny na górze, w tej samej kolejności: stoją na jednej wysokości.
+                            $ordered = collect($side['players'])->sortBy(fn ($p) => in_array($p['id'], $shared, true) ? [0, $p['id']] : [1, 0], SORT_REGULAR)->values()->all();
+                        @endphp
+                        @forelse ($ordered as $p)
                             @php
                                 $nothing = in_array($p['status'], ['absent', 'resting'], true) || ($ended && $p['status'] === 'bench');
                                 $status = match (true) {
-                                    $p['status'] === 'resting' => ['lost', __('resting: gives nothing')],
-                                    $p['status'] === 'absent' => ['lost', __('not in Lech\'s squad: gives nothing')],
-                                    $p['status'] === 'unknown' => ['possible', __('Lech\'s squad not known yet')],
-                                    $p['status'] === 'bench' => $ended ? ['lost', __('did not come on')] : ['possible', __('bench: may still come on')],
-                                    $ended => ['plain', __('played')],
-                                    default => ['possible', __('on the pitch: may still score or assist')],
+                                    $p['status'] === 'resting' => __('resting: gives nothing'),
+                                    $p['status'] === 'absent' => __('not in Lech\'s squad: gives nothing'),
+                                    $p['status'] === 'unknown' => __('Lech\'s squad not known yet'),
+                                    $p['status'] === 'bench' => $ended ? __('did not come on') : __('bench: may still come on'),
+                                    $ended => __('played'),
+                                    default => __('on the pitch: may still score or assist'),
                                 };
                                 $keeper = in_array($p['position'], ['goalkeeper', 'defender'], true);
+                                $points = $p['attack'] + $p['defense'];
+                                // Może jeszcze coś dać: mecz trwa, a zawodnik gra, siedzi na ławce albo skład nieznany.
+                                $open = !$ended && !$nothing && in_array($p['status'], ['played', 'bench', 'unknown'], true);
+                                $tile = match (true) {
+                                    $open => 'live-open bg-lech-50 text-club dark:bg-lech-950/40',
+                                    $points > 0 => 'bg-good text-white',
+                                    default => 'bg-ui-raised text-ui-muted',
+                                };
+                                $details = array_filter([
+                                    $status,
+                                    $p['goals'] ? __('goals: +:n', ['n' => $p['goals']]) : null,
+                                    $p['assists'] ? __('assists: +:n', ['n' => $p['assists']]) : null,
+                                    $p['own_goals'] ? __('own goals: +:n for the rival', ['n' => $p['own_goals']]) : null,
+                                    $keeper ? match (true) {
+                                        $p['clean'] === true && $ended => __('clean sheet: +:n', ['n' => $p['defense']]),
+                                        $p['clean'] === true => __('clean sheet: +1 if Lech does not concede'),
+                                        $p['clean'] === false => __('clean sheet lost: no defence bonus'),
+                                        default => __('no defence bonus'),
+                                    } : null,
+                                    in_array($p['id'], $shared, true) ? __('Fielded by both teams: not counted in the chances of either.') : null,
+                                ]);
                             @endphp
-                            <div class="flex items-center gap-2 border-t border-ui-line py-1 first:border-t-0">
-                                <span class="w-7 shrink-0 text-[11px] font-semibold text-ui-muted">{{ $p['position'] ? \App\Enums\PlayerPosition::from($p['position'])->short() : '' }}</span>
-                                <span class="min-w-0 flex-1 truncate {{ $nothing ? 'text-ui-muted' : '' }}">{{ $p['name'] }}</span>
-                                <span class="flex shrink-0 flex-wrap justify-end gap-1 text-[11px] font-semibold">
-                                    @if ($p['goals'])
-                                        <span class="rounded-md px-1.5 {{ $chip['sure'] }}">⚽ +{{ $p['goals'] }}</span>
-                                    @endif
-                                    @if ($p['assists'])
-                                        <span class="rounded-md px-1.5 {{ $chip['sure'] }}">{{ __('A') }} +{{ $p['assists'] }}</span>
-                                    @endif
-                                    @if ($p['own_goals'])
-                                        <span class="rounded-md bg-bad-soft px-1.5 text-bad">{{ __('OG') }} {{ __('+:n for the rival', ['n' => $p['own_goals']]) }}</span>
-                                    @endif
-                                    @if ($keeper && $p['clean'] === true)
-                                        @if ($ended)
-                                            <span class="rounded-md px-1.5 {{ $chip['sure'] }}">🧤 +{{ $p['defense'] }}</span>
-                                        @else
-                                            <span class="rounded-md px-1.5 {{ $chip['possible'] }}">🧤 {{ __('+1 if Lech does not concede') }}</span>
-                                        @endif
-                                    @elseif ($keeper && $p['clean'] === false)
-                                        <span class="rounded-md px-1.5 {{ $chip['lost'] }}">🧤 {{ __('clean sheet lost') }}</span>
-                                    @endif
-                                    <span class="rounded-md px-1.5 {{ $chip[$status[0]] }}">{{ $status[1] }}</span>
-                                    @if (in_array($p['id'], $shared, true))
-                                        <span class="rounded-md bg-ui-raised px-1.5 text-ui-muted" title="{{ __('Fielded by both teams: not counted in the chances of either.') }}">{{ __('both teams') }}</span>
-                                    @endif
+                            <div class="flex h-10 items-center gap-2 border-t border-ui-line first:border-t-0">
+                                <span class="w-5 shrink-0 text-[11px] font-semibold text-ui-muted">{{ $p['position'] ? \App\Enums\PlayerPosition::from($p['position'])->short() : '' }}</span>
+                                <x-match-clock :from="$p['on']" :to="$p['off'] ?? 4" :title="$status" />
+                                <span class="min-w-0 flex-1 truncate {{ $nothing ? 'text-ui-muted' : 'font-medium' }}">{{ $p['name'] }}</span>
+                                <span class="relative shrink-0" x-data="{ o: false }" x-on:click.outside="o = false">
+                                    <button type="button" x-on:click="o = !o" class="grid h-8 min-w-9 place-items-center rounded-lg px-1.5 font-display text-base font-bold tabular-nums {{ $tile }}" aria-label="{{ implode('. ', $details) }}">{{ $points }}</button>
+                                    <span x-show="o" x-cloak x-transition.opacity class="absolute right-0 top-full z-20 mt-1 w-60 space-y-0.5 rounded-xl bg-ui-surface p-2.5 text-xs shadow-lg ring-1 ring-ui-line">
+                                        <b class="block text-sm">{{ $p['name'] }}</b>
+                                        @foreach ($details as $line)
+                                            <span class="block text-ui-muted">{{ $line }}</span>
+                                        @endforeach
+                                    </span>
                                 </span>
                             </div>
                         @empty
@@ -315,37 +326,57 @@
                         @endforelse
                     </div>
 
-                    {{-- Pytania po stronach: trafione pewne, czekające (ile mogą dać), pudło zeruje pytania strony --}}
-                    @foreach (['attack' => __('Attack questions'), 'defense' => __('Defence questions')] as $sideKey => $title)
+                    {{-- Pytania po stronach: miecze i tarcza, punkty zestawu na kafelku, przy każdym pytaniu odpowiedź i wynik jedno pod drugim --}}
+                    @foreach (['attack' => [__('Attack questions'), 'swords', 'qa'], 'defense' => [__('Defence questions'), 'shield', 'qd']] as $sideKey => [$title, $icon, $numKey])
                         @php
                             $list = $side['questions'][$sideKey];
                             $missed = collect($list)->contains('status', 'miss');
                             $waiting = collect($list)->where('status', 'open')->count();
+                            $range = $n[$numKey] ?? null;
+                            $setPoints = (int) ($range['now'] ?? 0);
+                            $setTile = match (true) {
+                                $missed => 'bg-bad-soft text-bad',
+                                $live && $waiting > 0 => 'live-open bg-lech-50 text-club dark:bg-lech-950/40',
+                                $setPoints > 0 => 'bg-good text-white',
+                                default => 'bg-ui-raised text-ui-muted',
+                            };
+                            $setInfo = match (true) {
+                                $missed => __('A miss: these questions give 0, whatever the other answers.'),
+                                $waiting > 0 => __('One miss among the waiting questions wipes all of them.'),
+                                $list === [] => '',
+                                default => __('Every hit question gives 1 point.'),
+                            };
                         @endphp
                         <div class="text-sm">
-                            <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ $title }}</p>
-                            @if ($missed)
-                                <p class="mb-1 rounded-lg bg-bad-soft px-2 py-1 text-xs font-semibold text-bad">{{ __('A miss: these questions give 0, whatever the other answers.') }}</p>
-                            @elseif ($waiting > 0)
-                                <p class="mb-1 text-xs text-ui-muted">{{ __('One miss among the waiting questions wipes all of them.') }}</p>
-                            @endif
+                            <div class="flex items-center gap-2 border-b border-ui-line pb-1">
+                                <x-ui.icon :name="$icon" variant="micro" class="size-4 shrink-0 text-club" />
+                                <span class="flex-1 text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ $title }}</span>
+                                <span class="relative shrink-0" x-data="{ o: false }" x-on:click.outside="o = false">
+                                    <button type="button" x-on:click="o = !o" class="grid h-8 min-w-9 place-items-center rounded-lg px-1.5 font-display text-base font-bold tabular-nums {{ $setTile }}" aria-label="{{ $setInfo }}">{{ $setPoints }}</button>
+                                    @if ($setInfo !== '')
+                                        <span x-show="o" x-cloak x-transition.opacity class="absolute right-0 top-full z-20 mt-1 w-60 rounded-xl bg-ui-surface p-2.5 text-xs text-ui-muted shadow-lg ring-1 ring-ui-line">{{ $setInfo }}</span>
+                                    @endif
+                                </span>
+                            </div>
                             @forelse ($list as $q)
                                 @php
                                     [$state, $label] = match (true) {
-                                        $q['status'] === 'void' => ['lost', __('voided')],
+                                        $q['status'] === 'void' => ['plain', __('voided')],
                                         $q['status'] === 'miss' => ['miss', __('a miss')],
-                                        $missed => ['lost', $q['status'] === 'hit' ? __('hit, but wiped') : __('gives nothing now')],
+                                        $missed => ['plain', '0'],
                                         $q['status'] === 'hit' => ['sure', '+1'],
-                                        default => ['possible', __('waiting: +1 if hit')],
+                                        default => ['possible', __('waiting')],
                                     };
                                 @endphp
-                                <div class="flex items-start gap-2 border-t border-ui-line py-1 first:border-t-0">
+                                <div class="flex items-center gap-2 border-t border-ui-line py-1.5 first:border-t-0">
                                     <span class="min-w-0 flex-1 leading-snug">{{ $q['text'] }}</span>
-                                    <span class="shrink-0 text-[11px] font-bold">{{ $q['answer'] ? __('Yes') : __('No') }}</span>
-                                    <span class="shrink-0 rounded-md px-1.5 text-[11px] font-semibold {{ $chip[$state] }}">{{ $label }}</span>
+                                    <span class="flex w-16 shrink-0 flex-col items-center gap-0.5 text-center">
+                                        <span class="text-[11px] font-bold">{{ $q['answer'] ? __('Yes') : __('No') }}</span>
+                                        <span class="w-full rounded-md px-1 text-[11px] font-semibold {{ $chip[$state] }}" @if ($missed && $q['status'] === 'hit') title="{{ __('hit, but wiped') }}" @endif>{{ $label }}</span>
+                                    </span>
                                 </div>
                             @empty
-                                <p class="text-ui-muted">{{ $side['bot'] ? __('Bots do not answer questions.') : __('no answers') }}</p>
+                                <p class="pt-1 text-ui-muted">{{ $side['bot'] ? __('Bots do not answer questions.') : __('no answers') }}</p>
                             @endforelse
                         </div>
                     @endforeach

@@ -84,7 +84,7 @@ test('the live page shows the duel with my team on the left, the tip hits and ev
         ->assertSee('Czy będzie czerwona kartka?')
         ->assertSee(__('Where the goals come from'))
         ->assertSee(__('A miss: these questions give 0, whatever the other answers.'))
-        ->assertSee(__('waiting: +1 if hit'));
+        ->assertSee(__('waiting'));
 });
 
 test('after the matchday the page shows the final result from the saved scores', function () {

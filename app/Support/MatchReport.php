@@ -378,6 +378,9 @@ class MatchReport
         return MatchAppearance::where('lech_match_id', $lechMatchId)->get()
             ->mapWithKeys(fn (MatchAppearance $a) => [$a->lech_player_id => [
                 'played' => $a->started || $a->on_slot !== null,
+                // Punkty osi meczu (0-4, dogrywka do 8): wejście (null = nie wszedł) i zejście (null = do końca).
+                'on' => $a->started ? 0 : $a->on_slot,
+                'off' => $a->off_slot,
                 'play_time' => $a->play_time,
                 'rest_hours' => $a->rest_hours,
                 'goals' => $a->goals,
