@@ -38,11 +38,15 @@ new class extends Component {
 
     public bool $autoResults = true;
 
+    /** Publikowanie wpisów z grafiką także na połączonym Instagramie (App\Support\Instagram). */
+    public bool $instagram = true;
+
     public function mount(): void
     {
         $account = Facebook::account();
         $this->autoOpen = $account?->auto_open ?? true;
         $this->autoResults = $account?->auto_results ?? true;
+        $this->instagram = \App\Support\Instagram::account()?->enabled ?? true;
         $this->planAt = now()->addDay()->setTime(18, 0)->format('Y-m-d\TH:i');
         $first = SocialSchedules::tableCompetitions()->first();
         $this->planCompetition = $first?->id;
@@ -168,6 +172,22 @@ new class extends Component {
             $account->forceFill(['auto_open' => $this->autoOpen, 'auto_results' => $this->autoResults])->save();
             $this->dispatch('ui-toast', variant: 'success', text: __('Settings saved.'));
         }
+        if ($property === 'instagram' && ($ig = \App\Support\Instagram::account())) {
+            $ig->forceFill(['enabled' => $this->instagram])->save();
+            $this->dispatch('ui-toast', variant: 'success', text: __('Settings saved.'));
+        }
+    }
+
+    /** Ponowne sprawdzenie Instagrama połączonego ze stroną (po połączeniu kont na Facebooku). */
+    public function findInstagram(): void
+    {
+        $page = Facebook::account();
+        abort_unless($page, 404);
+
+        $ig = \App\Support\Instagram::linkFromPage($page);
+        $ig
+            ? $this->dispatch('ui-toast', variant: 'success', text: __('Instagram :name connected.', ['name' => $ig->name]))
+            : $this->dispatch('ui-toast', variant: 'warning', text: __('No Instagram account linked to the page. Link it on Facebook and click Reconnect.'));
     }
 
     /** Ręczne „Opublikuj teraz” wpisu automatycznego (także ponowienie nieudanego). */
@@ -240,6 +260,17 @@ new class extends Component {
                 <x-ui.separator />
                 <x-ui.switch wire:model.live="autoOpen" :label="__('Post when tipping opens')" :description="__('Up to 7 days before the match, with the pre-match graphic.')" />
                 <x-ui.switch wire:model.live="autoResults" :label="__('Post the table after the matchday')" :description="__('When all top league results are in, with the table graphic.')" />
+                <x-ui.separator />
+                {{-- Instagram połączony z fanpage'em: ta sama grafika i opis co na Facebooku --}}
+                @if ($igAccount = \App\Support\Instagram::account())
+                    <x-ui.switch wire:model.live="instagram" :label="__('Also publish on Instagram :name', ['name' => $igAccount->name])"
+                        :description="__('Every Facebook post with a graphic goes to Instagram too, with the same text.')" />
+                @else
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <x-ui.text class="text-xs">{{ __('Instagram: no business account linked to the page yet. Link it on Facebook, then click Reconnect (and tick the Instagram account).') }}</x-ui.text>
+                        <x-ui.btn size="xs" variant="ghost" icon="arrow-path" wire:click="findInstagram">{{ __('Check Instagram') }}</x-ui.btn>
+                    </div>
+                @endif
             @else
                 <x-ui.text class="text-sm">{{ __('Log in with the Facebook account that manages the game\'s page and allow posting.') }}</x-ui.text>
                 <x-ui.btn variant="primary" icon="link" :href="route('dashboard.facebook.connect')">{{ __('Connect with Facebook') }}</x-ui.btn>
@@ -421,12 +452,15 @@ new class extends Component {
             @forelse ($this->posts as $post)
                 <li class="flex flex-wrap items-start justify-between gap-2 py-2.5 text-sm" wire:key="post-{{ $post->id }}">
                     <div class="min-w-0 flex-1">
-                        <p class="truncate font-semibold">{{ \Illuminate\Support\Str::before($post->message, "\n") ?: __('Graphic') }}</p>
+                        <p class="truncate font-semibold">
+                            <x-ui.badge size="sm" :color="$post->provider === 'instagram' ? 'pink' : 'blue'">{{ $post->provider === 'instagram' ? 'Instagram' : 'Facebook' }}</x-ui.badge>
+                            {{ \Illuminate\Support\Str::before($post->message, "\n") ?: __('Graphic') }}
+                        </p>
                         <p class="text-xs text-ui-muted">{{ $post->created_at?->format('d.m.Y H:i') }}@if ($post->error) · <span class="text-bad">{{ $post->error }}</span>@endif</p>
                     </div>
                     @if ($post->status === \App\Models\SocialPost::PUBLISHED)
                         @if ($post->url())
-                            <a href="{{ $post->url() }}" target="_blank" rel="noopener" class="text-xs font-semibold text-club hover:underline">{{ __('Open on Facebook') }}</a>
+                            <a href="{{ $post->url() }}" target="_blank" rel="noopener" class="text-xs font-semibold text-club hover:underline">{{ __('Open') }}</a>
                         @endif
                     @else
                         <x-ui.badge size="sm" color="red">{{ __('Failed') }}</x-ui.badge>

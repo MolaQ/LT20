@@ -20,8 +20,8 @@ final class Facebook
 {
     public const PROVIDER = 'facebook';
 
-    /** Uprawnienia potrzebne do listy stron i publikowania na nich. */
-    public const SCOPES = ['pages_show_list', 'pages_manage_posts', 'pages_read_engagement'];
+    /** Uprawnienia potrzebne do listy stron i publikowania na nich oraz na połączonym Instagramie (App\Support\Instagram). */
+    public const SCOPES = ['pages_show_list', 'pages_manage_posts', 'pages_read_engagement', 'instagram_basic', 'instagram_content_publish'];
 
     /** Czy są klucze aplikacji (bez nich nie da się podłączyć strony). */
     public static function configured(): bool
@@ -99,6 +99,9 @@ final class Facebook
         ]);
         Audit::log('social.connected', null, [], ['page' => $page['name']], 'Facebook');
 
+        // Instagram połączony z tą stroną (konto firmowe) publikuje razem z nią.
+        Instagram::linkFromPage($account);
+
         return $account;
     }
 
@@ -106,6 +109,7 @@ final class Facebook
     {
         if ($account = self::account()) {
             $account->delete();
+            Instagram::account()?->delete();
             Audit::log('social.disconnected', null, ['page' => $account->name], [], 'Facebook');
         }
     }
@@ -154,6 +158,11 @@ final class Facebook
 
         $post->save();
 
+        // Ta sama grafika z tym samym opisem na Instagramie (tylko wpisy z grafiką, gdy Instagram jest włączony).
+        if ($png !== null && Instagram::enabled()) {
+            Instagram::publish($link ? $message."\n\n".$link : $message, $png, $kind, $matchdayId, $userId);
+        }
+
         return $post;
     }
 
@@ -177,7 +186,7 @@ final class Facebook
         return (string) config('services.facebook.graph_version', 'v23.0');
     }
 
-    private static function url(string $path): string
+    public static function url(string $path): string
     {
         return 'https://graph.facebook.com/'.self::version().'/'.ltrim($path, '/');
     }
@@ -186,7 +195,7 @@ final class Facebook
      * @param  array<string, mixed>  $query
      * @return array<string, mixed>
      */
-    private static function get(string $path, array $query): array
+    public static function get(string $path, array $query): array
     {
         $response = Http::timeout(20)->get(self::url($path), $query);
         $data = $response->json() ?? [];

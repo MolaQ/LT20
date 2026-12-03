@@ -57,6 +57,9 @@ Route::post('locale/{locale}', LocaleController::class)->name('locale.switch');
 // PWA: manifest z konfiguracji klubu i strona bez internetu (service worker: public/sw.js).
 Route::get('manifest.webmanifest', ManifestController::class)->name('manifest');
 
+// Grafika dla Instagrama (App\Support\Instagram): JPEG pod losową nazwą, dostępny tylko na czas publikacji.
+Route::get('media/ig/{name}', [FacebookController::class, 'instagramImage'])->where('name', '[A-Za-z0-9]{40}\.jpg')->name('instagram.image');
+
 // Obrazki podglądu linków (og:image) rysowane na serwerze: tabela po kolejce i profil drużyny.
 Route::get('og/tabela/{competition}/{round}.png', [OgImageController::class, 'table'])->whereNumber('round')->name('og.table');
 Route::get('og/druzyna/{user}.png', [OgImageController::class, 'team'])->name('og.team');

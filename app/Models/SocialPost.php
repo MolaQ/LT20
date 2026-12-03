@@ -39,9 +39,13 @@ class SocialPost extends Model
         return $this->belongsTo(User::class);
     }
 
-    /** Adres wpisu na Facebooku (id w postaci strona_wpis). */
+    /** Adres wpisu: na Facebooku z id (strona_wpis), na Instagramie zapisany od razu jako permalink. */
     public function url(): ?string
     {
-        return $this->external_id ? 'https://www.facebook.com/'.$this->external_id : null;
+        if (! $this->external_id) {
+            return null;
+        }
+
+        return str_starts_with($this->external_id, 'http') ? $this->external_id : 'https://www.facebook.com/'.$this->external_id;
     }
 }
