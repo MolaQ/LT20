@@ -53,9 +53,10 @@ new #[Layout('layouts::public')] class extends Component {
     }
 
     /**
-     * Pasek meczów nad tablicą (nowy styl, 02.12.2026): dwa ostatnie rozegrane mecze Lecha i dwa najbliższe, do przewijania w bok.
+     * Pasek meczów nad tablicą: wszystkie kolejki sezonu (1–9) w równych kafelkach, do przewijania w bok.
+     * Kolejka bez wpisanego meczu (brak rywala albo godziny, albo szkic) ma wartość null i wychodzi jako wyszarzony kafelek.
      *
-     * @return \Illuminate\Support\Collection<int, Matchday>
+     * @return \Illuminate\Support\Collection<int, Matchday|null> numer kolejki => kolejka
      */
     #[Computed]
     public function strip()
@@ -64,11 +65,13 @@ new #[Layout('layouts::public')] class extends Component {
             return collect();
         }
 
-        $matchdays = Matchday::where('season_id', $this->season->id)->orderBy('number')->get()->filter(fn($m) => $m->isReady());
-        $played = $matchdays->where('status', MatchdayStatus::Played)->slice(-2);
-        $next = $matchdays->where('status', '!=', MatchdayStatus::Played)->take(2);
+        $matchdays = Matchday::where('season_id', $this->season->id)->get()->keyBy('number');
 
-        return $played->concat($next)->values();
+        return collect(range(1, Matchday::PER_SEASON))->mapWithKeys(function (int $number) use ($matchdays) {
+            $matchday = $matchdays->get($number);
+
+            return [$number => $matchday?->isReady() ? $matchday : null];
+        });
     }
 
     /** Ostatnia rozegrana kolejka, gdy w tablicy jest już następna (wynik i protokół pod spodem). */
@@ -291,31 +294,50 @@ new #[Layout('layouts::public')] class extends Component {
             @endif
         @endauth
 
-        {{-- Pasek meczów Lecha: dwa ostatnie wyniki i dwa najbliższe mecze, przewijany w bok na telefonie --}}
-        @if ($this->strip->count() > 1)
-            <nav class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" aria-label="{{ __('Lech matches') }}">
-                @foreach ($this->strip as $item)
-                    @php
-                        $itemPlayed = $item->status === \App\Enums\MatchdayStatus::Played;
-                        $itemCurrent = $this->matchday?->id === $item->id;
-                        $rowsOf = $item->is_home
-                            ? [['Lech', $item->lech_goals, true], [$item->opponent, $item->opponent_goals, false]]
-                            : [[$item->opponent, $item->opponent_goals, false], ['Lech', $item->lech_goals, true]];
-                    @endphp
-                    <a href="{{ $itemPlayed ? route('results') : route('tips', ['matchday_slug' => 'kolejka-' . $item->number]) }}" wire:navigate wire:key="strip-{{ $item->id }}"
-                        @class(['w-44 shrink-0 snap-start rounded-xl px-3 py-2 transition hover:-translate-y-0.5 sm:w-auto sm:min-w-0 sm:flex-1 sm:basis-0',
-                            'bg-club text-club-ink shadow-sm' => $itemCurrent,
-                            'border border-ui-line bg-ui-surface' => !$itemCurrent])>
-                        <span @class(['block text-[10px] font-bold uppercase tracking-wider', 'text-(--club-accent)' => $itemCurrent, 'text-ui-muted' => !$itemCurrent])>
-                            {{ __('Matchday :number', ['number' => $item->number]) }} · {{ $itemPlayed ? __('Full time') : $item->kickoff_at?->translatedFormat('D j.m, H:i') }}
-                        </span>
-                        @foreach ($rowsOf as [$teamName, $teamGoals, $isLech])
-                            <span class="mt-0.5 flex items-center justify-between gap-3 text-sm">
-                                <span @class(['truncate', 'font-bold' => $isLech, 'font-medium' => !$isLech])>{{ $teamName }}</span>
-                                <span class="font-display font-bold tabular-nums">{{ $itemPlayed ? $teamGoals : '–' }}</span>
+        {{-- Pasek meczów Lecha: wszystkie kolejki sezonu w równych kafelkach. Mieszczą się w jednym rzędzie na szerokim ekranie,
+             węższe ekrany przewijają w bok (bieżąca kolejka przewija się sama na środek). Mecze jeszcze niewpisane są wyszarzone. --}}
+        @if ($this->strip->isNotEmpty())
+            <nav class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" aria-label="{{ __('Lech matches') }}"
+                x-data x-init="const c = $el.querySelector('[data-current]'); if (c && $el.scrollWidth > $el.clientWidth) $el.scrollLeft = c.offsetLeft - $el.offsetLeft - ($el.clientWidth - c.clientWidth) / 2">
+                @foreach ($this->strip as $number => $item)
+                    @if ($item)
+                        @php
+                            $itemPlayed = $item->status === \App\Enums\MatchdayStatus::Played;
+                            $itemCurrent = $this->matchday?->id === $item->id;
+                            $rowsOf = $item->is_home
+                                ? [['Lech', $item->lech_goals, true], [$item->opponent, $item->opponent_goals, false]]
+                                : [[$item->opponent, $item->opponent_goals, false], ['Lech', $item->lech_goals, true]];
+                        @endphp
+                        <a href="{{ $itemPlayed ? route('results') : route('tips', ['matchday_slug' => 'kolejka-' . $item->number]) }}" wire:navigate wire:key="strip-{{ $number }}"
+                            title="{{ $item->is_home ? 'Lech – ' . $item->opponent : $item->opponent . ' – Lech' }}" @if ($itemCurrent) data-current @endif
+                            @class(['min-w-36 flex-1 basis-0 snap-start rounded-xl px-3 py-2 transition hover:-translate-y-0.5',
+                                'bg-club text-club-ink shadow-sm' => $itemCurrent,
+                                'border border-ui-line bg-ui-surface' => !$itemCurrent])>
+                            <span @class(['flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wide', 'text-(--club-accent)' => $itemCurrent, 'text-ui-muted' => !$itemCurrent])>
+                                <span class="truncate">{{ __('Matchday :number', ['number' => $number]) }}</span>
+                                <span class="shrink-0 tabular-nums">{{ $item->kickoff_at?->format($itemPlayed ? 'j.m' : 'j.m H:i') }}</span>
                             </span>
-                        @endforeach
-                    </a>
+                            @foreach ($rowsOf as [$teamName, $teamGoals, $isLech])
+                                <span class="mt-0.5 flex items-center justify-between gap-2 text-sm">
+                                    <span @class(['truncate', 'font-bold' => $isLech, 'font-medium' => !$isLech])>{{ $teamName }}</span>
+                                    <span class="font-display font-bold tabular-nums">{{ $itemPlayed ? $teamGoals : '–' }}</span>
+                                </span>
+                            @endforeach
+                        </a>
+                    @else
+                        {{-- Mecz jeszcze niewpisany: przerywana ramka, przygaszony tekst, bez linku --}}
+                        <div wire:key="strip-{{ $number }}" class="min-w-36 flex-1 basis-0 snap-start rounded-xl border border-dashed border-ui-line px-3 py-2 text-ui-muted opacity-70">
+                            <span class="block truncate text-[10px] font-bold uppercase tracking-wide">{{ __('Matchday :number', ['number' => $number]) }}</span>
+                            <span class="mt-0.5 flex items-center justify-between gap-2 text-sm">
+                                <span class="truncate font-bold">Lech</span>
+                                <span class="font-display font-bold">–</span>
+                            </span>
+                            <span class="mt-0.5 flex items-center justify-between gap-2 text-sm">
+                                <span class="truncate italic">{{ __('To be confirmed') }}</span>
+                                <span class="font-display font-bold">–</span>
+                            </span>
+                        </div>
+                    @endif
                 @endforeach
             </nav>
         @endif
