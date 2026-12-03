@@ -29,6 +29,16 @@ document.addEventListener('alpine:init', () => {
         progress: '',
         // Wybrana grupa (Kolejka, Ligi, Puchary, Nagrody) albo pusta: wszystkie.
         group: '',
+        // Rozwinięte sekcje (adresy stron); na start wszystkie zwinięte.
+        open: [],
+
+        isOpen(url) {
+            return this.open.includes(url);
+        },
+
+        toggle(url) {
+            this.open = this.isOpen(url) ? this.open.filter((u) => u !== url) : [...this.open, url];
+        },
 
         get groups() {
             return [...new Set(sources.map((s) => s.group))];
