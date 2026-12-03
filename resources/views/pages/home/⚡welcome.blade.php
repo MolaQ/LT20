@@ -743,12 +743,13 @@ new #[Layout('layouts::public')] class extends Component {
                         }" x-init="go()" x-on:mouseenter="hold()" x-on:mouseleave="go()" x-on:focusin="hold()"
                         x-on:livewire:navigating.window="clearTimeout(timer)">
                         @if (count($boards) > 1)
-                            <div class="flex flex-wrap gap-1.5 pb-3" role="tablist" data-share-hide>
+                            {{-- Równe przyciski w dwóch rzędach --}}
+                            <div class="grid gap-1.5 pb-3" style="grid-template-columns: repeat({{ (int) ceil(count($boards) / 2) }}, minmax(0, 1fr))" role="tablist" data-share-hide>
                                 @foreach ($boards as $b => $board)
                                     <button type="button" role="tab" x-on:click="pick({{ $b }})" x-bind:aria-selected="i === {{ $b }}"
                                         x-bind:class="i === {{ $b }} ? 'border-club bg-club/15 text-ui-ink' : 'border-ui-line bg-transparent text-ui-muted hover:border-club/60 hover:text-ui-ink'"
-                                        class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors duration-300">
-                                        <x-ui.icon :name="$boardIcons[$board['key']] ?? 'trophy'" variant="micro" class="size-3.5 text-club" />{{ $board['title'] }}
+                                        class="flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-center text-xs font-semibold leading-tight transition-colors duration-300">
+                                        <x-ui.icon :name="$boardIcons[$board['key']] ?? 'trophy'" variant="micro" class="size-3.5 shrink-0 text-club" /><span class="min-w-0">{{ $board['title'] }}</span>
                                     </button>
                                 @endforeach
                             </div>
@@ -758,7 +759,10 @@ new #[Layout('layouts::public')] class extends Component {
                                 <div wire:key="board-{{ $board['key'] }}" role="tabpanel" x-bind:class="i === {{ $b }} ? 'translate-y-0' : 'pointer-events-none translate-y-1'" x-bind:aria-hidden="i !== {{ $b }}"
                                     x-bind:style="{ opacity: i === {{ $b }} ? 1 : 0 }" @if ($b > 0) style="opacity: 0" @endif
                                     class="[grid-area:1/1] transition duration-700 ease-out motion-reduce:transition-none">
-                                    <p class="px-1 pb-2 text-xs leading-snug text-ui-muted">{{ $board['hint'] }}</p>
+                                    <h3 class="flex items-center gap-2 px-1 font-display text-lg font-bold leading-tight text-ui-ink">
+                                        <x-ui.icon :name="$boardIcons[$board['key']] ?? 'trophy'" class="size-5 shrink-0 text-club" />{{ $board['title'] }}
+                                    </h3>
+                                    <p class="px-1 pb-2 pt-0.5 text-xs leading-snug text-ui-muted">{{ $board['hint'] }}</p>
                                     <ol class="space-y-1">
                                         @foreach ($board['rows'] as $row)
                                             <li class="flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm odd:bg-ui-raised/40">
