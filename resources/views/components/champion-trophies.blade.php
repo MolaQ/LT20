@@ -4,13 +4,18 @@
     mały puchar w barwach rozgrywek (CompetitionColors: gradient bg1 -> bg2, obrys w kolorze akcentu z ciemną
     obwódką bg1, żeby był widoczny na jasnym i ciemnym tle). Pełny tytuł w podpowiedzi.
     Parametry: team (SeasonTeam) albo keys (lista kluczy trofeów), size (px), framed (kafelek pod trofeum, np. na ciemnym banerze).
+    Bot-legenda (z trofeum Hall of Fame, Bot::legendIds) dostaje przed trofeami subtelną gwiazdkę.
 --}}
 @php
     $trophyKeys = $keys ?? \App\Support\Champions::of($team);
     $trophyNames = $trophyKeys === [] ? [] : \App\Support\HallOfFame::trophies();
+    $isLegend = $team?->bot_id && isset(\App\Models\Bot::legendIds()[(int) $team->bot_id]);
 @endphp
-@if ($trophyKeys !== [])
+@if ($trophyKeys !== [] || $isLegend)
     <span {{ $attributes->class('inline-flex shrink-0 items-center gap-0.5 align-middle') }}>
+        @if ($isLegend)
+            <x-legend-mark />
+        @endif
         @foreach ($trophyKeys as $trophyKey)
             @php
                 $c = \App\Support\CompetitionColors::for($trophyKey);
