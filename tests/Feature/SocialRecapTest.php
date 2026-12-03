@@ -32,7 +32,7 @@ function recapPage(): SocialAccount
     return SocialAccount::create(['provider' => 'facebook', 'account_id' => '999', 'name' => 'Strona Rekap', 'token' => 'page-token']);
 }
 
-function recapMatchday(): Matchday
+function socialRecapMatchday(): Matchday
 {
     $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
 
@@ -75,7 +75,7 @@ test('long lists are split evenly across graphics', function () {
 });
 
 test('no visor and double guard find teams with all five answers on one side', function () {
-    $matchday = recapMatchday();
+    $matchday = socialRecapMatchday();
     $questions = collect(range(1, 5))->map(fn ($i) => MatchdayQuestion::create(['matchday_id' => $matchday->id, 'score_set' => 'league', 'position' => $i, 'text' => 'Pytanie '.$i]));
     $attacker = User::factory()->create(['team_name' => 'Atak FC']);
     $mixed = User::factory()->create(['team_name' => 'Mieszany FC']);
@@ -96,7 +96,7 @@ test('the series is planned once per matchday with a post per slot and skips pos
     }
     Storage::fake('local');
     $page = recapPage();
-    $matchday = recapMatchday();
+    $matchday = socialRecapMatchday();
     $league = Competition::create(['season_id' => $matchday->season_id, 'type' => 'league', 'tier' => 1, 'name' => 'Ekstraklasa']);
     $human = recapEntry($league, ['position' => 1, 'user_id' => User::factory()->create(['team_name' => 'Ada FC'])->id]);
     $robot = recapEntry($league, ['position' => 2, 'bot_id' => Bot::create(['name' => 'Robo Lech', 'sort_order' => 1, 'is_active' => true])->id]);
@@ -119,7 +119,7 @@ test('the series is planned once per matchday with a post per slot and skips pos
 test('a recap post with several graphics goes out as one album and the files are removed', function () {
     Storage::fake('local');
     recapPage();
-    $matchday = recapMatchday();
+    $matchday = socialRecapMatchday();
     Storage::disk('local')->put('social/a.png', 'png-a');
     Storage::disk('local')->put('social/b.png', 'png-b');
     $schedule = SocialSchedule::create(['source' => SocialSchedule::RECAP, 'matchday_id' => $matchday->id, 'recap' => 'rags',
