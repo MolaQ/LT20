@@ -19,6 +19,7 @@ use App\Support\SocialAutoPost;
 use App\Support\SocialGallery;
 use App\Support\SocialSchedules;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -290,7 +291,7 @@ test('the publishing calendar shows the week and edits a scheduled post', functi
     if ($at->isPast()) {
         $at = now()->startOfWeek()->addWeek()->addDays(2)->setTime(18, 0);
     }
-    $schedule = SocialSchedules::image('png', 'Plan kalendarza', \Illuminate\Support\Carbon::instance($at), null);
+    $schedule = SocialSchedules::image('png', 'Plan kalendarza', Carbon::instance($at), null);
     SocialPost::create(['provider' => 'instagram', 'kind' => SocialPost::MANUAL, 'message' => 'Wpis z Insta', 'status' => SocialPost::PUBLISHED, 'external_id' => 'https://www.instagram.com/p/x/']);
 
     $week = $at->isSameWeek(now()) ? 0 : 1;
