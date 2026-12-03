@@ -154,7 +154,7 @@ final class Instagram
         [$r2, $g2, $b2] = self::rgb((string) config('club.colors.primary', '#0b4ea2'));
         for ($y = 0; $y < $height; $y++) {
             $t = $y / ($height - 1);
-            $color = (int) imagecolorallocate($canvas, (int) round($r1 + ($r2 - $r1) * $t), (int) round($g1 + ($g2 - $g1) * $t), (int) round($b1 + ($b2 - $b1) * $t));
+            $color = (int) imagecolorallocate($canvas, self::mix($r1, $r2, $t), self::mix($g1, $g2, $t), self::mix($b1, $b2, $t));
             imageline($canvas, 0, $y, $width - 1, $y, $color);
         }
 
@@ -182,6 +182,16 @@ final class Instagram
         imagejpeg($canvas, null, 92);
 
         return (string) ob_get_clean();
+    }
+
+    /**
+     * Składowa barwy w punkcie $t gradientu (0–1).
+     *
+     * @return int<0, 255>
+     */
+    private static function mix(int $from, int $to, float $t): int
+    {
+        return max(0, min(255, (int) round($from + ($to - $from) * $t)));
     }
 
     /** @return array{int, int, int} */
