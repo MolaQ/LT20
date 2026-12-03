@@ -361,12 +361,18 @@ new class extends Component {
             </div>
 
             <template x-for="section in sections" :key="section.url">
-                <section class="space-y-3">
-                    <h3 class="flex items-center gap-2 text-sm font-bold">
+                {{-- Sekcja zwinięta domyślnie: nagłówek z liczbą grafik rozwija i zwija listę --}}
+                <section class="rounded-xl border border-ui-line">
+                    <button type="button" x-on:click="toggle(section.url)" x-bind:aria-expanded="isOpen(section.url)"
+                        class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-bold hover:bg-ui-raised">
+                        <svg class="size-4 shrink-0 transition" x-bind:class="isOpen(section.url) && 'rotate-90'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z" clip-rule="evenodd" />
+                        </svg>
                         <span class="rounded-full bg-ui-raised px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ui-muted" x-text="section.group"></span>
-                        <span x-text="section.label"></span>
-                    </h3>
-                    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        <span class="min-w-0 flex-1 truncate" x-text="section.label"></span>
+                        <span class="tabular-nums text-xs font-semibold text-ui-muted" x-text="section.items.length"></span>
+                    </button>
+                    <div x-show="isOpen(section.url)" class="grid gap-4 p-3 pt-1 sm:grid-cols-2 xl:grid-cols-3">
                         <template x-for="item in section.items" :key="item.key">
                             <article class="flex flex-col gap-2 rounded-xl border border-ui-line p-3">
                                 <a x-bind:href="item.thumb" target="_blank" rel="noopener" class="grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-ui-raised">
