@@ -21,6 +21,11 @@ export default defineConfig({
                     weights: [500, 600, 700],
                     subsets: ['latin', 'latin-ext'],
                 }),
+                // Anton: wysoki krój plakatowy grafik zawodników (karty w panelu, resources/css/player-graphics.css).
+                fontsource('Anton', {
+                    weights: [400],
+                    subsets: ['latin', 'latin-ext'],
+                }),
             ],
         }),
         tailwindcss(),

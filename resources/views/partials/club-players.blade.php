@@ -147,6 +147,7 @@
                             <td x-bind:class="sort === 'name' && 'bg-club/[0.07]'" class="px-2 py-2">
                                 <span class="flex items-center gap-1.5 whitespace-nowrap font-semibold {{ $idle ? '' : 'text-ui-ink' }}">
                                     {{ $p->name }}
+                                    <span class="pos-tag">{{ $p->position->short() }}</span>
                                     @if ($p->is_academy)
                                         <x-ui.icon name="academic-cap" variant="micro" class="shrink-0 text-lech-600 dark:text-lech-300" title="{{ __('Academy') }}" />
                                     @endif
@@ -191,10 +192,10 @@
             </table>
         </div>
 
-        {{-- Legenda: kolor numeru = pozycja, biret = wychowanek --}}
+        {{-- Legenda: skróty pozycji przy nazwisku, biret = wychowanek --}}
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-ui-line px-4 py-2.5 text-xs text-ui-muted">
             @foreach (\App\Enums\PlayerPosition::cases() as $pos)
-                <span class="inline-flex items-center gap-1.5"><span class="{{ $posTone[$pos->value] }} size-3 rounded"></span>{{ $pos->label() }}</span>
+                <span class="inline-flex items-center gap-1.5"><span class="pos-tag">{{ $pos->short() }}</span>{{ $pos->label() }}</span>
             @endforeach
             <span class="inline-flex items-center gap-1.5"><x-ui.icon name="academic-cap" variant="micro" class="text-lech-600 dark:text-lech-300" />{{ __('Academy') }}</span>
             <span class="inline-flex items-center gap-1.5"><span class="text-zinc-300">·</span>{{ __('Clean sheets and defence points count only for goalkeepers and defenders') }}</span>

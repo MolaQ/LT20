@@ -34,17 +34,12 @@ enum PlayerPosition: string
     }
 
     /**
-     * Wspólna paleta pozycji (18.11.2026): B bursztynowy, O morski, P indygo, N różowy. Te same kolory w kadrze,
-     * gwiazdach, składach i legendach, żeby nowy gracz od razu kojarzył pozycję z kolorem.
+     * Wygląd numeru zawodnika (03.12.2026): jedna klubowa „karta” dla wszystkich pozycji (.shirt-no w app.css)
+     * zamiast kolorów pozycji (18.11.2026: bursztyn, morski, indygo, róż). Pozycję pokazuje skrót przy nazwisku (.pos-tag).
      */
     public function tone(): string
     {
-        return match ($this) {
-            self::Goalkeeper => 'bg-amber-500 text-amber-950',
-            self::Defender => 'bg-teal-600 text-white',
-            self::Midfielder => 'bg-indigo-600 text-white',
-            self::Forward => 'bg-pink-600 text-white',
-        };
+        return 'shirt-no';
     }
 
     /** @return array<string, string> Klasy koloru według wartości pozycji. */

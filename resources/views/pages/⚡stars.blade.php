@@ -310,7 +310,7 @@ new #[Layout('layouts::public')] class extends Component {
 
 @php
     $me = auth()->id();
-    // Barwy pozycji (B/O/P/N): kolor kwadratu z numerem, jak w „Mojej kadrze”
+    // Numer na klubowej karcie (jedna barwa dla wszystkich pozycji), jak w „Mojej kadrze”
     $posTone = \App\Enums\PlayerPosition::tones();
     // Czyste konta i punkty obrony liczą się tylko bramkarzom i obrońcom
     $sheetPositions = ['goalkeeper', 'defender'];
@@ -480,6 +480,7 @@ new #[Layout('layouts::public')] class extends Component {
                                     <button type="button" wire:click="showOwners({{ $row['player_id'] }})" title="{{ __('Who has :player?', ['player' => $row['name']]) }}"
                                         class="flex items-center gap-1.5 whitespace-nowrap font-semibold text-ui-ink hover:text-club hover:underline">
                                         {{ $row['name'] }}
+                                        <span class="pos-tag">{{ $row['position']->short() }}</span>
                                         @if ($row['academy'])
                                             <x-ui.icon name="academic-cap" variant="micro" class="shrink-0 text-lech-600 dark:text-lech-300" title="{{ __('Academy') }}" />
                                         @endif

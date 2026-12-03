@@ -743,3 +743,391 @@
     display: block !important;
     order: 0 !important;
 }
+
+/* ==========================================================================
+   Grafiki zawodników (Panel → Grafiki zawodników, App\Support\PlayerGraphics, 03.12.2026): karty kolekcjonerskie
+   w barwach klubu, 4:5. Wymiary w jednostkach cqw (1cqw = 1% szerokości grafiki), więc ten sam układ wygląda
+   tak samo w miniaturze i na obrazku 1080 × 1350 (data-share-size).
+   ========================================================================== */
+.pg {
+    --pg-gold: #f0c45a;
+    --pg-gold-frame: linear-gradient(135deg, #fff3c4, #f0c45a 40%, #a87a1b 70%, #f7dc8a);
+    --pg-silver-frame: linear-gradient(135deg, #ffffff, #c4ccd9 40%, #7d889b 70%, #e3e8f0);
+    --pg-bronze-frame: linear-gradient(135deg, #ffd9bd, #d0895a 40%, #8a4b25 70%, #f0b48a);
+    container-type: inline-size;
+    position: relative;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    color: #fff;
+    font-family: var(--font-ui);
+    background:
+        repeating-linear-gradient(-60deg, rgb(255 255 255 / 0.05) 0 3.7cqw, transparent 3.7cqw 7.4cqw),
+        linear-gradient(160deg, #1f66d6 0%, var(--club-primary, #0b4ea2) 40%, #062a66 100%);
+}
+.pg-poster {
+    font-family: 'Anton', var(--font-display);
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+}
+.pg-head {
+    position: absolute;
+    top: 4.8cqw;
+    left: 5.9cqw;
+    right: 5.9cqw;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.pg-tag {
+    background: #fff;
+    color: var(--club-primary, #0b4ea2);
+    font-size: 2cqw;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.9cqw 1.7cqw;
+    transform: skewX(-10deg);
+}
+.pg-logo {
+    width: 7.8cqw;
+    height: 7.8cqw;
+}
+.pg-title {
+    position: absolute;
+    top: 12cqw;
+    left: 5.6cqw;
+    right: 5.6cqw;
+}
+.pg-eyebrow {
+    font-size: 2.4cqw;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #cfe0ff;
+}
+.pg-title .pg-poster {
+    font-size: 11cqw;
+    line-height: 0.95;
+    white-space: nowrap;
+    text-shadow: 0.55cqw 0.55cqw 0 rgb(0 0 0 / 0.25);
+}
+.pg-title .pg-poster.pg-long {
+    font-size: 7.4cqw;
+    line-height: 1.1;
+}
+.pg-title .pg-poster span,
+.pg-accent {
+    color: var(--pg-gold);
+}
+.pg-cards {
+    position: absolute;
+    top: 30cqw;
+    left: 5cqw;
+    right: 5cqw;
+    display: flex;
+    gap: 2cqw;
+    justify-content: center;
+    align-items: flex-end;
+}
+.pg-card {
+    flex: 1;
+    min-width: 0;
+    border-radius: 2cqw;
+    padding: 0.55cqw;
+}
+.pg-card-in {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 1.6cqw;
+    padding: 2cqw 1.6cqw;
+    text-align: center;
+    background: linear-gradient(180deg, #0e2f6e, #071a42);
+}
+.pg-card-in::after,
+.pg-star-in::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.16) 45%, transparent 60%);
+    pointer-events: none;
+}
+.pg-gold { background: var(--pg-gold-frame); height: 46cqw; }
+.pg-silver { background: var(--pg-silver-frame); height: 42cqw; }
+.pg-bronze { background: var(--pg-bronze-frame); height: 41cqw; }
+.pg-card .pg-rank { font-size: 8cqw; line-height: 1; }
+.pg-gold .pg-rank { color: var(--pg-gold); }
+.pg-silver .pg-rank { color: #dfe6f3; }
+.pg-bronze .pg-rank { color: #e3a77a; }
+.pg-card .pg-no {
+    margin-top: 0.8cqw;
+    font-size: 1.7cqw;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: #9fb4dd;
+}
+.pg-card .pg-name,
+.pg-card .pg-club {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+.pg-card .pg-name {
+    margin-top: 0.4cqw;
+    font-size: 3.4cqw;
+    line-height: 1.05;
+}
+.pg-card .pg-club {
+    margin-top: 1cqw;
+    font-size: 1.9cqw;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--pg-gold);
+    overflow-wrap: anywhere;
+}
+.pg-card .pg-value {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 2.2cqw;
+    font-size: 7cqw;
+    line-height: 1;
+}
+.pg-unit {
+    font-family: var(--font-ui);
+    font-size: 1.8cqw;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #9fb4dd;
+    text-transform: uppercase;
+}
+.pg-list {
+    position: absolute;
+    top: 81cqw;
+    left: 5.9cqw;
+    right: 5.9cqw;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.1cqw 1.7cqw;
+}
+.pg-row {
+    display: flex;
+    align-items: center;
+    gap: 1.2cqw;
+    min-width: 0;
+    height: 8cqw;
+    padding: 0 1.8cqw;
+    border-radius: 1.3cqw;
+    background: rgb(4 16 44 / 0.55);
+    transform: skewX(-6deg);
+}
+.pg-row > * {
+    transform: skewX(6deg);
+}
+.pg-row .pg-rank {
+    width: 3.2cqw;
+    font-size: 3.4cqw;
+    color: var(--pg-gold);
+}
+.pg-row-text {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.15;
+}
+.pg-row-text b,
+.pg-row-text span {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.pg-row-text b {
+    font-size: 2.1cqw;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+.pg-row-text span {
+    font-size: 1.7cqw;
+    color: #b9cdf3;
+}
+.pg-row .pg-value {
+    font-size: 3.4cqw;
+}
+.pg-foot {
+    position: absolute;
+    bottom: 4cqw;
+    left: 5.9cqw;
+    right: 5.9cqw;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 2.4cqw;
+    font-weight: 700;
+}
+.pg-site {
+    background: #fff;
+    color: var(--club-primary, #0b4ea2);
+    padding: 1.1cqw 2.6cqw;
+    font-size: 2.4cqw;
+    font-weight: 700;
+    text-transform: uppercase;
+    transform: skewX(-10deg);
+}
+/* Jeden zawodnik: karta z najlepszą drużyną i lista pozostałych drużyn obok */
+.pg-star {
+    position: absolute;
+    top: 15cqw;
+    left: 5.6cqw;
+    width: 48cqw;
+    height: 74cqw;
+    border-radius: 2.8cqw;
+    padding: 0.75cqw;
+    background: var(--pg-gold-frame);
+}
+.pg-star-in {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 2.1cqw;
+    padding: 3.3cqw;
+    background: radial-gradient(37cqw 28cqw at 50% 20%, #2a6fe0, transparent), linear-gradient(180deg, #0e2f6e, #061538);
+}
+.pg-star .pg-number {
+    font-size: 18cqw;
+    line-height: 0.85;
+    color: var(--pg-gold);
+}
+.pg-star .pg-pos {
+    margin-top: 0.8cqw;
+    font-size: 2.2cqw;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+.pg-star .pg-name {
+    margin-top: 4cqw;
+    font-size: 8.2cqw;
+    line-height: 0.95;
+}
+.pg-star .pg-owner {
+    display: inline-block;
+    margin-top: 1.8cqw;
+    max-width: 100%;
+    padding: 0.8cqw 1.6cqw;
+    background: var(--pg-gold);
+    color: #1a1300;
+    font-size: 2.6cqw;
+    font-weight: 700;
+    line-height: 1.15;
+    transform: skewX(-8deg);
+    overflow-wrap: anywhere;
+}
+.pg-stats {
+    position: absolute;
+    left: 3.3cqw;
+    right: 3.3cqw;
+    bottom: 3.3cqw;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.3cqw;
+}
+.pg-stats div {
+    border-top: 0.2cqw solid rgb(255 255 255 / 0.25);
+    padding-top: 0.9cqw;
+    font-size: 1.6cqw;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #9fb4dd;
+}
+.pg-stats b {
+    display: block;
+    font-family: 'Anton', var(--font-display);
+    font-size: 5cqw;
+    font-weight: 400;
+    line-height: 1;
+    color: #fff;
+}
+.pg-stats .pg-hot b {
+    color: var(--pg-gold);
+}
+.pg-side {
+    position: absolute;
+    top: 15.5cqw;
+    left: 57.5cqw;
+    right: 5.2cqw;
+}
+.pg-side h3 {
+    font-size: 5.2cqw;
+    line-height: 1;
+}
+.pg-side p {
+    margin: 0.9cqw 0 2cqw;
+    font-size: 2cqw;
+    font-weight: 600;
+    color: #cfe0ff;
+}
+.pg-side .pg-row {
+    height: 5.9cqw;
+    margin-bottom: 0.9cqw;
+}
+.pg-side .pg-row .pg-rank {
+    font-size: 2.6cqw;
+}
+.pg-side .pg-row-text b {
+    font-size: 2cqw;
+    text-transform: none;
+}
+.pg-side .pg-row .pg-value {
+    font-size: 2.6cqw;
+}
+
+/* Kafelki „Liderzy wyścigu” na /awards w stylu kart (03.12.2026): złota ramka, wnętrze w barwach klubu z połyskiem. */
+.award-tile {
+    --award-gold: #f0c45a;
+    background: linear-gradient(135deg, #fff3c4, #f0c45a 40%, #a87a1b 70%, #f7dc8a);
+}
+.award-tile-in {
+    overflow: hidden;
+    background:
+        repeating-linear-gradient(-60deg, rgb(255 255 255 / 0.05) 0 14px, transparent 14px 28px),
+        linear-gradient(160deg, #1f66d6 0%, var(--club-primary, #0b4ea2) 45%, #062a66 100%);
+}
+.award-tile-in::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.12) 45%, transparent 60%);
+    pointer-events: none;
+}
+
+/* Numer zawodnika (PlayerPosition::tone, 03.12.2026): mała karta w barwach klubu ze srebrną ramką, jednakowa dla
+   wszystkich pozycji. Pozycję podaje skrót przy nazwisku (.pos-tag). */
+.shirt-no {
+    background: linear-gradient(160deg, #2a6fe0, var(--club-primary, #0b4ea2) 55%, #062a66);
+    color: #fff;
+    font-family: 'Anton', var(--font-display);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.55), 0 0 0 1px rgb(125 136 155 / 0.55);
+}
+.pos-tag {
+    display: inline-block;
+    border-radius: 4px;
+    padding: 1px 5px;
+    background: color-mix(in srgb, var(--club-primary, #0b4ea2) 12%, transparent);
+    color: var(--club-primary, #0b4ea2);
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    line-height: 1.5;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.dark .pos-tag {
+    background: rgb(255 255 255 / 0.08);
+    color: var(--club-primary-dark, #5b9bff);
+}

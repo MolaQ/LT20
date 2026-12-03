@@ -50,6 +50,7 @@
         ['content', __('Content and marketing'), $canNews || $canSeasons || $canRoles, [
             $item('newspaper', 'dashboard.news', __('News'), show: $canNews),
             $item('photo', 'dashboard.matchday-graphics', __('Matchday graphics'), show: $canSeasons),
+            $item('star', 'dashboard.player-graphics', __('Player graphics'), show: $canSeasons),
             $item('document-text', 'dashboard.matchday-summary', __('Matchday summary'), show: $canSeasons),
             $item('megaphone', 'dashboard.social', __('Social media'), show: $canRoles),
             $item('megaphone', 'dashboard.sponsors', __('Sponsors'), show: $canSeasons),

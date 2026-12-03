@@ -307,7 +307,7 @@ new #[Layout('layouts::public')] class extends Component {
                         <button type="button" wire:click="show('{{ $key }}')" wire:key="mine-{{ $key }}"
                             class="min-w-0 flex-[1_1_calc(50%-0.5rem)] lg:flex-[1_1_0] rounded-xl bg-ui-surface p-3 text-left shadow-sm ring-1 ring-amber-200 transition hover:ring-amber-400 dark:ring-amber-400/20">
                             <span class="flex items-center gap-2">
-                                <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br {{ $meta[$key]['grad'] }} text-white"><x-ui.icon :name="$meta[$key]['icon']" variant="micro" /></span>
+                                <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-(--club-primary) text-white"><x-ui.icon :name="$meta[$key]['icon']" variant="micro" /></span>
                                 <span class="truncate text-xs font-semibold text-ui-muted">{{ $meta[$key]['label'] }}</span>
                             </span>
                             <span class="mt-2 flex items-baseline gap-2">
@@ -354,12 +354,14 @@ new #[Layout('layouts::public')] class extends Component {
                 <button type="button" wire:click="show('{{ $key }}')" wire:key="podium-{{ $key }}" data-rotate-item
                     @if ($podiumCount > 4) x-show="slot({{ $loop->index }}) < 4" :style="{ order: slot({{ $loop->index }}) }"
                         x-transition:enter="transition duration-500" x-transition:enter-start="opacity-0 translate-y-1" x-transition:leave="hidden" @endif
-                    class="relative overflow-hidden rounded-2xl bg-gradient-to-br {{ $meta[$key]['grad'] }} p-4 text-left text-white shadow-md transition hover:-translate-y-0.5">
+                    class="award-tile relative overflow-hidden rounded-2xl p-[3px] text-left text-white shadow-md transition hover:-translate-y-0.5">
+                    {{-- Styl kart kolekcjonerskich (03.12.2026): wszystkie nagrody w barwach klubu w złotej ramce, różni je nazwa i puchar --}}
+                    <span class="award-tile-in relative block h-full rounded-[13px] p-4">
                     {{-- Nagłówek: opis z lewej, puchar z prawej we własnej kolumnie, żeby nie nachodził na tekst (26.11.2026) --}}
                     <span class="relative flex items-start gap-2">
                         <span class="min-w-0 flex-1">
-                            <span class="block text-[11px] font-semibold uppercase tracking-wider text-white/85">{{ $meta[$key]['label'] }}</span>
-                            <span class="block text-[11px] text-white/75">{{ $meta[$key]['short'] }}</span>
+                            <span class="pg-poster block text-xl leading-none">{{ $meta[$key]['label'] }}</span>
+                            <span class="mt-1 block text-[11px] text-lech-200">{{ $meta[$key]['short'] }}</span>
                         </span>
                         @if (isset($this->icons[$key]))
                             <img loading="lazy" decoding="async" src="{{ $this->icons[$key] }}" alt="" class="pointer-events-none -mt-1 size-14 shrink-0 object-contain drop-shadow-lg">
@@ -369,14 +371,15 @@ new #[Layout('layouts::public')] class extends Component {
                     </span>
                     <span class="relative mt-3 block space-y-1.5">
                         @forelse ($podium as $i => $row)
-                            <span class="{{ $i === 0 ? 'text-base font-bold' : 'text-sm opacity-90' }} flex items-center gap-2">
-                                <span class="{{ $i === 0 ? 'bg-white text-zinc-900' : 'bg-white/20' }} grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-black">{{ $row['rank'] }}</span>
+                            <span class="{{ $i === 0 ? 'text-base font-bold' : 'text-sm text-lech-100' }} flex items-center gap-2">
+                                <span class="pg-poster w-4 shrink-0 text-center {{ $i === 0 ? 'text-lg text-(--award-gold)' : 'text-white/60' }}">{{ $row['rank'] }}</span>
                                 <span class="{{ $row['bot'] ? 'italic' : '' }} min-w-0 flex-1 truncate">{{ $row['name'] }}</span>
-                                <span class="font-black tabular-nums">{{ $row['value'] }}</span>
+                                <span class="pg-poster tabular-nums {{ $i === 0 ? 'text-xl text-(--award-gold)' : '' }}">{{ $row['value'] }}</span>
                             </span>
                         @empty
                             <span class="block text-sm text-white/80">{{ __('No points yet.') }}</span>
                         @endforelse
+                    </span>
                     </span>
                 </button>
             @endforeach
@@ -393,7 +396,63 @@ new #[Layout('layouts::public')] class extends Component {
             @endforeach
         </div>
 
-        <x-lech-panel :title="$current['label']" :subtitle="$current['rule']" :icon="$current['icon']" flush>
+        {{-- Obrazek na sociale tabeli (03.12.2026): zamiast zdjęcia tabeli grafika 4:5 w stylu kart (podium i miejsca 4–9),
+             leży poza ekranem; przycisk w belce panelu wskazuje ją przez data-share-for. --}}
+        @php
+            $top = array_slice($this->ranking, 0, 9);
+            $unit = $current['unit'] ?? __('Goals');
+            $scope = $award === 'scorers' ? ($this->leagues[$this->league]['name'] ?? '') : $this->season?->title;
+        @endphp
+        @if ($top !== [])
+            <div class="pointer-events-none fixed top-0 -left-[20000px] w-[540px]" aria-hidden="true">
+                <div id="award-graphic" class="pg" data-share-target data-share-size="1080" wire:key="award-graphic-{{ $award }}-{{ $league }}">
+                    <div class="pg-head">
+                        <span class="pg-tag">{{ $race['last'] ? __('After matchday :number', ['number' => $race['last']]) : $scope }}</span>
+                        <x-app-logo-icon class="pg-logo" />
+                    </div>
+                    <div class="pg-title">
+                        <div class="pg-eyebrow">{{ $scope }}</div>
+                        <div class="pg-poster {{ mb_strlen($current['label']) > 16 ? 'pg-long' : '' }}">{{ $current['label'] }}</div>
+                    </div>
+                    <div class="pg-cards">
+                        @foreach ([1, 0, 2] as $place)
+                            @if ($row = $top[$place] ?? null)
+                                <div class="pg-card {{ ['pg-gold', 'pg-silver', 'pg-bronze'][$place] }}">
+                                    <div class="pg-card-in">
+                                        <div class="pg-poster pg-rank">{{ $row['rank'] }}</div>
+                                        <div class="pg-poster pg-name" style="margin-top: 2cqw">{{ $row['name'] }}</div>
+                                        <div class="pg-club">{{ $leagueName((int) ($row['tier'] ?? 0)) }}</div>
+                                        <div class="pg-poster pg-value">{{ $row['value'] }} <span class="pg-unit">{{ $unit }}</span></div>
+                                    </div>
+                                </div>
+                            @endif
+                        @endforeach
+                    </div>
+                    <div class="pg-list">
+                        @foreach (array_slice($top, 3) as $row)
+                            <div class="pg-row">
+                                <span class="pg-poster pg-rank">{{ $row['rank'] }}</span>
+                                <span class="pg-row-text"><b>{{ $row['name'] }}</b><span>{{ $leagueName((int) ($row['tier'] ?? 0)) }}</span></span>
+                                <span class="pg-poster pg-value">{{ $row['value'] }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="pg-foot">
+                        <span>{{ config('club.hashtag') ? '#' . config('club.hashtag') : '' }}</span>
+                        <span class="pg-site">{{ parse_url((string) config('app.url'), PHP_URL_HOST) ?: config('app.name') }}</span>
+                    </div>
+                    {{-- Dla galerii w panelu mediów: grafika z własnym przyciskiem (niewidocznym, poza ekranem) --}}
+                    <div data-share-hide><x-share-image :title="$current['label']" /></div>
+                </div>
+            </div>
+        @endif
+
+        <x-lech-panel :title="$current['label']" :subtitle="$current['rule']" :icon="$current['icon']" flush :share="$top === []">
+            @if ($top !== [])
+                <x-slot:actions>
+                    <x-share-image :title="$current['label']" data-share-for="#award-graphic" class="text-white" />
+                </x-slot:actions>
+            @endif
             <div class="flex flex-wrap items-center gap-3 border-b border-ui-line p-3">
                 <div class="min-w-56 flex-1">
                     <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" clearable :placeholder="__('Search team (min. 2 letters)')" />
