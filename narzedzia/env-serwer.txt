@@ -60,4 +60,8 @@ P24_CRC=
 P24_API_KEY=
 P24_SANDBOX=true
 
+# Google Search Console i Bing Webmaster Tools: wklej sam kod z metatagu weryfikacji (wartość content="…").
+GOOGLE_SITE_VERIFICATION=
+BING_SITE_VERIFICATION=
+
 VITE_APP_NAME="${APP_NAME}"

@@ -13,6 +13,15 @@
         'tips', 'tips/*', 'my-stats', 'sparingi', 'sparing/*', 'wiadomosci', 'offline');
 @endphp
 <meta name="description" content="{{ $seo['description'] }}">
+{{-- Weryfikacja w Google Search Console i Bing (kody z .env, config/services.php). --}}
+@if (request()->routeIs('home'))
+    @if (filled(config('services.search_verification.google')))
+        <meta name="google-site-verification" content="{{ config('services.search_verification.google') }}">
+    @endif
+    @if (filled(config('services.search_verification.bing')))
+        <meta name="msvalidate.01" content="{{ config('services.search_verification.bing') }}">
+    @endif
+@endif
 @if ($noindex)
     <meta name="robots" content="noindex, nofollow">
 @else

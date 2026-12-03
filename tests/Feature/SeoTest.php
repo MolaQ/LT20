@@ -72,3 +72,17 @@ test('the sitemap lists the awards race and competition history', function () {
         ->assertOk()
         ->assertSee(route('awards'), false);
 });
+
+test('the faq page describes its questions for search engines', function () {
+    $this->get(route('faq'))
+        ->assertOk()
+        ->assertSee('"@type":"FAQPage"', false)
+        ->assertSee('"@type":"Question"', false);
+});
+
+test('the home page carries the search console verification code', function () {
+    config(['services.search_verification.google' => 'kod-google']);
+
+    $this->get(route('home'))->assertSee('<meta name="google-site-verification" content="kod-google">', false);
+    $this->get(route('rules'))->assertDontSee('google-site-verification', false);
+});
