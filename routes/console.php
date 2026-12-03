@@ -3,6 +3,7 @@
 use App\Support\Automats;
 use App\Support\EveMail;
 use App\Support\MatchPreview;
+use App\Support\MatchRecap;
 use App\Support\Premium;
 use App\Support\Push;
 use App\Support\RecapMail;
@@ -70,6 +71,13 @@ Artisan::command('news:previews', function () {
 })->purpose('Publish a news preview of the next matchday when tipping opens');
 
 Schedule::command('news:previews')->everyFifteenMinutes()->withoutOverlapping();
+
+// Podsumowanie kolejki jako news (App\Support\MatchRecap): raz na kolejkę, po rozliczeniu (moduł „Podsumowania kolejek”).
+Artisan::command('news:recaps', function () {
+    $this->info('Matchday summaries published: '.MatchRecap::tick());
+})->purpose('Publish the matchday summary as a news item after the matchday is settled');
+
+Schedule::command('news:recaps')->everyFifteenMinutes()->withoutOverlapping();
 
 // Stare odsłony stron (App\Models\PageView, ok. 13 miesięcy) i inne modele z Prunable.
 Schedule::command('model:prune')->daily();

@@ -23,8 +23,11 @@ final class Modules
     /** Zapowiedź kolejki jako news na stronie (App\Support\MatchPreview). */
     public const MATCH_PREVIEWS = 'match_previews';
 
+    /** Podsumowanie kolejki jako news na stronie (App\Support\MatchRecap). */
+    public const MATCH_RECAPS = 'match_recaps';
+
     /** Wartości domyślne: moduł => włączony. */
-    public const DEFAULTS = [self::FRIENDLIES => true, self::RECAP_MAIL => true, self::MATCH_PREVIEWS => true];
+    public const DEFAULTS = [self::FRIENDLIES => true, self::RECAP_MAIL => true, self::MATCH_PREVIEWS => true, self::MATCH_RECAPS => true];
 
     private const CACHE = 'modules';
 
@@ -68,6 +71,7 @@ final class Modules
         return [
             self::FRIENDLIES => [__('Friendlies'), __('Players challenge each other to friendlies in a free competition type. Turned off: the page, the links, the tiles on the tips page and the notifications disappear and friendlies are not scored. Results and records stay and come back when you turn it on again.')],
             self::MATCH_PREVIEWS => [__('Matchday previews in the news'), __('When tipping opens, the site publishes a news item about the match: date, Lech form, previous meetings, the questions and a link to tip. It helps people find the game on Google. Turned off: no new previews, the published ones stay.')],
+            self::MATCH_RECAPS => [__('Matchday summaries in the news'), __('When the matchday is settled and the top league has all its results, the site publishes the matchday summary as a news item: the score, the fans’ tips, the questions, the best teams, the wet rags and the table. Turned off: no new summaries, you can still create a draft in Promotion → Matchday summary.')],
             self::RECAP_MAIL => [__('Matchday summary by email'), __('The morning after the match players get an email with the score, their results in every competition, the squad players who scored and a reminder about an empty squad. Turned off: nobody gets it and the option disappears from the settings.')],
         ];
     }
