@@ -64,12 +64,18 @@ final class PlayerGraphics
         ];
     }
 
+    /** Bieżący sezon, a bez niego sezon kolejki. */
+    private static function season(?Matchday $matchday): ?Season
+    {
+        return Season::current() ?? ($matchday ? Season::find($matchday->season_id) : null);
+    }
+
     /** Podpis zakresu na grafice („Po 5. kolejce”, „Sezon 3”, „Wszystkie sezony”). */
     public static function scopeLabel(string $scope, ?Matchday $matchday): string
     {
         return match ($scope) {
             'matchday' => $matchday ? __('Matchday :n', ['n' => $matchday->number]).($matchday->opponent ? ' · '.$matchday->opponent : '') : '',
-            'season' => ($season = Season::current() ?? $matchday?->season) ? __('Season :n', ['n' => $season->number]) : __('Season'),
+            'season' => ($season = self::season($matchday)) ? __('Season :n', ['n' => $season->number]) : __('Season'),
             default => __('All seasons'),
         };
     }
@@ -106,7 +112,7 @@ final class PlayerGraphics
                 ->orderByDesc($by)->orderByDesc('experience')->orderByDesc('contribution')->orderBy('club')
                 ->limit($limit)->get();
         } else {
-            $seasonId = $scope === 'season' ? (Season::current()?->id ?? $matchday?->season_id) : null;
+            $seasonId = $scope === 'season' ? self::season($matchday)?->id : null;
             $rows = GameStars::query($seasonId)
                 ->when($position, fn ($q) => $q->where('s.position', $position))
                 ->when($playerId, fn ($q) => $q->where('s.lech_player_id', $playerId))
@@ -115,7 +121,7 @@ final class PlayerGraphics
                 ->limit($limit)->get();
         }
 
-        return $rows->map(fn (object $r): array => [
+        return array_values($rows->map(fn (object $r): array => [
             'user_id' => (int) $r->user_id,
             'club' => (string) $r->club,
             'player_id' => (int) $r->player_id,
@@ -130,7 +136,7 @@ final class PlayerGraphics
             'contribution' => (float) $r->contribution,
             'experience' => (float) $r->experience,
             'value' => (float) $r->{$by},
-        ])->values()->all();
+        ])->all());
     }
 
     /** Ile drużyn miało zawodnika w zakresie (z jakąkolwiek liczbą, nie tylko z kryterium). */
@@ -140,7 +146,7 @@ final class PlayerGraphics
             return $matchday ? DB::table('designated_players')->where('matchday_id', $matchday->id)->where('lech_player_id', $playerId)
                 ->where('counted', true)->where('matches', '>', 0)->whereNotNull('user_id')->distinct()->count('user_id') : 0;
         }
-        $seasonId = $scope === 'season' ? (Season::current()?->id ?? $matchday?->season_id) : null;
+        $seasonId = $scope === 'season' ? self::season($matchday)?->id : null;
 
         return DB::table('star_stats')->where('season_id', $seasonId ?? 0)->where('lech_player_id', $playerId)->distinct()->count('user_id');
     }

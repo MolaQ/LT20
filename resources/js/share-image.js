@@ -332,7 +332,8 @@ document.addEventListener('alpine:init', () => {
         },
 
         async make() {
-            const target = this.$el.closest('[data-share-target]');
+            // data-share-for="#id": grafika przygotowana osobno (np. karta 4:5 tabeli nagród poza ekranem) zamiast otoczenia przycisku.
+            const target = this.$el.dataset.shareFor ? document.querySelector(this.$el.dataset.shareFor) : this.$el.closest('[data-share-target]');
             if (!target || this.busy) {
                 return;
             }

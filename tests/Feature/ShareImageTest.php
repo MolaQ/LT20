@@ -5,7 +5,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Blade;
 
 // Udostępnianie obrazka (18.11.2026): każdy kanał dostaje podpis „#LechTYPER lechtyper.pl”, w podglądzie jest kopiowanie
-// obrazu z tekstem. Wspólna paleta pozycji: B bursztynowy, O morski, P indygo, N różowy.
+// obrazu z tekstem. Numer zawodnika: jedna klubowa karta dla wszystkich pozycji (03.12.2026).
 
 test('the share button passes the hashtag and site address as the caption', function () {
     config(['premium.free' => true, 'club.hashtag' => 'LechTYPER', 'app.url' => 'https://lechtyper.pl']);
@@ -20,13 +20,9 @@ test('guests do not see the share button', function () {
     expect(Blade::render('<x-share-image title="Gablota" />'))->not->toContain('shareImage');
 });
 
-test('every position has its own colour from the shared palette', function () {
+test('every position shares the club number card instead of a position colour', function () {
     $tones = PlayerPosition::tones();
 
     expect($tones)->toHaveKeys(PlayerPosition::values())
-        ->and($tones['goalkeeper'])->toContain('amber')
-        ->and($tones['defender'])->toContain('teal')
-        ->and($tones['midfielder'])->toContain('indigo')
-        ->and($tones['forward'])->toContain('pink')
-        ->and(array_unique($tones))->toHaveCount(4);
+        ->and(array_unique($tones))->toBe(['goalkeeper' => 'shirt-no']);
 });

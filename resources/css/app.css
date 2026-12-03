@@ -1083,3 +1083,51 @@
 .pg-side .pg-row .pg-value {
     font-size: 2.6cqw;
 }
+
+/* Kafelki „Liderzy wyścigu” na /awards w stylu kart (03.12.2026): złota ramka, wnętrze w barwach klubu z połyskiem. */
+.award-tile {
+    --award-gold: #f0c45a;
+    background: linear-gradient(135deg, #fff3c4, #f0c45a 40%, #a87a1b 70%, #f7dc8a);
+}
+.award-tile-in {
+    overflow: hidden;
+    background:
+        repeating-linear-gradient(-60deg, rgb(255 255 255 / 0.05) 0 14px, transparent 14px 28px),
+        linear-gradient(160deg, #1f66d6 0%, var(--club-primary, #0b4ea2) 45%, #062a66 100%);
+}
+.award-tile-in::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.12) 45%, transparent 60%);
+    pointer-events: none;
+}
+
+/* Numer zawodnika (PlayerPosition::tone, 03.12.2026): mała karta w barwach klubu ze srebrną ramką, jednakowa dla
+   wszystkich pozycji. Pozycję podaje skrót przy nazwisku (.pos-tag). */
+.shirt-no {
+    background: linear-gradient(160deg, #2a6fe0, var(--club-primary, #0b4ea2) 55%, #062a66);
+    color: #fff;
+    font-family: 'Anton', var(--font-display);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.55), 0 0 0 1px rgb(125 136 155 / 0.55);
+}
+.pos-tag {
+    display: inline-block;
+    border-radius: 4px;
+    padding: 1px 5px;
+    background: color-mix(in srgb, var(--club-primary, #0b4ea2) 12%, transparent);
+    color: var(--club-primary, #0b4ea2);
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    line-height: 1.5;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.dark .pos-tag {
+    background: rgb(255 255 255 / 0.08);
+    color: var(--club-primary-dark, #5b9bff);
+}

@@ -3579,9 +3579,9 @@
     "Schedule together": "Zaplanuj razem",
     "Publish together": "Opublikuj razem",
     ":count team has him in the squad|:count teams have him in the squad": ":count drużyna ma go w składzie|:count drużyny mają go w składzie|:count drużyn ma go w składzie",
-    ":name: who has the best one?": ":name: kto ma najlepszego?",
-    ":name: who has the best one? :list.": ":name: kto ma najlepszego? :list.",
-    "Cards of the best players in the game: one row is a team and its player. Choose the range, position and criterion, or one player to see who has the best one.": "Karty najlepszych zawodników w grze: każdy wiersz to drużyna i jej zawodnik. Wybierz zakres, pozycję i kryterium albo jednego zawodnika, żeby zobaczyć, kto ma go najlepszego.",
+    ":name: where does he play best?": ":name: gdzie gra najlepiej?",
+    ":name: where does he play best? :list.": ":name: gdzie gra najlepiej? :list.",
+    "Cards of the best players in the game: one row is a team and its player. Choose the range, position and criterion, or one player to see where he plays best.": "Karty najlepszych zawodników w grze: każdy wiersz to drużyna i jej zawodnik. Wybierz zakres, pozycję i kryterium albo jednego zawodnika, żeby zobaczyć, w której drużynie gra najlepiej.",
     "Clean sheet masters": "Mistrzowie czystych kont",
     "Criterion": "Kryterium",
     "Current season": "Bieżący sezon",
@@ -3605,8 +3605,8 @@
     "This player has no numbers in the chosen range.": "Ten zawodnik nie ma liczb w wybranym zakresie.",
     "Top assisters": "Najlepsi asystenci",
     "Best scorers": "Najlepsi strzelcy",
-    "Who has": "Kto ma",
-    "the best one?": "najlepszego?",
+    "Where does he play": "Gdzie gra",
+    "best?": "najlepiej?",
     "Pick a group or a single page to load its graphics.": "Wybierz grupę albo jedną stronę, żeby wczytać jej grafiki.",
     "Load one page…": "Wczytaj jedną stronę…"
 }

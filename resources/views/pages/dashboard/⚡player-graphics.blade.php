@@ -136,7 +136,7 @@ new class extends Component
 
 <div class="flex w-full flex-col gap-6">
     <x-admin-hero :title="__('Player graphics')" icon="star"
-        :subtitle="__('Cards of the best players in the game: one row is a team and its player. Choose the range, position and criterion, or one player to see who has the best one.')" />
+        :subtitle="__('Cards of the best players in the game: one row is a team and its player. Choose the range, position and criterion, or one player to see where he plays best.')" />
 
     <x-ui.card class="space-y-4">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -202,8 +202,8 @@ new class extends Component
                     $star = PlayerGraphics::player($graphic['player']);
                     $rows = $star ? PlayerGraphics::rows($graphic['scope'], $md, $graphic['by'], null, $star->id, PlayerGraphics::OWNERS + 1) : [];
                     $owners = $star ? PlayerGraphics::owners($graphic['scope'], $md, $star->id) : 0;
-                    $title = $star ? __(':name: who has the best one?', ['name' => $star->name]) . ' · ' . $scopeLabel : '';
-                    $text = $rows ? __(':name: who has the best one? :list.', ['name' => $star->name, 'list' => collect($rows)->map(fn ($r, $k) => ($k + 1) . '. ' . $r['club'] . ' ' . $fmt($r['value']))->implode(', ')]) : '';
+                    $title = $star ? __(':name: where does he play best?', ['name' => $star->name]) . ' · ' . $scopeLabel : '';
+                    $text = $rows ? __(':name: where does he play best? :list.', ['name' => $star->name, 'list' => collect($rows)->map(fn ($r, $k) => ($k + 1) . '. ' . $r['club'] . ' ' . $fmt($r['value']))->implode(', ')]) : '';
                 } else {
                     $rows = PlayerGraphics::rows($graphic['scope'], $md, $graphic['by'], $graphic['position']);
                     $eyebrow = $graphic['position'] ? $positions[$graphic['position']] : __('Stars of the game');
@@ -241,7 +241,7 @@ new class extends Component
                                 </div>
                             </div>
                             <div class="pg-side">
-                                <h3 class="pg-poster">{{ __('Who has') }} <span class="pg-accent">{{ __('the best one?') }}</span></h3>
+                                <h3 class="pg-poster">{{ __('Where does he play') }} <span class="pg-accent">{{ __('best?') }}</span></h3>
                                 <p>{{ trans_choice(':count team has him in the squad|:count teams have him in the squad', $owners, ['count' => $owners]) }} · {{ $criteria[$graphic['by']] }}</p>
                                 @foreach (array_slice($rows, 1) as $k => $row)
                                     <div class="pg-row">

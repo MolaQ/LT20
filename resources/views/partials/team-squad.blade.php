@@ -234,6 +234,7 @@
                             <td x-bind:class="sort === 'name' && 'bg-club/[0.07]'" class="px-2 py-2">
                                 <span class="flex items-center gap-1.5 whitespace-nowrap font-semibold">
                                     <span x-text="p.name"></span>
+                                    <span class="pos-tag" x-text="p.posShort"></span>
                                     <template x-if="p.academy"><x-ui.icon name="academic-cap" variant="micro" class="shrink-0 text-lech-600 dark:text-lech-300" /></template>
                                 </span>
                             </td>
