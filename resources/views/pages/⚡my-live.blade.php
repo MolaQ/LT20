@@ -119,13 +119,13 @@ new #[Layout('layouts::shell')] class extends Component {
 
         <x-ui.card class="space-y-2">
             <div class="flex flex-wrap gap-1.5 text-xs font-semibold">
-                <span class="rounded-lg bg-good-soft px-2 py-0.5 text-good">{{ __('certain') }}</span>
+                <span class="rounded-lg bg-good px-2 py-0.5 text-white">{{ __('certain') }}</span>
                 @if ($data['live'])
                     <span class="live-dash rounded-lg bg-good-soft px-2 py-0.5 text-good">{{ __('for now: the score may still change it') }}</span>
-                    <span class="live-dash rounded-lg bg-lech-50 px-2 py-0.5 text-club dark:bg-lech-950/40">{{ __('a chance: what can still happen') }}</span>
+                    <span class="live-open rounded-lg bg-lech-50 px-2 py-0.5 text-club dark:bg-lech-950/40">{{ __('a chance: what can still happen') }}</span>
                 @endif
                 <span class="rounded-lg bg-bad-soft px-2 py-0.5 text-bad">{{ __('a miss') }}</span>
-                <span class="rounded-lg bg-ui-raised px-2 py-0.5 text-ui-muted line-through">{{ __('certainly nothing') }}</span>
+                <span class="rounded-lg bg-ui-raised px-2 py-0.5 text-ui-muted">{{ __('certainly nothing') }}</span>
             </div>
             <x-ui.text size="sm">{{ __('Goals = your attack (tip + goals and assists of your players + attack questions) minus the rival\'s defence (clean sheets + defence questions). One miss wipes all questions of its side, players still count.') }}</x-ui.text>
         </x-ui.card>
