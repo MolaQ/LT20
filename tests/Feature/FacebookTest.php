@@ -290,7 +290,7 @@ test('the publishing calendar shows the week and edits a scheduled post', functi
     if ($at->isPast()) {
         $at = now()->startOfWeek()->addWeek()->addDays(2)->setTime(18, 0);
     }
-    $schedule = SocialSchedules::image('png', 'Plan kalendarza', $at, null);
+    $schedule = SocialSchedules::image('png', 'Plan kalendarza', \Illuminate\Support\Carbon::instance($at), null);
     SocialPost::create(['provider' => 'instagram', 'kind' => SocialPost::MANUAL, 'message' => 'Wpis z Insta', 'status' => SocialPost::PUBLISHED, 'external_id' => 'https://www.instagram.com/p/x/']);
 
     $week = $at->isSameWeek(now()) ? 0 : 1;
