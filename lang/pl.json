@@ -3463,5 +3463,12 @@
     "Home page": "Strona główna",
     "Loading graphics: :page (:current of :total)…": "Wczytuję grafiki: :page (:current z :total)…",
     "No graphics found.": "Nie znaleziono grafik.",
-    "Refresh": "Odśwież"
+    "Refresh": "Odśwież",
+    "Instagram is not connected.": "Instagram nie jest połączony.",
+    "Instagram :name connected.": "Połączono Instagram :name.",
+    "No Instagram account linked to the page. Link it on Facebook and click Reconnect.": "Strona nie ma połączonego Instagrama. Połącz go na Facebooku i kliknij „Połącz ponownie”.",
+    "Also publish on Instagram :name": "Publikuj też na Instagramie :name",
+    "Every Facebook post with a graphic goes to Instagram too, with the same text.": "Każdy wpis z grafiką na Facebooku trafia też na Instagram, z tym samym tekstem.",
+    "Instagram: no business account linked to the page yet. Link it on Facebook, then click Reconnect (and tick the Instagram account).": "Instagram: strona nie ma jeszcze połączonego konta firmowego. Połącz je na Facebooku, potem kliknij „Połącz ponownie” (i zaznacz konto na Instagramie).",
+    "Check Instagram": "Sprawdź Instagram"
 }

@@ -12,12 +12,13 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $account_id
  * @property string $name
  * @property string $token
+ * @property bool $enabled
  * @property bool $auto_open
  * @property bool $auto_results
  */
 class SocialAccount extends Model
 {
-    protected $fillable = ['provider', 'account_id', 'name', 'token', 'auto_open', 'auto_results', 'connected_by'];
+    protected $fillable = ['provider', 'account_id', 'name', 'token', 'enabled', 'auto_open', 'auto_results', 'connected_by'];
 
     protected $hidden = ['token'];
 
@@ -25,6 +26,7 @@ class SocialAccount extends Model
     {
         return [
             'token' => 'encrypted',
+            'enabled' => 'boolean',
             'auto_open' => 'boolean',
             'auto_results' => 'boolean',
         ];
