@@ -6,6 +6,7 @@ use App\Support\BotNames;
 use App\Support\PageCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -15,7 +16,7 @@ use Illuminate\Support\Str;
  * @property int $sort_order
  * @property string $name
  * @property bool $is_active
- * @property \Illuminate\Support\Carbon|null $waiting_since od kiedy pauzuje (kolejka oczekujących)
+ * @property Carbon|null $waiting_since od kiedy pauzuje (kolejka oczekujących)
  */
 class Bot extends Model
 {
