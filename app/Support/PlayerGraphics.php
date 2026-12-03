@@ -7,6 +7,7 @@ use App\Models\LechPlayer;
 use App\Models\Matchday;
 use App\Models\Season;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Grafiki zawodników do mediów społecznościowych (Panel → Grafiki zawodników, 03.12.2026), w stylu kart kolekcjonerskich.
@@ -180,7 +181,7 @@ final class PlayerGraphics
     /** Adres strony zawodnika „Gdzie gra najlepiej?” (/stars/77-luis-palma). */
     public static function url(int $id, string $name): string
     {
-        return route('stars.player', $id.'-'.\Illuminate\Support\Str::slug($name));
+        return route('stars.player', $id.'-'.Str::slug($name));
     }
 
     /** Zawodnik do wyboru w panelu. */
