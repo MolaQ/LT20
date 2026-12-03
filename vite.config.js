@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
+import { fontsource } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
@@ -11,13 +11,15 @@ export default defineConfig({
                 'resources/js/app.js',
             ],
             refresh: true,
-            // Inter do tekstu, Space Grotesk do nagłówków i liczb; pliki z naszego serwera.
+            // Inter do tekstu, Space Grotesk do nagłówków i liczb; pliki z paczek @fontsource (bez pobierania z sieci przy budowaniu).
             fonts: [
-                bunny('Inter', {
+                fontsource('Inter', {
                     weights: [400, 500, 600, 700],
+                    subsets: ['latin', 'latin-ext'],
                 }),
-                bunny('Space Grotesk', {
+                fontsource('Space Grotesk', {
                     weights: [500, 600, 700],
+                    subsets: ['latin', 'latin-ext'],
                 }),
             ],
         }),
