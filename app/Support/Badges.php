@@ -49,6 +49,8 @@ final class Badges
             'regular' => ['group' => 'tips', 'icon' => 'calendar', 'label' => __('Regular'), 'rule' => __('A tip in consecutive matchdays, also across seasons'), 'tiers' => [5, 10, 20]],
             'iron_fan' => ['group' => 'tips', 'icon' => 'calendar-days', 'label' => __('Iron fan'), 'rule' => __('A tip in every matchday of a season'), 'tiers' => [1, 3, 5]],
             'early_bird' => ['group' => 'tips', 'icon' => 'sun', 'label' => __('Early bird'), 'rule' => __('The first tip of the whole matchday'), 'tiers' => [1, 3, 5]],
+            'no_visor' => ['group' => 'tips', 'icon' => 'swords', 'label' => __('No visor'), 'rule' => __('Every question of a set answered on attack'), 'tiers' => [1, 5, 10]],
+            'double_guard' => ['group' => 'tips', 'icon' => 'shield', 'label' => __('Double guard'), 'rule' => __('Every question of a set answered on defense'), 'tiers' => [1, 5, 10]],
 
             'goal_feast' => ['group' => 'matches', 'icon' => 'swords', 'label' => __('Goal feast'), 'rule' => __('5 or more goals in one game'), 'tiers' => [1, 3, 5]],
             'wall' => ['group' => 'matches', 'icon' => 'shield', 'label' => __('The wall'), 'rule' => __('Games without a goal conceded in one season'), 'tiers' => [3, 6, 9]],
@@ -310,6 +312,11 @@ final class Badges
             }
         }
 
+        foreach (self::oneSidedSets(array_keys($played)) as $userId => $sides) {
+            $put($userId, 'no_visor', $sides['attack'] ?? 0);
+            $put($userId, 'double_guard', $sides['defense'] ?? 0);
+        }
+
         $perfectSets = self::perfectQuestionSets(array_keys($played));
         $finished = self::finishedSeasons();
         $matchdaysPerSeason = [];
@@ -370,6 +377,56 @@ final class Badges
             }
             $put($userId, 'iron_fan', $iron);
         }
+    }
+
+    /**
+     * Zestawy pytań (pełne, PER_SET pytań bez unieważnionych) z każdą odpowiedzią po jednej stronie:
+     * user_id => ['attack' => liczba, 'defense' => liczba]. Bez przyłbicy i podwójna garda.
+     *
+     * @param  list<int>  $matchdayIds
+     * @return array<int, array<string, int>>
+     */
+    private static function oneSidedSets(array $matchdayIds): array
+    {
+        $questions = DB::table('matchday_questions')->whereIn('matchday_id', $matchdayIds)
+            ->where('voided', false)
+            ->get(['id', 'matchday_id', 'score_set'])
+            ->keyBy('id');
+        if ($questions->isEmpty()) {
+            return [];
+        }
+
+        $setSize = [];
+        foreach ($questions as $question) {
+            $key = $question->matchday_id.':'.$question->score_set;
+            $setSize[$key] = ($setSize[$key] ?? 0) + 1;
+        }
+
+        // Gracz => kolejka:zestaw => strona => liczba odpowiedzi.
+        $sides = [];
+        $answers = DB::table('question_answers')->whereIn('matchday_question_id', $questions->keys())
+            ->get(['matchday_question_id', 'user_id', 'score_set', 'side']);
+        foreach ($answers as $answer) {
+            $key = $questions[$answer->matchday_question_id]->matchday_id.':'.$answer->score_set;
+            $userId = (int) $answer->user_id;
+            $sides[$userId][$key][(string) $answer->side] = ($sides[$userId][$key][(string) $answer->side] ?? 0) + 1;
+        }
+
+        $out = [];
+        foreach ($sides as $userId => $sets) {
+            foreach ($sets as $key => $bySide) {
+                $size = $setSize[$key] ?? 0;
+                if ($size < Questions::PER_SET || count($bySide) !== 1) {
+                    continue;
+                }
+                $side = (string) array_key_first($bySide);
+                if ($bySide[$side] === $size) {
+                    $out[$userId][$side] = ($out[$userId][$side] ?? 0) + 1;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**
