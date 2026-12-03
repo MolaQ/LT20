@@ -82,7 +82,7 @@ test('the live page shows the duel with my team on the left, the tip hits and ev
         ->assertSee('Kolejorz Kaczory')
         ->assertSee('Pyra KKS')
         ->assertSee('Czy będzie czerwona kartka?')
-        ->assertSee(__('Where the goals come from'))
+        ->assertSee(__('Offensive bonus'))
         ->assertSee(__('A miss: these questions give 0, whatever the other answers.'))
         ->assertSee(__('waiting'));
 });

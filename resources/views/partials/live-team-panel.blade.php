@@ -118,8 +118,9 @@
             $odds = $panel['odds'] ?? null;
             $history = $panel['history'] ?? [];
         @endphp
+        <div class="grid items-start gap-4 md:grid-cols-2">
         @if ($odds && !$decided)
-            <div class="mx-auto w-full max-w-xl space-y-2">
+            <div class="space-y-2">
                 <div class="flex items-end justify-between gap-2">
                     <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Chances of :team to win', ['team' => $home['name']]) }}</p>
                     <p class="font-display text-3xl font-bold leading-none tabular-nums text-good">{{ $odds['win'] }}%</p>
@@ -143,7 +144,7 @@
                 $count = count($history);
                 $pts = fn (string $key) => collect($history)->map(fn ($row, $i) => round($i / ($count - 1) * 300, 1).','.round(100 - $row[$key], 1))->implode(' ');
             @endphp
-            <div class="mx-auto w-full max-w-xl space-y-1">
+            <div class="space-y-1">
                 <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Chances during the match') }}</p>
                 <svg viewBox="-4 -4 308 108" class="h-28 w-full" preserveAspectRatio="none" role="img" aria-label="{{ __('Chances during the match') }}">
                     <line x1="0" y1="50" x2="300" y2="50" class="stroke-ui-line" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" />
@@ -159,22 +160,23 @@
                 </div>
             </div>
         @endif
+        </div>
+
+        {{-- Obie strony w układzie okna pojedynku: typ, punkty za typ, bonusy, skąd bramki, pytania, zawodnicy --}}
+        @unless ($virtual)
+            <div class="grid gap-3 sm:grid-cols-2">
+                @include('partials.live-side-card', ['side' => $home, 'other' => $away, 'left' => true, 'goals' => $now[0]])
+                @include('partials.live-side-card', ['side' => $away, 'other' => $home, 'left' => false, 'goals' => $now[1]])
+            </div>
+        @endunless
 
         {{-- Skąd gole: atak minus obrona rywala, na liczbach z tej chwili --}}
+        @if ($virtual || $panel['tiebreak'] || ($fx['by_time'] ?? false))
         <div class="mx-auto w-full max-w-xl space-y-1 rounded-xl bg-ui-raised/60 px-3 py-2 text-sm">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Where the goals come from') }}</p>
             @if ($virtual)
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Where the goals come from') }}</p>
                 <p>{{ __(':team: attack :attack = :goals goals', ['team' => $home['name'], 'attack' => $hn['attack']['now'] ?? 0, 'goals' => $now[0]]) }}</p>
                 <p>{{ __('Lech Poznań: :lech goals of Lech (and own goals of your players :own) − your defence :defence = :goals goals', ['lech' => $lech[0], 'own' => $hn['own_goals'] ?? 0, 'defence' => $hn['defense']['now'] ?? 0, 'goals' => $now[1]]) }}</p>
-            @else
-                @foreach ([[$home, $hn, $an, $now[0]], [$away, $an, $hn, $now[1]]] as [$side, $mine, $theirs, $goals])
-                    <p>
-                        {{ __(':team: attack :attack − rival defence :defence = :goals goals', ['team' => $side['name'], 'attack' => $mine['attack']['now'] ?? 0, 'defence' => $theirs['defense']['now'] ?? 0, 'goals' => $goals]) }}
-                        @if (($theirs['own_goals'] ?? 0) > 0)
-                            <span class="text-ui-muted">{{ __('(with :own own goals of the rival\'s players)', ['own' => $theirs['own_goals']]) }}</span>
-                        @endif
-                    </p>
-                @endforeach
             @endif
             @if ($panel['tiebreak'])
                 <p class="text-ui-muted">{{ __('A draw is decided by the experience of the fielded players (:home – :away), then by who tipped first.', ['home' => number_format($home['experience'], 1, ',', ''), 'away' => number_format($away['experience'], 1, ',', '')]) }}</p>
@@ -183,6 +185,15 @@
                 <p class="font-semibold">{{ __('Decided after a draw by experience or tip time.') }}</p>
             @endif
         </div>
+        @endif
+
+        {{-- Pełna rozpiska (porównanie i każdy zawodnik oraz pytanie) zwinięta: najważniejsze widać bez przewijania --}}
+        <details class="group/full rounded-xl border border-ui-line" @if ($virtual) open @endif>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                {{ __('Full breakdown') }}
+                <x-ui.icon name="chevron-down" variant="micro" class="opacity-60 transition group-open/full:rotate-180" />
+            </summary>
+            <div class="space-y-4 border-t border-ui-line p-3">
 
         {{-- Porównanie składników: lewa i prawa strona w jednym wierszu --}}
         @unless ($virtual)
@@ -402,5 +413,7 @@
                 </section>
             @endforeach
         </div>
+            </div>
+        </details>
     </div>
 </details>

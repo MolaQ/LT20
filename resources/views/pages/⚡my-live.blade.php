@@ -81,7 +81,7 @@ new #[Layout('layouts::shell')] class extends Component {
     }
 }; ?>
 
-<div class="mx-auto flex w-full max-w-3xl flex-col gap-3.5" @if ($this->data['live'] ?? false) wire:poll.20s.visible="livePing" @endif>
+<div class="mx-auto flex w-full max-w-3xl flex-col gap-3.5" @if ($this->data['live'] ?? false) wire:poll.20s="livePing" @endif>
     @php
         $data = $this->data;
     @endphp
