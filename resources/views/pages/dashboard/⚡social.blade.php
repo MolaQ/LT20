@@ -313,6 +313,7 @@ new class extends Component {
         </x-ui.card>
     </div>
 
+    {{-- @js() nie działa w atrybutach komponentu (trafia na stronę dosłownie), stąd Js::from w {{ }}. --}}
     {{-- Galeria: wszystkie grafiki do udostępnienia z miniaturami (App\Support\SocialGallery, resources/js/fb-gallery.js) --}}
     @if ($account)
         @php
@@ -326,7 +327,7 @@ new class extends Component {
                 'progress' => __('Loading graphics: :page (:current of :total)…'),
             ];
         @endphp
-        <x-ui.card class="space-y-4" wire:ignore x-data="fbGallery(@js(\App\Support\SocialGallery::sources()), @js($galleryConfig))">
+        <x-ui.card class="space-y-4" wire:ignore x-data="fbGallery({{ \Illuminate\Support\Js::from(\App\Support\SocialGallery::sources()) }}, {{ \Illuminate\Support\Js::from($galleryConfig) }})">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <x-ui.heading size="lg">{{ __('Graphics gallery') }}</x-ui.heading>

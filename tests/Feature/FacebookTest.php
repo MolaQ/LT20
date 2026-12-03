@@ -239,7 +239,8 @@ test('the graphics gallery lists the site pages with shareable graphics', functi
 
     Livewire::actingAs(fbAdmin())->test('pages::dashboard.social')
         ->assertSee('Graphics gallery')
-        ->assertSeeHtml('fbGallery(');
+        ->assertSeeHtml('fbGallery(JSON.parse(')
+        ->assertDontSeeHtml('@js(');
 });
 
 test('a post with a graphic also goes to the linked Instagram as a JPEG', function () {

@@ -292,7 +292,7 @@ new #[Layout('layouts::shell')] class extends Component {
                 <p class="font-semibold">{{ __('Your invite link is ready. The first player to accept it plays you.') }}</p>
                 <div x-data="{ copied: false }" class="flex flex-col gap-2 sm:flex-row">
                     <input readonly value="{{ $link }}" class="h-10 w-full rounded-xl border border-ui-line bg-ui-raised px-3 text-sm" @focus="$el.select()">
-                    <x-ui.button size="sm" variant="ghost" class="sm:w-auto" x-on:click="navigator.clipboard.writeText(@js($link)); copied = true">
+                    <x-ui.button size="sm" variant="ghost" class="sm:w-auto" x-on:click="navigator.clipboard.writeText({{ \Illuminate\Support\Js::from($link) }}); copied = true">
                         <span x-text="copied ? @js(__('Copied')) : @js(__('Copy link'))">{{ __('Copy link') }}</span>
                     </x-ui.button>
                     <a href="https://wa.me/?text={{ rawurlencode(__('Play a friendly with me in LechTYPER, matchday :number:', ['number' => $md?->number]).' '.$link) }}" target="_blank" rel="noopener"
