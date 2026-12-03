@@ -27,6 +27,26 @@ document.addEventListener('alpine:init', () => {
         items: [],
         loading: false,
         progress: '',
+        // Wybrana grupa (Kolejka, Ligi, Puchary, Nagrody) albo pusta: wszystkie.
+        group: '',
+
+        get groups() {
+            return [...new Set(sources.map((s) => s.group))];
+        },
+
+        // Grafiki pogrupowane po stronie, z której pochodzą (nagłówek sekcji), w wybranej grupie.
+        get sections() {
+            return sources
+                .filter((s) => !this.group || s.group === this.group)
+                .map((s) => ({ ...s, items: this.items.filter((i) => i.url === s.url) }))
+                .filter((s) => s.items.length > 0);
+        },
+
+        count(group) {
+            const urls = sources.filter((s) => !group || s.group === group).map((s) => s.url);
+
+            return this.items.filter((i) => urls.includes(i.url)).length;
+        },
 
         init() {
             this.load();
