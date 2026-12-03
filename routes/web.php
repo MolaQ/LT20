@@ -35,6 +35,8 @@ Route::livewire('sparing/{token}', 'pages::friendly-invite')->name('friendly.inv
 Route::livewire('hall-of-fame', 'pages::hall-of-fame')->name('hall-of-fame');
 Route::livewire('history/{key_slug?}', 'pages::history')->name('history');
 Route::livewire('stars', 'pages::stars')->name('stars');
+// Strona zawodnika: „Gdzie gra najlepiej?”, ranking drużyn, które go wystawiają (adres: id-nazwisko).
+Route::livewire('stars/{slug}', 'pages::star-player')->where('slug', '[0-9]+(-[a-z0-9-]*)?')->name('stars.player');
 // Wyścig o nagrody indywidualne sezonu na żywo (MVP, Złota Piłka, Złoty But, Złote Rękawice, królowie strzelców).
 Route::livewire('nagrody', 'pages::awards')->name('awards');
 Route::livewire('teams/{user}', 'pages::team-profile')->name('team.show');

@@ -3608,5 +3608,8 @@
     "Where does he play": "Gdzie gra",
     "best?": "najlepiej?",
     "Pick a group or a single page to load its graphics.": "Wybierz grupę albo jedną stronę, żeby wczytać jej grafiki.",
-    "Load one page…": "Wczytaj jedną stronę…"
+    "Load one page…": "Wczytaj jedną stronę…",
+    "All teams with :name": "Wszystkie drużyny z zawodnikiem :name",
+    "Every team has the same player, but each one fields him differently. Where does he play best? The teams ranked by the chosen criterion.": "Każda drużyna ma tego samego zawodnika, ale każda wystawia go inaczej. Gdzie gra najlepiej? Drużyny według wybranego kryterium.",
+    ":name in the game: where does he play best? The ranking of teams that field him.": ":name w grze: gdzie gra najlepiej? Ranking drużyn, które go wystawiają."
 }

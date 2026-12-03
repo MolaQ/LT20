@@ -1131,3 +1131,11 @@
     background: rgb(255 255 255 / 0.08);
     color: var(--club-primary-dark, #5b9bff);
 }
+.award-tile-silver {
+    --award-gold: #dfe6f3;
+    background: linear-gradient(135deg, #ffffff, #c4ccd9 40%, #7d889b 70%, #e3e8f0);
+}
+.award-tile-bronze {
+    --award-gold: #e3a77a;
+    background: linear-gradient(135deg, #ffd9bd, #d0895a 40%, #8a4b25 70%, #f0b48a);
+}

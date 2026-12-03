@@ -177,6 +177,12 @@ final class PlayerGraphics
         return ClubStats::format($value);
     }
 
+    /** Adres strony zawodnika „Gdzie gra najlepiej?” (/stars/77-luis-palma). */
+    public static function url(int $id, string $name): string
+    {
+        return route('stars.player', $id.'-'.\Illuminate\Support\Str::slug($name));
+    }
+
     /** Zawodnik do wyboru w panelu. */
     public static function player(int $id): ?LechPlayer
     {

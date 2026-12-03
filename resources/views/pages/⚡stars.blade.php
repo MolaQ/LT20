@@ -22,8 +22,8 @@ use Livewire\WithPagination;
  * (przyciski, kilku naraz), minimum występów, wyszukiwarka (zawodnik albo drużyna od 2 liter), sortowanie w nagłówku, paginacja `?stars=`.
  * Kolumny: miejsce, numer w kolorze pozycji, zawodnik (biret = wychowanek) i drużyna, występy, G, A, CK i obrona (tylko B i O),
  * atak, dorobek (atak + obrona), doświadczenie, % wygranych meczów drużyny z zawodnikiem. Nad tabelą liderzy sezonu.
- * 30.11.2026: klik w zawodnika otwiera listę drużyn, które go wystawiały (doświadczenie, potem % wygranych, potem dorobek),
- * a obok mniejszej tabeli przyciski filtrów: sezon, pozycja, tylko wychowankowie, występy.
+ * 30.11.2026: obok mniejszej tabeli przyciski filtrów: sezon, pozycja, tylko wychowankowie, występy.
+ * 03.12.2026: klik w zawodnika prowadzi na jego stronę „Gdzie gra najlepiej?” (pages::star-player) zamiast okna „Kto ma”.
  */
 new #[Layout('layouts::public')] class extends Component {
     use WithPagination;
@@ -62,9 +62,6 @@ new #[Layout('layouts::public')] class extends Component {
 
     /** 1 = tylko wychowankowie Akademii. */
     public int $academy = 0;
-
-    /** Zawodnik, którego drużyny pokazuje arkusz „Kto ma zawodnika” (0 = zamknięty). */
-    public int $ownersOf = 0;
 
     public string $search = '';
 
@@ -111,41 +108,6 @@ new #[Layout('layouts::public')] class extends Component {
             ? array_values(array_diff($this->picked, [$id]))
             : [...$this->picked, $id];
         $this->resetPage(self::PAGE);
-    }
-
-    /** Klik w zawodnika: arkusz z drużynami, które go wystawiały. */
-    public function showOwners(int $playerId): void
-    {
-        $this->ownersOf = $playerId;
-        $this->dispatch('ui-sheet', name: 'player-owners');
-    }
-
-    /** Zawodnik z arkusza „Kto ma zawodnika”. */
-    #[Computed]
-    public function ownersPlayer(): ?LechPlayer
-    {
-        return $this->ownersOf ? LechPlayer::find($this->ownersOf) : null;
-    }
-
-    /**
-     * Drużyny, które wystawiały zawodnika (wybrany sezon albo wszystkie): doświadczenie, potem % wygranych, potem dorobek.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    #[Computed]
-    public function owners(): array
-    {
-        if (! $this->ownersOf) {
-            return [];
-        }
-
-        return GameStars::query($this->season ?: null)
-            ->where('s.lech_player_id', $this->ownersOf)
-            ->orderByDesc('s.experience')
-            ->orderByRaw('CASE WHEN s.win_pct IS NULL THEN 1 ELSE 0 END')
-            ->orderByDesc('s.win_pct')->orderByDesc('s.contribution')->orderBy('s.fielded')
-            ->limit(100)->get()
-            ->values()->map(fn ($row, $i) => $this->decorate($row, $i + 1))->all();
     }
 
     /** Wybór drużyny do porównania z listy podpowiedzi. */
@@ -365,7 +327,7 @@ new #[Layout('layouts::public')] class extends Component {
                             <x-ui.icon :name="$leader['icon']" variant="micro" />{{ $leader['label'] }}
                         </div>
                         <div class="relative mt-2 text-3xl font-black tabular-nums">{{ $leader['value'] }}</div>
-                        <div class="relative mt-1 truncate font-bold">{{ $row['name'] }}</div>
+                        <a href="{{ \App\Support\PlayerGraphics::url($row['player_id'], $row['name']) }}" wire:navigate class="relative mt-1 block truncate font-bold hover:underline">{{ $row['name'] }}</a>
                         <a href="{{ $row['url'] }}" wire:navigate class="relative block truncate text-xs text-white/70 hover:text-white hover:underline">{{ $row['club'] }}</a>
                     </div>
                 @endforeach
@@ -477,14 +439,14 @@ new #[Layout('layouts::public')] class extends Component {
                                     <span class="{{ $posTone[$row['position']->value] }} mx-auto grid size-7 place-items-center rounded-lg text-[11px] font-black tabular-nums" title="{{ $row['position']->label() }}">{{ $row['number'] ?? '–' }}</span>
                                 </td>
                                 <td class="px-1.5 py-1.5">
-                                    <button type="button" wire:click="showOwners({{ $row['player_id'] }})" title="{{ __('Who has :player?', ['player' => $row['name']]) }}"
+                                    <a href="{{ \App\Support\PlayerGraphics::url($row['player_id'], $row['name']) }}" wire:navigate title="{{ __(':name: where does he play best?', ['name' => $row['name']]) }}"
                                         class="flex items-center gap-1.5 whitespace-nowrap font-semibold text-ui-ink hover:text-club hover:underline">
                                         {{ $row['name'] }}
                                         <span class="pos-tag">{{ $row['position']->short() }}</span>
                                         @if ($row['academy'])
                                             <x-ui.icon name="academic-cap" variant="micro" class="shrink-0 text-lech-600 dark:text-lech-300" title="{{ __('Academy') }}" />
                                         @endif
-                                    </button>
+                                    </a>
                                     <a href="{{ $row['url'] }}" wire:navigate class="block max-w-48 truncate text-xs text-ui-muted hover:text-club hover:underline">{{ $row['club'] }}</a>
                                 </td>
                                 @foreach ($cols as $col => $label)
@@ -559,46 +521,4 @@ new #[Layout('layouts::public')] class extends Component {
         </div>
         <x-ui.text class="text-xs">{{ __('Only players\' teams are listed (no bots). Appearances count matches that took place (Legends League: each duel). Win % = won matches of the team in the competition type in which the player was fielded; a cup draw decided by tip time counts as a win or a loss.') }}</x-ui.text>
     @endif
-    {{-- Kto ma zawodnika: drużyny, które go wystawiały --}}
-    <x-ui.sheet name="player-owners" wide>
-        @if ($player = $this->ownersPlayer)
-            <div class="flex items-center gap-3">
-                <span class="{{ $posTone[$player->position->value] }} grid size-11 shrink-0 place-items-center rounded-xl text-base font-black tabular-nums">{{ $player->number ?? '–' }}</span>
-                <div class="min-w-0">
-                    <h2 class="truncate font-display text-xl font-extrabold">{{ __('Who has :player?', ['player' => $player->name]) }}</h2>
-                    <p class="text-xs text-ui-muted">{{ $seasonTitle }} · {{ trans_choice(':count team|:count teams', count($this->owners)) }} · {{ __('sorted by experience, then win %, then contribution') }}</p>
-                </div>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-[13px]">
-                    <thead class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
-                        <tr>
-                            <th class="py-1.5 pe-2 text-left">#</th>
-                            <th class="px-1.5 py-1.5 text-left">{{ __('Team') }}</th>
-                            <th class="px-1.5 py-1.5 text-right" title="{{ __('Experience') }}">{{ __('Exp.') }}</th>
-                            <th class="px-1.5 py-1.5 text-right" title="{{ __('Won matches of the club in which the player was fielded') }}">{{ __('Win %') }}</th>
-                            <th class="px-1.5 py-1.5 text-right" title="{{ __('Attack points + defence points') }}">{{ __('Contr.') }}</th>
-                            <th class="py-1.5 ps-1.5 text-right" title="{{ __('Appearances: matches in which the club fielded the player') }}">{{ __('Apps') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-ui-line">
-                        @forelse ($this->owners as $owner)
-                            <tr wire:key="owner-{{ $owner['user_id'] }}" class="{{ $me && $owner['user_id'] === (int) $me ? 'bg-amber-50 dark:bg-amber-500/10' : '' }}">
-                                <td class="py-1.5 pe-2"><span class="{{ $owner['rank'] <= 3 ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200' : 'bg-ui-raised text-ui-muted' }} grid size-6 place-items-center rounded-full text-[10px] font-black tabular-nums">{{ $owner['rank'] }}</span></td>
-                                <td class="max-w-0 px-1.5 py-1.5"><a href="{{ $owner['url'] }}" wire:navigate class="block truncate font-semibold hover:text-club hover:underline">{{ $owner['club'] }}</a></td>
-                                <td class="px-1.5 py-1.5 text-right font-bold tabular-nums text-club">{{ \App\Support\ClubStats::experience($owner['experience']) }}</td>
-                                <td class="px-1.5 py-1.5 text-right tabular-nums" title="{{ __(':won of :games', ['won' => $owner['won'], 'games' => $owner['games']]) }}">{{ $owner['win_pct'] === null ? '—' : $fmt($owner['win_pct']) . '%' }}</td>
-                                <td class="px-1.5 py-1.5 text-right tabular-nums">{{ $fmt($owner['contribution']) }}</td>
-                                <td class="py-1.5 ps-1.5 text-right tabular-nums text-ui-muted">{{ $fmt($owner['fielded']) }}</td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="6" class="py-6 text-center text-sm text-ui-muted">{{ __('No team has fielded this player yet.') }}</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        @else
-            <div class="py-8 text-center text-sm text-ui-muted" wire:loading.remove>{{ __('No team has fielded this player yet.') }}</div>
-        @endif
-    </x-ui.sheet>
 </div>

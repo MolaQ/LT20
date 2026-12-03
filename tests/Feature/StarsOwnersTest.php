@@ -5,7 +5,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
-// Gwiazdy gry: klik w zawodnika pokazuje drużyny, które go wystawiały, a filtr „tylko wychowankowie” zawęża tabelę.
+// Gwiazdy gry: strona zawodnika („Gdzie gra najlepiej?”) pokazuje drużyny, które go wystawiały, a filtr „tylko wychowankowie” zawęża tabelę.
 
 function starRow(User $user, LechPlayer $player, float $experience, ?float $winPct, float $contribution, int $fielded = 5): void
 {
@@ -14,17 +14,18 @@ function starRow(User $user, LechPlayer $player, float $experience, ?float $winP
         'won' => 2, 'games' => 5, 'contribution' => $contribution]);
 }
 
-test('a click on a player lists his teams by experience, win rate and contribution', function () {
+test('the player page ranks his teams by experience, win rate and contribution', function () {
     $agnero = LechPlayer::create(['name' => 'Agnero', 'number' => 7, 'position' => 'midfielder']);
     [$a, $b, $c] = [User::factory()->create(['team_name' => 'Wolni']), User::factory()->create(['team_name' => 'Skuteczni']), User::factory()->create(['team_name' => 'Weterani'])];
     starRow($a, $agnero, 10, 40, 9);
     starRow($b, $agnero, 10, 80, 3);
     starRow($c, $agnero, 20, null, 1);
 
-    $page = Livewire::test('pages::stars')->call('showOwners', $agnero->id)->assertDispatched('ui-sheet');
+    $page = Livewire::test('pages::star-player', ['slug' => $agnero->id.'-agnero']);
 
-    expect(array_column($page->instance()->owners, 'club'))->toBe(['Weterani', 'Skuteczni', 'Wolni']);
-    $page->assertSee(__('Who has :player?', ['player' => 'Agnero']));
+    expect(array_column($page->instance()->teams, 'club'))->toBe(['Weterani', 'Skuteczni', 'Wolni']);
+    $page->assertSee(__('Where does he play'));
+    $this->get(route('stars.player', $agnero->id.'-agnero'))->assertOk();
 });
 
 test('the academy filter keeps only academy players', function () {
