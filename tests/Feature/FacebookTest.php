@@ -328,3 +328,15 @@ test('backyard leagues come last in their own group, loaded on demand', function
         ->and(collect($sources)->where('lazy', true)->count())->toBe(1)
         ->and(collect($sources)->firstWhere('label', 'Ekstraklasa Gal'))->not->toHaveKey('lazy');
 });
+
+test('the Instagram image is a 4:5 portrait JPEG with the whole graphic inside', function () {
+    $wide = UploadedFile::fake()->image('wide.png', 1200, 630)->get();
+    $tall = UploadedFile::fake()->image('tall.png', 800, 2000)->get();
+
+    foreach ([$wide, $tall] as $png) {
+        $size = getimagesizefromstring(Instagram::jpeg($png));
+        expect($size[0])->toBe(1080)
+            ->and($size[1])->toBe(1350)
+            ->and($size['mime'])->toBe('image/jpeg');
+    }
+});
