@@ -54,9 +54,9 @@ final class RecapImage
             return [];
         }
         $parts = (int) ceil(count($items) / max(1, $max));
-        $size = (int) ceil(count($items) / $parts);
+        $size = max(1, (int) ceil(count($items) / $parts));
 
-        return array_values(array_map('array_values', array_chunk($items, $size)));
+        return array_map('array_values', array_chunk($items, $size));
     }
 
     /** @param  list<array{0: string, 1?: string, 2?: string}>  $rows */

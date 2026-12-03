@@ -95,7 +95,7 @@ final class Instagram
                 throw new RuntimeException(__('Instagram is not connected.'));
             }
 
-            $pngs = array_slice(array_values($pngs), 0, self::CAROUSEL_MAX);
+            $pngs = array_slice($pngs, 0, self::CAROUSEL_MAX);
             $carousel = count($pngs) > 1;
             $children = [];
             foreach ($pngs as $png) {

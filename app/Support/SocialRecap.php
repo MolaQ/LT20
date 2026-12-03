@@ -11,6 +11,7 @@ use App\Models\MatchdayQuestion;
 use App\Models\News;
 use App\Models\QuestionAnswer;
 use App\Models\Season;
+use App\Models\SeasonTeam;
 use App\Models\SocialAccount;
 use App\Models\SocialSchedule;
 use Illuminate\Support\Carbon;
@@ -80,7 +81,10 @@ final class SocialRecap
         return array_map(fn (string $key) => ['key' => $key, 'label' => $items[$key], 'on' => ! in_array($key, $off, true)], $order);
     }
 
-    /** @param  list<string>  $order */
+    /**
+     * @param  list<string>  $order
+     * @param  list<string>  $off
+     */
     public static function save(SocialAccount $account, array $order, array $off): void
     {
         $keys = array_keys(self::items());
@@ -436,10 +440,11 @@ final class SocialRecap
             }
 
             // Puchary: wyniki rundy (para po parze).
+            /** @var list<array{0: string, 1?: string, 2?: string}> $rows */
             $rows = Fixture::where('competition_id', $competition->id)->where('round', $matchday->number)->whereNotNull('home_goals')
                 ->with(['home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'])
                 ->get()
-                ->map(fn (Fixture $f) => [self::name($f->home).' – '.self::name($f->away), '', $f->home_goals.':'.$f->away_goals])
+                ->map(fn (Fixture $f): array => [self::name($f->home).' – '.self::name($f->away), '', $f->home_goals.':'.$f->away_goals])
                 ->values()
                 ->all();
             if ($rows === []) {
@@ -487,7 +492,9 @@ final class SocialRecap
 
     private static function name(mixed $entry): string
     {
-        return $entry instanceof CompetitionEntry ? (string) $entry->seasonTeam?->name : '';
+        $team = $entry instanceof CompetitionEntry ? $entry->seasonTeam : null;
+
+        return $team instanceof SeasonTeam ? $team->name : '';
     }
 
     private static function topLeague(Season $season): ?Competition

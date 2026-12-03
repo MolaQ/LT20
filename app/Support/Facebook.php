@@ -178,7 +178,6 @@ final class Facebook
      */
     public static function publishMany(string $message, array $pngs, ?string $link = null, string $kind = SocialPost::MANUAL, ?int $matchdayId = null, ?int $userId = null): SocialPost
     {
-        $pngs = array_values($pngs);
         if (count($pngs) <= 1) {
             return self::publish($message, $pngs[0] ?? null, $link, $kind, $matchdayId, $userId);
         }
