@@ -135,7 +135,7 @@ final class MatchPreview
         return asset('storage/'.$path);
     }
 
-    /** @return list<string> ostatnie rozegrane mecze Lecha w grze, od najnowszego: „Lech Poznań – Legia 2:1” */
+    /** @return array<int, string> ostatnie rozegrane mecze Lecha w grze, od najnowszego: „Lech Poznań – Legia 2:1” */
     private static function form(Matchday $matchday): array
     {
         return Matchday::where('status', MatchdayStatus::Played->value)
@@ -150,7 +150,7 @@ final class MatchPreview
             ->all();
     }
 
-    /** @return list<string> wcześniejsze mecze z tym samym rywalem w grze (wszystkie sezony) */
+    /** @return array<int, string> wcześniejsze mecze z tym samym rywalem w grze (wszystkie sezony) */
     private static function meetings(Matchday $matchday): array
     {
         if (! filled($matchday->opponent)) {
@@ -169,7 +169,7 @@ final class MatchPreview
             ->all();
     }
 
-    /** @return list<string> treść pytań kolejki bez powtórzeń (te same pytania bywają w kilku zestawach) */
+    /** @return array<int, string> treść pytań kolejki bez powtórzeń (te same pytania bywają w kilku zestawach) */
     private static function questions(Matchday $matchday): array
     {
         return MatchdayQuestion::where('matchday_id', $matchday->id)
