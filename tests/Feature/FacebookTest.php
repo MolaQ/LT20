@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\CompetitionType;
+use App\Enums\League;
 use App\Enums\MatchdayStatus;
 use App\Enums\Permission;
 use App\Enums\RoleName;
@@ -280,4 +281,17 @@ test('a text-only post and a switched-off Instagram stay on Facebook', function 
 test('the old panel address redirects to the social media panel', function () {
     $this->actingAs(fbAdmin())->get('/panel/facebook')->assertRedirect('/panel/media');
     expect(route('dashboard.facebook.callback'))->toEndWith('/panel/facebook/callback');
+});
+
+test('backyard leagues come last in their own group, loaded on demand', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    Competition::create(['season_id' => $season->id, 'type' => CompetitionType::League->value, 'tier' => League::Podworkowa->value, 'division' => 1, 'name' => 'Podwórko']);
+    Competition::create(['season_id' => $season->id, 'type' => CompetitionType::League->value, 'tier' => 1, 'name' => 'Ekstraklasa Gal']);
+
+    $sources = SocialGallery::sources();
+    $last = end($sources);
+    expect($last['lazy'] ?? false)->toBeTrue()
+        ->and($last['url'])->toContain('liga-podworkowa-1-1')
+        ->and(collect($sources)->where('lazy', true)->count())->toBe(1)
+        ->and(collect($sources)->firstWhere('label', 'Ekstraklasa Gal'))->not->toHaveKey('lazy');
 });

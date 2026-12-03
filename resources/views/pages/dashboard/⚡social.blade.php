@@ -353,9 +353,9 @@ new class extends Component {
                     {{ __('All') }} <span class="tabular-nums opacity-70" x-text="count('')"></span>
                 </button>
                 <template x-for="name in groups" :key="name">
-                    <button type="button" x-on:click="group = name" class="rounded-full border px-3 py-1 text-sm transition"
+                    <button type="button" x-on:click="selectGroup(name)" class="rounded-full border px-3 py-1 text-sm transition"
                         x-bind:class="group === name ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
-                        <span x-text="name"></span> <span class="tabular-nums opacity-70" x-text="count(name)"></span>
+                        <span x-text="name"></span> <span class="tabular-nums opacity-70" x-text="countLabel(name)"></span>
                     </button>
                 </template>
             </div>

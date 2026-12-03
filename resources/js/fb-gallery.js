@@ -31,6 +31,9 @@ document.addEventListener('alpine:init', () => {
         group: '',
         // Rozwinięte sekcje (adresy stron); na start wszystkie zwinięte.
         open: [],
+        // Adresy już wczytanych stron i otwarte grupy leniwe.
+        loaded: [],
+        opened: [],
 
         isOpen(url) {
             return this.open.includes(url);
@@ -62,18 +65,42 @@ document.addEventListener('alpine:init', () => {
             this.load();
         },
 
-        async load() {
+        // Wszystko od nowa: strony bez „lazy” i grupy leniwe, które już ktoś otworzył.
+        load() {
             if (this.loading) {
                 return;
             }
             this.items.forEach((item) => item.thumb && URL.revokeObjectURL(item.thumb));
             this.items = [];
+            this.loaded = [];
+            this.run(sources.filter((s) => !s.lazy || this.opened.includes(s.group)));
+        },
+
+        // Wybór grupy; grupa leniwa (np. ligi podwórkowe, jest ich wiele) wczytuje się dopiero przy pierwszym wyborze.
+        selectGroup(name) {
+            this.group = name;
+            if (name && !this.opened.includes(name) && sources.some((s) => s.lazy && s.group === name)) {
+                this.opened.push(name);
+                this.run(sources.filter((s) => s.group === name && !this.loaded.includes(s.url)));
+            }
+        },
+
+        // Grupa leniwa jeszcze nie wczytana: zamiast liczby (0) pokazujemy trzy kropki.
+        countLabel(group) {
+            return group && !this.opened.includes(group) && sources.some((s) => s.lazy && s.group === group) ? '…' : this.count(group);
+        },
+
+        async run(list) {
+            if (this.loading || list.length === 0) {
+                return;
+            }
             this.loading = true;
 
-            for (const [index, source] of sources.entries()) {
-                this.progress = config.progress.replace(':current', index + 1).replace(':total', sources.length).replace(':page', source.label);
+            for (const [index, source] of list.entries()) {
+                this.progress = config.progress.replace(':current', index + 1).replace(':total', list.length).replace(':page', source.label);
                 let frame = null;
                 try {
+                    this.loaded.push(source.url);
                     frame = await openFrame(source.url);
                     const win = frame.contentWindow;
                     const targets = [...frame.contentDocument.querySelectorAll('[data-share-target]')];
