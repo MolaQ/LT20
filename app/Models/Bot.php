@@ -50,8 +50,9 @@ class Bot extends Model
     }
 
     /**
-     * Kolejność z puli przy włączaniu botów (dopełnienie listy do 512, miejsce zbanowanego): najpierw najlepsze,
-     * czyli z największą sumą punktów Hall of Fame, potem według sort_order. Najsłabsze zostają w pauzie.
+     * Kolejność z puli przy włączaniu botów (dopełnienie listy, miejsce zbanowanego, rotacja z ostatniego poziomu):
+     * najpierw legendy, czyli największa suma punktów Hall of Fame, potem boty czekające najdłużej (najdawniej grały,
+     * nigdy niegrające pierwsze), na końcu według sort_order. Najsłabsze zostają w pauzie.
      *
      * @param  Builder<self>  $query
      */
@@ -59,6 +60,8 @@ class Bot extends Model
     {
         $query->orderByDesc(
             HallOfFameAward::query()->selectRaw('coalesce(sum(points), 0)')->whereColumn('hall_of_fame_awards.bot_id', 'bots.id')
+        )->orderBy(
+            SeasonTeam::query()->selectRaw('coalesce(max(season_id), 0)')->whereColumn('season_teams.bot_id', 'bots.id')
         )->orderBy('sort_order');
     }
 

@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  * boty na koniec tabel, awanse i spadki po 4 w ligach 1-10, w Lidze podwórkowej zwycięzca w górę i po jednym spadkowiczu
  * do każdej ligi pod spodem (App\Support\Backyard), wypychanie botów pod ludzi (App\Support\Promotion::applyTree).
  * Boty za pełnymi ligami (SeasonTeam::listSize, co najmniej 520) nie wchodzą na listę i pauzują (bots.is_active = false),
- * ale zostają w puli dla miejsc zbanowanych graczy. Zespół gracza, który nie może już grać (ban, nieaktywny), zostaje na swoim
+ * ale zostają w puli dla miejsc zbanowanych graczy. Najsłabszy bot każdej ligi ostatniego poziomu rotuje z pulą oczekujących
+ * (self::rotationSlots, Bot::bestFirst), więc legendy z trofeami wracają do gry. Zespół gracza, który nie może już grać (ban, nieaktywny), zostaje na swoim
  * miejscu jako bot. Nowi gracze dochodzą potem przyciskiem "Dodaj nowych graczy" (na koniec podwórkowej).
  * Każde miejsce pamięta, z którego miejsca poprzedniego sezonu powstało (previous_id).
  */
@@ -110,6 +111,8 @@ class BuildListFromPrevious
             $rows = [];
             $position = 0;
             $players = 0;
+            /** @var array<int, int> $keptBots miejsce => indeks wiersza: boty, które grały na tym miejscu w poprzednim sezonie */
+            $keptBots = [];
 
             foreach ($order as $ids) {
                 foreach ($ids as $id) {
@@ -122,6 +125,10 @@ class BuildListFromPrevious
                     }
 
                     $players += (int) $human;
+
+                    if (! $human && $team->bot_id !== null) {
+                        $keptBots[$position + 1] = count($rows);
+                    }
 
                     $rows[] = [
                         'season_id' => $season->id,
@@ -136,6 +143,20 @@ class BuildListFromPrevious
                 }
             }
 
+            // Rotacja: najsłabszy bot każdej ligi ostatniego poziomu idzie do oczekujących, a jego miejsce zajmuje bot z puli
+            // (najpierw legendy z punktami Hall of Fame, potem czekające najdłużej). Nowy bot zaczyna historię od zera.
+            $rotated = 0;
+            foreach (self::rotationSlots(array_keys($keptBots), count($rows)) as $slot) {
+                $bot = array_shift($freeBots);
+                if ($bot === null) {
+                    break;
+                }
+
+                $rows[$keptBots[$slot]]['bot_id'] = $bot;
+                $rows[$keptBots[$slot]]['previous_id'] = null;
+                $rotated++;
+            }
+
             foreach (array_chunk($rows, 500) as $chunk) {
                 SeasonTeam::insert($chunk);
             }
@@ -146,7 +167,7 @@ class BuildListFromPrevious
                 'season_list.built',
                 null,
                 [],
-                ['players' => $players, 'bots' => count($rows) - $players, 'from' => $previous->title],
+                ['players' => $players, 'bots' => count($rows) - $players, 'rotated' => $rotated, 'from' => $previous->title],
                 $season->title,
             );
 
@@ -184,6 +205,39 @@ class BuildListFromPrevious
         }
 
         return $leagues;
+    }
+
+    /**
+     * Miejsca botów do rotacji z oczekującymi: w każdej lidze ostatniego poziomu Ligi podwórkowej najniżej położony bot,
+     * który grał tu w poprzednim sezonie (boty są na końcu tabel, więc to ostatnie miejsce). Z ostatniego poziomu nie ma
+     * już gdzie spaść, więc taki bot schodzi do puli oczekujących. Kolejność: od pierwszej ligi poziomu.
+     *
+     * @param  list<int>  $bots  miejsca listy zajęte przez boty z poprzedniego sezonu
+     * @param  int  $teams  długość listy (miejsca 1..$teams)
+     * @return list<int>
+     */
+    public static function rotationSlots(array $bots, int $teams): array
+    {
+        $last = Backyard::forPosition($teams);
+
+        if ($last === null) {
+            return [];
+        }
+
+        $first = Backyard::offset(Backyard::level($last)) + 1;
+        $slots = [];
+
+        foreach ($bots as $position) {
+            $division = Backyard::forPosition($position);
+
+            if ($division !== null && $division >= $first && $position <= $teams && $position > ($slots[$division] ?? 0)) {
+                $slots[$division] = $position;
+            }
+        }
+
+        ksort($slots);
+
+        return array_values($slots);
     }
 
     /**
