@@ -107,7 +107,7 @@
             $history = $panel['history'] ?? [];
         @endphp
         @if ($odds && !$decided)
-            <div class="space-y-2">
+            <div class="mx-auto w-full max-w-xl space-y-2">
                 <div class="flex items-end justify-between gap-2">
                     <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Chances of :team to win', ['team' => $home['name']]) }}</p>
                     <p class="font-display text-3xl font-bold leading-none tabular-nums text-good">{{ $odds['win'] }}%</p>
@@ -131,7 +131,7 @@
                 $count = count($history);
                 $pts = fn (string $key) => collect($history)->map(fn ($row, $i) => round($i / ($count - 1) * 300, 1).','.round(100 - $row[$key], 1))->implode(' ');
             @endphp
-            <div class="space-y-1">
+            <div class="mx-auto w-full max-w-xl space-y-1">
                 <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Chances during the match') }}</p>
                 <svg viewBox="-4 -4 308 108" class="h-28 w-full" preserveAspectRatio="none" role="img" aria-label="{{ __('Chances during the match') }}">
                     <line x1="0" y1="50" x2="300" y2="50" class="stroke-ui-line" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" />
@@ -149,7 +149,7 @@
         @endif
 
         {{-- Skąd gole: atak minus obrona rywala, na liczbach z tej chwili --}}
-        <div class="space-y-1 rounded-xl bg-ui-raised/60 px-3 py-2 text-sm">
+        <div class="mx-auto w-full max-w-xl space-y-1 rounded-xl bg-ui-raised/60 px-3 py-2 text-sm">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Where the goals come from') }}</p>
             @if ($virtual)
                 <p>{{ __(':team: attack :attack = :goals goals', ['team' => $home['name'], 'attack' => $hn['attack']['now'] ?? 0, 'goals' => $now[0]]) }}</p>
@@ -174,7 +174,13 @@
 
         {{-- Porównanie składników: lewa i prawa strona w jednym wierszu --}}
         @unless ($virtual)
-            <div>
+            <div class="mx-auto w-full max-w-xl">
+                {{-- Nazwy nad kolumnami: od razu wiadomo, czyja liczba po której stronie --}}
+                <div class="grid grid-cols-[4.5rem_1fr_4.5rem] items-end gap-2 pb-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-ui-muted">
+                    <span class="truncate">{{ $home['name'] }}</span>
+                    <span></span>
+                    <span class="truncate">{{ $away['name'] }}</span>
+                </div>
                 @foreach ($rows as $row)
                     @php
                         [$label, $left, $right] = $row;
