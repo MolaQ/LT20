@@ -1453,6 +1453,8 @@ new #[Layout('layouts::public')] class extends Component {
     <x-ui.sheet name="live-duel" wide>
         @if ($duel = $this->liveDuel)
             @include('partials.live-duel', ['duel' => $duel, 'live' => $this->live])
+            {{-- Pełny podgląd: każdy zawodnik i każde pytanie obu stron, szanse na zwycięstwo i wykres (App\Support\LiveTeam) --}}
+            <x-ui.btn variant="primary" icon="arrow-long-right" class="mt-4 w-full" :href="route('live-duel', $this->liveFixtureId)" wire:navigate>{{ __('Full duel view: players, questions and chances') }}</x-ui.btn>
         @endif
     </x-ui.sheet>
     <x-table-criteria />

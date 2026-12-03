@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Fixture;
 use App\Support\LiveScore;
 use App\Support\LiveTeam;
 use Illuminate\Contracts\View\View;
@@ -13,20 +14,53 @@ use Livewire\Component;
  * w protokole albo w pytaniach (jak strona wyników). Po przeliczeniu: wyniki końcowe ostatniej kolejki.
  */
 new #[Layout('layouts::shell')] class extends Component {
+    /** Jeden wybrany pojedynek (z okna pojedynku na stronie wyników) zamiast wszystkich meczów mojej drużyny. */
+    public ?int $fixture = null;
+
     public int $liveVersion = 0;
+
+    public function mount(?int $fixture = null): void
+    {
+        $this->fixture = $fixture;
+        if ($fixture === null && !auth()->check()) {
+            $this->redirectRoute('login');
+        }
+    }
 
     public string $livePhase = '';
 
     public function render(): View
     {
-        return $this->view()->title($this->data ? ($this->data['live'] ? __(':team is playing', ['team' => $this->data['team']]) : __(':team: recent games', ['team' => $this->data['team']])) : __('My games'));
+        return $this->view()->title($this->data ? $this->data['title'] : __('My games'));
     }
 
     /** @return array<string, mixed>|null */
     #[Computed]
     public function data(): ?array
     {
-        return LiveTeam::view(auth()->user());
+        if ($this->fixture !== null) {
+            $model = Fixture::find($this->fixture);
+            $view = $model ? LiveTeam::fixtureView($model, auth()->user()) : null;
+            if ($view === null) {
+                return null;
+            }
+            $panel = $view['panel'] + ['competition' => ''];
+
+            return $view + [
+                'panels' => [$panel],
+                'title' => $panel['home']['name'].' – '.$panel['away']['name'],
+                'eyebrow' => $panel['competition'],
+            ];
+        }
+        $view = auth()->user() ? LiveTeam::view(auth()->user()) : null;
+        if ($view === null) {
+            return null;
+        }
+
+        return $view + [
+            'title' => $view['live'] ? __(':team is playing', ['team' => $view['team']]) : __(':team: recent games', ['team' => $view['team']]),
+            'eyebrow' => null,
+        ];
     }
 
     /** Co 20 sekund (gdy strona jest widoczna): przeładowanie tylko wtedy, gdy admin coś zmienił. */
@@ -53,33 +87,34 @@ new #[Layout('layouts::shell')] class extends Component {
     @endphp
     @if (!$data)
         <x-page-banner :title="__('My games')" />
-        <x-ui.card>{{ __('Your team has no games in this season yet.') }}</x-ui.card>
+        <x-ui.card>{{ $this->fixture ? __('This duel has no live view yet.') : __('Your team has no games in this season yet.') }}</x-ui.card>
     @else
         @php
             [$lech, $opponent] = $data['live'] ? $data['snapshot']['score'] : [(int) $data['matchday']->lech_goals, (int) $data['matchday']->opponent_goals];
         @endphp
-        <x-page-banner :eyebrow="$data['live'] ? '● '.__('LIVE').' · '.\App\Support\LiveScore::phaseLabel($data['snapshot']['phase']) : __('Matchday :n', ['n' => $data['matchday']->number])"
-            :title="$data['live'] ? __(':team is playing', ['team' => $data['team']]) : __(':team: recent games', ['team' => $data['team']])"
+        <x-page-banner :eyebrow="($data['live'] ? '● '.__('LIVE').' · '.\App\Support\LiveScore::phaseLabel($data['snapshot']['phase']) : __('Matchday :n', ['n' => $data['matchday']->number])).($data['eyebrow'] ? ' · '.$data['eyebrow'] : '')"
+            :title="$data['title']"
             :subtitle="'Lech '.$lech.':'.$opponent.' '.$data['matchday']->opponent" />
 
-        @if ($data['panels'] === [])
+        @if ($data['panels'] === [] && !$this->fixture)
             <x-ui.card>{{ __('Your team has no game in this matchday.') }}</x-ui.card>
         @endif
 
         @foreach ($data['panels'] as $panel)
-            @include('partials.live-team-panel', ['panel' => $panel, 'live' => $data['live'], 'open' => $loop->first, 'lech' => [$lech, $opponent]])
+            @include('partials.live-team-panel', ['panel' => $panel, 'live' => $data['live'], 'ended' => !$data['live'] || ($data['snapshot']['phase'] ?? '') === 'full_time', 'open' => $loop->first || $this->fixture !== null, 'lech' => [$lech, $opponent]])
         @endforeach
 
         <x-ui.card class="space-y-2">
             <div class="flex flex-wrap gap-1.5 text-xs font-semibold">
                 <span class="rounded-lg bg-good-soft px-2 py-0.5 text-good">{{ __('certain') }}</span>
                 @if ($data['live'])
-                    <span class="live-dash rounded-lg bg-lech-50 px-2 py-0.5 text-club dark:bg-lech-950/40">{{ __('range: what can still happen') }}</span>
+                    <span class="live-dash rounded-lg bg-good-soft px-2 py-0.5 text-good">{{ __('for now: the score may still change it') }}</span>
+                    <span class="live-dash rounded-lg bg-lech-50 px-2 py-0.5 text-club dark:bg-lech-950/40">{{ __('a chance: what can still happen') }}</span>
                 @endif
                 <span class="rounded-lg bg-bad-soft px-2 py-0.5 text-bad">{{ __('a miss') }}</span>
-                <span class="rounded-lg bg-ui-raised px-2 py-0.5 text-ui-muted line-through">{{ __('lost') }}</span>
+                <span class="rounded-lg bg-ui-raised px-2 py-0.5 text-ui-muted line-through">{{ __('certainly nothing') }}</span>
             </div>
-            <x-ui.text size="sm">{{ __('Goals = your attack (tip + goals and assists of your players + attack questions) minus the rival\'s defence (clean sheets + defence questions). One miss in a question wipes the whole bonus of its side.') }}</x-ui.text>
+            <x-ui.text size="sm">{{ __('Goals = your attack (tip + goals and assists of your players + attack questions) minus the rival\'s defence (clean sheets + defence questions). One miss wipes all questions of its side, players still count.') }}</x-ui.text>
         </x-ui.card>
     @endif
 </div>

@@ -1,7 +1,8 @@
 {{--
     Jeden pojedynek zespołu gracza (App\Support\LiveTeam) jako zwijany panel: wynik teraz i zakres, skąd są gole
     i pełna rozpiska obu stron (typ, każdy zawodnik, każde pytanie). Zespół gracza zawsze po lewej.
-    Parametry: $panel, $live (czy kolejka trwa), $open (rozwinięty na start), $lech ([gole Lecha, gole rywala]).
+    Parametry: $panel, $live (czy kolejka trwa), $ended (mecz Lecha po końcowym gwizdku), $open (rozwinięty na start),
+    $lech ([gole Lecha, gole rywala]). Przy każdym elemencie stan: pewne, na pewno nic, szansa (i ile może dać).
 --}}
 @php
     $fx = $panel['fixture'];
@@ -11,6 +12,9 @@
     $hn = $home['numbers'];
     $an = $away['numbers'];
     $virtual = $away['virtual'] ?? false;
+    $ended ??= !$live;
+    // Zawodnicy wystawieni przez obie strony (nie liczą się do szans żadnej z nich).
+    $shared = array_intersect(array_column($home['players'], 'id'), array_column($away['players'], 'id'));
 
     // Werdykt dla zespołu gracza: teraz (na żywo) albo końcowy (z rzutami karnymi w pucharze rozstrzygniętymi doświadczeniem i czasem typu).
     $winner = $fx['winner'] ?? null;
@@ -46,17 +50,14 @@
         [__('Defence'), $hn['defense'] ?? null, $an['defense'] ?? null, true],
     ];
 
-    $statusChip = [
-        'played' => ['bg-good-soft text-good', __('played')],
-        'bench' => ['bg-ui-raised text-ui-muted', __('bench')],
-        'absent' => ['bg-ui-raised text-ui-muted', __('not in the squad')],
-        'resting' => ['bg-ui-raised text-ui-muted line-through', __('resting')],
-    ];
-    $questionChip = [
-        'hit' => ['bg-good-soft text-good', __('hit')],
-        'open' => ['live-dash bg-lech-50 text-club dark:bg-lech-950/40', __('waiting')],
-        'miss' => ['bg-bad-soft text-bad', __('a miss')],
-        'void' => ['bg-ui-raised text-ui-muted line-through', __('voided')],
+    // Stany elementów: pewne, szansa (może jeszcze dać), na pewno nic, pudło.
+    $chip = [
+        'sure' => 'bg-good-soft text-good',
+        'now' => 'live-dash bg-good-soft text-good',
+        'possible' => 'live-dash bg-lech-50 text-club dark:bg-lech-950/40',
+        'lost' => 'bg-ui-raised text-ui-muted line-through',
+        'miss' => 'bg-bad-soft text-bad',
+        'plain' => 'bg-ui-raised text-ui-muted',
     ];
 @endphp
 
@@ -108,7 +109,7 @@
         @if ($odds && !$decided)
             <div class="space-y-2">
                 <div class="flex items-end justify-between gap-2">
-                    <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Chances of :team', ['team' => $home['name']]) }}</p>
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Chances of :team to win', ['team' => $home['name']]) }}</p>
                     <p class="font-display text-3xl font-bold leading-none tabular-nums text-good">{{ $odds['win'] }}%</p>
                 </div>
                 <div class="flex h-3 overflow-hidden rounded-full bg-ui-raised" role="img" aria-label="{{ __('win :win%, draw :draw%, loss :loss%', ['win' => $odds['win'], 'draw' => $odds['draw'], 'loss' => $odds['loss']]) }}">
@@ -117,27 +118,12 @@
                     <span class="bg-bad" style="width: {{ $odds['loss'] }}%"></span>
                 </div>
                 <div class="flex justify-between text-xs font-semibold tabular-nums">
-                    <span class="text-good">{{ __('win') }} {{ $odds['win'] }}%</span>
-                    @if (!$panel['tiebreak'])
+                    <span class="text-good">{{ $home['name'] }} {{ $odds['win'] }}%</span>
+                    @if ($odds['draw'] > 0)
                         <span class="text-ui-muted">{{ __('draw') }} {{ $odds['draw'] }}%</span>
                     @endif
-                    <span class="text-bad">{{ __('loss') }} {{ $odds['loss'] }}%</span>
+                    <span class="text-bad">{{ $away['name'] }} {{ $odds['loss'] }}%</span>
                 </div>
-                <details class="text-xs text-ui-muted">
-                    <summary class="cursor-pointer font-semibold">{{ __('How is this counted?') }}</summary>
-                    <ul class="mt-1 list-disc space-y-0.5 ps-4">
-                        <li>{{ __('About :minutes minutes left. On average Lech scores :for and concedes :against per match (played matchdays).', ['minutes' => $odds['rest_minutes'], 'for' => number_format($odds['rates'][0], 1, ',', ''), 'against' => number_format($odds['rates'][1], 1, ',', '')]) }}</li>
-                        <li>{{ __('Each further Lech goal gives :team a point (goal or assist) with a :chance% chance: fielded players on the pitch, forwards most often, substitutes only if they still come on.', ['team' => $home['name'], 'chance' => (int) round($odds['per_goal'][0] * 100)]) }}</li>
-                        @unless ($virtual)
-                            <li>{{ __('For :team the chance is :chance%.', ['team' => $away['name'], 'chance' => (int) round($odds['per_goal'][1] * 100)]) }}</li>
-                        @endunless
-                        <li>{{ __('A goal of Lech\'s rival takes away the clean sheets.') }}</li>
-                        <li>{{ trans_choice('{0} No question is waiting.|{1} :count question is waiting: 50/50.|[2,4] :count questions are waiting: 50/50 each.|[5,*] :count questions are waiting: 50/50 each.', $odds['open'], ['count' => $odds['open']]) }}</li>
-                        @if ($panel['tiebreak'])
-                            <li>{{ __('A draw goes to the side with more experience, then to the earlier tip.') }}</li>
-                        @endif
-                    </ul>
-                </details>
             </div>
         @endif
         @if (count($history) > 1)
@@ -208,59 +194,85 @@
         {{-- Rozpiska każdej strony --}}
         <div class="grid gap-4 {{ $virtual ? '' : 'md:grid-cols-2' }}">
             @foreach ($virtual ? [$home] : [$home, $away] as $side)
-                @php($n = $side['numbers'])
+                @php
+                    $n = $side['numbers'];
+                @endphp
                 <section class="space-y-3 rounded-xl border border-ui-line p-3">
                     <h3 class="truncate font-display text-lg font-semibold">{{ $side['name'] }}</h3>
 
-                    {{-- Typ --}}
+                    {{-- Typ: każdy składnik pewny, jest teraz, jeszcze możliwy albo już przepadł --}}
                     <div class="text-sm">
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Tip') }}</p>
                         @if ($n && $n['tip_score'])
-                            @php($hits = $side['tip_hits'])
+                            @php
+                                $outlook = \App\Support\LiveOdds::tipOutlook([(int) $n['tip_score'][0], (int) $n['tip_score'][1]], [(int) $lech[0], (int) $lech[1]], $ended);
+                            @endphp
                             <p>
                                 <b class="font-display tabular-nums">{{ $n['tip_score'][0] }}:{{ $n['tip_score'][1] }}</b>
-                                <span class="text-ui-muted">{{ $live ? __('at the current score :score', ['score' => $lech[0].':'.$lech[1]]) : __('final score :score', ['score' => $lech[0].':'.$lech[1]]) }}</span>
+                                <span class="text-ui-muted">{{ $ended ? __('final score :score', ['score' => $lech[0].':'.$lech[1]]) : __('at the current score :score', ['score' => $lech[0].':'.$lech[1]]) }}</span>
                             </p>
-                            @if ($hits)
-                                <div class="mt-1 flex flex-wrap gap-1 text-xs font-semibold">
-                                    @foreach ([[__('outcome'), $hits['outcome']], [__('goal difference'), $hits['diff']], [__('exact score'), $hits['exact']]] as [$what, $ok])
-                                        <span class="rounded-lg px-2 py-0.5 {{ $ok ? 'bg-good-soft text-good' : 'bg-ui-raised text-ui-muted line-through' }}">{{ $what }} {{ $ok ? '+1' : '' }}</span>
-                                    @endforeach
-                                    <span class="rounded-lg bg-club px-2 py-0.5 text-club-ink">= {{ $hits['points'] }}</span>
-                                </div>
-                            @endif
+                            <div class="mt-1 flex flex-wrap gap-1 text-xs font-semibold">
+                                @foreach (['outcome' => __('outcome'), 'diff' => __('goal difference'), 'exact' => __('exact score')] as $part => $what)
+                                    @php
+                                        $state = $outlook['parts'][$part];
+                                        $note = ['sure' => '+1', 'now' => '+1 '.__('for now'), 'possible' => __('still possible'), 'lost' => __('no longer possible')][$state];
+                                    @endphp
+                                    <span class="rounded-lg px-2 py-0.5 {{ $chip[$state] }}">{{ $what }} {{ $note }}</span>
+                                @endforeach
+                            </div>
+                            <p class="mt-1 text-xs text-ui-muted">
+                                @if ($ended || $outlook['now'] === $outlook['max'])
+                                    {{ trans_choice('{0} The tip gives nothing.|{1} The tip gives :count point.|[2,*] The tip gives :count points.', $outlook['now'], ['count' => $outlook['now']]) }}
+                                @else
+                                    {{ __('Now :now, at most :max by the final whistle.', ['now' => $outlook['now'], 'max' => $outlook['max']]) }}
+                                @endif
+                            </p>
                         @else
                             <p class="text-ui-muted">{{ $side['bot'] ? __('Bot: random tip') : __('no tip') }}</p>
                         @endif
                     </div>
 
-                    {{-- Skład --}}
+                    {{-- Skład: co pewne (gole, asysty, czyste konto po meczu), co jeszcze może przyjść, kto już nic nie da --}}
                     <div class="text-sm">
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Fielded players') }}</p>
                         @forelse ($side['players'] as $p)
+                            @php
+                                $nothing = in_array($p['status'], ['absent', 'resting'], true) || ($ended && $p['status'] === 'bench');
+                                $status = match (true) {
+                                    $p['status'] === 'resting' => ['lost', __('resting: gives nothing')],
+                                    $p['status'] === 'absent' => ['lost', __('not in Lech\'s squad: gives nothing')],
+                                    $p['status'] === 'unknown' => ['possible', __('Lech\'s squad not known yet')],
+                                    $p['status'] === 'bench' => $ended ? ['lost', __('did not come on')] : ['possible', __('bench: may still come on')],
+                                    $ended => ['plain', __('played')],
+                                    default => ['possible', __('on the pitch: may still score or assist')],
+                                };
+                                $keeper = in_array($p['position'], ['goalkeeper', 'defender'], true);
+                            @endphp
                             <div class="flex items-center gap-2 border-t border-ui-line py-1 first:border-t-0">
                                 <span class="w-7 shrink-0 text-[11px] font-semibold text-ui-muted">{{ $p['position'] ? \App\Enums\PlayerPosition::from($p['position'])->short() : '' }}</span>
-                                <span class="min-w-0 flex-1 truncate {{ $p['status'] === 'resting' ? 'text-ui-muted line-through' : '' }}">{{ $p['name'] }}</span>
+                                <span class="min-w-0 flex-1 truncate {{ $nothing ? 'text-ui-muted line-through' : '' }}">{{ $p['name'] }}</span>
                                 <span class="flex shrink-0 flex-wrap justify-end gap-1 text-[11px] font-semibold">
                                     @if ($p['goals'])
-                                        <span class="rounded-md bg-good-soft px-1.5 text-good">⚽ {{ $p['goals'] > 1 ? '×'.$p['goals'] : '' }}</span>
+                                        <span class="rounded-md px-1.5 {{ $chip['sure'] }}">⚽ +{{ $p['goals'] }}</span>
                                     @endif
                                     @if ($p['assists'])
-                                        <span class="rounded-md bg-good-soft px-1.5 text-good">{{ __('A') }}{{ $p['assists'] > 1 ? '×'.$p['assists'] : '' }}</span>
+                                        <span class="rounded-md px-1.5 {{ $chip['sure'] }}">{{ __('A') }} +{{ $p['assists'] }}</span>
                                     @endif
                                     @if ($p['own_goals'])
-                                        <span class="rounded-md bg-bad-soft px-1.5 text-bad">{{ __('OG') }}{{ $p['own_goals'] > 1 ? '×'.$p['own_goals'] : '' }}</span>
+                                        <span class="rounded-md bg-bad-soft px-1.5 text-bad">{{ __('OG') }} {{ __('+:n for the rival', ['n' => $p['own_goals']]) }}</span>
                                     @endif
-                                    @if ($p['defense'] > 0)
-                                        <span class="rounded-md bg-good-soft px-1.5 text-good">🧤 +{{ $p['defense'] }}</span>
-                                    @elseif ($p['clean'] === true && $live)
-                                        <span class="live-dash rounded-md bg-lech-50 px-1.5 text-club dark:bg-lech-950/40">🧤 {{ __('still clean') }}</span>
-                                    @elseif ($p['clean'] === false)
-                                        <span class="rounded-md bg-ui-raised px-1.5 text-ui-muted line-through">🧤</span>
+                                    @if ($keeper && $p['clean'] === true)
+                                        @if ($ended)
+                                            <span class="rounded-md px-1.5 {{ $chip['sure'] }}">🧤 +{{ $p['defense'] }}</span>
+                                        @else
+                                            <span class="rounded-md px-1.5 {{ $chip['possible'] }}">🧤 {{ __('+1 if Lech does not concede') }}</span>
+                                        @endif
+                                    @elseif ($keeper && $p['clean'] === false)
+                                        <span class="rounded-md px-1.5 {{ $chip['lost'] }}">🧤 {{ __('clean sheet lost') }}</span>
                                     @endif
-                                    <span class="rounded-md px-1.5 {{ $statusChip[$p['status']][0] }}">{{ $statusChip[$p['status']][1] }}</span>
-                                    @if ($p['experience'] > 0)
-                                        <span class="rounded-md bg-ui-raised px-1.5 text-ui-muted" title="{{ __('Experience') }}">{{ __('exp.') }} {{ number_format($p['experience'], 1, ',', '') }}</span>
+                                    <span class="rounded-md px-1.5 {{ $chip[$status[0]] }}">{{ $status[1] }}</span>
+                                    @if (in_array($p['id'], $shared, true))
+                                        <span class="rounded-md bg-ui-raised px-1.5 text-ui-muted" title="{{ __('Fielded by both teams: not counted in the chances of either.') }}">{{ __('both teams') }}</span>
                                     @endif
                                 </span>
                             </div>
@@ -269,20 +281,34 @@
                         @endforelse
                     </div>
 
-                    {{-- Pytania po stronach --}}
+                    {{-- Pytania po stronach: trafione pewne, czekające (ile mogą dać), pudło zeruje pytania strony --}}
                     @foreach (['attack' => __('Attack questions'), 'defense' => __('Defence questions')] as $sideKey => $title)
-                        @php($list = $side['questions'][$sideKey])
-                        @php($missed = collect($list)->contains('status', 'miss'))
+                        @php
+                            $list = $side['questions'][$sideKey];
+                            $missed = collect($list)->contains('status', 'miss');
+                            $waiting = collect($list)->where('status', 'open')->count();
+                        @endphp
                         <div class="text-sm">
                             <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ $title }}</p>
                             @if ($missed)
-                                <p class="mb-1 rounded-lg bg-bad-soft px-2 py-1 text-xs font-semibold text-bad">{{ __('A miss: the whole bonus of this side is zero.') }}</p>
+                                <p class="mb-1 rounded-lg bg-bad-soft px-2 py-1 text-xs font-semibold text-bad">{{ __('A miss: these questions give 0, whatever the other answers.') }}</p>
+                            @elseif ($waiting > 0)
+                                <p class="mb-1 text-xs text-ui-muted">{{ __('One miss among the waiting questions wipes all of them.') }}</p>
                             @endif
                             @forelse ($list as $q)
+                                @php
+                                    [$state, $label] = match (true) {
+                                        $q['status'] === 'void' => ['lost', __('voided')],
+                                        $q['status'] === 'miss' => ['miss', __('a miss')],
+                                        $missed => ['lost', $q['status'] === 'hit' ? __('hit, but wiped') : __('gives nothing now')],
+                                        $q['status'] === 'hit' => ['sure', '+1'],
+                                        default => ['possible', __('waiting: +1 if hit')],
+                                    };
+                                @endphp
                                 <div class="flex items-start gap-2 border-t border-ui-line py-1 first:border-t-0">
                                     <span class="min-w-0 flex-1 leading-snug">{{ $q['text'] }}</span>
                                     <span class="shrink-0 text-[11px] font-bold">{{ $q['answer'] ? __('Yes') : __('No') }}</span>
-                                    <span class="shrink-0 rounded-md px-1.5 text-[11px] font-semibold {{ $questionChip[$q['status']][0] }}">{{ $questionChip[$q['status']][1] }}</span>
+                                    <span class="shrink-0 rounded-md px-1.5 text-[11px] font-semibold {{ $chip[$state] }}">{{ $label }}</span>
                                 </div>
                             @empty
                                 <p class="text-ui-muted">{{ $side['bot'] ? __('Bots do not answer questions.') : __('no answers') }}</p>

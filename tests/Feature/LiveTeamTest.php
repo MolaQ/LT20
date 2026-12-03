@@ -83,7 +83,8 @@ test('the live page shows the duel with my team on the left, the tip hits and ev
         ->assertSee('Pyra KKS')
         ->assertSee('Czy będzie czerwona kartka?')
         ->assertSee(__('Where the goals come from'))
-        ->assertSee(__('A miss: the whole bonus of this side is zero.'));
+        ->assertSee(__('A miss: these questions give 0, whatever the other answers.'))
+        ->assertSee(__('waiting: +1 if hit'));
 });
 
 test('after the matchday the page shows the final result from the saved scores', function () {
@@ -108,4 +109,17 @@ test('after the matchday the page shows the final result from the saved scores',
         ->assertOk()
         ->assertSee(__(':team: recent games', ['team' => 'Kolejorz Kaczory']))
         ->assertSee(__('won'));
+});
+
+test('any duel has its own live page, with the viewer\'s team on the left', function () {
+    [$matchday, $me, $rival, $fixture] = liveTeamSetup();
+    Tip::create(['matchday_id' => $matchday->id, 'user_id' => $me->id, 'lech_goals' => 2, 'opponent_goals' => 0, 'saved_at' => now()]);
+
+    $this->get(route('live-duel', $fixture))
+        ->assertOk()
+        ->assertSee('Kolejorz Kaczory – Pyra KKS');
+
+    $view = LiveTeam::fixtureView($fixture, $rival);
+    expect($view['panel']['home']['name'])->toBe('Pyra KKS')
+        ->and($view['panel']['odds']['win'] + $view['panel']['odds']['draw'] + $view['panel']['odds']['loss'])->toBe(100);
 });
