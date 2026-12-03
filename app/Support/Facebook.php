@@ -169,6 +169,63 @@ final class Facebook
         return $post;
     }
 
+    /**
+     * Wpis z kilkoma grafikami (album na stronie, karuzela na Instagramie), np. długa lista podzielona na części:
+     * zdjęcia idą najpierw jako nieopublikowane, potem jeden wpis na osi czasu z attached_media.
+     * Jedna grafika albo żadna: zwykły publish().
+     *
+     * @param  list<string>  $pngs
+     */
+    public static function publishMany(string $message, array $pngs, ?string $link = null, string $kind = SocialPost::MANUAL, ?int $matchdayId = null, ?int $userId = null): SocialPost
+    {
+        $pngs = array_values($pngs);
+        if (count($pngs) <= 1) {
+            return self::publish($message, $pngs[0] ?? null, $link, $kind, $matchdayId, $userId);
+        }
+
+        $message = self::signed($message);
+        $caption = $link ? $message."\n\n".$link : $message;
+        $post = new SocialPost(['provider' => self::PROVIDER, 'kind' => $kind, 'matchday_id' => $matchdayId, 'user_id' => $userId, 'message' => $message]);
+
+        try {
+            $account = self::account();
+            if (! self::configured() || ! $account) {
+                throw new RuntimeException(__('The Facebook page is not connected.'));
+            }
+
+            $media = [];
+            foreach ($pngs as $i => $png) {
+                $response = Http::asMultipart()->timeout(60)
+                    ->attach('source', $png, 'lechtyper-'.($i + 1).'.png', ['Content-Type' => 'image/png'])
+                    ->post(self::url($account->account_id.'/photos'), ['published' => 'false', 'access_token' => $account->token]);
+                $data = $response->json() ?? [];
+                if ($response->failed() || isset($data['error']) || empty($data['id'])) {
+                    throw new RuntimeException((string) ($data['error']['message'] ?? 'HTTP '.$response->status()));
+                }
+                $media['attached_media['.$i.']'] = json_encode(['media_fbid' => (string) $data['id']]);
+            }
+
+            $response = Http::asForm()->timeout(30)
+                ->post(self::url($account->account_id.'/feed'), ['message' => $caption, 'access_token' => $account->token] + $media);
+            $data = $response->json() ?? [];
+            if ($response->failed() || isset($data['error'])) {
+                throw new RuntimeException((string) ($data['error']['message'] ?? 'HTTP '.$response->status()));
+            }
+
+            $post->forceFill(['status' => SocialPost::PUBLISHED, 'external_id' => (string) ($data['id'] ?? '')]);
+        } catch (Throwable $e) {
+            $post->forceFill(['status' => SocialPost::FAILED, 'error' => mb_substr($e->getMessage(), 0, 500)]);
+        }
+
+        $post->save();
+
+        if (Instagram::enabled()) {
+            Instagram::publishMany($caption, $pngs, $kind, $matchdayId, $userId);
+        }
+
+        return $post;
+    }
+
     /** Podpis każdego wpisu: hashtag gry i adres strony (dopisane w ostatniej linii, gdy ich brakuje). */
     public static function signed(string $message): string
     {

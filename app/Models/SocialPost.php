@@ -21,6 +21,9 @@ class SocialPost extends Model
 
     public const MANUAL = 'manual';
 
+    /** Wpis z serii po kolejce (App\Support\SocialRecap). */
+    public const RECAP = 'recap';
+
     public const PUBLISHED = 'published';
 
     public const FAILED = 'failed';

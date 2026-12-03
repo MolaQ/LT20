@@ -25,6 +25,9 @@ final class Instagram
     /** Katalog plików JPEG dla Instagrama (storage/app/social-ig). */
     public const DIR = 'social-ig';
 
+    /** Najwięcej grafik w karuzeli Instagrama. */
+    public const CAROUSEL_MAX = 10;
+
     public static function account(): ?SocialAccount
     {
         return SocialAccount::where('provider', self::PROVIDER)->first();
@@ -66,6 +69,17 @@ final class Instagram
 
     public static function publish(string $caption, string $png, string $kind = SocialPost::MANUAL, ?int $matchdayId = null, ?int $userId = null): SocialPost
     {
+        return self::publishMany($caption, [$png], $kind, $matchdayId, $userId);
+    }
+
+    /**
+     * Wpis z jedną grafiką albo karuzelą (2–10 grafik, np. długa lista podzielona na części):
+     * każda grafika to kontener z is_carousel_item, potem kontener CAROUSEL z listą dzieci i podpisem.
+     *
+     * @param  list<string>  $pngs
+     */
+    public static function publishMany(string $caption, array $pngs, string $kind = SocialPost::MANUAL, ?int $matchdayId = null, ?int $userId = null): SocialPost
+    {
         $post = new SocialPost([
             'provider' => self::PROVIDER,
             'kind' => $kind,
@@ -73,7 +87,7 @@ final class Instagram
             'user_id' => $userId,
             'message' => Facebook::signed($caption),
         ]);
-        $file = null;
+        $files = [];
 
         try {
             $account = self::account();
@@ -81,29 +95,38 @@ final class Instagram
                 throw new RuntimeException(__('Instagram is not connected.'));
             }
 
-            $name = Str::random(40).'.jpg';
-            $file = self::DIR.'/'.$name;
-            Storage::disk('local')->put($file, self::jpeg($png));
-
-            $container = self::post($account->account_id.'/media', [
-                'image_url' => route('instagram.image', ['name' => $name]),
-                'caption' => mb_substr($post->message, 0, 2200),
-                'access_token' => $account->token,
-            ])['id'] ?? null;
-            if (! $container) {
-                throw new RuntimeException('Instagram: no media container');
+            $pngs = array_slice(array_values($pngs), 0, self::CAROUSEL_MAX);
+            $carousel = count($pngs) > 1;
+            $children = [];
+            foreach ($pngs as $png) {
+                $name = Str::random(40).'.jpg';
+                $files[] = $file = self::DIR.'/'.$name;
+                Storage::disk('local')->put($file, self::jpeg($png));
+                $data = ['image_url' => route('instagram.image', ['name' => $name]), 'access_token' => $account->token];
+                $data += $carousel ? ['is_carousel_item' => 'true'] : ['caption' => mb_substr($post->message, 0, 2200)];
+                $id = self::post($account->account_id.'/media', $data)['id'] ?? null;
+                if (! $id) {
+                    throw new RuntimeException('Instagram: no media container');
+                }
+                self::waitFor((string) $id, $account->token);
+                $children[] = (string) $id;
             }
 
-            // Instagram pobiera obrazek w tle: czekamy, aż kontener będzie gotowy (zwykle od razu).
-            for ($i = 0; $i < 10; $i++) {
-                $status = Facebook::get((string) $container, ['fields' => 'status_code', 'access_token' => $account->token])['status_code'] ?? 'FINISHED';
-                if ($status === 'FINISHED') {
-                    break;
+            $container = $children[0] ?? null;
+            if ($carousel) {
+                $container = self::post($account->account_id.'/media', [
+                    'media_type' => 'CAROUSEL',
+                    'children' => implode(',', $children),
+                    'caption' => mb_substr($post->message, 0, 2200),
+                    'access_token' => $account->token,
+                ])['id'] ?? null;
+                if (! $container) {
+                    throw new RuntimeException('Instagram: no carousel container');
                 }
-                if ($status === 'ERROR' || $status === 'EXPIRED') {
-                    throw new RuntimeException('Instagram: '.$status);
-                }
-                sleep(3);
+                self::waitFor((string) $container, $account->token);
+            }
+            if (! $container) {
+                throw new RuntimeException('Instagram: no media container');
             }
 
             $mediaId = self::post($account->account_id.'/media_publish', ['creation_id' => $container, 'access_token' => $account->token])['id'] ?? null;
@@ -122,7 +145,7 @@ final class Instagram
         } catch (Throwable $e) {
             $post->forceFill(['status' => SocialPost::FAILED, 'error' => mb_substr($e->getMessage(), 0, 500)]);
         } finally {
-            if ($file) {
+            foreach ($files as $file) {
                 Storage::disk('local')->delete($file);
             }
         }
@@ -130,6 +153,21 @@ final class Instagram
         $post->save();
 
         return $post;
+    }
+
+    /** Instagram pobiera obrazek w tle: czekamy, aż kontener będzie gotowy (zwykle od razu). */
+    private static function waitFor(string $container, string $token): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $status = Facebook::get($container, ['fields' => 'status_code', 'access_token' => $token])['status_code'] ?? 'FINISHED';
+            if ($status === 'FINISHED') {
+                return;
+            }
+            if ($status === 'ERROR' || $status === 'EXPIRED') {
+                throw new RuntimeException('Instagram: '.$status);
+            }
+            sleep(3);
+        }
     }
 
     /**
@@ -141,6 +179,17 @@ final class Instagram
     {
         if (! function_exists('imagecreatefromstring') || ! ($src = @imagecreatefromstring($png))) {
             return $png;
+        }
+
+        // Grafika już w proporcjach 4:5 (np. seria po kolejce, App\Support\RecapImage): tylko zamiana na JPEG.
+        if (abs(imagesx($src) / max(1, imagesy($src)) - 0.8) < 0.01) {
+            $jpg = imagecreatetruecolor(imagesx($src), imagesy($src));
+            imagefill($jpg, 0, 0, (int) imagecolorallocate($jpg, 255, 255, 255));
+            imagecopy($jpg, $src, 0, 0, 0, 0, imagesx($src), imagesy($src));
+            ob_start();
+            imagejpeg($jpg, null, 92);
+
+            return (string) ob_get_clean();
         }
 
         $width = 1080;

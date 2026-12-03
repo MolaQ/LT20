@@ -106,7 +106,16 @@ final class SocialSchedules
             $png = (string) Storage::disk(self::DISK)->get($schedule->image_path);
         }
 
-        $post = Facebook::publish($schedule->message, $png, $link, SocialPost::MANUAL, null, $userId ?? $schedule->user_id);
+        if ($schedule->source === SocialSchedule::RECAP) {
+            // Seria po kolejce: gotowe grafiki (jedna albo kilka: album i karuzela) i link zapisany przy planowaniu.
+            $pngs = array_values(array_filter(array_map(
+                fn (string $path) => Storage::disk(self::DISK)->exists($path) ? (string) Storage::disk(self::DISK)->get($path) : null,
+                $schedule->images ?? [],
+            )));
+            $post = Facebook::publishMany($schedule->message, $pngs, $schedule->link, SocialPost::RECAP, $schedule->matchday_id, $userId ?? $schedule->user_id);
+        } else {
+            $post = Facebook::publish($schedule->message, $png, $link, SocialPost::MANUAL, null, $userId ?? $schedule->user_id);
+        }
 
         $schedule->forceFill([
             'status' => $post->status === SocialPost::PUBLISHED ? SocialSchedule::PUBLISHED : SocialSchedule::FAILED,
@@ -114,8 +123,8 @@ final class SocialSchedules
             'error' => $post->error,
         ])->save();
 
-        if ($schedule->status === SocialSchedule::PUBLISHED && $schedule->image_path) {
-            Storage::disk(self::DISK)->delete($schedule->image_path);
+        if ($schedule->status === SocialSchedule::PUBLISHED) {
+            self::deleteFiles($schedule);
         }
 
         return $schedule;
@@ -123,9 +132,16 @@ final class SocialSchedules
 
     public static function cancel(SocialSchedule $schedule): void
     {
-        if ($schedule->image_path) {
-            Storage::disk(self::DISK)->delete($schedule->image_path);
-        }
+        self::deleteFiles($schedule);
         $schedule->forceFill(['status' => SocialSchedule::CANCELLED])->save();
+    }
+
+    /** Pliki grafik wpisu (pojedyncza i wszystkie z serii po kolejce). */
+    private static function deleteFiles(SocialSchedule $schedule): void
+    {
+        $paths = array_filter(array_unique(array_merge([$schedule->image_path], $schedule->images ?? [])));
+        if ($paths !== []) {
+            Storage::disk(self::DISK)->delete(array_values($paths));
+        }
     }
 }

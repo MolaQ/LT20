@@ -174,7 +174,7 @@ final class OgImage
     }
 
     /** Tło kampanii: gradient, pasy od $stripesFrom i poświaty. */
-    private static function canvas(int $w, int $h, int $stripesFrom): Graphic
+    public static function canvas(int $w, int $h, int $stripesFrom): Graphic
     {
         return (new Graphic($w, $h))
             ->gradient(self::NAVY, self::BLUE)
@@ -184,7 +184,7 @@ final class OgImage
     }
 
     /** Logo z napisem LechTYPER. */
-    private static function brand(Graphic $g, int $x, int $y, string $ink, int $size = 64): void
+    public static function brand(Graphic $g, int $x, int $y, string $ink, int $size = 64): void
     {
         $g->logo($x, $y, $size);
         $font = (int) round($size * 0.62);
@@ -194,7 +194,7 @@ final class OgImage
     }
 
     /** Biały przycisk „lechtyper.pl / ZAGRAJ ZA DARMO”. */
-    private static function cta(Graphic $g, int $x, int $y, float $scale): void
+    public static function cta(Graphic $g, int $x, int $y, float $scale): void
     {
         $s = fn (int $v) => (int) round($v * $scale);
         $g->rect($x, $y, $s(330), $s(108), $s(24), '#ffffff');
