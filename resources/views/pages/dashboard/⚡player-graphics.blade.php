@@ -219,39 +219,18 @@ new class extends Component
             @else
                 <div class="flex flex-col gap-2 rounded-xl border border-ui-line bg-ui-surface p-3" wire:key="pg-{{ $i }}-{{ md5(json_encode($graphic)) }}">
                     <div class="text-sm font-semibold">{{ $title }}</div>
+                    @if ($graphic['kind'] === 'player')
+                        <x-player-graphic class="rounded-lg" :star="$star" :rows="$rows" :owners="$owners" :by="$graphic['by']" :scope="$scopeLabel">
+                            <div class="absolute right-2 bottom-14" data-share-hide>
+                                <x-share-image :title="$title" class="bg-black/40 text-white" />
+                            </div>
+                        </x-player-graphic>
+                    @else
                     <div class="pg rounded-lg" data-share-target data-share-size="1080">
                         <div class="pg-head">
                             <span class="pg-tag">{{ $scopeLabel }}</span>
                             <x-app-logo-icon class="pg-logo" />
                         </div>
-
-                        @if ($graphic['kind'] === 'player')
-                            @php $best = $rows[0]; @endphp
-                            <div class="pg-star">
-                                <div class="pg-star-in">
-                                    <div class="pg-poster pg-number">{{ $star->number ?? '–' }}</div>
-                                    <div class="pg-pos">{{ $star->position->label() }}</div>
-                                    <div class="pg-poster pg-name">{{ $star->name }}</div>
-                                    <div class="pg-owner">{{ $best['club'] }}</div>
-                                    <div class="pg-stats">
-                                        @foreach (array_slice(array_values(array_unique([$graphic['by'], 'experience', 'contribution', in_array($star->position->value, ['goalkeeper', 'defender'], true) ? 'clean_sheets' : 'goals', 'fielded'])), 0, 4) as $key)
-                                            <div class="{{ $key === $graphic['by'] ? 'pg-hot' : '' }}"><b>{{ $fmt($best[$key]) }}</b>{{ $units[$key] }}</div>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="pg-side">
-                                <h3 class="pg-poster">{{ __('Where does he play') }} <span class="pg-accent">{{ __('best?') }}</span></h3>
-                                <p>{{ trans_choice(':count team has him in the squad|:count teams have him in the squad', $owners, ['count' => $owners]) }} · {{ $criteria[$graphic['by']] }}</p>
-                                @foreach (array_slice($rows, 1) as $k => $row)
-                                    <div class="pg-row">
-                                        <span class="pg-poster pg-rank">{{ $k + 2 }}</span>
-                                        <span class="pg-row-text"><b>{{ $row['club'] }}</b></span>
-                                        <span class="pg-poster pg-value">{{ $fmt($row['value']) }}</span>
-                                    </div>
-                                @endforeach
-                            </div>
-                        @else
                             <div class="pg-title">
                                 <div class="pg-eyebrow">{{ $eyebrow }}</div>
                                 <div class="pg-poster {{ mb_strlen($criteria[$graphic['by']]) > 16 ? 'pg-long' : '' }}">{{ $criteria[$graphic['by']] }}</div>
@@ -280,7 +259,6 @@ new class extends Component
                                     </div>
                                 @endforeach
                             </div>
-                        @endif
 
                         <div class="pg-foot">
                             <span>{{ $hashtag }}</span>
@@ -290,6 +268,7 @@ new class extends Component
                             <x-share-image :title="$title" class="bg-black/40 text-white" />
                         </div>
                     </div>
+                    @endif
                     @if (filled($text))
                         <button type="button" class="rounded-md border border-ui-line px-2 py-1.5 text-xs hover:bg-ui-raised"
                             x-data="{ done: false }"
