@@ -22,8 +22,8 @@ final class SocialGallery
             ['group' => __('Matchday'), 'label' => __('Home page'), 'url' => route('home')],
             ['group' => __('Awards'), 'label' => __('Race for the awards'), 'url' => route('awards')],
             // Grafiki zawodników (App\Support\PlayerGraphics): zestawy z jednego wczytania strony, własne parametry na stronie grafik.
-            ['group' => __('Footballers'), 'label' => __('Stars of the matchday'), 'url' => route('dashboard.player-graphics', ['pack' => 'matchday']), 'lazy' => true],
-            ['group' => __('Footballers'), 'label' => __('Season rankings'), 'url' => route('dashboard.player-graphics', ['pack' => 'season']), 'lazy' => true],
+            ['group' => __('Footballers'), 'label' => __('Stars of the matchday'), 'url' => route('dashboard.player-graphics', ['pack' => 'matchday'])],
+            ['group' => __('Footballers'), 'label' => __('Season rankings'), 'url' => route('dashboard.player-graphics', ['pack' => 'season'])],
         ];
 
         $season = Season::current();
