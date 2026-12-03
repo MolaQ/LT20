@@ -132,22 +132,67 @@ final class Instagram
         return $post;
     }
 
-    /** PNG (także z przezroczystością) jako JPEG na białym tle; bez GD wysyłamy oryginał. */
+    /**
+     * Grafika na Instagram: pion 4:5 (1080×1350), bo Instagram przyjmuje proporcje od 4:5 do 1,91:1, a pion zajmuje
+     * w kanale najwięcej miejsca. Cała grafika na środku (nic nie jest ucinane), wokół tło w barwach klubu
+     * (gradient deep → primary z config/club.php), na dole logo gry. Wynik w JPEG (Instagram nie przyjmuje PNG).
+     */
     public static function jpeg(string $png): string
     {
         if (! function_exists('imagecreatefromstring') || ! ($src = @imagecreatefromstring($png))) {
             return $png;
         }
 
+        $width = 1080;
+        $height = 1350;
+        $margin = 48;
+        $logoSize = 96;
+        $canvas = imagecreatetruecolor($width, $height);
+
+        // Tło: pionowy gradient z barwy ciemnej do barwy klubu.
+        [$r1, $g1, $b1] = self::rgb((string) config('club.colors.deep', '#071228'));
+        [$r2, $g2, $b2] = self::rgb((string) config('club.colors.primary', '#0b4ea2'));
+        for ($y = 0; $y < $height; $y++) {
+            $t = $y / ($height - 1);
+            $color = (int) imagecolorallocate($canvas, (int) round($r1 + ($r2 - $r1) * $t), (int) round($g1 + ($g2 - $g1) * $t), (int) round($b1 + ($b2 - $b1) * $t));
+            imageline($canvas, 0, $y, $width - 1, $y, $color);
+        }
+
+        // Grafika dopasowana do pola nad logo, z zachowaniem proporcji.
         $w = imagesx($src);
         $h = imagesy($src);
-        $jpg = imagecreatetruecolor($w, $h);
-        imagefill($jpg, 0, 0, (int) imagecolorallocate($jpg, 255, 255, 255));
-        imagecopy($jpg, $src, 0, 0, 0, 0, $w, $h);
+        $boxW = $width - 2 * $margin;
+        $boxH = $height - 2 * $margin - $logoSize - $margin / 2;
+        $scale = min($boxW / $w, $boxH / $h);
+        $dw = (int) round($w * $scale);
+        $dh = (int) round($h * $scale);
+        $dx = (int) round(($width - $dw) / 2);
+        $dy = (int) round($margin + ($boxH - $dh) / 2);
+        // Przezroczyste fragmenty PNG na białym tle, jak w podglądzie udostępniania.
+        imagefilledrectangle($canvas, $dx, $dy, $dx + $dw - 1, $dy + $dh - 1, (int) imagecolorallocate($canvas, 255, 255, 255));
+        imagecopyresampled($canvas, $src, $dx, $dy, 0, 0, $dw, $dh, $w, $h);
+
+        $logoPath = public_path((string) config('club.logo', 'images/lechtyper-logo.png'));
+        if (is_file($logoPath) && ($logo = @imagecreatefromstring((string) file_get_contents($logoPath)))) {
+            imagealphablending($canvas, true);
+            imagecopyresampled($canvas, $logo, (int) (($width - $logoSize) / 2), $height - $margin - $logoSize, 0, 0, $logoSize, $logoSize, imagesx($logo), imagesy($logo));
+        }
+
         ob_start();
-        imagejpeg($jpg, null, 92);
+        imagejpeg($canvas, null, 92);
 
         return (string) ob_get_clean();
+    }
+
+    /** @return array{int, int, int} */
+    private static function rgb(string $hex): array
+    {
+        $hex = ltrim($hex, '#');
+        if (strlen($hex) === 3) {
+            $hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];
+        }
+
+        return [(int) hexdec(substr($hex, 0, 2)), (int) hexdec(substr($hex, 2, 2)), (int) hexdec(substr($hex, 4, 2))];
     }
 
     /**
