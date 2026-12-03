@@ -14,7 +14,7 @@ use App\Models\Season;
  */
 final class SocialGallery
 {
-    /** @return list<array{group: string, label: string, url: string}> */
+    /** @return list<array{group: string, label: string, url: string, lazy?: bool}> */
     public static function sources(): array
     {
         $sources = [
@@ -25,18 +25,28 @@ final class SocialGallery
 
         $season = Season::current();
         if ($season) {
-            // Wyniki i tabele każdych rozgrywek sezonu po ostatniej rozegranej kolejce (bez lig podwórkowych: jest ich wiele).
-            $competitions = Competition::where('season_id', $season->id)->orderBy('type')->orderBy('tier')->orderBy('id')->get()
-                ->reject(fn (Competition $c) => $c->isBackyard());
+            // Wyniki i tabele każdych rozgrywek sezonu po ostatniej rozegranej kolejce.
+            // Ligi podwórkowe na końcu, we własnej grupie wczytywanej dopiero po jej wybraniu (lazy): jest ich wiele.
+            $competitions = Competition::where('season_id', $season->id)->orderBy('type')->orderBy('tier')->orderBy('division')->orderBy('id')->get()
+                ->sortBy(fn (Competition $c) => $c->isBackyard() ? 1 : 0)->values();
 
             foreach ($competitions as $competition) {
                 $round = max(1, (int) Fixture::where('competition_id', $competition->id)->whereNotNull('home_goals')->max('round'));
-                $sources[] = [
-                    // Grupy: ligi (z Ligą Legend i podwórkową) albo puchary (krajowy i europejskie).
-                    'group' => in_array($competition->type, [CompetitionType::League, CompetitionType::Swiss, CompetitionType::Legends], true) ? __('Leagues') : __('Cups'),
-                    'label' => $competition->name ?: $competition->type->label(),
+                $backyard = $competition->isBackyard();
+                $source = [
+                    // Grupy: ligi (z Ligą Legend), puchary (krajowy i europejskie) i ligi podwórkowe.
+                    'group' => match (true) {
+                        $backyard => __('Backyard leagues'),
+                        in_array($competition->type, [CompetitionType::League, CompetitionType::Swiss, CompetitionType::Legends], true) => __('Leagues'),
+                        default => __('Cups'),
+                    },
+                    'label' => $backyard ? Backyard::name($competition->division) : ($competition->name ?: $competition->type->label()),
                     'url' => route('results', ['season_slug' => 'sezon-'.$season->number, 'competition_slug' => $competition->slug(), 'round_slug' => 'kolejka-'.$round]),
                 ];
+                if ($backyard) {
+                    $source['lazy'] = true;
+                }
+                $sources[] = $source;
             }
         }
 
