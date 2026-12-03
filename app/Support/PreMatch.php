@@ -194,7 +194,7 @@ final class PreMatch
      * Doświadczenie w klubie przed kolejką: ustawionego składu, a bez niego najlepszej dostępnej szóstki
      * (bez odpoczywających).
      *
-     * @param  list<int>  $picks
+     * @param  array<int, int>  $picks
      */
     public static function experience(Matchday $matchday, SeasonTeam $team, array $picks): float
     {
