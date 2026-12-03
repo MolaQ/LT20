@@ -126,7 +126,7 @@ class BuildListFromPrevious
 
                     $players += (int) $human;
 
-                    if (! $human && $team->bot_id !== null) {
+                    if (! $human && isset($team->bot_id)) {
                         $keptBots[$position + 1] = count($rows);
                     }
 
