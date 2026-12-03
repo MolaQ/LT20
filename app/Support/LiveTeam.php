@@ -482,7 +482,7 @@ final class LiveTeam
         return ['competition', 'home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'];
     }
 
-    private static function teamOf(Fixture $fixture, string $side): ?SeasonTeam
+    public static function teamOf(Fixture $fixture, string $side): ?SeasonTeam
     {
         $team = $fixture->{$side}?->seasonTeam;
 

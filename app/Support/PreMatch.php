@@ -70,8 +70,8 @@ final class PreMatch
         $panels = [];
         foreach ($fixtures as $fixture) {
             $competition = $fixture->competition;
-            $home = $fixture->home?->seasonTeam;
-            $away = $fixture->away?->seasonTeam;
+            $home = LiveTeam::teamOf($fixture, 'home');
+            $away = LiveTeam::teamOf($fixture, 'away');
             if (! $competition instanceof Competition || ! $home instanceof SeasonTeam || ! $away instanceof SeasonTeam) {
                 continue;
             }
@@ -127,7 +127,7 @@ final class PreMatch
 
         $picks = $own ? DesignatedPlayer::where('matchday_id', $matchday->id)->where('score_set', $set)
             ->when($team->user_id !== null, fn ($q) => $q->where('user_id', $team->user_id), fn ($q) => $q->whereNull('user_id')->where('bot_id', $team->bot_id))
-            ->pluck('lech_player_id')->map(fn ($id) => (int) $id)->all() : [];
+            ->pluck('lech_player_id')->map(fn ($id) => (int) $id)->values()->all() : [];
         $squad = $picks === []
             ? Designation::value('max_players') * LiveOdds::UNKNOWN + $avg['squad']
             : array_sum(array_map(fn (int $id) => LiveOdds::UNKNOWN + ($avg['players'][$id] ?? 0.0), $picks));
