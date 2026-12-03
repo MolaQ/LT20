@@ -24,6 +24,7 @@ const openFrame = (url) =>
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('fbGallery', (sources, config) => ({
+        sources,
         items: [],
         loading: false,
         progress: '',
@@ -31,9 +32,8 @@ document.addEventListener('alpine:init', () => {
         group: '',
         // Rozwinięte sekcje (adresy stron); na start wszystkie zwinięte.
         open: [],
-        // Adresy już wczytanych stron i otwarte grupy leniwe.
+        // Adresy stron już wczytanych (albo w trakcie).
         loaded: [],
-        opened: [],
         // Wpis z całą sekcją naraz (album i karuzela): tekst, termin i stan wysyłki po adresie sekcji.
         albums: {},
 
@@ -71,43 +71,65 @@ document.addEventListener('alpine:init', () => {
             return this.items.filter((i) => urls.includes(i.url)).length;
         },
 
-        init() {
-            this.load();
-        },
+        // Na start nic się nie wczytuje: najpierw wybór grupy albo jednej strony (np. Ekstraklasa), bo wszystkie
+        // grafiki naraz to kilkadziesiąt stron i długie czekanie.
+        init() {},
 
-        // Wszystko od nowa: strony bez „lazy” i grupy leniwe, które już ktoś otworzył.
+        // Odśwież: od nowa tylko strony, które ktoś już wybrał.
         load() {
             if (this.loading) {
                 return;
             }
+            const urls = [...this.loaded];
             this.items.forEach((item) => item.thumb && URL.revokeObjectURL(item.thumb));
             this.items = [];
             this.loaded = [];
-            this.run(sources.filter((s) => !s.lazy || this.opened.includes(s.group)));
+            this.run(sources.filter((s) => urls.includes(s.url)));
         },
 
-        // Wybór grupy; grupa leniwa (np. ligi podwórkowe, jest ich wiele) wczytuje się dopiero przy pierwszym wyborze.
+        // Wybór grupy (Kolejka, Ligi, Puchary…) wczytuje jej strony, których jeszcze nie ma; „Wszystkie” pokazuje wczytane.
         selectGroup(name) {
             this.group = name;
-            if (name && !this.opened.includes(name) && sources.some((s) => s.lazy && s.group === name)) {
-                this.opened.push(name);
-                this.run(sources.filter((s) => s.group === name && !this.loaded.includes(s.url)));
+            if (name) {
+                this.run(sources.filter((s) => s.group === name));
             }
         },
 
-        // Grupa leniwa jeszcze nie wczytana: zamiast liczby (0) pokazujemy trzy kropki.
-        countLabel(group) {
-            return group && !this.opened.includes(group) && sources.some((s) => s.lazy && s.group === group) ? '…' : this.count(group);
+        // Jedna strona z listy (np. tabela Ekstraklasy): wczytuje tylko ją i od razu rozwija jej sekcję.
+        pickPage(url) {
+            const source = sources.find((s) => s.url === url);
+            if (!source) {
+                return;
+            }
+            this.group = source.group;
+            if (!this.isOpen(url)) {
+                this.open = [...this.open, url];
+            }
+            this.run([source]);
         },
 
+        // Grupa bez żadnej wczytanej strony: zamiast liczby (0) trzy kropki.
+        countLabel(group) {
+            const urls = sources.filter((s) => !group || s.group === group).map((s) => s.url);
+
+            return urls.some((u) => this.loaded.includes(u)) ? this.count(group) : '…';
+        },
+
+        // Kolejka stron do wczytania: kolejny wybór w trakcie wczytywania dopisuje się na koniec.
+        queue: [],
+
         async run(list) {
-            if (this.loading || list.length === 0) {
+            list.filter((s) => !this.loaded.includes(s.url) && !this.queue.includes(s)).forEach((s) => this.queue.push(s));
+            if (this.loading || this.queue.length === 0) {
                 return;
             }
             this.loading = true;
 
-            for (const [index, source] of list.entries()) {
-                this.progress = config.progress.replace(':current', index + 1).replace(':total', list.length).replace(':page', source.label);
+            let index = 0;
+            while (this.queue.length > 0) {
+                const source = this.queue.shift();
+                index++;
+                this.progress = config.progress.replace(':current', index).replace(':total', index + this.queue.length).replace(':page', source.label);
                 let frame = null;
                 try {
                     this.loaded.push(source.url);
