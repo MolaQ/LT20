@@ -1,0 +1,191 @@
+{{--
+    Jedna strona pojedynku na żywo w układzie okna pojedynku (partials/duel-card): lustrzanie, etykiety przy zewnętrznej
+    krawędzi, kafelki przy środku. Kafelek pewny w barwach Lecha, jeszcze otwarty z pulsującą przerywaną ramką, zero
+    przygaszone. Atak i obrona po kliknięciu pokazują, skąd są punkty; pytania i zawodnicy jako rząd małych kafelków.
+    Parametry: $side, $other (strony z LiveTeam), $left (lewa kolumna), $goals (bramki strony teraz), $live, $ended, $lech ([gole Lecha, rywala]), $shared.
+--}}
+@php
+    $n = $side['numbers'] ?? [];
+    $on = $other['numbers'] ?? [];
+    $mirror = $left ? '' : 'flex-row-reverse';
+    $inner = $left ? 'justify-end' : 'justify-start';
+    $label = 'rounded-md bg-ui-raised px-2 py-0.5 text-xs font-medium text-club';
+    $sure = 'bg-club text-club-ink shadow-sm';
+    $muted = 'bg-lech-100 text-lech-400 dark:bg-lech-900/50 dark:text-lech-500';
+    $openTile = 'live-open bg-lech-50 text-club dark:bg-lech-950/40';
+    $zero = ['now' => 0, 'min' => 0, 'max' => 0];
+    // Suma zakresów (teraz, najmniej, najwięcej).
+    $sum = fn (array ...$parts) => ['now' => array_sum(array_column($parts, 'now')), 'min' => array_sum(array_column($parts, 'min')), 'max' => array_sum(array_column($parts, 'max'))];
+    $tone = fn (array $r) => match (true) {
+        $live && !$ended && $r['min'] !== $r['max'] => $openTile,
+        (int) $r['now'] > 0 => $sure,
+        default => $muted,
+    };
+    $tip = $n['tip'] ?? $zero;
+    $attack = $sum($n['players'] ?? $zero, $n['qa'] ?? $zero);
+    $defense = $sum($n['clean'] ?? $zero, $n['qd'] ?? $zero);
+    $rivalDefense = $sum($on['clean'] ?? $zero, $on['qd'] ?? $zero);
+    $ownGoals = (int) ($on['own_goals'] ?? 0);
+    // Bramki strony teraz (z LiveScore, jak na tablicy).
+    $goals = (int) $goals;
+    $outlook = ($n['tip_score'] ?? null) ? \App\Support\LiveOdds::tipOutlook([(int) $n['tip_score'][0], (int) $n['tip_score'][1]], [(int) $lech[0], (int) $lech[1]], $ended) : null;
+    $tally = fn (string $key) => (int) array_sum(array_column($side['players'], $key));
+    $breakdown = [
+        'attack' => [[__('Goals of players'), $tally('goals')], [__('Assists'), $tally('assists')], [__('Attack questions'), (int) ($n['qa']['now'] ?? 0)]],
+        'defense' => [[__('Clean sheets'), (int) ($n['clean']['now'] ?? 0)], [__('Defence questions'), (int) ($n['qd']['now'] ?? 0)]],
+    ];
+    $bonuses = [[__('Offensive bonus'), $attack, 'attack'], [__('Defensive bonus'), $defense, 'defense']];
+@endphp
+<div class="space-y-3 rounded-xl border border-lech-200 bg-lech-50/60 p-3 text-sm dark:border-lech-800 dark:bg-lech-950/40">
+    <div class="flex {{ $inner }}">
+        <span class="lech-bar max-w-full truncate rounded-md px-2.5 py-1 font-semibold">{{ $side['name'] }}</span>
+    </div>
+
+    {{-- Typ i punkty za typ --}}
+    <div class="space-y-1.5">
+        <div class="{{ $mirror }} flex items-center justify-between gap-2">
+            <span class="{{ $label }}">{{ __('Tip') }}</span>
+            <span class="flex h-8 w-16 items-center justify-center rounded-lg font-bold tabular-nums {{ $outlook ? $sure : $muted }}">{{ $outlook ? $n['tip_score'][0].':'.$n['tip_score'][1] : '—' }}</span>
+        </div>
+        <div class="{{ $mirror }} flex items-center justify-between gap-2">
+            <span class="{{ $label }}">{{ __('Points for the tip') }}</span>
+            <span class="flex h-8 w-16 items-center justify-center rounded-lg font-bold tabular-nums {{ $outlook && !$ended && $outlook['now'] !== $outlook['max'] ? $openTile : ($tip['now'] > 0 ? $sure : $muted) }}"
+                title="{{ $outlook && !$ended && $outlook['now'] !== $outlook['max'] ? __('Now :now, at most :max by the final whistle.', ['now' => $outlook['now'], 'max' => $outlook['max']]) : '' }}">{{ (int) ($outlook['now'] ?? 0) }}/3</span>
+        </div>
+    </div>
+    @if ($outlook)
+        {{-- Składniki typu: pewny, na razie, jeszcze możliwy, już nie --}}
+        <div class="grid grid-cols-3 gap-1.5">
+            @foreach (['outcome' => __('Outcome'), 'diff' => __('Goal difference'), 'exact' => __('Exact score')] as $part => $what)
+                @php
+                    $state = $outlook['parts'][$part];
+                    [$class, $icon] = match ($state) {
+                        'sure' => ['border-lech-600 bg-lech-600 text-white shadow-sm dark:border-lech-500', 'check-circle'],
+                        'now' => ['live-dash border-transparent bg-lech-600/80 text-white', 'check-circle'],
+                        'possible' => ['live-open border-transparent bg-lech-50 text-club dark:bg-lech-950/40', 'question-mark-circle'],
+                        default => ['border-dashed border-lech-200 bg-white/60 text-lech-300 dark:border-lech-800 dark:bg-transparent dark:text-lech-700', 'x-circle'],
+                    };
+                    $hint = ['sure' => __('certain'), 'now' => __('for now'), 'possible' => __('still possible'), 'lost' => __('no longer possible')][$state];
+                @endphp
+                <div class="{{ $class }} flex flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-center" title="{{ $what }}: {{ $hint }}">
+                    <x-ui.icon :name="$icon" variant="mini" class="size-4" />
+                    <span class="w-full truncate text-[10px] font-semibold leading-tight">{{ $what }}</span>
+                </div>
+            @endforeach
+        </div>
+    @endif
+
+    {{-- Bonusy: po kliknięciu, za co są punkty --}}
+    <div class="space-y-2 border-t border-lech-200/70 pt-3 dark:border-lech-800">
+        @foreach ($bonuses as [$bonusLabel, $range, $key])
+            <div class="{{ $mirror }} flex items-center justify-between gap-2">
+                <span class="{{ $label }}">{{ $bonusLabel }}</span>
+                <span class="relative" x-data="{ o: false }" x-on:click.outside="o = false">
+                    <button type="button" x-on:click="o = !o" class="flex h-8 w-16 flex-col items-center justify-center rounded-lg font-bold leading-none tabular-nums {{ $tone($range) }}">
+                        {{ $range['now'] }}
+                        @if ($live && !$ended && $range['min'] !== $range['max'])
+                            <span class="text-[10px] font-semibold opacity-80">{{ __('up to :max', ['max' => $range['max']]) }}</span>
+                        @endif
+                    </button>
+                    <span x-show="o" x-cloak x-transition.opacity class="absolute {{ $left ? 'right-0' : 'left-0' }} top-full z-20 mt-1 w-52 space-y-1 rounded-xl bg-ui-surface p-2.5 text-xs shadow-lg ring-1 ring-ui-line">
+                        @foreach ($breakdown[$key] as [$partLabel, $value])
+                            <span class="flex justify-between gap-2"><span class="text-ui-muted">{{ $partLabel }}</span><b class="tabular-nums">{{ $value }}</b></span>
+                        @endforeach
+                    </span>
+                </span>
+            </div>
+        @endforeach
+    </div>
+
+    {{-- Skąd bramki: typ + bonus ofensywny (+ samobóje rywala) − obrona rywala = bramki --}}
+    @php
+        $terms = [[__('Tip'), $tip['now'], 'term'], ['+', null, null], [__('Offensive bonus'), $attack['now'], 'term']];
+        if ($ownGoals > 0) {
+            $terms[] = ['+', null, null];
+            $terms[] = [__('Rival\'s own goals'), $ownGoals, 'term'];
+        }
+        $terms[] = ['−', null, null];
+        $terms[] = [__('Rival\'s defence'), $rivalDefense['now'], 'term'];
+        $goalsTerm = [__('Goals'), $goals, 'goals'];
+        $terms = $left ? [...$terms, ['=', null, null], $goalsTerm] : [$goalsTerm, ['=', null, null], ...$terms];
+    @endphp
+    <div class="border-t border-lech-200/70 pt-3 dark:border-lech-800">
+        <div class="flex items-start justify-center gap-1">
+            @foreach ($terms as $term)
+                @if ($term[2] === null)
+                    <span class="flex h-8 items-center text-lg font-bold text-lech-400 dark:text-lech-500">{{ $term[0] }}</span>
+                @elseif ($term[2] === 'goals')
+                    <div class="flex w-12 flex-col items-center gap-1 text-center">
+                        <span class="lech-bar flex h-8 w-full items-center justify-center rounded-lg text-base font-black tabular-nums shadow-sm">{{ $term[1] }}</span>
+                        <span class="text-[10px] font-bold leading-tight text-club">{{ $term[0] }}</span>
+                    </div>
+                @else
+                    <div class="flex w-12 flex-col items-center gap-1 text-center">
+                        <span class="flex h-8 w-full items-center justify-center rounded-lg bg-lech-100 font-bold tabular-nums text-lech-900 ring-1 ring-lech-200 dark:bg-lech-900/60 dark:text-lech-100 dark:ring-lech-800">{{ $term[1] }}</span>
+                        <span class="text-[10px] leading-tight text-ui-muted">{{ $term[0] }}</span>
+                    </div>
+                @endif
+            @endforeach
+        </div>
+    </div>
+
+    {{-- Pytania: miecze (atak) i tarcza (obrona), kolor = wynik; opis w dymku --}}
+    <div class="{{ $mirror }} flex items-center justify-between gap-2 border-t border-lech-200/70 pt-3 dark:border-lech-800">
+        <span class="{{ $label }}">{{ __('Questions') }}</span>
+        <span class="flex flex-wrap gap-1 {{ $left ? 'justify-end' : '' }}">
+            @php
+                $any = false;
+            @endphp
+            @foreach (['attack' => 'swords', 'defense' => 'shield'] as $sideKey => $icon)
+                @php
+                    $list = $side['questions'][$sideKey];
+                    $missed = collect($list)->contains('status', 'miss');
+                @endphp
+                @foreach ($list as $q)
+                    @php
+                        $any = true;
+                        [$qClass, $qState] = match (true) {
+                            $q['status'] === 'miss' => ['bg-orange-500 text-white', __('a miss')],
+                            $q['status'] === 'void' => [$muted, __('voided')],
+                            $missed => [$muted, __('hit, but wiped')],
+                            $q['status'] === 'hit' => ['bg-good text-white', '+1'],
+                            default => [$openTile, __('waiting')],
+                        };
+                    @endphp
+                    <span class="grid size-7 place-items-center rounded-md {{ $qClass }}" title="{{ $q['text'] }} {{ $q['answer'] ? __('Yes') : __('No') }}: {{ $qState }}">
+                        <x-ui.icon :name="$icon" variant="micro" class="size-3.5" />
+                    </span>
+                @endforeach
+            @endforeach
+            @unless ($any)
+                <span class="text-xs text-ui-muted">{{ $side['bot'] ? __('Bots do not answer questions.') : __('no answers') }}</span>
+            @endunless
+        </span>
+    </div>
+
+    {{-- Zawodnicy: pozycja i punkty na małym kafelku, nazwisko i szczegóły w dymku --}}
+    <div class="{{ $mirror }} flex items-start justify-between gap-2">
+        <span class="{{ $label }}">{{ __('Fielded players') }}</span>
+        <span class="flex flex-wrap gap-1 {{ $left ? 'justify-end' : '' }}">
+            @forelse ($side['players'] as $p)
+                @php
+                    $nothing = in_array($p['status'], ['absent', 'resting'], true) || ($ended && $p['status'] === 'bench');
+                    $points = $p['attack'] + $p['defense'];
+                    $pClass = match (true) {
+                        !$ended && !$nothing && in_array($p['status'], ['played', 'bench', 'unknown'], true) && $points === 0 => $openTile,
+                        $points > 0 => $sure,
+                        default => $muted,
+                    };
+                    $short = $p['position'] ? \App\Enums\PlayerPosition::from($p['position'])->short() : '?';
+                @endphp
+                <span class="flex h-8 min-w-8 flex-col items-center justify-center rounded-md px-1 leading-none {{ $pClass }}"
+                    title="{{ $p['name'] }}{{ $p['goals'] ? ' · '.__('goals: +:n', ['n' => $p['goals']]) : '' }}{{ $p['assists'] ? ' · '.__('assists: +:n', ['n' => $p['assists']]) : '' }}{{ $p['defense'] ? ' · '.__('clean sheet: +:n', ['n' => $p['defense']]) : '' }}{{ in_array($p['id'], $shared, true) ? ' · '.__('both teams') : '' }}">
+                    <span class="text-[10px] font-semibold opacity-80">{{ $short }}</span>
+                    <span class="text-xs font-bold tabular-nums">{{ $points }}</span>
+                </span>
+            @empty
+                <span class="text-xs text-ui-muted">{{ __('No fielded players.') }}</span>
+            @endforelse
+        </span>
+    </div>
+</div>
