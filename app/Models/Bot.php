@@ -6,6 +6,7 @@ use App\Support\BotNames;
 use App\Support\PageCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -15,10 +16,11 @@ use Illuminate\Support\Str;
  * @property int $sort_order
  * @property string $name
  * @property bool $is_active
+ * @property Carbon|null $waiting_since od kiedy pauzuje (kolejka oczekujących)
  */
 class Bot extends Model
 {
-    protected $fillable = ['sort_order', 'name', 'is_active'];
+    protected $fillable = ['sort_order', 'name', 'is_active', 'waiting_since'];
 
     /** Nowa nazwa bota odświeża zapamiętane bloki stron (App\Support\PageCache). */
     protected static function booted(): void
@@ -35,31 +37,50 @@ class Bot extends Model
         return [
             'sort_order' => 'integer',
             'is_active' => 'boolean',
+            'waiting_since' => 'datetime',
         ];
     }
 
     /**
-     * Aktywne są tylko boty z listy sezonu (pozostałe pauzują w puli, np. spoza 512 miejsc po awansach i spadkach).
+     * Aktywne są tylko boty z listy sezonu (pozostałe pauzują w puli, np. spoza 520 miejsc po awansach i spadkach).
+     * Bot, który właśnie zaczyna pauzę, staje na końcu kolejki oczekujących (waiting_since = teraz).
      */
     public static function syncActive(int $seasonId): void
     {
         $listed = SeasonTeam::where('season_id', $seasonId)->whereNotNull('bot_id')->select('bot_id');
 
-        self::query()->whereIn('id', $listed)->update(['is_active' => true]);
+        self::query()->whereIn('id', $listed)->update(['is_active' => true, 'waiting_since' => null]);
+        self::query()->whereNotIn('id', $listed)->whereNull('waiting_since')->update(['is_active' => false, 'waiting_since' => now()]);
         self::query()->whereNotIn('id', $listed)->update(['is_active' => false]);
     }
 
     /**
-     * Kolejność z puli przy włączaniu botów (dopełnienie listy do 512, miejsce zbanowanego): najpierw najlepsze,
-     * czyli z największą sumą punktów Hall of Fame, potem według sort_order. Najsłabsze zostają w pauzie.
+     * Kolejka oczekujących przy włączaniu botów (dopełnienie listy, miejsce zbanowanego, rotacja z ostatniego poziomu):
+     * wchodzi bot, który czeka najdłużej (nigdy niegrające pierwsze), przy tej samej dacie według sort_order.
      *
      * @param  Builder<self>  $query
      */
-    public function scopeBestFirst($query): void
+    public function scopeQueue($query): void
     {
-        $query->orderByDesc(
-            HallOfFameAward::query()->selectRaw('coalesce(sum(points), 0)')->whereColumn('hall_of_fame_awards.bot_id', 'bots.id')
-        )->orderBy('sort_order');
+        $query->orderByRaw('waiting_since is not null')->orderBy('waiting_since')->orderBy('sort_order');
+    }
+
+    /**
+     * Legendy: boty z co najmniej jednym trofeum Hall of Fame (subtelny znaczek przy nazwie).
+     *
+     * @return array<int, true> id bota => true
+     */
+    public static function legendIds(): array
+    {
+        return once(fn (): array => array_fill_keys(
+            HallOfFameAward::query()->whereNotNull('bot_id')->whereNotNull('trophy')->distinct()->pluck('bot_id')->map(fn ($id) => (int) $id)->all(),
+            true,
+        ));
+    }
+
+    public function isLegend(): bool
+    {
+        return isset(self::legendIds()[$this->id]);
     }
 
     /** Adres profilu /bots/{id}-{nazwa}, jak przy zespołach graczy. */

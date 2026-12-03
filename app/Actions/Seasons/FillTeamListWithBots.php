@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * przebudowa 2.0), więc Liga podwórkowa zawsze gra w ligach po 10. Pozostałe boty pauzują (is_active).
  *
  * Kolejność: najpierw ewentualne luki w numeracji (1..max), potem koniec listy.
- * Boty idą od najlepszych (Bot::bestFirst), więc wynik jest powtarzalny. Gracze zostają tam,
+ * Boty idą z kolejki oczekujących (Bot::queue), więc wynik jest powtarzalny. Gracze zostają tam,
  * gdzie są, a pierwsze 512 miejsc to uczestnicy Pucharu Polski.
  * Używane przy zatwierdzaniu sezonu i przyciskiem "Uzupełnij botami".
  *
@@ -27,7 +27,7 @@ class FillTeamListWithBots
             $count = SeasonTeam::where('season_id', $season->id)->count();
             $needed = SeasonTeam::listSize($count) - $count;
 
-            $bots = $needed > 0 ? Bot::query()->whereNotIn('id', $used)->bestFirst()->limit($needed)->get() : collect();
+            $bots = $needed > 0 ? Bot::query()->whereNotIn('id', $used)->queue()->limit($needed)->get() : collect();
 
             if ($bots->isEmpty()) {
                 Bot::syncActive($season->id);

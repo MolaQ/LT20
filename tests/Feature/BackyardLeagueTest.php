@@ -78,3 +78,12 @@ test('the old single backyard table is spread over the 1.x leagues', function ()
     expect(BuildListFromPrevious::spreadRelegated(range(1, 40), 4))
         ->toBe([1, ...range(5, 13), 2, ...range(14, 22), 3, ...range(23, 31), 4, ...range(32, 40)]);
 });
+
+test('the lowest bots of each league of the last level rotate with the waiting bots', function () {
+    // 520 miejsc: ostatni poziom to ligi 3.1–3.22 (miejsca 301–520). Najpierw ostatnie miejsca lig, potem przedostatnie.
+    expect(BuildListFromPrevious::rotationSlots([105, 309, 310, 311, 515, 520], 520))->toBe([310, 311, 520, 309, 515])
+        ->and(BuildListFromPrevious::rotationSlots([307, 308, 309, 310], 520, 3))->toBe([310, 309, 308])
+        ->and(BuildListFromPrevious::rotationSlots([105, 309, 310, 311, 515, 520], 520, 1))->toBe([310, 311, 520])
+        ->and(BuildListFromPrevious::rotationSlots([105, 110], 520))->toBe([])
+        ->and(BuildListFromPrevious::rotationSlots([90, 100], 100))->toBe([]);
+});

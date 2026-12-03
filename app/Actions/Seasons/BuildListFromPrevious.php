@@ -22,12 +22,16 @@ use Illuminate\Support\Facades\DB;
  * boty na koniec tabel, awanse i spadki po 4 w ligach 1-10, w Lidze podwórkowej zwycięzca w górę i po jednym spadkowiczu
  * do każdej ligi pod spodem (App\Support\Backyard), wypychanie botów pod ludzi (App\Support\Promotion::applyTree).
  * Boty za pełnymi ligami (SeasonTeam::listSize, co najmniej 520) nie wchodzą na listę i pauzują (bots.is_active = false),
- * ale zostają w puli dla miejsc zbanowanych graczy. Zespół gracza, który nie może już grać (ban, nieaktywny), zostaje na swoim
+ * ale zostają w puli dla miejsc zbanowanych graczy. Najsłabsze boty każdej ligi ostatniego poziomu (ROTATED_PER_LEAGUE) rotują
+ * z kolejką oczekujących (self::rotationSlots, Bot::queue: wchodzi bot czekający najdłużej). Zespół gracza, który nie może już grać (ban, nieaktywny), zostaje na swoim
  * miejscu jako bot. Nowi gracze dochodzą potem przyciskiem "Dodaj nowych graczy" (na koniec podwórkowej).
  * Każde miejsce pamięta, z którego miejsca poprzedniego sezonu powstało (previous_id).
  */
 class BuildListFromPrevious
 {
+    /** Ile najsłabszych botów z każdej ligi ostatniego poziomu rotuje z kolejką oczekujących. */
+    public const ROTATED_PER_LEAGUE = 3;
+
     /**
      * @return array{teams: int, players: int, bots: int}
      *
@@ -104,12 +108,14 @@ class BuildListFromPrevious
         return DB::transaction(function () use ($season, $previous, $order, $old, $eligible, $size): array {
             // Wolne boty z puli dla miejsc graczy, którzy już nie grają.
             $usedBots = collect($old)->pluck('bot_id')->filter()->all();
-            $freeBots = Bot::whereNotIn('id', $usedBots)->bestFirst()->pluck('id')->all();
+            $freeBots = Bot::whereNotIn('id', $usedBots)->queue()->pluck('id')->all();
 
             $now = now();
             $rows = [];
             $position = 0;
             $players = 0;
+            /** @var array<int, int> $keptBots miejsce => indeks wiersza: boty, które grały na tym miejscu w poprzednim sezonie */
+            $keptBots = [];
 
             foreach ($order as $ids) {
                 foreach ($ids as $id) {
@@ -122,6 +128,10 @@ class BuildListFromPrevious
                     }
 
                     $players += (int) $human;
+
+                    if (! $human && isset($team->bot_id)) {
+                        $keptBots[$position + 1] = count($rows);
+                    }
 
                     $rows[] = [
                         'season_id' => $season->id,
@@ -136,6 +146,20 @@ class BuildListFromPrevious
                 }
             }
 
+            // Rotacja: najsłabsze boty każdej ligi ostatniego poziomu idą na koniec kolejki oczekujących, a ich miejsca zajmują
+            // boty czekające najdłużej (Bot::queue). Nowy bot zaczyna historię miejsca od zera.
+            $rotated = 0;
+            foreach (self::rotationSlots(array_keys($keptBots), count($rows)) as $slot) {
+                $bot = array_shift($freeBots);
+                if ($bot === null) {
+                    break;
+                }
+
+                $rows[$keptBots[$slot]]['bot_id'] = $bot;
+                $rows[$keptBots[$slot]]['previous_id'] = null;
+                $rotated++;
+            }
+
             foreach (array_chunk($rows, 500) as $chunk) {
                 SeasonTeam::insert($chunk);
             }
@@ -146,7 +170,7 @@ class BuildListFromPrevious
                 'season_list.built',
                 null,
                 [],
-                ['players' => $players, 'bots' => count($rows) - $players, 'from' => $previous->title],
+                ['players' => $players, 'bots' => count($rows) - $players, 'rotated' => $rotated, 'from' => $previous->title],
                 $season->title,
             );
 
@@ -184,6 +208,54 @@ class BuildListFromPrevious
         }
 
         return $leagues;
+    }
+
+    /**
+     * Miejsca botów do rotacji z oczekującymi: w każdej lidze ostatniego poziomu Ligi podwórkowej do $perLeague najniżej
+     * położonych botów, które grały tu w poprzednim sezonie (boty są na końcu tabel). Z ostatniego poziomu nie ma już gdzie
+     * spaść, więc te boty schodzą do kolejki oczekujących. Kolejność: najpierw ostatnie miejsca wszystkich lig, potem
+     * przedostatnie itd., żeby przy krótkiej kolejce wymiana rozłożyła się równo na ligi.
+     *
+     * @param  list<int>  $bots  miejsca listy zajęte przez boty z poprzedniego sezonu
+     * @param  int  $teams  długość listy (miejsca 1..$teams)
+     * @return list<int>
+     */
+    public static function rotationSlots(array $bots, int $teams, int $perLeague = self::ROTATED_PER_LEAGUE): array
+    {
+        $last = Backyard::forPosition($teams);
+
+        if ($last === null || $perLeague < 1) {
+            return [];
+        }
+
+        $first = Backyard::offset(Backyard::level($last)) + 1;
+        /** @var array<int, list<int>> $byLeague liga => miejsca botów od najniższego */
+        $byLeague = [];
+
+        foreach ($bots as $position) {
+            $division = Backyard::forPosition($position);
+
+            if ($division !== null && $division >= $first && $position <= $teams) {
+                $byLeague[$division][] = $position;
+            }
+        }
+
+        ksort($byLeague);
+        foreach ($byLeague as $division => $positions) {
+            rsort($positions);
+            $byLeague[$division] = array_slice($positions, 0, $perLeague);
+        }
+
+        $slots = [];
+        for ($round = 0; $round < $perLeague; $round++) {
+            foreach ($byLeague as $positions) {
+                if (isset($positions[$round])) {
+                    $slots[] = $positions[$round];
+                }
+            }
+        }
+
+        return $slots;
     }
 
     /**
