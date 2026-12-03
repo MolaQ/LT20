@@ -63,7 +63,8 @@ final class LiveOdds
             self::points($home, $virtual ? [] : $away, $score, $final, $tiebreak),
             $virtual ? self::virtualPoints($home, $score, $final) : self::points($away, $home, $score, $final, $tiebreak),
         ];
-        $open = self::openQuestions($home) + ($virtual ? 0 : self::openQuestions($away));
+        // To samo pytanie liczymy raz, nawet gdy czeka u obu stron.
+        $open = count(self::openQuestions($home) + ($virtual ? [] : self::openQuestions($away)));
 
         // Wynik pojedynku, którego nic już nie zmieni.
         /** @var array<string, mixed> $fx */
@@ -253,17 +254,24 @@ final class LiveOdds
         return $score[0] + (int) ($home['numbers']['own_goals'] ?? 0) + ($final ? 0 : 1);
     }
 
-    /** @param  array<string, mixed>  $side */
-    private static function openQuestions(array $side): int
+    /**
+     * Czekające pytania strony (id => true).
+     *
+     * @param  array<string, mixed>  $side
+     * @return array<int, true>
+     */
+    private static function openQuestions(array $side): array
     {
-        $n = 0;
+        $out = [];
         foreach (['attack', 'defense'] as $s) {
             foreach ($side['questions'][$s] ?? [] as $q) {
-                $n += $q['status'] === 'open' ? 1 : 0;
+                if ($q['status'] === 'open') {
+                    $out[(int) $q['id']] = true;
+                }
             }
         }
 
-        return $n;
+        return $out;
     }
 
     /**
