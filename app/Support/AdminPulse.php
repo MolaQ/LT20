@@ -114,7 +114,7 @@ final class AdminPulse
             ['publish', __('Publication'), $matchday->is_draft ? __('Draft') : __('Published'), ! $matchday->is_draft, 'dashboard.matchdays', []],
             ['tips', __('Tipping'), $live['tips'].' / '.$live['players'], $kicked || $played, 'dashboard.tips-overview', []],
             ['lineup', __('Lech lineup'), $lineup ? __('Entered') : __('An hour before the match'), $lineup || $played, 'dashboard.results', $report],
-            ['result', __('Result and match report'), $result ? $lech->lech_goals.':'.$lech->opponent_goals : __('After the match'), $result || $played, 'dashboard.results', $report],
+            ['result', __('Result and match report'), $result ? $lech->scoreLine() : __('After the match'), $result || $played, 'dashboard.results', $report],
             ['settle', __('Settlement'), $played ? __('Done') : __('After the match report'), $played, 'dashboard.results', $report],
         ];
 

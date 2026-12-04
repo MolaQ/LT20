@@ -49,20 +49,27 @@ new class extends Component {
                 $played = $matchday->lech_goals !== null && $matchday->opponent_goals !== null;
                 $tips = $this->tips;
                 $percent = fn (int $part, int $total) => $total > 0 ? round($part / $total * 100) : 0;
+                // Gospodarz po lewej, wyniki w kolejności gospodarz:gość.
+                $hostName = $matchday->is_home ? 'Lech Poznań' : ($matchday->opponent ?? '—');
+                $guestName = $matchday->is_home ? ($matchday->opponent ?? '—') : 'Lech Poznań';
+                $tipParts = [['lech', 'bg-lech-700', 'Lech'], ['draw', 'bg-zinc-400', __('Draw result')], ['opponent', 'bg-zinc-700', $matchday->opponent ?? __('Opponent')]];
+                if (! $matchday->is_home) {
+                    $tipParts = array_reverse($tipParts);
+                }
             @endphp
             <div class="space-y-5">
-                {{-- Nagłówek: Lech zawsze po lewej, rozgrywki meczu i DOM/WYJAZD w barwach strony --}}
+                {{-- Nagłówek: gospodarz po lewej, rozgrywki meczu i DOM/WYJAZD w barwach strony --}}
                 <div class="lech-banner space-y-2 rounded-2xl px-5 py-4 text-center">
                     <div class="text-xs font-semibold uppercase tracking-widest text-lech-200">
                         {{ __('Matchday :number', ['number' => $matchday->number]) }}
                         @if ($matchday->competitionLabel()) · {{ $matchday->competitionLabel() }} @endif
                     </div>
                     <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                        <span class="text-right text-lg font-bold">Lech Poznań</span>
+                        <span class="text-right text-lg font-bold">{{ $hostName }}</span>
                         <span class="rounded-lg bg-white/15 px-3 py-1 text-2xl font-black tabular-nums">
-                            {{ $played ? $matchday->lech_goals . ':' . $matchday->opponent_goals : '–:–' }}
+                            {{ $played ? $matchday->scoreLine() : '–:–' }}
                         </span>
-                        <span class="text-left text-lg font-bold">{{ $matchday->opponent ?? '—' }}</span>
+                        <span class="text-left text-lg font-bold">{{ $guestName }}</span>
                     </div>
                     <div class="flex items-center justify-center gap-2 text-xs">
                         <span class="rounded-full bg-white/15 px-2 py-0.5 font-semibold uppercase tracking-wide">{{ $matchday->is_home ? __('HOME') : __('AWAY') }}</span>
@@ -98,7 +105,7 @@ new class extends Component {
                                 <div class="text-xs text-ui-muted">{{ __('Tips') }}</div>
                             </div>
                             <div class="rounded-xl border border-ui-line p-3 text-center">
-                                <div class="text-2xl font-black tabular-nums">{{ number_format((float) $tips['avg_lech'], 1, ',', '') }}:{{ number_format((float) $tips['avg_opponent'], 1, ',', '') }}</div>
+                                <div class="text-2xl font-black tabular-nums">{{ $matchday->orderScore(number_format((float) $tips['avg_lech'], 1, ',', ''), number_format((float) $tips['avg_opponent'], 1, ',', '')) }}</div>
                                 <div class="text-xs text-ui-muted">{{ __('Average tip') }}</div>
                             </div>
                             @if ($played)
@@ -117,7 +124,7 @@ new class extends Component {
                         <div class="space-y-1.5">
                             <div class="text-xs font-semibold uppercase tracking-wide text-ui-muted">{{ __('How the players tipped') }}</div>
                             <div class="flex h-6 overflow-hidden rounded-full text-[11px] font-bold text-white">
-                                @foreach ([['lech', 'bg-lech-700', 'Lech'], ['draw', 'bg-zinc-400', __('Draw result')], ['opponent', 'bg-zinc-700', $matchday->opponent ?? __('Opponent')]] as [$part, $color, $label])
+                                @foreach ($tipParts as [$part, $color, $label])
                                     @if ($tips[$part] > 0)
                                         <span class="{{ $color }} flex items-center justify-center" style="width: {{ $percent($tips[$part], $tips['count']) }}%"
                                             title="{{ $label }}: {{ $tips[$part] }}">{{ $percent($tips[$part], $tips['count']) }}%</span>
@@ -125,9 +132,9 @@ new class extends Component {
                                 @endforeach
                             </div>
                             <div class="flex justify-between text-xs text-ui-muted">
-                                <span>Lech: {{ $tips['lech'] }}</span>
-                                <span>{{ __('Draw result') }}: {{ $tips['draw'] }}</span>
-                                <span>{{ $matchday->opponent ?? __('Opponent') }}: {{ $tips['opponent'] }}</span>
+                                @foreach ($tipParts as [$part, $color, $label])
+                                    <span>{{ $label }}: {{ $tips[$part] }}</span>
+                                @endforeach
                             </div>
                         </div>
 
@@ -136,7 +143,7 @@ new class extends Component {
                                 <div class="text-xs font-semibold uppercase tracking-wide text-ui-muted">{{ __('Most popular tips') }}</div>
                                 <div class="flex flex-wrap gap-2">
                                     @foreach ($tips['popular'] as $popular)
-                                        <span class="{{ $popular['score'] === $matchday->lech_goals . ':' . $matchday->opponent_goals ? 'border-green-500 bg-green-50 dark:bg-green-500/10' : 'border-ui-line' }} rounded-lg border px-3 py-1.5 text-sm">
+                                        <span class="{{ $popular['score'] === $matchday->scoreLine() ? 'border-green-500 bg-green-50 dark:bg-green-500/10' : 'border-ui-line' }} rounded-lg border px-3 py-1.5 text-sm">
                                             <span class="font-bold tabular-nums">{{ $popular['score'] }}</span>
                                             <span class="text-xs text-ui-muted">× {{ $popular['count'] }}</span>
                                         </span>

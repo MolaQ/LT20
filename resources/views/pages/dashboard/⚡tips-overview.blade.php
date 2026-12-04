@@ -326,7 +326,7 @@ new class extends Component {
                                 </td>
                                 <td class="px-4 py-3 text-center">
                                     @if ($detail['tip'])
-                                        <span class="inline-block min-w-12 rounded-lg bg-good/15 px-2 py-1 font-display text-base font-bold tabular-nums text-good">{{ $detail['tip']->score() }}</span>
+                                        <span class="inline-block min-w-12 rounded-lg bg-good/15 px-2 py-1 font-display text-base font-bold tabular-nums text-good">{{ $detail['tip']->score($md->is_home) }}</span>
                                     @else
                                         <span class="inline-block min-w-12 rounded-lg bg-ui-raised px-2 py-1 font-bold text-ui-muted">—</span>
                                     @endif

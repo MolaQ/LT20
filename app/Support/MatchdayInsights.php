@@ -33,8 +33,8 @@ final class MatchdayInsights
             'avg_lech' => $count > 0 ? round((float) $tips->avg('lech_goals'), 1) : null,
             'avg_opponent' => $count > 0 ? round((float) $tips->avg('opponent_goals'), 1) : null,
             'exact' => null, 'outcome' => null, 'diff' => null, 'exact_count' => null,
-            // Najczęstsze typy (do trzech), od najpopularniejszego.
-            'popular' => $tips->countBy(fn (Tip $t) => $t->lech_goals.':'.$t->opponent_goals)
+            // Najczęstsze typy (do trzech), od najpopularniejszego, w kolejności gospodarz:gość.
+            'popular' => $tips->countBy(fn (Tip $t) => $matchday->orderScore($t->lech_goals, $t->opponent_goals))
                 ->sortDesc()
                 ->take(3)
                 ->map(fn (int $n, string $score) => ['score' => $score, 'count' => $n])

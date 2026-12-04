@@ -70,7 +70,7 @@ class ClubStats
 
                 $seasons[$key]['matches'][] = [
                     'matchday' => $md?->number,
-                    'fixture' => $md ? $md->fixture.($md->lech_goals !== null ? ' '.$md->lech_goals.':'.$md->opponent_goals : '') : '',
+                    'fixture' => $md ? $md->fixture.($md->lech_goals !== null ? ' '.$md->scoreLine() : '') : '',
                     'set' => $pick->score_set->scoreSetLabel(),
                     'counted' => (bool) $pick->counted,
                     'play_time' => $pick->play_time,

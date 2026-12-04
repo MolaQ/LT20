@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Support\ScoreLine;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * Typ gracza na wynik meczu Lecha (Lech – rywal, niezależnie od tego, kto gra u siebie).
+ * Typ gracza na wynik meczu Lecha. W bazie gole Lecha i rywala (niezależnie od tego, kto gra u siebie),
+ * na ekranie zawsze gospodarz:gość (score()).
  *
  * @property int $matchday_id
  * @property int $user_id
@@ -46,9 +48,14 @@ class Tip extends Model
         return $this->belongsTo(User::class);
     }
 
-    /** "2:1" – wynik z perspektywy Lecha. */
-    public function score(): string
+    /**
+     * "2:1" w kolejności gospodarz:gość. Bez podanego $lechHome sprawdza mecz kolejki
+     * (przy wielu typach lepiej podać go wprost, by nie wczytywać kolejki dla każdego typu).
+     */
+    public function score(?bool $lechHome = null): string
     {
-        return $this->lech_goals.':'.$this->opponent_goals;
+        $lechHome ??= (bool) ($this->matchday?->is_home ?? true);
+
+        return ScoreLine::format($lechHome, $this->lech_goals, $this->opponent_goals);
     }
 }

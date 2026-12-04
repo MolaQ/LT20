@@ -295,6 +295,8 @@ final class LiveScore
         return [
             'score' => [$lech, $opponent],
             'opponent' => (string) $matchday->opponent,
+            // Do wyświetlania wyniku w kolejności gospodarz:gość ('score' zostaje z perspektywy Lecha).
+            'is_home' => (bool) $matchday->is_home,
             'phase' => $matchday->live_phase,
             'sides' => $sides,
             'fixtures' => $fixtures,

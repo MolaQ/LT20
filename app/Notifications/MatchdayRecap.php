@@ -45,7 +45,7 @@ class MatchdayRecap extends Notification implements ShouldQueue
             ->line('**'.RecapMail::score($this->matchday).'**');
 
         $mail->line($recap['tip']
-            ? __('Your tip :tip: :points pts for the tip and :bonus bonus.', ['tip' => $recap['tip'][0].':'.$recap['tip'][1], 'points' => $recap['points'], 'bonus' => $recap['bonus']])
+            ? __('Your tip :tip: :points pts for the tip and :bonus bonus.', ['tip' => $this->matchday->orderScore($recap['tip'][0], $recap['tip'][1]), 'points' => $recap['points'], 'bonus' => $recap['bonus']])
             : __('You did not tip this matchday.'));
 
         // Tabela wszystkich rozgrywek kolejki: rozgrywki · Ty (wygrana, remis, porażka) · wynik · rywal.

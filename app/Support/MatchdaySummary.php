@@ -94,9 +94,10 @@ final class MatchdaySummary
     {
         $tips = Tip::where('matchday_id', $matchday->id)->get(['lech_goals', 'opponent_goals']);
         $total = max(1, $tips->count());
-        $real = $matchday->lech_goals.':'.$matchday->opponent_goals;
+        $real = self::score($matchday);
 
-        return array_values($tips->countBy(fn (Tip $t) => $t->lech_goals.':'.$t->opponent_goals)
+        // Typy w kolejności gospodarz:gość (jak wynik meczu).
+        return array_values($tips->countBy(fn (Tip $t) => $matchday->orderScore($t->lech_goals, $t->opponent_goals))
             ->sortDesc()
             ->take(self::SCORES)
             ->map(fn (int $count, string $score) => ['score' => (string) $score, 'count' => $count, 'percent' => (int) round($count * 100 / $total), 'hit' => $score === $real])
@@ -108,9 +109,7 @@ final class MatchdaySummary
      */
     public static function score(Matchday $matchday): string
     {
-        return $matchday->is_home
-            ? $matchday->lech_goals.':'.$matchday->opponent_goals
-            : $matchday->opponent_goals.':'.$matchday->lech_goals;
+        return $matchday->orderScore($matchday->lech_goals, $matchday->opponent_goals);
     }
 
     /**

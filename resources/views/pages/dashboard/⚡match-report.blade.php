@@ -632,8 +632,15 @@ new class extends Component {
                 <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm max-lg:order-1">
                     <div class="space-y-4 px-4 py-5 max-lg:py-4">
                         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                            @foreach (['lech' => 'Lech Poznań', 'opponent' => $match->opponent ?: __('Opponent')] as $side => $team)
-                                @if ($side === 'opponent')
+                            {{-- Gospodarz po lewej, jak w prawdziwym meczu --}}
+                            @php
+                                $boardSides = ['lech' => 'Lech Poznań', 'opponent' => $match->opponent ?: __('Opponent')];
+                                if (! $match->is_home) {
+                                    $boardSides = array_reverse($boardSides, true);
+                                }
+                            @endphp
+                            @foreach ($boardSides as $side => $team)
+                                @if (! $loop->first)
                                     <span class="pt-6 text-3xl font-black text-zinc-400">:</span>
                                 @endif
                                 @php
@@ -656,7 +663,7 @@ new class extends Component {
                                     @endphp
                                     <button type="button" wire:click="pick({{ $quickLech }}, {{ $quickOpp }})"
                                         class="{{ $quickOn ? 'border-lech-600 bg-club text-club-ink' : 'border-zinc-300 text-ui-ink hover:border-lech-400 dark:border-zinc-600 ' }} rounded-full border px-3 py-1 text-sm font-bold tabular-nums transition">
-                                        {{ $quickLech }}:{{ $quickOpp }}
+                                        {{ \App\Support\ScoreLine::format($match->is_home, $quickLech, $quickOpp) }}
                                     </button>
                                 @endforeach
                             </div>
@@ -703,13 +710,13 @@ new class extends Component {
                             :description="__('Players who played until the 90th minute play until the 120th.')" />
 
                         @if ($match->extra_time)
-                            @include('partials.score-pair', ['label' => __('Goals in extra time'), 'lechKey' => 'et_lech', 'oppKey' => 'et_opponent', 'lechValue' => $match->et_lech_goals, 'oppValue' => $match->et_opponent_goals])
+                            @include('partials.score-pair', ['label' => __('Goals in extra time'), 'lechKey' => 'et_lech', 'oppKey' => 'et_opponent', 'lechValue' => $match->et_lech_goals, 'oppValue' => $match->et_opponent_goals, 'lechHome' => $match->is_home])
 
                             <x-ui.checkbox :checked="$match->penalties" wire:click="togglePenalties" :disabled="! $editable" :label="__('Penalty shootout')"
                                 :description="__('The shootout score. Add every scorer in the protocol as a goal with “Penalty shootout”: it counts to the contribution (attack) and experience like a goal in the match.')" />
 
                             @if ($match->penalties)
-                                @include('partials.score-pair', ['label' => __('Penalty shootout'), 'lechKey' => 'pen_lech', 'oppKey' => 'pen_opponent', 'lechValue' => (int) $match->pen_lech_goals, 'oppValue' => (int) $match->pen_opponent_goals])
+                                @include('partials.score-pair', ['label' => __('Penalty shootout'), 'lechKey' => 'pen_lech', 'oppKey' => 'pen_opponent', 'lechValue' => (int) $match->pen_lech_goals, 'oppValue' => (int) $match->pen_opponent_goals, 'lechHome' => $match->is_home])
                             @endif
                         @endif
                     </div>

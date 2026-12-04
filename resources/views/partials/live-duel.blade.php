@@ -8,6 +8,7 @@
     $fx = $duel['fixture'];
     [$home, $away] = [$duel['home'], $duel['away']];
     [$lechGoals, $opponentGoals] = $live['score'];
+    $lechHome = (bool) ($live['is_home'] ?? true);
     $phase = \App\Support\LiveScore::phaseLabel($live['phase']);
 
     // Komórka z wartością: klasa i podpis (zakres, „pewne”, „przepadło”).
@@ -25,7 +26,7 @@
             default => [$base.' live-dash bg-lech-50 dark:bg-lech-950/40', $r['now'], $r['min'].'–'.$r['max']],
         };
     };
-    $tipText = fn (?array $side) => $side && $side['tip_score'] ? $side['tip_score'][0].':'.$side['tip_score'][1] : __('no tip');
+    $tipText = fn (?array $side) => $side && $side['tip_score'] ? \App\Support\ScoreLine::format($lechHome, $side['tip_score'][0], $side['tip_score'][1]) : __('no tip');
     $qText = fn (?array $q) => $q === null || $q['state'] === 'none' ? __('no answers') : ($q['state'] === 'lost' ? __('a miss') : __(':hits hit, :open open', ['hits' => $q['hits'], 'open' => $q['open']]));
     $rows = [
         __('Attack') => [
@@ -67,7 +68,11 @@
     </div>
 
     <div class="flex items-center justify-between gap-2 rounded-xl border border-lech-200 bg-lech-50/60 px-3 py-2 text-sm dark:border-lech-800 dark:bg-lech-950/40">
-        <span><span class="font-bold text-club">Lech</span> {{ $lechGoals }}:{{ $opponentGoals }} {{ $live['opponent'] ?? '' }}</span>
+        @if ($lechHome)
+            <span><span class="font-bold text-club">Lech</span> {{ $lechGoals }}:{{ $opponentGoals }} {{ $live['opponent'] ?? '' }}</span>
+        @else
+            <span>{{ $live['opponent'] ?? '' }} {{ $opponentGoals }}:{{ $lechGoals }} <span class="font-bold text-club">Lech</span></span>
+        @endif
         <x-ui.badge size="sm" color="zinc">{{ $phase }}</x-ui.badge>
     </div>
 

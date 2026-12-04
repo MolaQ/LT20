@@ -228,7 +228,7 @@ final class LiveTeam
     {
         $score = [(int) $snapshot['score'][0], (int) $snapshot['score'][1]];
         $phase = (string) $snapshot['phase'];
-        $label = 'Lech '.$score[0].':'.$score[1].' · '.LiveScore::phaseLabel($phase);
+        $label = $matchday->resultLine($score[0], $score[1]).' · '.LiveScore::phaseLabel($phase);
         foreach ($panels as $i => $panel) {
             $odds = LiveOdds::duel($matchday, $panel, $score, $phase);
             $panels[$i]['odds'] = $odds;

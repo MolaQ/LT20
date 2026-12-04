@@ -5,6 +5,7 @@
 --}}
 @php
     [$lechGoals, $opponentGoals] = $live['score'];
+    $lechHome = (bool) ($live['is_home'] ?? $matchday->is_home);
     $progress = $live['progress'];
     $updated = \App\Support\LiveScore::updatedAt($matchday);
     $sure = 'rounded-lg bg-good-soft px-2 py-0.5 text-xs font-semibold text-good';
@@ -21,7 +22,12 @@
             </span>
         </span>
         <span class="ms-auto shrink-0 rounded-lg bg-white/15 px-2.5 py-0.5 font-display text-2xl font-bold tabular-nums">
-            <span class="me-1 text-xs font-semibold uppercase opacity-80">Lech</span>{{ $lechGoals }}:{{ $opponentGoals }}
+            {{-- Wynik w kolejności gospodarz:gość: na wyjeździe „Lech” stoi po wyniku --}}
+            @if ($lechHome)
+                <span class="me-1 text-xs font-semibold uppercase opacity-80">Lech</span>{{ $lechGoals }}:{{ $opponentGoals }}
+            @else
+                {{ $opponentGoals }}:{{ $lechGoals }}<span class="ms-1 text-xs font-semibold uppercase opacity-80">Lech</span>
+            @endif
         </span>
         <x-ui.icon name="chevron-down" variant="micro" class="shrink-0 opacity-70 transition group-open:rotate-180" />
     </summary>

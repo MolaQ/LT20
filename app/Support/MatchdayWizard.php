@@ -32,7 +32,7 @@ final class MatchdayWizard
             // Szkic: gracze nie widzą kolejki, dopóki admin jej nie opublikuje (zwykle po ułożeniu pytań).
             'publish' => [$matchday->isReady() || $played, $matchday->isReady() || $played ? __('Visible to players') : __('Draft')],
             'tips' => [$kickoffPassed || $played, trans_choice(':count tip|:count tips', $tips, ['count' => $tips])],
-            'result' => [$hasScore, $hasScore ? $matchday->lech_goals.':'.$matchday->opponent_goals : __('No result yet')],
+            'result' => [$hasScore, $hasScore ? $matchday->scoreLine() : __('No result yet')],
             'answers' => [$questions->isEmpty() ? null : $unsettled === 0, $questions->isEmpty()
                 ? __('No questions')
                 : ($unsettled === 0 ? __('All settled') : __(':count to settle', ['count' => $unsettled]))],

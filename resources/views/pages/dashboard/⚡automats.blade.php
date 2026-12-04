@@ -549,7 +549,8 @@ new class extends Component {
                     <div class="grid grid-cols-2 gap-px border-t border-ui-line bg-ui-line text-sm">
                         <div class="bg-ui-surface px-4 py-2.5">
                             <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ $automat->tip_mode === 'fixed' ? __('Fixed score') : __('Most common tip') }}</p>
-                            <p class="font-display text-lg font-bold tabular-nums">{{ $tip ? $tip[0].':'.$tip[1] : '—' }}</p>
+                            {{-- Typ zapisany jako Lech:rywal, pokazany jako gospodarz:gość najbliższej kolejki --}}
+                            <p class="font-display text-lg font-bold tabular-nums">{{ $tip ? ($next ? $next->orderScore($tip[0], $tip[1]) : $tip[0].':'.$tip[1]) : '—' }}</p>
                         </div>
                         <div class="bg-ui-surface px-4 py-2.5">
                             <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __(':minutes min before kickoff', ['minutes' => $automat->minutes_before]) }}</p>

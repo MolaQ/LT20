@@ -2,11 +2,13 @@
     Jeden pojedynek zespołu gracza (App\Support\LiveTeam) jako zwijany panel: wynik teraz i zakres, skąd są gole
     i pełna rozpiska obu stron (typ, każdy zawodnik, każde pytanie). Zespół gracza zawsze po lewej.
     Parametry: $panel, $live (czy kolejka trwa), $ended (mecz Lecha po końcowym gwizdku), $open (rozwinięty na start),
-    $lech ([gole Lecha, gole rywala]). Przy każdym elemencie stan: pewne, na pewno nic, szansa (i ile może dać).
+    $lech ([gole Lecha, gole rywala]), $lechHome (Lech gospodarzem: wyniki pokazujemy jako gospodarz:gość). Przy każdym elemencie stan: pewne, na pewno nic, szansa (i ile może dać).
 --}}
 @php
     $fx = $panel['fixture'];
     [$home, $away] = [$panel['home'], $panel['away']];
+    $lechHome ??= true;
+    $lechLine = fn (int|string $l, int|string $o) => \App\Support\ScoreLine::format($lechHome, $l, $o);
     $now = [$fx['home']['now'], $fx['away']['now']];
     $decided = $fx['decided'] ?? false;
     $hn = $home['numbers'];
@@ -266,8 +268,8 @@
                             <span class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Tip') }}</span>
                             <span class="flex-1 truncate">
                                 @if ($outlook)
-                                    <b class="font-display text-base tabular-nums">{{ $n['tip_score'][0] }}:{{ $n['tip_score'][1] }}</b>
-                                    <span class="text-xs text-ui-muted">{{ $ended ? __('final score :score', ['score' => $lech[0].':'.$lech[1]]) : __('at the current score :score', ['score' => $lech[0].':'.$lech[1]]) }}</span>
+                                    <b class="font-display text-base tabular-nums">{{ $lechLine($n['tip_score'][0], $n['tip_score'][1]) }}</b>
+                                    <span class="text-xs text-ui-muted">{{ $ended ? __('final score :score', ['score' => $lechLine($lech[0], $lech[1])]) : __('at the current score :score', ['score' => $lechLine($lech[0], $lech[1])]) }}</span>
                                 @else
                                     <span class="text-ui-muted">{{ $tipInfo }}</span>
                                 @endif

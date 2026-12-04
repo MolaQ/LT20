@@ -206,10 +206,15 @@ new class extends Component
                         [__('A draw'), (int) round($tips['draw'] * 100 / $count), '#a3a3a3'],
                         [$md->opponent, (int) round($tips['opponent'] * 100 / $count), $rivalSide['colors'][0]],
                     ];
+                    [$lechPercent, $drawPercent] = [$bars[0][1], $bars[1][1]];
+                    // Paski w kolejności gospodarz – remis – gość.
+                    if (! $md->is_home) {
+                        $bars = array_reverse($bars);
+                    }
                     $popular = $tips['popular'][0] ?? null;
                 @endphp
                 <x-graphic-card :title="__('How the fans tip')" :when="__('Before the match')"
-                    :text="__('How do the fans tip :fixture? :lech% back :club, :draw% a draw. Add your tip at :site.', ['fixture' => $fixture, 'lech' => $bars[0][1], 'club' => $club, 'draw' => $bars[1][1], 'site' => $site]) . $hashtag"
+                    :text="__('How do the fans tip :fixture? :lech% back :club, :draw% a draw. Add your tip at :site.', ['fixture' => $fixture, 'lech' => $lechPercent, 'club' => $club, 'draw' => $drawPercent, 'site' => $site]) . $hashtag"
                     :badge="$tips['count'] === 0 ? __('No tips yet.') : ''">
                     <div class="flex h-full flex-col p-4">
                         {!! $top !!}
