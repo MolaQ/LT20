@@ -113,6 +113,7 @@ new class extends Component
                 $g('ranking', 'season', 'experience'),
                 $g('ranking', 'season', 'contribution'),
                 $g('ranking', 'season', 'goals'),
+                $g('ranking', 'season', 'assists'),
                 $g('ranking', 'season', 'clean_sheets'),
             ];
         }

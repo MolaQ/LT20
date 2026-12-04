@@ -118,7 +118,10 @@ final class PlayerGraphics
                 ->when($position, fn ($q) => $q->where('s.position', $position))
                 ->when($playerId, fn ($q) => $q->where('s.lech_player_id', $playerId))
                 ->where('s.'.$by, '>', 0)
-                ->orderByDesc('s.'.$by)->orderByDesc('s.experience')->orderByDesc('s.contribution')->orderBy('s.fielded')->orderBy('club')
+                // Remisy jak na /stars i stronie zawodnika: doświadczenie, % wygranych, dorobek, mniej występów.
+                ->orderByDesc('s.'.$by)->orderByDesc('s.experience')
+                ->orderByRaw('CASE WHEN s.win_pct IS NULL THEN 1 ELSE 0 END')->orderByDesc('s.win_pct')
+                ->orderByDesc('s.contribution')->orderBy('s.fielded')->orderBy('club')
                 ->limit($limit)->get();
         }
 
