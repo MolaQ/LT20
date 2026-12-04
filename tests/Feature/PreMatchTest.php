@@ -64,8 +64,8 @@ test('a team without a game in the competition counts with the averages of all t
     expect(PreMatch::averages($next, $team, 'league'))->toMatchArray(['tip' => 1.0, 'squad' => 1.5, 'questions' => 2.5, 'new' => true]);
 });
 
-test('the rules explain the chances to win', function () {
-    expect(array_column(Guide::rules(), 0))->toContain(__('Chances to win'));
+test('the rules do not explain how the chances are counted', function () {
+    expect(array_column(Guide::rules(), 0))->not->toContain(__('Chances to win'));
 });
 
 test('the duel window shows the chances before kick-off, from averages for someone outside the duel', function () {

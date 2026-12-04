@@ -197,7 +197,6 @@
                     $p['goals'] ? __('goals: +:n', ['n' => $p['goals']]) : null,
                     $p['assists'] ? __('assists: +:n', ['n' => $p['assists']]) : null,
                     $p['defense'] ? __('clean sheet: +:n', ['n' => $p['defense']]) : null,
-                    in_array($p['id'], $shared, true) ? __('Fielded by both teams: not counted in the chances of either.') : null,
                 ]));
             @endphp
             <div class="{{ $mirror }} flex h-8 items-center gap-1.5" title="{{ $p['name'] }}{{ $info !== '' ? ': '.$info : '' }}">
