@@ -56,7 +56,7 @@ final class LiveTeam
     /**
      * Strona drużyny: kolejka na żywo albo ostatnia przeliczona, nazwa zespołu i panele pojedynków.
      *
-     * @return array{live: bool, matchday: Matchday, team: string, panels: list<array<string, mixed>>, snapshot: array<string, mixed>|null, upcoming: array{matchday: Matchday, panels: list<array<string, mixed>>}|null}|null
+     * @return array{live: bool, matchday: Matchday, team: string, panels: list<array<string, mixed>>, snapshot: array<string, mixed>|null, upcoming: array{matchday: Matchday}|null}|null
      */
     public static function view(User $user): ?array
     {
@@ -74,9 +74,9 @@ final class LiveTeam
             return ['live' => true, 'matchday' => $matchday, 'team' => $team->name, 'panels' => $panels, 'snapshot' => $snapshot, 'upcoming' => null];
         }
 
-        // Przed gwizdkiem najbliższej kolejki: szanse przed meczem (App\Support\PreMatch), nad ostatnimi wynikami.
+        // Najbliższa kolejka otwarta do typowania: wtedy ostatnia pokazuje same wyniki (szanse przed meczem są tylko w oknie pojedynku).
         $next = PreMatch::matchday($season->id);
-        $upcoming = $next ? ['matchday' => $next, 'panels' => PreMatch::panels($next, $team)] : null;
+        $upcoming = $next ? ['matchday' => $next] : null;
 
         $matchday = Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played->value)->orderByDesc('number')->first();
         if ($matchday === null) {

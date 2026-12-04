@@ -8,7 +8,6 @@ use App\Models\TeamScore;
 use App\Models\Tip;
 use App\Models\User;
 use App\Support\Guide;
-use App\Support\LiveTeam;
 use App\Support\PreMatch;
 
 // Szanse przed pierwszym gwizdkiem: własna strona z tego, co ustawiła, rywal zawsze ze średnich.
@@ -36,7 +35,7 @@ function preMatchSetup(): array
 
 test('before kick-off my side counts from what I set and the rival from averages', function () {
     [$next, $me, $rival] = preMatchSetup();
-    $panel = fn () => LiveTeam::view($me)['upcoming']['panels'][0];
+    $panel = fn () => PreMatch::panels($next, SeasonTeam::where('user_id', $me->id)->firstOrFail())[0];
 
     // Bez typu: średnia 2 + skład 6 × 0,75 + 2 + pytania 1 = 9,5; rywal 0 + 4,5 + 1 + 0 = 5,5.
     expect($panel()['mine'])->toMatchArray(['name' => 'Kolejorz Kaczory', 'tip' => 2.0, 'squad' => 6.5, 'questions' => 1.0, 'total' => 9.5])
@@ -53,9 +52,8 @@ test('before kick-off my side counts from what I set and the rival from averages
     Fixture::where('round', 1)->update(['home_goals' => 4, 'away_goals' => 1]);
     $this->actingAs($me)->get(route('my-live'))
         ->assertOk()
-        ->assertSee(__('Chances of :team to win', ['team' => 'Kolejorz Kaczory']))
-        ->assertSee('66%')
-        ->assertDontSee(__('Chance points'))
+        // Strona „Na żywo” nie pokazuje szans przed meczem, tylko wyniki ostatniej kolejki.
+        ->assertDontSee(__('Chances of :team to win', ['team' => 'Kolejorz Kaczory']))
         // Ostatnia kolejka: same wyniki z odnośnikiem do okna meczu, bez pełnej rozpiski.
         ->assertSee(route('live-duel', ['fixture' => Fixture::where('round', 1)->value('id')]), false)
         ->assertSee('4:1')

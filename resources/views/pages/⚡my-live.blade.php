@@ -98,17 +98,6 @@ new #[Layout('layouts::shell')] class extends Component {
             :title="$data['title']"
             :subtitle="$played ? $data['matchday']->fixture.' '.$data['matchday']->orderScore($lech, $opponent) : $data['matchday']->fixture" />
 
-        {{-- Przed gwizdkiem najbliższej kolejki: szanse przed meczem (App\Support\PreMatch) --}}
-        @if ($upcoming && $upcoming['panels'] !== [])
-            <x-ui.section-title>{{ __('Before the match: :fixture, :date', ['fixture' => $upcoming['matchday']->fixture, 'date' => $upcoming['matchday']->kickoff_at?->format('d.m H:i')]) }}</x-ui.section-title>
-            @foreach ($upcoming['panels'] as $pre)
-                @include('partials.pre-match-panel', ['panel' => $pre])
-            @endforeach
-            @if ($played && $data['panels'] !== [])
-                <x-ui.section-title>{{ __('Last matchday') }}</x-ui.section-title>
-            @endif
-        @endif
-
         @if ($data['panels'] === [] && !$this->fixture && $played)
             <x-ui.card>{{ __('Your team has no game in this matchday.') }}</x-ui.card>
         @endif
