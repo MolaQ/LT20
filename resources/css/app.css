@@ -1152,3 +1152,30 @@
     --award-gold: #e3a77a;
     background: linear-gradient(135deg, #ffd9bd, #d0895a 40%, #8a4b25 70%, #f0b48a);
 }
+
+/* Strona zawodnika /stars/{zawodnik} (04.12.2026): nagłówek w stylu grafiki zawodnika (karta w złotej ramce na pasach klubu). */
+.player-hero {
+    --award-gold: #f0c45a;
+    background:
+        repeating-linear-gradient(-60deg, rgb(255 255 255 / 0.05) 0 34px, transparent 34px 68px),
+        linear-gradient(160deg, #1f66d6, var(--club-primary, #0b4ea2) 45%, #062a66);
+}
+.player-hero-card {
+    background: linear-gradient(135deg, #fff3c4, #f0c45a 40%, #a87a1b 70%, #f7dc8a);
+}
+.player-hero-card-in {
+    background: radial-gradient(260px 200px at 50% 20%, #2a6fe0, transparent), linear-gradient(180deg, #0e2f6e, #061538);
+}
+.player-hero-card-in::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.16) 45%, transparent 60%);
+    pointer-events: none;
+}
+.skew-box {
+    transform: skewX(-6deg);
+}
+.skew-box > * {
+    transform: skewX(6deg);
+}

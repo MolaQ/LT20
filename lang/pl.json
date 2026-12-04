@@ -3725,5 +3725,10 @@
     "clean sheet lost: no defence bonus": "czyste konto stracone: bez bonusu defensywnego",
     "no defence bonus": "bez bonusu defensywnego",
     "Every hit question gives 1 point.": "Każde trafione pytanie daje 1 punkt.",
-    "Full breakdown": "Pełna rozpiska"
+    "Full breakdown": "Pełna rozpiska",
+    "Appearances in the game": "Występy w grze",
+    "Where does he defend": "Gdzie broni",
+    "Won matches with him": "Wygrane mecze z nim",
+    "in :brand": "w :brand",
+    ":n. place": ":n. miejsce"
 }
