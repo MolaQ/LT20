@@ -198,7 +198,7 @@ final class Rivals
             // Po wynikach pełne rozliczenie (także boty).
             if ($team && ($score = $scores->get($team->id))) {
                 $side['tipped'] = $score->has_tip;
-                $side['tip'] = $score->has_tip ? \App\Support\ScoreLine::format((bool) ($matchday?->is_home ?? true), $score->tip_lech, $score->tip_opponent) : null;
+                $side['tip'] = $score->has_tip ? ScoreLine::format((bool) ($matchday?->is_home ?? true), $score->tip_lech, $score->tip_opponent) : null;
                 $side['tipped_at'] = $score->tipped_at;
                 $side['tip_order'] = $score->tip_order;
                 $side['score'] = $score;
