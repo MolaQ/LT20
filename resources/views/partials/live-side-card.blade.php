@@ -159,7 +159,7 @@
         ];
     @endphp
     @if ($qItems !== [])
-        <details class="group/q border-t border-lech-200/70 pt-2 text-xs dark:border-lech-800">
+        <details wire:ignore.self class="group/q border-t border-lech-200/70 pt-2 text-xs dark:border-lech-800">
             <summary class="{{ $mirror }} flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
                 <span class="{{ $label }} inline-flex items-center gap-1">
                     {{ __('Questions') }}
