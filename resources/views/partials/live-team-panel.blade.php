@@ -84,7 +84,8 @@
             <span class="block truncate text-xs font-semibold uppercase tracking-wide text-ui-muted">{{ $panel['competition'] }}</span>
             <span class="block truncate font-semibold">{{ $home['name'] }} – {{ $away['name'] }}</span>
         </span>
-        <span class="shrink-0 rounded-lg px-2.5 py-1 text-center {{ $tone }}">
+        {{-- Stała szerokość: plakietki (wygrana, remis, porażka, przegrywa) równe i wyrównane w pionie na liście meczów --}}
+        <span class="w-24 shrink-0 rounded-lg px-2 py-1 text-center {{ $tone }}">
             <span class="block font-display text-2xl font-bold leading-none tabular-nums">{{ $now[0] }}:{{ $now[1] }}</span>
             <span class="block text-[10px] font-semibold uppercase tracking-wide">{{ $verdict[1] }}</span>
         </span>
