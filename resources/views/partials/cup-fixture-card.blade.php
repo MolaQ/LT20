@@ -2,7 +2,7 @@
     Karta meczu pucharowego (Puchar Polski i faza pucharowa pucharów europejskich na stronie wyników).
     W barwach rozgrywek (CompetitionColors, jak karty kolejek lig, 02.12.2026): granatowe tło Pucharu Polski,
     zwycięzca pogrubiony na jaśniejszym tle z wynikiem w kolorze akcentu (bez paska z boku), przegrany przygaszony. Bez zielonego i czerwonego.
-    Remis rozstrzygnięty czasem typu jako „po karnych”. Mecz zalogowanego gracza w bursztynowej ramce.
+    Remis rozstrzygnięty czasem typu jako „po karnych” w wierszu zwycięzcy (bez dodatkowej linii, karty równej wysokości). Mecz zalogowanego gracza w bursztynowej ramce.
     Parametry: $fixture (Fixture z home/away.seasonTeam), $mine (mecz zalogowanego gracza), $colorKey (domyślnie 'cup').
 --}}
 @php
@@ -31,6 +31,10 @@
                 <span class="truncate {{ $side['entry']?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $side['entry']?->seasonTeam->name ?? __('Seat :number', ['number' => $side['seat']]) }}</span>
                 <x-champion-trophies :team="$side['entry']?->seasonTeam" :size="14" />
             </span>
+            @if ($won && $fixture->decided_by_time)
+                {{-- „po karnych” w wierszu zwycięzcy, bez osobnej linii: wszystkie karty w drabince mają równą wysokość --}}
+                <span class="shrink-0 whitespace-nowrap text-[10px] font-normal italic opacity-80">{{ __('after penalties') }}</span>
+            @endif
             @if ($won)
                 <x-ui.icon name="chevron-double-right" variant="micro" class="comp-accent shrink-0" />
             @endif
@@ -41,7 +45,4 @@
             @endif
         </div>
     @endforeach
-    @if ($fixture->decided_by_time)
-        <div class="bg-black/25 px-2 py-0.5 text-right text-[10px] italic opacity-80">{{ __('after penalties') }}</div>
-    @endif
 </button>
