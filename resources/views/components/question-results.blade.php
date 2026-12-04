@@ -1,6 +1,7 @@
 {{--
     Odpowiedzi gracza na pytania kolejki po wynikach (App\Support\Rivals::questions, klucz items):
     pytanie, strona bonusu, odpowiedź gracza i rozstrzygnięcie, a pod listą informacja, którą stronę bonusu wyzerowało pudło.
+    Pytania wyzerowanej strony są szare (ikona strony w --q-zero), ale z oznaczeniem, czy weszły.
     Użycie: <x-question-results :info="$side['questions']" />
 --}}
 @props(['info'])
@@ -9,14 +10,16 @@
     <ul class="space-y-1">
         @foreach ($info['items'] as $item)
             @php
-                $zeroed = $item['result'] === 'hit' && $item['side'] !== null && ($info[$item['side'] . '_missed'] ?? false);
+                // Zestaw tej strony wyzerowany pudłem: wiersz i ikona strony szare, oznaczenie trafienia zostaje.
+                $zeroed = $item['result'] !== 'miss' && $item['side'] !== null && ($info[$item['side'] . '_missed'] ?? false);
             @endphp
             <li @class(['flex items-start gap-2 rounded-lg px-2 py-1.5',
                 'bg-emerald-500/10' => $item['result'] === 'hit' && !$zeroed,
                 'bg-red-500/10' => $item['result'] === 'miss',
-                'bg-ui-raised' => !in_array($item['result'], ['hit', 'miss'], true) || $zeroed])>
+                'bg-ui-raised' => !in_array($item['result'], ['hit', 'miss'], true) || $zeroed,
+                'text-ui-muted' => $zeroed])>
                 @if ($item['side'] !== null)
-                    <span class="mt-0.5 grid size-4 shrink-0 place-items-center rounded text-white" style="background: var(--q-{{ $item['side'] }})"
+                    <span class="mt-0.5 grid size-4 shrink-0 place-items-center rounded text-white" style="background: {{ $zeroed ? 'var(--q-zero)' : 'var(--q-'.$item['side'].')' }}"
                         title="{{ $item['side'] === 'attack' ? __('Offensive bonus') : __('Defensive bonus') }}">
                         <x-ui.icon :name="$item['side'] === 'attack' ? 'swords' : 'shield'" variant="micro" class="size-2.5" />
                     </span>
@@ -35,7 +38,7 @@
 
                     @switch($item['result'])
                         @case('hit')
-                            <x-ui.icon name="check-circle" variant="micro" @class(['size-4', 'text-emerald-600 dark:text-emerald-400' => !$zeroed, 'text-ui-muted' => $zeroed]) />
+                            <x-ui.icon name="check-circle" variant="micro" class="size-4 text-emerald-600 dark:text-emerald-400" />
                             @break
                         @case('miss')
                             <x-ui.icon name="x-circle" variant="micro" class="size-4 text-red-600 dark:text-red-400" />
