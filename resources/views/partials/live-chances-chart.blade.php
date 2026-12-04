@@ -1,6 +1,7 @@
 {{--
     Szanse na zwycięstwo w trakcie meczu (App\Support\LiveOdds::track) jako zwijany wykres: niebieska linia, każda zmiana
     to ponumerowany punkt (bez minut, protokół ich nie ma), a pod wykresem lista: numer, co się stało, ile procent.
+    wire:ignore.self: odświeżenie w trakcie meczu (co 20 s) nie zwija rozwiniętego wykresu.
     Parametry: $history (punkty od pierwszego), $team (czyje szanse), $odds (szanse teraz albo null).
 --}}
 @php
@@ -10,7 +11,7 @@
     $y = fn (array $row) => round(100 - (int) $row['win'], 2);
     $line = collect($history)->map(fn ($row, $i) => $x($i).','.$y($row))->implode(' ');
 @endphp
-<details class="group/chart border-t border-ui-line pt-2">
+<details wire:ignore.self class="group/chart border-t border-ui-line pt-2">
     <summary class="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
         <x-ui.icon name="chevron-right" variant="micro" class="size-4 text-club transition group-open/chart:rotate-90" />
         <span class="min-w-0 flex-1 truncate text-club">{{ __('Chances of :team to win', ['team' => $team]) }}</span>
