@@ -77,3 +77,16 @@ test('the best win rate leader needs half the matches of the busiest pair, then 
     expect($summary['min_games'])->toBe(6)
         ->and($summary['leaders']['win_pct']['club'])->toBe('Większy dorobek');
 });
+
+test('tied leaders are ordered like the player page: experience, then win rate', function () {
+    $pereira = LechPlayer::create(['name' => 'Pereira', 'number' => 2, 'position' => 'defender']);
+    $row = fn (string $team, float $experience, float $pct) => DB::table('star_stats')->insert([
+        'season_id' => 0, 'user_id' => User::factory()->create(['team_name' => $team])->id, 'lech_player_id' => $pereira->id,
+        'position' => 'defender', 'fielded' => 5, 'clean_sheets' => 2, 'won' => (int) round($pct / 20), 'games' => 5,
+        'win_pct' => $pct, 'contribution' => 2, 'experience' => $experience]);
+    $row('Kaczory', 12, 0);
+    $row('Mechan', 12, 40);
+    $row('Hewra', 9, 100);
+
+    expect(GameStars::summary(null)['leaders']['clean_sheets']['club'])->toBe('Mechan');
+});
