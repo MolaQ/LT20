@@ -806,7 +806,7 @@ new #[Layout('layouts::public')] class extends Component {
                     @endif
                 </span>
                 <span @class(['w-full truncate font-medium', 'text-sm' => $selected, 'text-sm sm:text-xs' => ! $selected])>{{ $opponent }}</span>
-                <span class="text-base font-semibold leading-tight tabular-nums">{{ $hasResult ? $option->lech_goals.':'.$option->opponent_goals : ($option->kickoff_at?->translatedFormat('j M') ?? '?:?') }}</span>
+                <span class="text-base font-semibold leading-tight tabular-nums">{{ $hasResult ? $option->scoreLine() : ($option->kickoff_at?->translatedFormat('j M') ?? '?:?') }}</span>
             </button>
         @endforeach
     </div>
@@ -887,7 +887,7 @@ new #[Layout('layouts::public')] class extends Component {
 
                 @if ($played)
                     <div class="relative flex flex-wrap justify-center gap-2">
-                        <x-ui.chip variant="club">{{ __('Final score: :score.', ['score' => config('club.short_name').' '.$md->lech_goals.':'.$md->opponent_goals]) }}</x-ui.chip>
+                        <x-ui.chip variant="club">{{ __('Final score: :score.', ['score' => $md->scoreLine()]) }}</x-ui.chip>
                         @if ($first = $this->scores->first())
                             <x-ui.chip variant="gold">{{ __('Points for the tip: :points of 3.', ['points' => $first->tip_points]) }}</x-ui.chip>
                         @endif
@@ -896,21 +896,25 @@ new #[Layout('layouts::public')] class extends Component {
 
                 <div class="relative space-y-3 border-t border-white/15 pt-4">
                     @if ($this->isOpen)
-                        {{-- Szybkie wyniki jako pigułki, wybrany w złocie; na telefonie jeden rząd przewijany w bok --}}
+                        {{--
+                            Szybkie wyniki jako pigułki, wybrany w złocie; na telefonie jeden rząd przewijany w bok.
+                            Zestaw to wyniki Lecha (najpierw zwycięstwa), a napis jest w kolejności gospodarz:gość,
+                            więc na wyjeździe zwycięstwo 2:1 Lecha to pigułka „1:2”.
+                        --}}
                         <div class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap sm:justify-center" role="group" aria-label="{{ __('Quick scores') }}">
                             @foreach ([[1, 0], [2, 0], [2, 1], [3, 1], [1, 1], [0, 0], [2, 2], [0, 1], [1, 2]] as [$quickLech, $quickOpp])
                                 <button type="button" wire:click="pick({{ $quickLech }}, {{ $quickOpp }})" @class([
                                     'ui-num min-h-10 shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-bold transition active:scale-95',
                                     'border-(--club-accent) bg-(--club-accent) text-(--club-deep)' => (int) $this->lech === $quickLech && (int) $this->opponent === $quickOpp,
                                     'border-white/20 bg-white/10 hover:bg-white/20' => ! ((int) $this->lech === $quickLech && (int) $this->opponent === $quickOpp),
-                                ])>{{ $quickLech }}:{{ $quickOpp }}</button>
+                                ])>{{ $md->orderScore($quickLech, $quickOpp) }}</button>
                             @endforeach
                         </div>
                     @endif
                     <p class="flex items-center justify-center gap-1.5 text-center text-xs text-lech-100">
                         @if ($this->tip)
                             <x-ui.icon name="check-circle" variant="micro" class="text-green-400" />
-                            {{ __('Saved tip: :score, last change :time.', ['score' => $this->tip->score(), 'time' => $this->tip->saved_at->translatedFormat('j F, H:i:s')]) }}
+                            {{ __('Saved tip: :score, last change :time.', ['score' => $this->tip->score($md->is_home), 'time' => $this->tip->saved_at->translatedFormat('j F, H:i:s')]) }}
                         @else
                             {{ __('You have not tipped this matchday yet.') }}
                         @endif
@@ -933,7 +937,7 @@ new #[Layout('layouts::public')] class extends Component {
                 <div class="space-y-4">
                     <x-ui.heading size="lg">{{ __('Show off your tip') }}</x-ui.heading>
                     <x-ui.text>{{ __('Tap the share icon on the graphic to post it in a story or send it to friends.') }}</x-ui.text>
-                    <x-my-tip-story :matchday="$md" :tip="$this->tip" :sides="$tipSides" :team="auth()->user()->team_name ?: auth()->user()->name" wire:key="story-{{ $this->tip->score() }}" />
+                    <x-my-tip-story :matchday="$md" :tip="$this->tip" :sides="$tipSides" :team="auth()->user()->team_name ?: auth()->user()->name" wire:key="story-{{ $this->tip->score($md->is_home) }}" />
                 </div>
             </x-ui.modal>
         @endif
@@ -980,14 +984,25 @@ new #[Layout('layouts::public')] class extends Component {
                 </div>
                 @if ($crowd['count'] > 0)
                     <div class="flex h-6 overflow-hidden rounded-full text-[11px] font-bold text-white">
-                        @foreach ([['lech', 'bg-lech-700', 'Lech'], ['draw', 'bg-zinc-400', __('Draw result')], ['opponent', 'bg-zinc-700', $this->matchday->opponent]] as [$crowdPart, $crowdColor, $crowdLabel])
+                        @php
+                            // Gospodarz – remis – gość, jak w meczu.
+                            $crowdParts = [['lech', 'bg-lech-700', 'Lech'], ['draw', 'bg-zinc-400', __('Draw result')], ['opponent', 'bg-zinc-700', $this->matchday->opponent]];
+                            if (! $this->matchday->is_home) {
+                                $crowdParts = array_reverse($crowdParts);
+                            }
+                        @endphp
+                        @foreach ($crowdParts as [$crowdPart, $crowdColor, $crowdLabel])
                             @if ($crowd[$crowdPart] > 0)
                                 <span class="{{ $crowdColor }} flex items-center justify-center" style="width: {{ $crowdPct($crowd[$crowdPart]) }}%" title="{{ $crowdLabel }}: {{ $crowd[$crowdPart] }}">{{ $crowdPct($crowd[$crowdPart]) }}%</span>
                             @endif
                         @endforeach
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ui-muted">
-                        <span>Lech {{ $crowdPct($crowd['lech']) }}% · {{ __('Draw result') }} {{ $crowdPct($crowd['draw']) }}% · {{ $this->matchday->opponent }} {{ $crowdPct($crowd['opponent']) }}%</span>
+                        @if ($this->matchday->is_home)
+                            <span>Lech {{ $crowdPct($crowd['lech']) }}% · {{ __('Draw result') }} {{ $crowdPct($crowd['draw']) }}% · {{ $this->matchday->opponent }} {{ $crowdPct($crowd['opponent']) }}%</span>
+                        @else
+                            <span>{{ $this->matchday->opponent }} {{ $crowdPct($crowd['opponent']) }}% · {{ __('Draw result') }} {{ $crowdPct($crowd['draw']) }}% · Lech {{ $crowdPct($crowd['lech']) }}%</span>
+                        @endif
                         <span class="flex flex-wrap gap-1">
                             {{ __('Most popular') }}:
                             @foreach ($crowd['popular'] as $popular)

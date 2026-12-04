@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\MatchCompetition;
 use App\Enums\MatchdayStatus;
 use App\Support\Audit;
+use App\Support\ScoreLine;
 use App\Support\SystemFeed;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -214,6 +215,32 @@ class Matchday extends Model
         }
 
         return MatchCompetition::tryFrom($this->competition)?->label() ?? $this->competition;
+    }
+
+    /** Wynik kolejki "2:1" w kolejności gospodarz:gość (null przed wpisaniem wyniku). */
+    public function scoreLine(): ?string
+    {
+        return $this->lech_goals === null ? null : ScoreLine::format($this->is_home, $this->lech_goals, $this->opponent_goals);
+    }
+
+    /** Dowolny wynik (typ, gole) podany z perspektywy Lecha, pokazany jako gospodarz:gość tej kolejki. */
+    public function orderScore(int|string|null $lech, int|string|null $opponent, string $separator = ':'): string
+    {
+        return ScoreLine::format((bool) $this->is_home, $lech, $opponent, $separator);
+    }
+
+    /**
+     * Krótki opis meczu z wynikiem (albo innym wynikiem podanym z perspektywy Lecha, np. typem):
+     * "Lech 2:1 Legia" u siebie, "Legia 1:2 Lech" na wyjeździe.
+     */
+    public function resultLine(int|string|null $lech = null, int|string|null $opponent = null, string $club = 'Lech'): string
+    {
+        $lech ??= $this->lech_goals;
+        $opponent ??= $this->opponent_goals;
+
+        return $this->is_home
+            ? $club.' '.$lech.':'.$opponent.' '.$this->opponent
+            : $this->opponent.' '.$opponent.':'.$lech.' '.$club;
     }
 
     /** $matchday->fixture -> "Lech Poznań – Legia" albo "Legia – Lech Poznań". */

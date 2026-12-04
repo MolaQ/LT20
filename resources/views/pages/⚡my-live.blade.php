@@ -96,11 +96,11 @@ new #[Layout('layouts::shell')] class extends Component {
         @endphp
         <x-page-banner :eyebrow="($data['live'] ? '● '.__('LIVE').' · '.\App\Support\LiveScore::phaseLabel($data['snapshot']['phase']) : __('Matchday :n', ['n' => $data['matchday']->number])).($data['eyebrow'] ? ' · '.$data['eyebrow'] : '')"
             :title="$data['title']"
-            :subtitle="$played ? 'Lech '.$lech.':'.$opponent.' '.$data['matchday']->opponent : 'Lech – '.$data['matchday']->opponent" />
+            :subtitle="$played ? $data['matchday']->fixture.' '.$data['matchday']->orderScore($lech, $opponent) : $data['matchday']->fixture" />
 
         {{-- Przed gwizdkiem najbliższej kolejki: szanse przed meczem (App\Support\PreMatch) --}}
         @if ($upcoming && $upcoming['panels'] !== [])
-            <x-ui.section-title>{{ __('Before the match: Lech – :opponent, :date', ['opponent' => $upcoming['matchday']->opponent, 'date' => $upcoming['matchday']->kickoff_at?->format('d.m H:i')]) }}</x-ui.section-title>
+            <x-ui.section-title>{{ __('Before the match: :fixture, :date', ['fixture' => $upcoming['matchday']->fixture, 'date' => $upcoming['matchday']->kickoff_at?->format('d.m H:i')]) }}</x-ui.section-title>
             @foreach ($upcoming['panels'] as $pre)
                 @include('partials.pre-match-panel', ['panel' => $pre])
             @endforeach
@@ -114,7 +114,7 @@ new #[Layout('layouts::shell')] class extends Component {
         @endif
 
         @foreach ($data['panels'] as $panel)
-            @include('partials.live-team-panel', ['panel' => $panel, 'live' => $data['live'], 'ended' => !$data['live'] || ($data['snapshot']['phase'] ?? '') === 'full_time', 'open' => $loop->first || $this->fixture !== null, 'lech' => [$lech, $opponent]])
+            @include('partials.live-team-panel', ['panel' => $panel, 'live' => $data['live'], 'ended' => !$data['live'] || ($data['snapshot']['phase'] ?? '') === 'full_time', 'open' => $loop->first || $this->fixture !== null, 'lech' => [$lech, $opponent], 'lechHome' => (bool) $data['matchday']->is_home])
         @endforeach
 
         <x-ui.card class="space-y-2">

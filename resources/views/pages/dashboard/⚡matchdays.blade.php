@@ -566,7 +566,7 @@ new class extends Component {
                             </div>
                             <div class="flex shrink-0 flex-col items-end gap-1">
                                 @if ($hasScore)
-                                    <span class="rounded-lg bg-white/15 px-2.5 py-1 font-display text-xl font-bold tabular-nums">{{ $matchday->lech_goals }}:{{ $matchday->opponent_goals }}</span>
+                                    <span class="rounded-lg bg-white/15 px-2.5 py-1 font-display text-xl font-bold tabular-nums">{{ $matchday->scoreLine() }}</span>
                                 @endif
                                 <x-ui.badge size="sm" :color="$matchday->status->color()">{{ $matchday->status->label() }}</x-ui.badge>
                                 @if ($draft)

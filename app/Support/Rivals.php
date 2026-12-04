@@ -117,7 +117,7 @@ final class Rivals
                 $row['tipped'] = $tip !== null;
 
                 if ($tip && ($phase === self::PLAYED || ($phase === self::CLOSED && $premium))) {
-                    $row['tip'] = $tip->score();
+                    $row['tip'] = $tip->score($matchday->is_home);
                 } elseif ($tip && ($phase === self::CLOSED || $premium)) {
                     $row['outcome'] = self::outcome($tip, $matchday);
                 }
@@ -128,7 +128,7 @@ final class Rivals
                 $score = $scores->get($rival->id)?->first(fn ($s) => $s->score_set->value === $set);
                 if ($score) {
                     $row['tipped'] = $score->has_tip;
-                    $row['tip'] = $score->has_tip ? $score->tip_lech.':'.$score->tip_opponent : null;
+                    $row['tip'] = $score->has_tip ? $matchday->orderScore($score->tip_lech, $score->tip_opponent) : null;
                     $row['bonus'] = (string) __('Attack :offense, defence :defense', ['offense' => $score->offense_bonus, 'defense' => $score->defense_bonus]);
                 }
             }
@@ -187,7 +187,7 @@ final class Rivals
                 $side['tipped'] = $tip !== null;
 
                 if ($tip && ($phase === self::PLAYED || ($phase === self::CLOSED && $premium))) {
-                    $side['tip'] = $tip->score();
+                    $side['tip'] = $tip->score($matchday?->is_home);
                     $side['tipped_at'] = $tip->saved_at;
                     $side['tip_order'] = $tip->save_order;
                 } elseif ($tip && $matchday && ($phase === self::CLOSED || $premium)) {
@@ -198,7 +198,7 @@ final class Rivals
             // Po wynikach pełne rozliczenie (także boty).
             if ($team && ($score = $scores->get($team->id))) {
                 $side['tipped'] = $score->has_tip;
-                $side['tip'] = $score->has_tip ? $score->tip_lech.':'.$score->tip_opponent : null;
+                $side['tip'] = $score->has_tip ? $matchday->orderScore($score->tip_lech, $score->tip_opponent) : null;
                 $side['tipped_at'] = $score->tipped_at;
                 $side['tip_order'] = $score->tip_order;
                 $side['score'] = $score;

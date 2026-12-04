@@ -49,7 +49,7 @@ final class PlayerStats
 
             return [
                 'matchday' => $matchday,
-                'tip' => $tip?->score(),
+                'tip' => $tip?->score($matchday->is_home),
                 'points' => $played && $score ? (int) $score->tip_points : null,
                 'exact' => (bool) $score?->exact_hit,
                 // Brak typu: kolejka rozegrana bez typu albo jeszcze otwarta i nie wytypowana.

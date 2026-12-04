@@ -242,7 +242,7 @@ new class extends Component {
                 @php $scores = MatchdaySummary::scores($md); $score = MatchdaySummary::score($md); @endphp
                 @if ($scores !== [])
                     <x-graphic-card :title="__('Fans vs reality')" :when="__('After the match')"
-                        :text="__('Fans vs reality: the most popular tip was :top (:percent%), the match ended :score.', ['top' => $scores[0]['score'], 'percent' => $scores[0]['percent'], 'score' => $md->lech_goals . ':' . $md->opponent_goals]) . $hashtag">
+                        :text="__('Fans vs reality: the most popular tip was :top (:percent%), the match ended :score.', ['top' => $scores[0]['score'], 'percent' => $scores[0]['percent'], 'score' => $score]) . $hashtag">
                         <div class="flex h-full flex-col p-4">
                             {!! $top !!}
                             <div class="mt-3 text-lg font-black leading-tight">{{ __('Fans vs reality') }}</div>

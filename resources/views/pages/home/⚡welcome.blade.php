@@ -494,7 +494,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 $status = $this->myTipStatus;
                                 $tipUrl = route('tips', ['matchday_slug' => 'kolejka-' . $matchday->number]);
                                 $tiles = [
-                                    [__('Score'), $this->myTip?->score() ?? '–', $this->myTip ? 'done' : 'missing'],
+                                    [__('Score'), $this->myTip?->score($matchday->is_home) ?? '–', $this->myTip ? 'done' : 'missing'],
                                 ];
                                 if ($status && $status['questions'] > 0) {
                                     $tiles[] = [__('Questions'), $status['answered'] . '/' . $status['questions'], $status['answered'] >= $status['questions'] ? 'done' : ($status['answered'] > 0 ? 'partial' : 'missing')];
@@ -531,7 +531,7 @@ new #[Layout('layouts::public')] class extends Component {
                             </div>
                         @else
                             @if ($this->myTip)
-                                <x-ui.badge color="zinc">{{ __('Your tip: :score', ['score' => $this->myTip->score()]) }}</x-ui.badge>
+                                <x-ui.badge color="zinc">{{ __('Your tip: :score', ['score' => $this->myTip->score($matchday->is_home)]) }}</x-ui.badge>
                             @endif
                             <x-ui.btn :href="route('results')" wire:navigate icon="trophy">{{ __('Results and tables') }}</x-ui.btn>
                         @endif

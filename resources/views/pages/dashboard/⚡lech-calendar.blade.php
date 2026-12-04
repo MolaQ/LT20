@@ -272,7 +272,7 @@ new class extends Component {
                             @else
                                 <span class="truncate font-display text-base font-bold">{{ $match->fixture() }}</span>
                                 @if ($match->lech_goals !== null)
-                                    <span class="rounded-lg bg-ui-raised px-2 py-0.5 font-display text-sm font-bold tabular-nums">{{ $match->lech_goals }}:{{ $match->opponent_goals }}</span>
+                                    <span class="rounded-lg bg-ui-raised px-2 py-0.5 font-display text-sm font-bold tabular-nums">{{ $match->scoreLine() }}</span>
                                 @endif
                             @endif
                             @if ($match->postponed)

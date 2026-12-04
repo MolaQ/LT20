@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\MatchCompetition;
 use App\Enums\MatchdayStatus;
+use App\Support\ScoreLine;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -82,6 +83,12 @@ class LechMatch extends Model
     public function events(): HasMany
     {
         return $this->hasMany(MatchEvent::class)->orderBy('id');
+    }
+
+    /** Wynik po 90 minutach "2:1" w kolejności gospodarz:gość (null przed wpisaniem wyniku). */
+    public function scoreLine(): ?string
+    {
+        return $this->lech_goals === null ? null : ScoreLine::format($this->is_home, $this->lech_goals, $this->opponent_goals);
     }
 
     /** Gole stracone przez Lecha w całym meczu (z dogrywką): do czystego konta. */

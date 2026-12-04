@@ -80,11 +80,20 @@
             </div>
             @if (filled($lech->opponent))
                 <div class="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                    <div class="truncate text-right font-bold text-club">Lech Poznań</div>
+                    {{-- Gospodarz po lewej, wynik gospodarz:gość --}}
+                    @if ($lech->is_home)
+                        <div class="truncate text-right font-bold text-club">Lech Poznań</div>
+                    @else
+                        <div class="truncate text-right font-semibold">{{ $lech->opponent }}</div>
+                    @endif
                     <div class="rounded-lg bg-ui-surface px-3 py-1 text-center text-2xl font-black tabular-nums text-lech-900 shadow-xs dark:text-white">
-                        {{ $lechPlayed ? $lech->lech_goals . ':' . $lech->opponent_goals : '–:–' }}
+                        {{ $lechPlayed ? $lech->scoreLine() : '–:–' }}
                     </div>
-                    <div class="truncate font-semibold">{{ $lech->opponent }}</div>
+                    @if ($lech->is_home)
+                        <div class="truncate font-semibold">{{ $lech->opponent }}</div>
+                    @else
+                        <div class="truncate font-bold text-club">Lech Poznań</div>
+                    @endif
                 </div>
             @else
                 <div class="mt-2 text-sm text-ui-muted">{{ __('Opponent not set yet.') }}</div>

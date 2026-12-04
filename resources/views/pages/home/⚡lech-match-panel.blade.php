@@ -65,11 +65,12 @@ new class extends Component {
                 <div class="text-xs text-lech-100">{{ $matchday->competitionLabel() }}</div>
             @endif
             <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <span class="truncate text-sm font-bold">Lech</span>
+                {{-- Gospodarz po lewej, wynik gospodarz:gość --}}
+                <span class="truncate text-sm font-bold">{{ $matchday->is_home ? 'Lech' : $matchday->opponent }}</span>
                 <span class="rounded-lg bg-white/15 px-2 py-0.5 text-lg font-black tabular-nums">
-                    {{ $played ? $matchday->lech_goals . ':' . $matchday->opponent_goals : '–:–' }}
+                    {{ $played ? $matchday->scoreLine() : '–:–' }}
                 </span>
-                <span class="truncate text-right text-sm font-bold">{{ $matchday->opponent }}</span>
+                <span class="truncate text-right text-sm font-bold">{{ $matchday->is_home ? $matchday->opponent : 'Lech' }}</span>
             </div>
             <div class="flex items-center justify-between gap-2 text-xs text-lech-100">
                 <span>{{ $matchday->kickoff_at?->translatedFormat('j M Y, H:i') }}</span>

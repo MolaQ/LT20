@@ -39,7 +39,7 @@
             'stageAction' => 'openMatchday',
             'stageExtra' => fn (int $stage) => match (true) {
                 !isset($matchdaysByNumber[$stage]) || blank($matchdaysByNumber[$stage]->opponent) => __('Match not assigned yet'),
-                $matchdaysByNumber[$stage]->lech_goals !== null => 'Lech ' . $matchdaysByNumber[$stage]->lech_goals . ':' . $matchdaysByNumber[$stage]->opponent_goals . ' ' . $matchdaysByNumber[$stage]->opponent,
+                $matchdaysByNumber[$stage]->lech_goals !== null => $matchdaysByNumber[$stage]->resultLine(),
                 default => $matchdaysByNumber[$stage]->opponent . ($matchdaysByNumber[$stage]->kickoff_at ? ', ' . $matchdaysByNumber[$stage]->kickoff_at->translatedFormat('j M H:i') : ''),
             },
             'current' => $this->number,

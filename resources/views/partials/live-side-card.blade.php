@@ -45,7 +45,7 @@
     <div class="space-y-1.5">
         <div class="{{ $mirror }} flex items-center justify-between gap-2">
             <span class="{{ $label }}">{{ __('Tip') }}</span>
-            <span class="flex h-8 w-16 items-center justify-center rounded-lg font-bold tabular-nums {{ $outlook ? $sure : $muted }}">{{ $outlook ? $n['tip_score'][0].':'.$n['tip_score'][1] : '—' }}</span>
+            <span class="flex h-8 w-16 items-center justify-center rounded-lg font-bold tabular-nums {{ $outlook ? $sure : $muted }}">{{ $outlook ? \App\Support\ScoreLine::format($lechHome ?? true, $n['tip_score'][0], $n['tip_score'][1]) : '—' }}</span>
         </div>
         <div class="{{ $mirror }} flex items-center justify-between gap-2">
             <span class="{{ $label }}">{{ __('Points for the tip') }}</span>

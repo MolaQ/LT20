@@ -140,7 +140,7 @@ class MatchSheet
                     'goals' => (int) $goals,
                     'winner' => $fixture->winner_entry_id !== null && (int) $fixture->winner_entry_id === (int) $entryId,
                     'has_tip' => (bool) $score?->has_tip,
-                    'tip' => $score?->has_tip ? $score->tip_lech.':'.$score->tip_opponent : null,
+                    'tip' => $score?->has_tip ? $matchday->orderScore($score->tip_lech, $score->tip_opponent) : null,
                     'tip_points' => (int) $score?->tip_points,
                     'rows' => $rows,
                 ];

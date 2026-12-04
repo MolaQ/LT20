@@ -66,7 +66,7 @@ class SaveMatchdayResult
             return;
         }
 
-        $old = $matchday->lech_goals !== null ? $matchday->lech_goals.':'.$matchday->opponent_goals : null;
+        $old = $matchday->scoreLine();
         $matchday->update(['lech_goals' => $lech, 'opponent_goals' => $opponent]);
 
         // Raport meczu Lecha trzyma kopię wyniku (czyste konta liczą się od straconych goli).
@@ -75,7 +75,7 @@ class SaveMatchdayResult
             MatchReport::store($match);
         }
 
-        Audit::log('matchday.result', null, ['result' => $old], ['result' => $lech.':'.$opponent], $this->label($matchday));
+        Audit::log('matchday.result', null, ['result' => $old], ['result' => $matchday->orderScore($lech, $opponent)], $this->label($matchday));
     }
 
     /**
@@ -120,7 +120,7 @@ class SaveMatchdayResult
                 SystemFeed::record(
                     'results',
                     'Matchday :number settled: :fixture :score',
-                    ['number' => $md->number, 'fixture' => $md->fixture, 'score' => $md->lech_goals.':'.$md->opponent_goals],
+                    ['number' => $md->number, 'fixture' => $md->fixture, 'score' => $md->scoreLine()],
                     'results',
                     ['round' => $md->number],
                 );
@@ -134,7 +134,7 @@ class SaveMatchdayResult
                 'matchday.scored',
                 null,
                 ['status' => $wasPlayed ? MatchdayStatus::Played->value : 'pending'],
-                ['result' => $matchday->lech_goals.':'.$matchday->opponent_goals, 'matches' => $stats['fixtures']],
+                ['result' => $matchday->scoreLine(), 'matches' => $stats['fixtures']],
                 $this->label($matchday),
             );
 

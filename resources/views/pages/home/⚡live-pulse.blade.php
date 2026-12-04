@@ -114,6 +114,10 @@ new class extends Component {
                                 [__('A draw'), $split['draw'], 'bg-zinc-400'],
                                 [$matchday->opponent ?: __('Opponent'), $split['opponent'], 'bg-amber-500'],
                             ];
+                            // Gospodarz – remis – gość.
+                            if (! $matchday->is_home) {
+                                $parts = array_reverse($parts);
+                            }
                         @endphp
                         <div class="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <span class="font-bold uppercase tracking-wider text-ui-muted">{{ __('Who wins according to the players') }}</span>
