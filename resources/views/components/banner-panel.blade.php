@@ -27,7 +27,7 @@
                     @class(['group col-start-1 row-start-1 block transition-opacity duration-700 motion-reduce:transition-none', 'opacity-0 pointer-events-none' => $i > 0])
                     :class="index === {{ $i }} ? 'opacity-100' : 'opacity-0 pointer-events-none'"
                     @if ($i > 0) aria-hidden="true" @endif :aria-hidden="index !== {{ $i }}">
-                    @php($img = \App\Support\ResponsiveImage::forUrl($campaign->imageUrl()))
+                    @php $img = \App\Support\ResponsiveImage::forUrl($campaign->imageUrl()); @endphp
                     {{-- Zawsze lazy: na telefonie kolumna siedzi w ukrytym menu „Więcej” i nie może zabierać łącza banerowi sezonu (LCP). --}}
                     <img src="{{ $campaign->imageUrl() }}" alt="{{ $campaign->name }}" class="aspect-[6/5] w-full object-cover" loading="lazy" decoding="async"
                         @if ($img['srcset']) srcset="{{ $img['srcset'] }}" sizes="(min-width: 1536px) 384px, 320px" @endif

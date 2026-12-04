@@ -44,7 +44,7 @@
         <div class="flex items-center gap-2.5 px-4 lg:px-10 pb-2 pt-[calc(1rem+env(safe-area-inset-top))] lg:pb-3 lg:pt-3">
             <a href="{{ route('home') }}" wire:navigate class="flex items-center gap-2.5">
                 {{-- Mała kopia logo (public/images/…-96.webp, 4 KB zamiast 57 KB PNG), jeśli leży obok oryginału. --}}
-                @php($logoSmall = preg_replace('/\.png$/', '-96.webp', (string) config('club.logo')))
+                @php $logoSmall = preg_replace('/\.png$/', '-96.webp', (string) config('club.logo')); @endphp
                 <img src="{{ asset($logoSmall !== config('club.logo') && is_file(public_path($logoSmall)) ? $logoSmall : config('club.logo')) }}" alt="" width="32" height="32" class="size-8 object-contain">
                 <span class="font-display text-lg font-bold tracking-tight">{{ config('club.brand.prefix') }}{{ config('club.brand.suffix') }}</span>
             </a>

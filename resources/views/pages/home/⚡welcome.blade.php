@@ -270,7 +270,7 @@ new #[Layout('layouts::public')] class extends Component {
                         @if (filled($season->sponsor_url)) href="{{ $season->sponsor_url }}" target="_blank" rel="noopener sponsored" @endif
                         class="flex shrink-0 items-center gap-4 self-start rounded-2xl bg-black/30 p-3 pe-5 ring-1 ring-white/15 backdrop-blur transition hover:bg-black/40 md:self-auto">
                         @if ($season->sponsor_logo_url)
-                            @php($logo = \App\Support\ResponsiveImage::forUrl($season->sponsor_logo_url, [96, 160], 240))
+                            @php $logo = \App\Support\ResponsiveImage::forUrl($season->sponsor_logo_url, [96, 160], 240); @endphp
                             <img src="{{ $season->sponsor_logo_url }}" alt="{{ $season->sponsor_name ?? '' }}" width="80" height="80" decoding="async"
                                 @if ($logo['srcset']) srcset="{{ $logo['srcset'] }}" sizes="(min-width: 640px) 80px, 64px" @endif
                                 class="size-16 rounded-xl bg-white object-contain p-1.5 shadow-lg sm:size-20">

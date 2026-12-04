@@ -65,7 +65,7 @@
             @endif
         </div>
     @elseif ($items->isNotEmpty())
-        @php($first = $items->first())
+        @php $first = $items->first(); @endphp
         <img src="{{ $first['src'] }}" alt="" class="absolute inset-0 size-full object-cover" aria-hidden="true" fetchpriority="high"
             @if ($first['img']['srcset']) srcset="{{ $first['img']['srcset'] }}" sizes="{{ $sizes }}" @endif
             @if ($first['img']['width']) width="{{ $first['img']['width'] }}" height="{{ $first['img']['height'] }}" @endif>
