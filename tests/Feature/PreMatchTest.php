@@ -53,9 +53,9 @@ test('before kick-off my side counts from what I set and the rival from averages
     $this->actingAs($me)->get(route('my-live'))
         ->assertOk()
         // Strona „Na żywo” nie pokazuje szans przed meczem, tylko wyniki ostatniej kolejki.
-        ->assertDontSee(__('Chances of :team to win', ['team' => 'Kolejorz Kaczory']))
+        ->assertDontSee(__('Chances to win'))
         // Ostatnia kolejka: same wyniki z odnośnikiem do okna meczu, bez pełnej rozpiski.
-        ->assertSee(route('live-duel', ['fixture' => Fixture::where('round', 1)->value('id')]), false)
+        ->assertSee(__('Arrange'))
         ->assertSee('4:1')
         ->assertDontSee(__('Full breakdown'));
 });

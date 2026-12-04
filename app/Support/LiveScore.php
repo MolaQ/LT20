@@ -75,11 +75,20 @@ final class LiveScore
         return (int) Cache::get(self::key($matchday, 'v'), 0);
     }
 
-    /** Po zmianie w protokole albo w pytaniach: nowa wersja, strony graczy przeładują dane. */
+    /** Po zmianie w protokole albo w pytaniach: nowa wersja, strony graczy przeładują dane, a wykresy szans dostają punkt. */
     public static function touch(Matchday|int $matchday): void
     {
         Cache::forever(self::key($matchday, 'v'), self::version($matchday) + 1);
         Cache::forever(self::key($matchday, 'at'), now()->getTimestamp());
+        // Punkt na wykresie szans dla każdego pojedynku od razu po zmianie (po wysłaniu odpowiedzi adminowi).
+        $id = $matchday instanceof Matchday ? $matchday->id : $matchday;
+        \Illuminate\Support\defer(function () use ($id): void {
+            try {
+                LiveTeam::trackAll($id);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
     }
 
     /** Chwila ostatniej zmiany admina (do „ostatni wpis 2 min temu”). */

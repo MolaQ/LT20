@@ -83,8 +83,8 @@ test('the live page shows the duel with my team on the left, the tip hits and ev
         ->assertSee('Pyra KKS')
         ->assertSee('Czy będzie czerwona kartka?')
         ->assertSee(__('Offensive bonus'))
-        ->assertSee(__('A miss: these questions give 0, whatever the other answers.'))
-        ->assertSee(__('waiting'));
+        ->assertSee(__('A miss in defence wiped out the defensive bonus.'))
+        ->assertSee(__('Waiting for the answer'));
 });
 
 test('after the matchday the page shows the final result from the saved scores', function () {
@@ -108,7 +108,7 @@ test('after the matchday the page shows the final result from the saved scores',
     $this->actingAs($me)->get(route('my-live'))
         ->assertOk()
         ->assertSee(__(':team: recent games', ['team' => 'Kolejorz Kaczory']))
-        ->assertSee(__('won'));
+        ->assertSee(__('final results'));
 });
 
 test('any duel has its own live page, with the viewer\'s team on the left', function () {

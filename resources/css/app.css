@@ -1188,3 +1188,69 @@
 .skew-box > * {
     transform: skewX(6deg);
 }
+
+/* Tablica „Na żywo” (partials/live-board, liveTile w app.js): mignięcie kafelka po zmianie i drżenie przy układaniu. */
+.live-flash-goal {
+    animation: live-flash-goal 1.6s ease-out;
+}
+.live-flash-goal::after {
+    content: "GOL!";
+    position: absolute;
+    inset: auto 0 35%;
+    text-align: center;
+    font-family: var(--font-display, inherit);
+    font-size: 2.5rem;
+    font-weight: 800;
+    color: #fbbf24;
+    text-shadow: 0 2px 0 rgb(0 0 0 / 0.6);
+    pointer-events: none;
+    animation: live-goal-text 1.4s ease-out forwards;
+}
+.live-flash-hit {
+    animation: live-flash-hit 1.2s ease-out;
+}
+.live-flash-miss {
+    animation: live-shake 0.5s, live-flash-miss 1.2s ease-out;
+}
+.live-roll {
+    display: inline-block;
+    animation: live-roll 0.55s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.live-wobble {
+    animation: live-wobble 0.35s ease-in-out infinite alternate;
+}
+@keyframes live-flash-goal {
+    15% { box-shadow: 0 0 0 3px #fbbf24, 0 0 36px 6px rgb(251 191 36 / 0.45); }
+    100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes live-goal-text {
+    0% { opacity: 0; transform: scale(0.4) rotate(-8deg); }
+    25% { opacity: 1; transform: scale(1.1) rotate(-4deg); }
+    70% { opacity: 1; transform: rotate(-4deg); }
+    100% { opacity: 0; transform: translateY(-16px) rotate(-4deg); }
+}
+@keyframes live-flash-hit {
+    0%, 30% { box-shadow: 0 0 0 3px #10b981; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes live-flash-miss {
+    0%, 30% { box-shadow: 0 0 0 3px #dc2626; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes live-shake {
+    20%, 60% { transform: translateX(-4px); }
+    40%, 80% { transform: translateX(4px); }
+}
+@keyframes live-roll {
+    0% { transform: translateY(60%); opacity: 0; }
+    100% { transform: none; opacity: 1; }
+}
+@keyframes live-wobble {
+    from { transform: rotate(-0.5deg); }
+    to { transform: rotate(0.5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .live-flash-goal, .live-flash-goal::after, .live-flash-hit, .live-flash-miss, .live-roll, .live-wobble {
+        animation: none;
+    }
+}
