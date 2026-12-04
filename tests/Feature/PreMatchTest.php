@@ -53,7 +53,8 @@ test('before kick-off my side counts from what I set and the rival from averages
     $this->actingAs($me)->get(route('my-live'))
         ->assertOk()
         ->assertSee(__('Chances of :team to win', ['team' => 'Kolejorz Kaczory']))
-        ->assertSee(__('Tip sent: up to 3 points to win.'));
+        ->assertSee('66%')
+        ->assertDontSee(__('Chance points'));
 });
 
 test('a team without a game in the competition counts with the averages of all teams', function () {
