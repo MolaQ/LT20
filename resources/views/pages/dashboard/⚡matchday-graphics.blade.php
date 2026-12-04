@@ -236,26 +236,30 @@ new class extends Component
                     </div>
                 </x-graphic-card>
 
-                {{-- Hity kolejki w grze --}}
+                {{-- Hity kolejki w grze (4.12.2026): bloki w barwach rozgrywek, dwie kolumny, najchętniej pary ludzi --}}
                 @php $hits = MatchdayGraphics::hits($md); @endphp
                 <x-graphic-card :title="__('Top games of the matchday')" :when="__('Before the match')"
-                    :text="__('Top games of matchday :n in the game: :games. Follow them at :site.', ['n' => $md->number, 'games' => collect($hits)->map(fn ($h) => $h['home'] . ' – ' . $h['away'])->implode(', '), 'site' => $site]) . $hashtag"
-                    :badge="$hits === [] ? __('No fixtures in this matchday yet.') : __('Chosen automatically: the top league clash, the most interesting game of the lower leagues, the strongest cup pair and the Legends League top players.')">
+                    :text="__('Top games of matchday :n in the game: :games. Follow them at :site.', ['n' => $md->number, 'games' => collect($hits)->map(fn ($h) => $h['competition'] . ': ' . $h['home'] . ' – ' . $h['away'])->implode(', '), 'site' => $site]) . $hashtag"
+                    :badge="$hits === [] ? __('No fixtures in this matchday yet.') : __('Chosen automatically, human pairs first: the league leader against the runner-up (from Ekstraklasa down, otherwise 1st against 3rd), Liga Legend 1st against 2nd, the Puchar Polski pair with the lowest list positions, one pair from each European cup plus the next best one, and the friendly of the highest placed players.')">
                     <div class="flex h-full flex-col p-4">
                         {!! $top !!}
-                        <div class="mt-3 text-lg font-black leading-tight">{{ __('Top games of the matchday') }}</div>
-                        <div class="my-auto space-y-1.5">
-                            @foreach ($hits as $hit)
-                                <div class="rounded-lg bg-white/10 px-2 py-1.5 text-xs">
-                                    <div class="text-[10px] uppercase tracking-wider text-lech-200">{{ $hit['competition'] }}</div>
-                                    <div class="flex items-center justify-between gap-1 font-semibold">
-                                        <span class="truncate">{{ $hit['home'] }} <span class="font-normal text-lech-200">{{ $hit['home_note'] }}</span></span>
-                                        <span class="shrink-0 text-amber-300">vs</span>
-                                        <span class="truncate text-right">{{ $hit['away'] }} <span class="font-normal text-lech-200">{{ $hit['away_note'] }}</span></span>
-                                    </div>
+                        <div class="mt-2 text-lg font-black leading-tight">{{ __('Top games of the matchday') }}</div>
+                        <div class="my-auto grid grid-cols-2 gap-1.5">
+                            @foreach ($hits as $i => $hit)
+                                @php $c = \App\Support\CompetitionColors::for($hit['key']); @endphp
+                                <div class="{{ $loop->last && count($hits) % 2 === 1 ? 'col-span-2' : '' }} min-w-0 rounded-lg px-2 py-1"
+                                    style="background: linear-gradient(120deg, {{ $c['bg1'] }}, {{ $c['bg2'] }}); color: {{ $c['ink'] }}; box-shadow: inset 0 0 0 1.5px {{ $c['accent'] }};">
+                                    <div class="truncate text-[8px] font-bold uppercase tracking-wider" style="color: {{ $c['accent'] }}">{{ $hit['competition'] }}</div>
+                                    @foreach ([[$hit['home'], $hit['home_note']], [$hit['away'], $hit['away_note']]] as $j => [$name, $note])
+                                        <div class="flex items-baseline justify-between gap-1 text-[10px] font-bold leading-tight">
+                                            <span class="truncate">@if ($j === 1)<span class="font-normal opacity-70">vs </span>@endif{{ $name }}</span>
+                                            @if ($note !== '')<span class="shrink-0 text-[8px] font-semibold opacity-80">{{ $note }}</span>@endif
+                                        </div>
+                                    @endforeach
                                 </div>
                             @endforeach
                         </div>
+                        {!! $cta !!}
                     </div>
                 </x-graphic-card>
 
