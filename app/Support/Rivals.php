@@ -256,7 +256,7 @@ final class Rivals
             'positions' => $showPositions ? $positions : null,
             // Po rozliczeniu: 'attack' = punkty ataku dla nas (gol, asysta), 'defense' = punkty obrony (czyste konto).
             'names' => $showNames ? $picks->map(fn (DesignatedPlayer $d) => [
-                'id' => (int) $d->player_id,
+                'id' => $d->lech_player_id,
                 'label' => $d->player?->position->short().' '.$d->player?->name,
                 'position' => (string) $d->player?->position->short(),
                 'name' => (string) $d->player?->name,
