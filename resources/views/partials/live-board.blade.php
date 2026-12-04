@@ -157,7 +157,9 @@
     </div>
 
     {{-- Okno pojedynku: obie strony (typ, bonusy, pytania z odpowiedziami, zawodnicy) i na dole zwijany wykres szans --}}
-    <div x-show="open !== null" x-cloak x-transition.opacity class="fixed inset-0 z-50 grid place-items-end bg-black/50 p-0 sm:place-items-center sm:p-4" @click.self="open = null">
+    {{-- Przeniesione do <body>: <main> ma view-transition-name (osobny kontekst warstw), więc okno chowało się pod nagłówkiem i stopką --}}
+    <template x-teleport="body" wire:key="live-board-modal">
+    <div x-show="open !== null" x-cloak x-transition.opacity class="fixed inset-0 z-[70] grid place-items-end bg-black/50 p-0 sm:place-items-center sm:p-4" @click.self="open = null">
         <div class="max-h-[92svh] w-full overflow-y-auto rounded-t-2xl bg-ui-surface sm:max-w-3xl sm:rounded-2xl">
             @foreach ($panels as $panel)
                 @php
@@ -190,4 +192,5 @@
             @endforeach
         </div>
     </div>
+    </template>
 </div>
