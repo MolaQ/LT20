@@ -337,7 +337,6 @@
                                         $p['clean'] === false => __('clean sheet lost: no defence bonus'),
                                         default => __('no defence bonus'),
                                     } : null,
-                                    in_array($p['id'], $shared, true) ? __('Fielded by both teams: not counted in the chances of either.') : null,
                                 ]);
                             @endphp
                             <div class="flex h-10 items-center gap-2 border-t border-ui-line first:border-t-0">
