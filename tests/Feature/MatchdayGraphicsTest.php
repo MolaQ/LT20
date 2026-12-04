@@ -93,3 +93,13 @@ test('an admin opens the matchday graphics page', function () {
     Livewire::actingAs($admin)->test('pages::dashboard.matchday-graphics', ['matchdayId' => $matchday->id])
         ->assertSee('Legia Warszawa');
 });
+
+test('an admin opens the player graphics page with a played matchday', function () {
+    PermissionModel::findOrCreate(Permission::SeasonList->value, 'web');
+    $admin = User::factory()->create();
+    $admin->givePermissionTo(Permission::SeasonList->value);
+    graphicsMatchday(['status' => MatchdayStatus::Played->value]);
+
+    $this->actingAs($admin)->get(route('dashboard.player-graphics'))->assertOk();
+    $this->actingAs($admin)->get(route('dashboard.player-graphics', ['pack' => 'season']))->assertOk();
+});
