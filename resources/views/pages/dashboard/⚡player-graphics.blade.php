@@ -63,7 +63,7 @@ new class extends Component
     #[Computed]
     public function matchdays()
     {
-        return Matchday::with('season')->where('status', MatchdayStatus::Played->value)
+        return Matchday::with('season')->where('matchdays.status', MatchdayStatus::Played->value)
             ->join('seasons', 'seasons.id', '=', 'matchdays.season_id')
             ->orderByDesc('seasons.number')->orderByDesc('matchdays.number')
             ->select('matchdays.*')->limit(40)->get();
