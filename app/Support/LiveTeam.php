@@ -131,6 +131,7 @@ final class LiveTeam
                 'key' => 's'.$id,
                 'kind' => 'friendly',
                 'competition' => __('Friendly'),
+                'trophy' => null,
                 'tiebreak' => false,
                 'fixture' => $fx,
                 'home' => self::side($matchday, self::userTeam($friendly->challenger, $matchday), (string) $friendly->challenger_set, $sides[$fx['home_key']] ?? null, [$lech, $opponent], $final),
@@ -265,6 +266,7 @@ final class LiveTeam
             'key' => 'f'.$model->id,
             'kind' => 'fixture',
             'competition' => $model->competition->name ?: $model->competition->type->label(),
+            'trophy' => CompetitionColors::keyOf($model->competition),
             'tiebreak' => $model->competition->type->decidedByTime($model->round),
             'fixture' => $fx,
             'home' => self::side($matchday, $home, $set, $sides[$fx['home_key']] ?? null, $score, $final),
@@ -294,6 +296,7 @@ final class LiveTeam
             'key' => 'f'.$model->id,
             'kind' => 'fixture',
             'competition' => $model->competition->name ?: $model->competition->type->label(),
+            'trophy' => CompetitionColors::keyOf($model->competition),
             'tiebreak' => $model->competition->type->decidedByTime($model->round),
             'fixture' => [
                 'home' => ['now' => $homeGoals, 'min' => $homeGoals, 'max' => $homeGoals],
