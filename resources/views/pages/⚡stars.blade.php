@@ -239,7 +239,7 @@ new #[Layout('layouts::public')] class extends Component {
     /**
      * Liderzy wybranego sezonu: gole, asysty, czyste konta, dorobek, procent wygranych (przy remisie więcej meczów, potem dorobek).
      *
-     * @return array<int, array{label: string, icon: string, value: string, row: array<string, mixed>}>
+     * @return array<int, array{label: string, icon: string, value: string, row: array<string, mixed>, note: ?string}>
      */
     #[Computed]
     public function leaders(): array
@@ -257,7 +257,8 @@ new #[Layout('layouts::public')] class extends Component {
             if ($best) {
                 $row = $this->decorate((object) $best);
                 $value = $key === 'win_pct' ? \App\Support\ClubStats::format((float) $row['win_pct']).'%' : \App\Support\ClubStats::format($row[$key]);
-                $out[] = ['label' => $label, 'icon' => $icon, 'value' => $value, 'row' => $row];
+                $note = $key === 'win_pct' ? __('min. :n matches', ['n' => $this->summary['min_games'] ?? 1]) : null;
+                $out[] = ['label' => $label, 'icon' => $icon, 'value' => $value, 'row' => $row, 'note' => $note];
             }
         }
 
@@ -326,7 +327,7 @@ new #[Layout('layouts::public')] class extends Component {
                         <div class="relative flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-lech-200">
                             <x-ui.icon :name="$leader['icon']" variant="micro" />{{ $leader['label'] }}
                         </div>
-                        <div class="relative mt-2 text-3xl font-black tabular-nums">{{ $leader['value'] }}</div>
+                        <div class="relative mt-2 text-3xl font-black tabular-nums">{{ $leader['value'] }}@if ($leader['note'])<span class="ml-1.5 align-middle text-[10px] font-semibold uppercase tracking-wider text-white/60">{{ $leader['note'] }}</span>@endif</div>
                         <a href="{{ \App\Support\PlayerGraphics::url($row['player_id'], $row['name']) }}" wire:navigate class="relative mt-1 block truncate font-bold hover:underline">{{ $row['name'] }}</a>
                         <a href="{{ $row['url'] }}" wire:navigate class="relative block truncate text-xs text-white/70 hover:text-white hover:underline">{{ $row['club'] }}</a>
                     </div>

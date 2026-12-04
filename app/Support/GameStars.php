@@ -41,19 +41,22 @@ class GameStars
     /**
      * Liczby do banera i liderzy sezonu (pamięć PageCache, same liczby i id).
      *
-     * @return array{count: int, goals: int, leaders: array<string, array<string, mixed>|null>}
+     * @return array{count: int, goals: int, leaders: array<string, array<string, mixed>|null>, min_games: int}
      */
     public static function summary(?int $seasonId): array
     {
-        // v2 (04.12.2026): nowa kolejność lidera procentu wygranych, stary zapis w pamięci nie może zostać.
-        return PageCache::remember('stars:summary:v2:'.($seasonId ?? 'all'), function () use ($seasonId): array {
+        // v3 (04.12.2026): próg meczów dla lidera procentu wygranych, stary zapis w pamięci nie może zostać.
+        return PageCache::remember('stars:summary:v3:'.($seasonId ?? 'all'), function () use ($seasonId): array {
             $totals = DB::table('star_stats')->where('season_id', $seasonId ?? 0)->selectRaw('COUNT(*) as n, COALESCE(SUM(goals), 0) as g')->first();
+            // Procent wygranych liczy się od połowy meczów najczęściej wystawianej pary (100% po 2 meczach nie wygrywa).
+            $minGames = max(1, (int) ceil((int) DB::table('star_stats')->where('season_id', $seasonId ?? 0)->max('games') / 2));
             $leaders = [];
             foreach (['goals', 'assists', 'clean_sheets', 'contribution', 'win_pct'] as $key) {
-                // Procent wygranych (04.12.2026, bez progu 5 meczów): najwyższy procent, przy remisie więcej meczów,
+                // Procent wygranych: najwyższy procent (przy progu meczów), przy remisie więcej meczów,
                 // potem większy dorobek. Pozostali liderzy: przy remisie więcej występów.
                 $row = self::query($seasonId)
                     ->where('s.'.$key, '>', 0)
+                    ->when($key === 'win_pct', fn ($q) => $q->where('s.games', '>=', $minGames))
                     ->orderByDesc('s.'.$key)
                     ->when($key === 'win_pct', fn ($q) => $q->orderByDesc('s.games')->orderByDesc('s.contribution'))
                     ->orderByDesc('s.fielded')
@@ -61,7 +64,7 @@ class GameStars
                 $leaders[$key] = $row ? (array) $row : null;
             }
 
-            return ['count' => (int) ($totals->n ?? 0), 'goals' => (int) ($totals->g ?? 0), 'leaders' => $leaders];
+            return ['count' => (int) ($totals->n ?? 0), 'goals' => (int) ($totals->g ?? 0), 'leaders' => $leaders, 'min_games' => $minGames];
         });
     }
 
