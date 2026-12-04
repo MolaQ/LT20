@@ -53,7 +53,10 @@ test('before kick-off my side counts from what I set and the rival from averages
     $this->actingAs($me)->get(route('my-live'))
         ->assertOk()
         ->assertSee(__('Chances of :team to win', ['team' => 'Kolejorz Kaczory']))
-        ->assertSee(__('Tip sent: up to 3 points to win.'));
+        ->assertSee(__('Tip sent: up to 3 points to win.'))
+        // Ostatnia kolejka: same wyniki z odnośnikiem do okna meczu, bez pełnej rozpiski.
+        ->assertSee(route('live-duel', ['fixture' => Fixture::where('round', 1)->value('id')]), false)
+        ->assertDontSee(__('Full breakdown'));
 });
 
 test('a team without a game in the competition counts with the averages of all teams', function () {
