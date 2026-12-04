@@ -503,7 +503,8 @@ new #[Layout('layouts::public')] class extends Component {
                             <div class="mt-1 flex items-center gap-3">
                                 <span class="flex flex-1 gap-1.5">
                                     @foreach ($marks as $mark)
-                                        <x-howto.q-mark :mark="$mark" />
+                                        {{-- Trafienia strony z pudłem szare: ten zestaw się nie liczy --}}
+                                        <x-howto.q-mark :mark="$mark" :zeroed="$mark !== 'skip' && in_array('miss-'.(str_ends_with($mark, 'defense') ? 'defense' : 'attack'), $marks, true)" />
                                     @endforeach
                                 </span>
                                 {{-- Bonus rozpisany na atak i obronę; strona z pudłem przekreślona do zera --}}
@@ -525,7 +526,8 @@ new #[Layout('layouts::public')] class extends Component {
                 <div class="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-ui-line pt-3 text-xs text-ui-muted">
                     <span class="flex items-center gap-1.5"><x-howto.q-mark mark="attack" small /> {{ __('hit, attack') }}</span>
                     <span class="flex items-center gap-1.5"><x-howto.q-mark mark="defense" small /> {{ __('hit, defence') }}</span>
-                    <span class="flex items-center gap-1.5"><x-howto.q-mark mark="miss-attack" small /> {{ __('miss (the corner shows its side)') }}</span>
+                    <span class="flex items-center gap-1.5"><x-howto.q-mark mark="miss-attack" small /> {{ __('miss') }}</span>
+                    <span class="flex items-center gap-1.5"><span class="q-set-zero inline-flex gap-0.5 rounded"><x-howto.q-mark mark="attack" small zeroed /><x-howto.q-mark mark="miss-attack" small zeroed /></span> {{ __('set wiped out by a miss: it does not count') }}</span>
                     <span class="flex items-center gap-1.5"><x-howto.q-mark mark="skip" small /> {{ __('skipped') }}</span>
                 </div>
                 <p class="mt-3 text-sm text-ui-muted">{{ __('Risky missed an attack question: his attack bonus drops from +3 to 0, but the defence +1 stays. Unlucky missed in defence: he loses the defence, his attack +2 stays.') }}</p>

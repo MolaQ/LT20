@@ -153,6 +153,15 @@
 :root {
     --q-attack: #d97706;
     --q-defense: #0891b2;
+    /* Zestaw wyzerowany pudłem: ikony szare, oznaczenia ✓ i ✕ zostają kolorowe. */
+    --q-zero: #a3acbd;
+}
+.dark {
+    --q-zero: #4b556b;
+}
+.q-set-zero {
+    outline: 1.5px dashed color-mix(in srgb, currentColor 35%, transparent);
+    outline-offset: 2px;
 }
 
 /* Alpine: ukryj elementy z x-cloak, zanim Alpine je pokaże (zakładki w oknach). */
