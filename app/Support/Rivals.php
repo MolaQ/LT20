@@ -225,7 +225,7 @@ final class Rivals
      * po rozliczeniu nazwiska widzą wszyscy.
      * Bot wystawia skład przy przeliczeniu kolejki, więc przed wynikami nic nie pokazujemy.
      *
-     * @return array{count: int, positions: array<string, int>|null, names: array<int, array{label: string, position: string, name: string, tone: string|null}>|null}|null
+     * @return array{count: int, positions: array<string, int>|null, names: array<int, array{id: int, label: string, position: string, name: string, tone: string|null, points: int|null}>|null}|null
      */
     private static function lineup(SeasonTeam $team, ?TeamScore $score, Matchday $matchday, CompetitionType $set, string $phase, bool $premium): ?array
     {
@@ -256,10 +256,13 @@ final class Rivals
             'positions' => $showPositions ? $positions : null,
             // Po rozliczeniu: 'attack' = punkty ataku dla nas (gol, asysta), 'defense' = punkty obrony (czyste konto).
             'names' => $showNames ? $picks->map(fn (DesignatedPlayer $d) => [
+                'id' => $d->lech_player_id,
                 'label' => $d->player?->position->short().' '.$d->player?->name,
                 'position' => (string) $d->player?->position->short(),
                 'name' => (string) $d->player?->name,
                 'tone' => $phase !== self::PLAYED ? null : ((int) $d->attack > 0 ? 'attack' : ((int) $d->defense > 0 ? 'defense' : null)),
+                // Po rozliczeniu: punkty zawodnika dla drużyny (atak + obrona), jak na stronie „Na żywo”.
+                'points' => $phase === self::PLAYED ? (int) $d->attack + (int) $d->defense : null,
             ])->values()->all() : null,
         ];
     }

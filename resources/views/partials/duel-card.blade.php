@@ -292,39 +292,38 @@
                     @php
                         $lineup = $side['lineup'];
                     @endphp
-                    <div class="space-y-1.5 border-t border-lech-200/70 pt-2 text-xs dark:border-lech-800">
+                    <div class="space-y-1 border-t border-lech-200/70 pt-2 text-xs dark:border-lech-800">
                         <div class="{{ $mirror }} flex items-center justify-between gap-2">
                             <span class="{{ $labelClass }}">{{ __('Fielded players') }}</span>
-                            @if ($lineup['positions'])
+                            @if (!$lineup['names'] && $lineup['positions'])
                                 <span class="flex gap-1">
                                     @foreach ($lineup['positions'] as $short => $onPos)
                                         <span class="{{ $onPos > 0 ? 'bg-lech-100 text-lech-900 ring-1 ring-lech-200 dark:bg-lech-900/60 dark:text-lech-100 dark:ring-lech-800' : 'bg-zinc-100 text-zinc-400 dark:bg-white/5' }} rounded px-1.5 py-0.5 font-bold tabular-nums">{{ $short }} {{ $onPos }}</span>
                                     @endforeach
                                 </span>
-                            @else
+                            @elseif (!$lineup['names'])
                                 <x-tone-tile :tone="$lineup['count'] > 0 ? 'neutral' : 'zinc'" class="{{ $tileWidth }}">{{ $lineup['count'] }}</x-tone-tile>
                             @endif
                         </div>
+                        {{-- Zawodnicy jeden pod drugim jak na stronie „Na żywo” (partials/live-side-card): pozycja, nazwisko, punkty
+                             przy środku; wspólni dla obu drużyn na górze, więc stoją na tej samej wysokości. --}}
                         @if ($lineup['names'])
-                            <div class="flex flex-wrap gap-1 {{ $left ? 'justify-end' : '' }}">
-                                @foreach ($lineup['names'] as $lineupName)
-                                    @php
-                                        // Niebieski: punkty ataku dla nas (gol, asysta), jasnoniebieski: punkty obrony (czyste konto).
-                                        $chipTone = match ($lineupName['tone']) {
-                                            'attack' => 'bg-club text-club-ink ring-lech-700',
-                                            'defense' => 'bg-sky-100 text-sky-900 ring-sky-300 dark:bg-sky-500/20 dark:text-sky-100 dark:ring-sky-700',
-                                            default => 'bg-ui-surface text-ui-ink ring-lech-200 dark:ring-lech-800',
-                                        };
-                                    @endphp
-                                    {{-- Pozycja oddzielona od nazwiska: osobne pole na początku plakietki --}}
-                                    <span class="{{ $chipTone }} inline-flex items-stretch overflow-hidden rounded-full text-[11px] font-medium ring-1">
-                                        @if (($lineupName['position'] ?? '') !== '')
-                                            <span class="bg-black/10 px-1.5 py-0.5 font-bold dark:bg-white/10">{{ $lineupName['position'] }}</span>
-                                        @endif
-                                        <span class="px-2 py-0.5">{{ $lineupName['name'] ?? $lineupName['label'] }}</span>
-                                    </span>
-                                @endforeach
-                            </div>
+                            @php
+                                $sharedIds = array_intersect(array_column($side['lineup']['names'] ?? [], 'id'), array_column($other['lineup']['names'] ?? [], 'id'));
+                                $orderedNames = collect($lineup['names'])->sortBy(fn ($p) => in_array($p['id'], $sharedIds, true) ? [0, $p['id']] : [1, 0], SORT_REGULAR)->values()->all();
+                            @endphp
+                            @foreach ($orderedNames as $lineupName)
+                                @php
+                                    $playerPoints = $lineupName['points'] ?? null;
+                                @endphp
+                                <div class="{{ $mirror }} flex h-8 items-center gap-1.5">
+                                    <span class="grid h-6 w-6 shrink-0 place-items-center rounded bg-lech-100 text-[10px] font-bold text-lech-700 dark:bg-lech-900/60 dark:text-lech-200">{{ $lineupName['position'] !== '' ? $lineupName['position'] : '?' }}</span>
+                                    <span class="min-w-0 flex-1 truncate text-sm font-medium {{ $left ? '' : 'text-right' }}">{{ $lineupName['name'] }}</span>
+                                    @if ($playerPoints !== null)
+                                        <span class="grid h-7 w-9 shrink-0 place-items-center rounded-md text-sm font-bold tabular-nums {{ $playerPoints > 0 ? 'bg-club text-club-ink shadow-sm' : 'bg-lech-100 text-lech-400 dark:bg-lech-900/50 dark:text-lech-500' }}">{{ $playerPoints }}</span>
+                                    @endif
+                                </div>
+                            @endforeach
                         @endif
                     </div>
                 @endif
