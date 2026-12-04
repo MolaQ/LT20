@@ -208,7 +208,7 @@ final class MatchdayGraphics
         }
 
         foreach ($competitions->where('type', CompetitionType::Cup) as $cup) {
-            $best = self::best($of($cup), fn (Fixture $f) => (self::team($f->home)?->position ?? 0) + (self::team($f->away)?->position ?? 0));
+            $best = self::best($of($cup), fn (Fixture $f) => (self::team($f->home)->position ?? 0) + (self::team($f->away)->position ?? 0));
             if ($best) {
                 $hits[] = self::row($cup, $best, '#'.self::team($best->home)?->position, '#'.self::team($best->away)?->position, $cup->type->stageLabel($matchday->number));
             }
