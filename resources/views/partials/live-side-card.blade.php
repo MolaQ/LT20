@@ -129,39 +129,47 @@
         </div>
     </div>
 
-    {{-- Pytania: miecze (atak) i tarcza (obrona), kolor = wynik; opis w dymku --}}
-    <div class="{{ $mirror }} flex items-center justify-between gap-2 border-t border-lech-200/70 pt-3 dark:border-lech-800">
-        <span class="{{ $label }}">{{ __('Questions') }}</span>
-        <span class="flex flex-wrap gap-1 {{ $left ? 'justify-end' : '' }}">
-            @php
-                $any = false;
-            @endphp
-            @foreach (['attack' => 'swords', 'defense' => 'shield'] as $sideKey => $icon)
-                @php
-                    $list = $side['questions'][$sideKey];
-                    $missed = collect($list)->contains('status', 'miss');
-                @endphp
-                @foreach ($list as $q)
-                    @php
-                        $any = true;
-                        [$qClass, $qState] = match (true) {
-                            $q['status'] === 'miss' => ['bg-orange-500 text-white', __('a miss')],
-                            $q['status'] === 'void' => [$muted, __('voided')],
-                            $missed => [$muted, __('hit, but wiped')],
-                            $q['status'] === 'hit' => ['bg-good text-white', '+1'],
-                            default => [$openTile, __('waiting')],
-                        };
-                    @endphp
-                    <span class="grid size-7 place-items-center rounded-md {{ $qClass }}" title="{{ $q['text'] }} {{ $q['answer'] ? __('Yes') : __('No') }}: {{ $qState }}">
-                        <x-ui.icon :name="$icon" variant="micro" class="size-3.5" />
-                    </span>
-                @endforeach
-            @endforeach
-            @unless ($any)
-                <span class="text-xs text-ui-muted">{{ $side['bot'] ? __('Bots do not answer questions.') : __('no answers') }}</span>
-            @endunless
-        </span>
-    </div>
+    {{-- Pytania jak w podglądzie wyników kolejki (x-question-sides i x-question-results): po kliknięciu lista odpowiedzi --}}
+    @php
+        $qItems = [];
+        foreach (['attack', 'defense'] as $sideKey) {
+            foreach ($side['questions'][$sideKey] as $q) {
+                $qItems[] = [
+                    'text' => $q['text'],
+                    'answer' => $q['answer'],
+                    'side' => $sideKey,
+                    'correct' => match ($q['status']) { 'hit' => $q['answer'], 'miss' => !$q['answer'], default => null },
+                    'result' => match ($q['status']) { 'open' => 'pending', default => $q['status'] },
+                ];
+            }
+        }
+        $qInfo = [
+            'items' => $qItems,
+            'total' => count($qItems),
+            'answered' => count($qItems),
+            'attack' => count($side['questions']['attack']),
+            'defense' => count($side['questions']['defense']),
+            'attack_missed' => collect($side['questions']['attack'])->contains('status', 'miss'),
+            'defense_missed' => collect($side['questions']['defense'])->contains('status', 'miss'),
+        ];
+    @endphp
+    @if ($qItems !== [])
+        <details class="group/q border-t border-lech-200/70 pt-2 text-xs dark:border-lech-800">
+            <summary class="{{ $mirror }} flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                <span class="{{ $label }} inline-flex items-center gap-1">
+                    {{ __('Questions') }}
+                    <x-ui.icon name="chevron-down" variant="micro" class="size-3 transition group-open/q:rotate-180" />
+                </span>
+                <x-question-sides :info="$qInfo" @class(['justify-end' => $left]) />
+            </summary>
+            <x-question-results :info="$qInfo" class="mt-2" />
+        </details>
+    @else
+        <div class="{{ $mirror }} flex items-center justify-between gap-2 border-t border-lech-200/70 pt-2 text-xs dark:border-lech-800">
+            <span class="{{ $label }}">{{ __('Questions') }}</span>
+            <span class="text-ui-muted">{{ $side['bot'] ? __('Bots do not answer questions.') : __('no answers') }}</span>
+        </div>
+    @endif
 
     {{-- Zawodnicy: pozycja i punkty na małym kafelku, nazwisko i szczegóły w dymku --}}
     <div class="{{ $mirror }} flex items-start justify-between gap-2">
