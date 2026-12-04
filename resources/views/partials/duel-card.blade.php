@@ -334,7 +334,7 @@
 
     {{-- Przed gwizdkiem: szanse na zwycięstwo (App\Support\PreMatch) --}}
     @if (!empty($card['pre_match']))
-        @include('partials.pre-match-panel', ['panel' => $card['pre_match'], 'compact' => true])
+        @include('partials.pre-match-panel', ['panel' => $card['pre_match']])
     @endif
 
     @if (!$card['premium'] && $phase !== \App\Support\Rivals::PLAYED)
