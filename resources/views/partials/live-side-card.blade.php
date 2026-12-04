@@ -73,6 +73,11 @@
                 </div>
             @endforeach
         </div>
+    @else
+        {{-- Bez typu: puste miejsce tej samej wysokości, żeby wiersze obu drużyn stały na jednej linii --}}
+        <div class="invisible grid grid-cols-3 gap-1.5" aria-hidden="true">
+            <div class="flex flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5"><x-ui.icon name="x-circle" variant="mini" class="size-4" /><span class="text-[10px] leading-tight">–</span></div>
+        </div>
     @endif
 
     {{-- Bonusy: po kliknięciu, za co są punkty --}}
@@ -171,29 +176,37 @@
         </div>
     @endif
 
-    {{-- Zawodnicy: pozycja i punkty na małym kafelku, nazwisko i szczegóły w dymku --}}
-    <div class="{{ $mirror }} flex items-start justify-between gap-2">
-        <span class="{{ $label }}">{{ __('Fielded players') }}</span>
-        <span class="flex flex-wrap gap-1 {{ $left ? 'justify-end' : '' }}">
-            @forelse ($side['players'] as $p)
-                @php
-                    $nothing = in_array($p['status'], ['absent', 'resting'], true) || ($ended && $p['status'] === 'bench');
-                    $points = $p['attack'] + $p['defense'];
-                    $pClass = match (true) {
-                        !$ended && !$nothing && in_array($p['status'], ['played', 'bench', 'unknown'], true) && $points === 0 => $openTile,
-                        $points > 0 => $sure,
-                        default => $muted,
-                    };
-                    $short = $p['position'] ? \App\Enums\PlayerPosition::from($p['position'])->short() : '?';
-                @endphp
-                <span class="flex h-8 min-w-8 flex-col items-center justify-center rounded-md px-1 leading-none {{ $pClass }}"
-                    title="{{ $p['name'] }}{{ $p['goals'] ? ' · '.__('goals: +:n', ['n' => $p['goals']]) : '' }}{{ $p['assists'] ? ' · '.__('assists: +:n', ['n' => $p['assists']]) : '' }}{{ $p['defense'] ? ' · '.__('clean sheet: +:n', ['n' => $p['defense']]) : '' }}{{ in_array($p['id'], $shared, true) ? ' · '.__('both teams') : '' }}">
-                    <span class="text-[10px] font-semibold opacity-80">{{ $short }}</span>
-                    <span class="text-xs font-bold tabular-nums">{{ $points }}</span>
-                </span>
-            @empty
-                <span class="text-xs text-ui-muted">{{ __('No fielded players.') }}</span>
-            @endforelse
-        </span>
+    {{-- Zawodnicy jeden pod drugim: pozycja, nazwisko, kafelek z punktami przy środku; wspólni dla obu drużyn na górze,
+         w tej samej kolejności, więc stoją na tej samej wysokości. Szczegóły w dymku. --}}
+    <div class="space-y-1 border-t border-lech-200/70 pt-2 text-xs dark:border-lech-800">
+        <div class="flex {{ $inner }}"><span class="{{ $label }}">{{ __('Fielded players') }}</span></div>
+        @php
+            $ordered = collect($side['players'])->sortBy(fn ($p) => in_array($p['id'], $shared, true) ? [0, $p['id']] : [1, 0], SORT_REGULAR)->values()->all();
+        @endphp
+        @forelse ($ordered as $p)
+            @php
+                $nothing = in_array($p['status'], ['absent', 'resting'], true) || ($ended && $p['status'] === 'bench');
+                $points = $p['attack'] + $p['defense'];
+                $pClass = match (true) {
+                    !$ended && !$nothing && in_array($p['status'], ['played', 'bench', 'unknown'], true) => $openTile,
+                    $points > 0 => $sure,
+                    default => $muted,
+                };
+                $short = $p['position'] ? \App\Enums\PlayerPosition::from($p['position'])->short() : '?';
+                $info = implode(' · ', array_filter([
+                    $p['goals'] ? __('goals: +:n', ['n' => $p['goals']]) : null,
+                    $p['assists'] ? __('assists: +:n', ['n' => $p['assists']]) : null,
+                    $p['defense'] ? __('clean sheet: +:n', ['n' => $p['defense']]) : null,
+                    in_array($p['id'], $shared, true) ? __('Fielded by both teams: not counted in the chances of either.') : null,
+                ]));
+            @endphp
+            <div class="{{ $mirror }} flex h-8 items-center gap-1.5" title="{{ $p['name'] }}{{ $info !== '' ? ': '.$info : '' }}">
+                <span class="grid h-6 w-6 shrink-0 place-items-center rounded bg-lech-100 text-[10px] font-bold text-lech-700 dark:bg-lech-900/60 dark:text-lech-200">{{ $short }}</span>
+                <span class="min-w-0 flex-1 truncate text-sm {{ $left ? '' : 'text-right' }} {{ $nothing ? 'text-ui-muted' : 'font-medium' }}">{{ $p['name'] }}</span>
+                <span class="grid h-7 w-9 shrink-0 place-items-center rounded-md text-sm font-bold tabular-nums {{ $pClass }}">{{ $points }}</span>
+            </div>
+        @empty
+            <p class="text-ui-muted {{ $left ? 'text-right' : '' }}">{{ __('No fielded players.') }}</p>
+        @endforelse
     </div>
 </div>
