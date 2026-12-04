@@ -64,6 +64,33 @@ test('the top league game is the clash of the best placed teams', function () {
         ->and($hits[0])->toMatchArray(['competition' => 'Ekstraklasa', 'home' => 'Ada FC', 'away' => 'Bob United', 'home_note' => '1.', 'away_note' => '2.']);
 });
 
+test('the league hit moves to a lower league when the top pair of Ekstraklasa has a bot', function () {
+    $matchday = graphicsMatchday(['number' => 2]);
+    $position = 0;
+    $league = function (int $tier, string $name, array $teams) use ($matchday, &$position) {
+        $competition = Competition::create(['season_id' => $matchday->season_id, 'type' => 'league', 'tier' => $tier, 'name' => $name]);
+        $entries = [];
+        foreach ($teams as $i => $team) {
+            $position++;
+            $owner = $team === null ? ['bot_id' => null] : ['user_id' => User::factory()->create(['team_name' => $team])->id];
+            $seasonTeam = SeasonTeam::create(['season_id' => $matchday->season_id, 'position' => $position] + $owner);
+            $entries[] = CompetitionEntry::create(['competition_id' => $competition->id, 'season_team_id' => $seasonTeam->id, 'seed' => $i + 1]);
+        }
+        // Kolejka 1: zespoły 1 i 2 wygrywają, w kolejce 2 grają ze sobą.
+        Fixture::create(['competition_id' => $competition->id, 'round' => 1, 'home_entry_id' => $entries[0]->id, 'away_entry_id' => $entries[2]->id, 'home_goals' => 3, 'away_goals' => 0]);
+        Fixture::create(['competition_id' => $competition->id, 'round' => 1, 'home_entry_id' => $entries[1]->id, 'away_entry_id' => $entries[3]->id, 'home_goals' => 2, 'away_goals' => 0]);
+        Fixture::create(['competition_id' => $competition->id, 'round' => 2, 'home_entry_id' => $entries[0]->id, 'away_entry_id' => $entries[1]->id]);
+        Fixture::create(['competition_id' => $competition->id, 'round' => 2, 'home_entry_id' => $entries[2]->id, 'away_entry_id' => $entries[3]->id]);
+    };
+    $league(1, 'Ekstraklasa', ['Ada FC', null, 'Cezary', 'Darek']);
+    $league(2, 'I liga', ['Ewa FC', 'Franek', 'Gosia', 'Henio']);
+
+    $hits = MatchdayGraphics::hits($matchday);
+
+    expect($hits)->toHaveCount(1)
+        ->and($hits[0])->toMatchArray(['key' => 'league_2', 'competition' => 'I liga', 'home' => 'Ewa FC', 'away' => 'Franek', 'home_note' => '1.', 'away_note' => '2.']);
+});
+
 test('against the tide names the players who hit a result few people expected', function () {
     $matchday = graphicsMatchday(['lech_goals' => 0, 'opponent_goals' => 2, 'status' => MatchdayStatus::Played->value]);
     foreach (['Ada FC' => [2, 0], 'Bob United' => [1, 0], 'Cezary' => [3, 1], 'Darek' => [1, 1], 'Ewa FC' => [0, 2]] as $name => [$lech, $rival]) {

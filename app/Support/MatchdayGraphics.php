@@ -7,6 +7,7 @@ use App\Enums\League;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\Fixture;
+use App\Models\Friendly;
 use App\Models\Matchday;
 use App\Models\MatchdayQuestion;
 use App\Models\Rival;
@@ -14,6 +15,8 @@ use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\TeamScore;
 use App\Models\Tip;
+use Closure;
+use Illuminate\Support\Collection;
 
 /**
  * Dane do grafik kolejki w panelu (Promocja → Grafiki kolejki): zapowiedź w barwach drużyn, pytania,
@@ -30,6 +33,9 @@ final class MatchdayGraphics
 
     /** „Pod prąd”: zwycięzcę (albo remis) typowało najwyżej tyle procent graczy. */
     private const AGAINST_PERCENT = 33;
+
+    /** Hity kolejki: najwyżej tyle par z pucharów europejskich. */
+    private const EUROPEAN_HITS = 4;
 
     /**
      * Gospodarz i gość: nazwa, skrót, barwy (#rrggbb) i kolor napisu na pierwszej barwie.
@@ -161,84 +167,253 @@ final class MatchdayGraphics
     }
 
     /**
-     * Hity kolejki w grze, wybierane samodzielnie:
-     *  - ligi: mecz drużyn z czołówki z najmniejszą różnicą punktów (najpierw najwyższa liga, potem jeszcze jeden z niższych),
-     *  - puchar: pojedynek dwóch najwyżej notowanych zespołów (najlepsze miejsca na liście zespołów),
-     *  - Liga Legend: starcie najwyżej notowanych graczy w tabeli.
+     * Hity kolejki w grze (grafika w blokach w barwach rozgrywek), wybierane samodzielnie, najchętniej pary ludzi (bez botów):
+     *  - ligi: lider z wiceliderem; gdy w Ekstraklasie takiej pary ludzi nie ma, szukamy w kolejnych ligach,
+     *    a gdy nigdzie jej nie ma, tak samo szukamy meczu 1. z 3. miejscem; w ostateczności najciekawszy mecz Ekstraklasy,
+     *  - Liga Legend: starcie najwyżej notowanych w tabeli (1 z 2),
+     *  - Puchar Polski: para ludzi z najmniejszą sumą miejsc na liście zespołów,
+     *  - puchary europejskie: po parze z każdego (LM, LE, LK), a czwarta to najciekawsza z pozostałych par
+     *    (grupy: miejsca w grupie i różnica punktów, faza pucharowa: miejsca w drabince),
+     *  - sparing: przyjęty sparing graczy z najwyższych miejsc na liście (gdy moduł sparingów jest włączony).
+     * Tabele i miejsca są sprzed tej kolejki; w 1. kolejce miejsc nie pokazujemy.
      *
-     * @return list<array{competition: string, home: string, away: string, home_note: string, away_note: string}>
+     * @return list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string}>
      */
     public static function hits(Matchday $matchday): array
     {
-        $competitions = Competition::where('season_id', $matchday->season_id)
-            ->whereIn('type', [CompetitionType::League->value, CompetitionType::Cup->value, CompetitionType::Legends->value])
-            ->where('division', 0)
-            ->get();
+        $competitions = Competition::where('season_id', $matchday->season_id)->where('division', 0)->get();
+        $fixtures = Fixture::whereIn('competition_id', $competitions->modelKeys())->where('round', $matchday->number)
+            ->whereNotNull('home_entry_id')->whereNotNull('away_entry_id')
+            ->with(['home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'])
+            ->get()
+            ->filter(fn (Fixture $f) => self::team($f->home) && self::team($f->away))
+            ->groupBy('competition_id');
+        $of = fn (Competition $c) => $fixtures->get($c->id, collect());
 
-        $leagues = [];
         $hits = [];
-        foreach ($competitions as $competition) {
-            $fixtures = Fixture::where('competition_id', $competition->id)->where('round', $matchday->number)
-                ->with(['home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'])
-                ->get();
+
+        // Ligi 1-10 od Ekstraklasy (Liga podwórkowa ma swoje ligi i do hitów nie wchodzi).
+        $leagues = $competitions->filter(fn (Competition $c) => $c->type === CompetitionType::League && ! $c->isBackyard())
+            ->sortBy('tier')->filter(fn (Competition $c) => $of($c)->isNotEmpty())->values();
+        if ($league = self::leagueHit($leagues, $of, $matchday)) {
+            $hits[] = $league;
+        }
+
+        foreach ($competitions->where('type', CompetitionType::Legends) as $legends) {
+            $places = self::places($legends, $matchday);
+            $best = self::best($of($legends), fn (Fixture $f) => ($places[$f->home_entry_id]['place'] ?? 99) + ($places[$f->away_entry_id]['place'] ?? 99));
+            if ($best) {
+                $hits[] = self::row($legends, $best, self::placeNote($places, $best->home_entry_id, $matchday), self::placeNote($places, $best->away_entry_id, $matchday));
+            }
+        }
+
+        foreach ($competitions->where('type', CompetitionType::Cup) as $cup) {
+            $best = self::best($of($cup), fn (Fixture $f) => (self::team($f->home)?->position ?? 0) + (self::team($f->away)?->position ?? 0));
+            if ($best) {
+                $hits[] = self::row($cup, $best, '#'.self::team($best->home)?->position, '#'.self::team($best->away)?->position, $cup->type->stageLabel($matchday->number));
+            }
+        }
+
+        array_push($hits, ...self::europeanHits($competitions->filter(fn (Competition $c) => $c->type->isEuropean()), $of, $matchday));
+
+        if ($friendly = self::friendlyHit($matchday)) {
+            $hits[] = $friendly;
+        }
+
+        return $hits;
+    }
+
+    /**
+     * Liga: para ludzi 1-2 w Ekstraklasie albo kolejnej lidze, potem para 1-3, a w ostateczności
+     * najciekawszy mecz najwyższej ligi (miejsca i różnica punktów, ludzie przed botami).
+     *
+     * @param  Collection<int, Competition>  $leagues  od najwyższej
+     * @param  Closure(Competition): Collection<int, Fixture>  $of
+     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string}|null
+     */
+    private static function leagueHit(Collection $leagues, Closure $of, Matchday $matchday): ?array
+    {
+        if ($leagues->isEmpty()) {
+            return null;
+        }
+
+        $tables = [];
+        foreach ([[1, 2], [1, 3]] as $pair) {
+            foreach ($leagues as $league) {
+                $places = $tables[$league->id] ??= self::places($league, $matchday);
+                $found = $of($league)->first(function (Fixture $f) use ($places, $pair) {
+                    $both = [$places[$f->home_entry_id]['place'] ?? 0, $places[$f->away_entry_id]['place'] ?? 0];
+                    sort($both);
+
+                    return $both === $pair && self::bots($f) === 0;
+                });
+                if ($found) {
+                    return self::row($league, $found, self::placeNote($places, $found->home_entry_id, $matchday), self::placeNote($places, $found->away_entry_id, $matchday));
+                }
+            }
+        }
+
+        $top = $leagues->first();
+        $places = $tables[$top->id];
+        $best = self::best($of($top), fn (Fixture $f) => self::pairScore($places, $f));
+
+        return $best ? self::row($top, $best, self::placeNote($places, $best->home_entry_id, $matchday), self::placeNote($places, $best->away_entry_id, $matchday)) : null;
+    }
+
+    /**
+     * Puchary europejskie: najciekawsza para każdego pucharu (w kolejności LM, LE, LK), a resztę miejsc
+     * (do EUROPEAN_HITS) dopełniają najciekawsze z pozostałych par wszystkich pucharów.
+     *
+     * @param  Collection<int, Competition>  $cups
+     * @param  Closure(Competition): Collection<int, Fixture>  $of
+     * @return list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string}>
+     */
+    private static function europeanHits(Collection $cups, Closure $of, Matchday $matchday): array
+    {
+        $round = $matchday->number;
+        $candidates = [];
+        foreach ($cups->sortBy(fn (Competition $c) => CompetitionColors::rank($c->trophyKey())) as $cup) {
+            $fixtures = $of($cup);
             if ($fixtures->isEmpty()) {
                 continue;
             }
 
-            if ($competition->type === CompetitionType::Cup) {
-                // Miejsce na liście zespołów: im niżej numer, tym wyżej zespół.
-                $best = $fixtures->filter(fn (Fixture $f) => self::team($f->home) && self::team($f->away))
-                    ->sortBy(fn (Fixture $f) => (self::team($f->home)->position ?? 0) + (self::team($f->away)->position ?? 0))->first();
-                if ($best) {
-                    $hits['cup'] = self::row($competition->name, $best, '', '');
-                }
-
-                continue;
-            }
-
-            // Ligi i Liga Legend: tabela przed tą kolejką.
-            $table = Standings::for($competition, null, $matchday->number - 1)->values();
             $places = [];
-            foreach ($table as $i => $row) {
-                $places[$row['entry_id']] = ['place' => $i + 1, 'points' => $row['points']];
+            $group = EuropeanCup::isGroupRound($round);
+            if ($group) {
+                // Miejsca w grupach przed tą kolejką.
+                $seeds = $cup->entries()->pluck('seed', 'id');
+                foreach (EuropeanCup::GROUPS as $letter) {
+                    $ids = $seeds->filter(fn (int $seed) => EuropeanCup::groupOf($seed) === $letter)->keys()->all();
+                    foreach (Standings::for($cup, $ids, $round - 1)->values() as $i => $row) {
+                        $places[$row['entry_id']] = ['place' => $i + 1, 'points' => $row['points'], 'group' => $letter];
+                    }
+                }
             }
 
-            $scored = $fixtures->filter(fn (Fixture $f) => isset($places[$f->home_entry_id], $places[$f->away_entry_id]))
-                ->map(function (Fixture $f) use ($places) {
-                    $home = $places[(int) $f->home_entry_id];
-                    $away = $places[(int) $f->away_entry_id];
-
-                    return ['fixture' => $f, 'home' => $home, 'away' => $away,
-                        'score' => $home['place'] + $away['place'] + abs($home['points'] - $away['points'])];
-                })
-                ->sortBy('score');
-            $best = $scored->first();
-            if (! $best) {
-                continue;
-            }
-
-            $note = fn (array $p) => $matchday->number > 1 ? $p['place'].'.' : '';
-            $row = self::row($competition->name, $best['fixture'], $note($best['home']), $note($best['away']));
-
-            if ($competition->type === CompetitionType::Legends) {
-                $hits['legends'] = $row;
-            } else {
-                $leagues[] = ['tier' => (int) $competition->tier, 'score' => $best['score'], 'row' => $row];
+            foreach ($fixtures as $fixture) {
+                $score = $group ? self::pairScore($places, $fixture) : (int) $fixture->home_seat + (int) $fixture->away_seat;
+                $note = fn (int $entryId) => $group && $round > 1 && isset($places[$entryId]) ? $places[$entryId]['group'].$places[$entryId]['place'] : '';
+                $candidates[] = [
+                    'cup' => $cup->id,
+                    'order' => [self::bots($fixture), $score, CompetitionColors::rank($cup->trophyKey())],
+                    'row' => self::row($cup, $fixture, $note((int) $fixture->home_entry_id), $note((int) $fixture->away_entry_id), $group ? '' : $cup->type->stageLabel($round)),
+                ];
             }
         }
 
-        // Najwyższa liga zawsze, potem najciekawszy mecz z pozostałych lig.
-        usort($leagues, fn ($a, $b) => $a['tier'] <=> $b['tier']);
-        $top = array_shift($leagues);
-        usort($leagues, fn ($a, $b) => [$a['score'], $a['tier']] <=> [$b['score'], $b['tier']]);
-        $second = $leagues[0] ?? null;
+        usort($candidates, fn (array $a, array $b) => $a['order'] <=> $b['order']);
 
-        return array_values(array_filter([
-            $top['row'] ?? null,
-            $second['row'] ?? null,
-            $hits['cup'] ?? null,
-            $hits['legends'] ?? null,
-        ]));
+        $picked = [];
+        foreach ($candidates as $i => $candidate) {
+            if (! isset($picked[$candidate['cup']])) {
+                $picked[$candidate['cup']] = $i;
+            }
+        }
+        foreach (array_keys($candidates) as $i) {
+            if (count($picked) >= self::EUROPEAN_HITS) {
+                break;
+            }
+            if (! in_array($i, $picked, true)) {
+                $picked['extra'.$i] = $i;
+            }
+        }
+        $picked = array_slice($picked, 0, self::EUROPEAN_HITS, true);
+
+        // Na grafice w kolejności rozgrywek (LM, LE, LK), w obrębie pucharu od najciekawszej pary.
+        usort($picked, fn (int $a, int $b) => [$candidates[$a]['order'][2], $a] <=> [$candidates[$b]['order'][2], $b]);
+
+        return array_map(fn (int $i) => $candidates[$i]['row'], $picked);
+    }
+
+    /**
+     * Sparing kolejki: przyjęty, dwóch graczy, z najmniejszą sumą miejsc na liście zespołów sezonu.
+     *
+     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string}|null
+     */
+    private static function friendlyHit(Matchday $matchday): ?array
+    {
+        if (! Friendlies::on()) {
+            return null;
+        }
+
+        $friendlies = Friendly::where('matchday_id', $matchday->id)->where('status', Friendly::ACCEPTED)->whereNotNull('opponent_id')
+            ->with(['challenger:id,name,team_name', 'opponent:id,name,team_name'])->get();
+        if ($friendlies->isEmpty()) {
+            return null;
+        }
+
+        $positions = SeasonTeam::where('season_id', $matchday->season_id)
+            ->whereIn('user_id', $friendlies->pluck('challenger_id')->merge($friendlies->pluck('opponent_id'))->unique()->all())
+            ->pluck('position', 'user_id');
+        $position = fn (?int $userId) => (int) ($positions[$userId] ?? 0);
+        $rank = fn (?int $userId) => $position($userId) ?: 100000;
+
+        $best = $friendlies->sortBy(fn (Friendly $f) => [$rank($f->challenger_id) + $rank($f->opponent_id), $f->id])->first();
+        $note = fn (?int $userId) => $position($userId) > 0 ? League::forPosition($position($userId))->label() : '';
+
+        return [
+            'key' => Friendlies::COLORS,
+            'competition' => __('Friendly'),
+            'home' => Friendlies::teamName($best->challenger),
+            'away' => Friendlies::teamName($best->opponent),
+            'home_note' => $note($best->challenger_id),
+            'away_note' => $note($best->opponent_id),
+        ];
+    }
+
+    /**
+     * Miejsca w tabeli rozgrywek przed tą kolejką: id wpisu => miejsce i punkty.
+     *
+     * @return array<int, array{place: int, points: int}>
+     */
+    private static function places(Competition $competition, Matchday $matchday): array
+    {
+        $places = [];
+        foreach (Standings::for($competition, null, $matchday->number - 1)->values() as $i => $row) {
+            $places[$row['entry_id']] = ['place' => $i + 1, 'points' => $row['points']];
+        }
+
+        return $places;
+    }
+
+    /**
+     * Miejsce zespołu („1.”) na grafice; w 1. kolejce tabela jeszcze nic nie mówi.
+     *
+     * @param  array<int, array{place: int, points: int}>  $places
+     */
+    private static function placeNote(array $places, ?int $entryId, Matchday $matchday): string
+    {
+        return $matchday->number > 1 && isset($places[$entryId]) ? $places[$entryId]['place'].'.' : '';
+    }
+
+    /**
+     * Ciekawość meczu ligowego: suma miejsc i różnica punktów (mniej = ciekawiej).
+     *
+     * @param  array<int, array{place: int, points: int}>  $places
+     */
+    private static function pairScore(array $places, Fixture $fixture): int
+    {
+        $home = $places[$fixture->home_entry_id] ?? ['place' => 99, 'points' => 0];
+        $away = $places[$fixture->away_entry_id] ?? ['place' => 99, 'points' => 0];
+
+        return $home['place'] + $away['place'] + abs($home['points'] - $away['points']);
+    }
+
+    /**
+     * Najciekawszy mecz: najpierw pary ludzi, potem z jednym botem, na końcu same boty; dalej według $score (mniej = lepiej).
+     *
+     * @param  Collection<int, Fixture>  $fixtures
+     */
+    private static function best(Collection $fixtures, Closure $score): ?Fixture
+    {
+        return $fixtures->sortBy(fn (Fixture $f) => [self::bots($f), $score($f), $f->id])->first();
+    }
+
+    /** Ile botów gra w meczu (0-2). */
+    private static function bots(Fixture $fixture): int
+    {
+        return (int) (self::team($fixture->home)?->user_id === null) + (int) (self::team($fixture->away)?->user_id === null);
     }
 
     /** Zespół wpisu w rozgrywkach (albo dorobku kolejki); relacje bez typów generycznych, więc sprawdzamy klasę. */
@@ -249,11 +424,12 @@ final class MatchdayGraphics
         return $team instanceof SeasonTeam ? $team : null;
     }
 
-    /** @return array{competition: string, home: string, away: string, home_note: string, away_note: string} */
-    private static function row(string $competition, Fixture $fixture, string $homeNote, string $awayNote): array
+    /** @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string} */
+    private static function row(Competition $competition, Fixture $fixture, string $homeNote, string $awayNote, string $stage = ''): array
     {
         return [
-            'competition' => $competition,
+            'key' => $competition->trophyKey(),
+            'competition' => trim($competition->name.($stage !== '' ? ' · '.$stage : '')),
             'home' => (string) self::team($fixture->home)?->name,
             'away' => (string) self::team($fixture->away)?->name,
             'home_note' => $homeNote,
