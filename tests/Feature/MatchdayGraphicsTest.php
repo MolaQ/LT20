@@ -100,6 +100,6 @@ test('an admin opens the player graphics page with a played matchday', function 
     $admin->givePermissionTo(Permission::SeasonList->value);
     graphicsMatchday(['status' => MatchdayStatus::Played->value]);
 
-    $this->actingAs($admin)->get(route('dashboard.player-graphics'))->assertOk();
-    $this->actingAs($admin)->get(route('dashboard.player-graphics', ['pack' => 'season']))->assertOk();
+    Livewire::actingAs($admin)->test('pages::dashboard.player-graphics')->assertOk()->assertSee(__('Player graphics'));
+    Livewire::actingAs($admin)->withQueryParams(['pack' => 'season'])->test('pages::dashboard.player-graphics')->assertOk();
 });
