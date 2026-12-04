@@ -39,6 +39,10 @@
     <FilesMatch "\.(png|jpe?g|gif|webp|avif|svg|ico)$">
         Header set Cache-Control "public, max-age=604800"
     </FilesMatch>
+    # Kopie WebP banerów (App\Support\ResponsiveImage, storage/responsive/): skrót pliku w nazwie, więc rok bez sprawdzania.
+    <FilesMatch "-[0-9a-f]{16}-[0-9]+\.webp$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
     # Service worker zawsze sprawdzany na nowo, żeby poprawki strony docierały od razu.
     <FilesMatch "^sw\.js$">
         Header set Cache-Control "no-cache"

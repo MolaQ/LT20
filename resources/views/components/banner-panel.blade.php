@@ -27,7 +27,11 @@
                     @class(['group col-start-1 row-start-1 block transition-opacity duration-700 motion-reduce:transition-none', 'opacity-0 pointer-events-none' => $i > 0])
                     :class="index === {{ $i }} ? 'opacity-100' : 'opacity-0 pointer-events-none'"
                     @if ($i > 0) aria-hidden="true" @endif :aria-hidden="index !== {{ $i }}">
-                    <img src="{{ $campaign->imageUrl() }}" alt="{{ $campaign->name }}" class="aspect-[6/5] w-full object-cover" @if ($i > 0) loading="lazy" @endif>
+                    @php($img = \App\Support\ResponsiveImage::forUrl($campaign->imageUrl()))
+                    {{-- Zawsze lazy: na telefonie kolumna siedzi w ukrytym menu „Więcej” i nie może zabierać łącza banerowi sezonu (LCP). --}}
+                    <img src="{{ $campaign->imageUrl() }}" alt="{{ $campaign->name }}" class="aspect-[6/5] w-full object-cover" loading="lazy" decoding="async"
+                        @if ($img['srcset']) srcset="{{ $img['srcset'] }}" sizes="(min-width: 1536px) 384px, 320px" @endif
+                        @if ($img['width']) width="{{ $img['width'] }}" height="{{ $img['height'] }}" @endif>
                     <span class="flex items-center gap-2 px-4 py-3">
                         <span class="min-w-0 flex-1">
                             <span class="block truncate text-sm font-semibold text-ui-ink group-hover:text-club">{{ $campaign->title ?: $campaign->name }}</span>
