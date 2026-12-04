@@ -83,8 +83,8 @@ test('the live page shows the duel with my team on the left, the tip hits and ev
         ->assertSee('Pyra KKS')
         ->assertSee('Czy będzie czerwona kartka?')
         ->assertSee(__('Offensive bonus'))
-        ->assertSee(__('A miss: these questions give 0, whatever the other answers.'))
-        ->assertSee(__('waiting'));
+        ->assertSee(__('A miss in defence wiped out the defensive bonus.'))
+        ->assertSee(__('Waiting for the answer'));
 });
 
 test('after the matchday the page shows the final result from the saved scores', function () {
