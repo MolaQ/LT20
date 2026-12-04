@@ -2,6 +2,7 @@
 
 use App\Models\LechPlayer;
 use App\Models\User;
+use App\Support\GameStars;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -59,4 +60,18 @@ test('equal teams with fewer appearances come first', function () {
     $clubs = collect(Livewire::test('pages::stars')->instance()->pageItems->items())->pluck('club')->all();
 
     expect($clubs)->toBe(['Rzadcy', 'Częsci']);
+});
+
+test('the best win rate leader has the highest percentage, then more matches, then a bigger contribution', function () {
+    $player = LechPlayer::create(['name' => 'Palma', 'number' => 77, 'position' => 'midfielder']);
+    $row = fn (string $team, float $pct, int $games, float $contribution) => DB::table('star_stats')->insert([
+        'season_id' => 0, 'user_id' => User::factory()->create(['team_name' => $team])->id, 'lech_player_id' => $player->id,
+        'position' => 'midfielder', 'fielded' => $games, 'won' => (int) round($games * $pct / 100), 'games' => $games,
+        'win_pct' => $pct, 'contribution' => $contribution, 'experience' => 1]);
+    $row('Sześćdziesiąt', 60, 10, 9);
+    $row('Mało meczów', 100, 2, 9);
+    $row('Więcej meczów', 100, 4, 1);
+    $row('Większy dorobek', 100, 4, 5);
+
+    expect(GameStars::summary(null)['leaders']['win_pct']['club'])->toBe('Większy dorobek');
 });

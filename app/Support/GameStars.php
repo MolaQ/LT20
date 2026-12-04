@@ -45,14 +45,18 @@ class GameStars
      */
     public static function summary(?int $seasonId): array
     {
-        return PageCache::remember('stars:summary:'.($seasonId ?? 'all'), function () use ($seasonId): array {
+        // v2 (04.12.2026): nowa kolejność lidera procentu wygranych, stary zapis w pamięci nie może zostać.
+        return PageCache::remember('stars:summary:v2:'.($seasonId ?? 'all'), function () use ($seasonId): array {
             $totals = DB::table('star_stats')->where('season_id', $seasonId ?? 0)->selectRaw('COUNT(*) as n, COALESCE(SUM(goals), 0) as g')->first();
             $leaders = [];
             foreach (['goals', 'assists', 'clean_sheets', 'contribution', 'win_pct'] as $key) {
+                // Procent wygranych (04.12.2026, bez progu 5 meczów): najwyższy procent, przy remisie więcej meczów,
+                // potem większy dorobek. Pozostali liderzy: przy remisie więcej występów.
                 $row = self::query($seasonId)
-                    ->when($key === 'win_pct', fn ($q) => $q->where('s.games', '>=', 5))
                     ->where('s.'.$key, '>', 0)
-                    ->orderByDesc('s.'.$key)->orderByDesc('s.fielded')
+                    ->orderByDesc('s.'.$key)
+                    ->when($key === 'win_pct', fn ($q) => $q->orderByDesc('s.games')->orderByDesc('s.contribution'))
+                    ->orderByDesc('s.fielded')
                     ->first();
                 $leaders[$key] = $row ? (array) $row : null;
             }

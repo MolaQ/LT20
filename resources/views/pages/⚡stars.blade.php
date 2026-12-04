@@ -237,7 +237,7 @@ new #[Layout('layouts::public')] class extends Component {
     }
 
     /**
-     * Liderzy wybranego sezonu: gole, asysty, czyste konta, dorobek, procent wygranych (min. 5 meczów).
+     * Liderzy wybranego sezonu: gole, asysty, czyste konta, dorobek, procent wygranych (przy remisie więcej meczów, potem dorobek).
      *
      * @return array<int, array{label: string, icon: string, value: string, row: array<string, mixed>}>
      */
