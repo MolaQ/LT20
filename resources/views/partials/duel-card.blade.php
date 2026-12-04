@@ -316,7 +316,13 @@
                                             default => 'bg-ui-surface text-ui-ink ring-lech-200 dark:ring-lech-800',
                                         };
                                     @endphp
-                                    <span class="{{ $chipTone }} rounded-full px-2 py-0.5 text-[11px] font-medium ring-1">{{ $lineupName['label'] }}</span>
+                                    {{-- Pozycja oddzielona od nazwiska: osobne pole na początku plakietki --}}
+                                    <span class="{{ $chipTone }} inline-flex items-stretch overflow-hidden rounded-full text-[11px] font-medium ring-1">
+                                        @if (($lineupName['position'] ?? '') !== '')
+                                            <span class="bg-black/10 px-1.5 py-0.5 font-bold dark:bg-white/10">{{ $lineupName['position'] }}</span>
+                                        @endif
+                                        <span class="px-2 py-0.5">{{ $lineupName['name'] ?? $lineupName['label'] }}</span>
+                                    </span>
                                 @endforeach
                             </div>
                         @endif
