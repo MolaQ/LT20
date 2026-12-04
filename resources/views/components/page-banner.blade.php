@@ -18,6 +18,9 @@
     if (filled($image)) {
         $items->push(['id' => null, 'src' => $image, 'href' => null, 'caption' => '']);
     }
+    // Lżejsze kopie WebP (srcset) i wymiary grafik: pierwsza grafika to zwykle LCP strony na telefonie (PageSpeed).
+    $items = $items->map(fn ($i) => $i + ['img' => \App\Support\ResponsiveImage::forUrl($i['src'])]);
+    $sizes = '(min-width: 1280px) calc(100vw - 26rem), calc(100vw - 2rem)';
     $rotator = $items->contains(fn ($i) => $i['id'] !== null);
 @endphp
 
@@ -33,7 +36,10 @@
             @endif
                 @class(['absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none', 'opacity-0 pointer-events-none' => $i > 0])
                 :class="index === {{ $i }} ? 'opacity-100' : 'opacity-0 pointer-events-none'" @if ($i > 0) aria-hidden="true" :aria-hidden="index !== {{ $i }}" @endif>
-                <img src="{{ $item['src'] }}" alt="" class="size-full object-cover" @if ($i > 0) loading="lazy" @endif>
+                <img src="{{ $item['src'] }}" alt="" class="size-full object-cover"
+                    @if ($item['img']['srcset']) srcset="{{ $item['img']['srcset'] }}" sizes="{{ $sizes }}" @endif
+                    @if ($item['img']['width']) width="{{ $item['img']['width'] }}" height="{{ $item['img']['height'] }}" @endif
+                    @if ($i > 0) loading="lazy" decoding="async" fetchpriority="low" @else fetchpriority="high" @endif>
             @if ($item['href'])
                 </a>
             @else
@@ -59,7 +65,10 @@
             @endif
         </div>
     @elseif ($items->isNotEmpty())
-        <img src="{{ $items->first()['src'] }}" alt="" class="absolute inset-0 size-full object-cover" aria-hidden="true">
+        @php $first = $items->first(); @endphp
+        <img src="{{ $first['src'] }}" alt="" class="absolute inset-0 size-full object-cover" aria-hidden="true" fetchpriority="high"
+            @if ($first['img']['srcset']) srcset="{{ $first['img']['srcset'] }}" sizes="{{ $sizes }}" @endif
+            @if ($first['img']['width']) width="{{ $first['img']['width'] }}" height="{{ $first['img']['height'] }}" @endif>
         <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent md:bg-gradient-to-r md:from-black/75 md:via-black/30 md:to-black/10"></div>
     @endif
     <div @class(['relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between', 'pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto' => $rotator])>

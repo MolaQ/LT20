@@ -270,7 +270,9 @@ new #[Layout('layouts::public')] class extends Component {
                         @if (filled($season->sponsor_url)) href="{{ $season->sponsor_url }}" target="_blank" rel="noopener sponsored" @endif
                         class="flex shrink-0 items-center gap-4 self-start rounded-2xl bg-black/30 p-3 pe-5 ring-1 ring-white/15 backdrop-blur transition hover:bg-black/40 md:self-auto">
                         @if ($season->sponsor_logo_url)
-                            <img src="{{ $season->sponsor_logo_url }}" alt="{{ $season->sponsor_name ?? '' }}"
+                            @php $logo = \App\Support\ResponsiveImage::forUrl($season->sponsor_logo_url, [96, 160], 240); @endphp
+                            <img src="{{ $season->sponsor_logo_url }}" alt="{{ $season->sponsor_name ?? '' }}" width="80" height="80" decoding="async"
+                                @if ($logo['srcset']) srcset="{{ $logo['srcset'] }}" sizes="(min-width: 640px) 80px, 64px" @endif
                                 class="size-16 rounded-xl bg-white object-contain p-1.5 shadow-lg sm:size-20">
                         @endif
                         <span class="grid gap-0.5">
@@ -790,7 +792,7 @@ new #[Layout('layouts::public')] class extends Component {
                         @if (count($boards) > 1)
                             {{-- Odliczanie do następnego rankingu --}}
                             <div class="mx-1 mt-3 h-0.5 overflow-hidden rounded-full bg-ui-line" data-share-hide aria-hidden="true">
-                                <div class="h-full rounded-full bg-club motion-reduce:hidden" x-bind:style="`width: ${p}%; transition: ${p ? 'width 8s linear' : 'none'}`" style="width: 0"></div>
+                                <div class="h-full origin-left rounded-full bg-club motion-reduce:hidden" x-bind:style="`transform: scaleX(${p / 100}); transition: ${p ? 'transform 8s linear' : 'none'}`" style="transform: scaleX(0)"></div>
                             </div>
                         @endif
                     </div>
@@ -897,7 +899,7 @@ new #[Layout('layouts::public')] class extends Component {
                         class="comp-banner group flex items-center gap-4 rounded-2xl px-4 py-4 transition hover:brightness-110" style="{{ \App\Support\CompetitionColors::style($ck) }}">
                         <span class="comp-badge relative z-10 grid size-12 shrink-0 place-items-center rounded-full">
                             @if (isset($trophyIcons[$row['key']]))
-                                <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['key']] }}" alt="" class="size-10 object-contain">
+                                <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['key']] }}" alt="" width="40" height="40" class="size-10 object-contain">
                             @else
                                 <x-ui.icon name="trophy" class="size-7" />
                             @endif
