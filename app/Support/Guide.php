@@ -128,7 +128,6 @@ class Guide
             [__('Liga Legend'), __('All teams run by people play. Every matchday each team plays two duels in a cycle: 1-2, 2-3 … and the first with the last (matchday 1 from the pre-season list, then by the current table, the higher team on the left). The table is a league table (3 points for a win, 1 for a draw, criteria as in the leagues) and counts from matchday 1. Two losses in one matchday knock the team out: its results stay in the table, but it no longer plays. A draw is not a loss. When two teams are left, they play one match. After matchday 9 the top of the whole table wins.')],
             [__('Individual awards'), __('Season MVP: correct outcomes plus your players\' attack and defence points in league matches. Golden Ball: the most goals in the whole season from all competitions (points for the tip plus your players\' attack points, without the rival\'s own goals). Golden Boot: the most attack points of your players (goals and assists) from all competitions. Golden Gloves: the most defence points of your players (clean sheets) in league matches. On a tie the team with more trophies this season wins, then the higher league place. Top scorer of a league: the most goals in its table, on a tie the higher place. All awards give Hall of Fame points.')],
             [__('Inactivity and bots'), __('5 matchdays in a row without a tip (only matchdays in which you had a match; the series carries over to the next season) turn your team into a bot from the next season. Accounts with valid premium are not affected. Bots tip a random score from 0–3 : 0–3.')],
-            ...self::chanceRules(),
         ];
     }
 
@@ -215,28 +214,6 @@ class Guide
         }
 
         return [[self::text('Recovery', [], $locale), $body]];
-    }
-
-    /**
-     * Szanse na zwycięstwo (03.12.2026, App\Support\PreMatch i App\Support\LiveOdds): przed meczem, w trakcie i po gwizdku.
-     *
-     * @return array<int, array{0: string, 1: string}>
-     */
-    public static function chanceRules(?string $locale = null): array
-    {
-        $parts = [
-            ['', 'Every duel on the page of your team\'s games (menu More) shows its chance to win: your chance points divided by yours plus the rival\'s. It is only a hint: the points of the match are always counted by the rules of the game.'],
-            ['Before the match:', 'a tip sent is worth 3, no tip yet your average for the tip. A lineup set: 0.75 for every picked player plus his average output in your club in this competition; no lineup yet: 6 × 0.75 plus your average player output per game. Questions: your average from the attack and defence questions. A new team counts with the averages of all teams and 0.5 for each question. The rival always counts from averages, because their tip, lineup and answers are secret until kick-off.'],
-            ['During the match:', 'the tip is worth its points at the current score plus what the next goal would add (at most 1, half of it while the outcome is not right). A player on the pitch: forward 1.5, midfielder 1.25, defender and goalkeeper 1; on the bench 0.5; Lech\'s squad not known yet 0.75; out of the squad or recovering 0. Every goal and assist +1, a goalkeeper or defender on the pitch +1 for a clean sheet until Lech concedes. A player fielded by both teams counts for neither. A question hit 1, waiting 0.5; a miss wipes the questions of its side. No tip, lineup or answers after kick-off: 0.'],
-            ['Knockout rounds:', '+1 for the side whose players have more experience in the club.'],
-            ['After the final whistle:', 'while questions are still waiting, every combination of answers is checked (each half and half) and settled by the rules of the game. 0% or 100% only when no answer can change the result. Once everything is settled, the result replaces the percentages.'],
-        ];
-        $body = '';
-        foreach ($parts as [$lead, $text]) {
-            $body .= '<p>'.($lead !== '' ? '<strong>'.self::text($lead, [], $locale).'</strong> ' : '').self::text($text, [], $locale).'</p>';
-        }
-
-        return [[self::text('Chances to win', [], $locale), $body]];
     }
 
     /**
