@@ -327,6 +327,108 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    // Tablica „Na żywo” (partials/live-board): kolejność kafelków w przeglądarce, układanie (przeciąganie albo strzałki),
+    // okno pojedynku i przewijane zmiany co 4 sekundy w kafelku meczu Lecha.
+    Alpine.data('liveBoard', (keys) => ({
+        order: [],
+        arranging: false,
+        dragging: null,
+        open: null,
+        spot: 0,
+        timer: null,
+        init() {
+            let saved = [];
+            try {
+                saved = JSON.parse(localStorage.getItem('live-board-order') || '[]');
+            } catch (e) {
+                saved = [];
+            }
+            saved = Array.isArray(saved) ? saved : [];
+            this.order = [...saved.filter((k) => keys.includes(k)), ...keys.filter((k) => !saved.includes(k))];
+            this.timer = setInterval(() => {
+                const count = this.$refs.feed ? this.$refs.feed.children.length : 0;
+                if (count > 1 && !this.arranging) {
+                    this.spot = (this.spot + 1) % count;
+                }
+            }, 4000);
+        },
+        destroy() {
+            clearInterval(this.timer);
+        },
+        pos(key) {
+            const i = this.order.indexOf(key);
+            return i < 0 ? this.order.length : i;
+        },
+        save() {
+            try {
+                localStorage.setItem('live-board-order', JSON.stringify(this.order));
+            } catch (e) {
+                // bez zapisu: kolejność tylko do odświeżenia strony
+            }
+        },
+        move(key, step) {
+            const i = this.order.indexOf(key);
+            const j = i + step;
+            if (i < 0 || j < 0 || j >= this.order.length) {
+                return;
+            }
+            [this.order[i], this.order[j]] = [this.order[j], this.order[i]];
+            this.save();
+        },
+        drop(key) {
+            if (!this.dragging || this.dragging === key) {
+                return;
+            }
+            this.order.splice(this.order.indexOf(this.dragging), 1);
+            this.order.splice(this.order.indexOf(key), 0, this.dragging);
+            this.dragging = null;
+            this.save();
+        },
+    }));
+
+    // Kafelek pojedynku na tablicy: po odświeżeniu danych (data-sig: gole|trafione|pudła) mignięcie zależnie od zmiany:
+    // gol złoty, trafione pytanie zielone, pudło czerwone z drżeniem; liczba goli wjeżdża od dołu.
+    Alpine.data('liveTile', () => ({
+        sig: '',
+        observer: null,
+        init() {
+            this.sig = this.$el.dataset.sig || '';
+            this.observer = new MutationObserver(() => this.check());
+            this.observer.observe(this.$el, { attributes: true, attributeFilter: ['data-sig'] });
+        },
+        destroy() {
+            this.observer?.disconnect();
+        },
+        check() {
+            const next = this.$el.dataset.sig || '';
+            if (next === this.sig) {
+                return;
+            }
+            const [goals, hits, misses] = this.sig.split('|');
+            const [goals2, hits2, misses2] = next.split('|');
+            this.sig = next;
+            if (reducedMotion()) {
+                return;
+            }
+            const flash = goals !== goals2 ? 'live-flash-goal' : Number(misses2) > Number(misses) ? 'live-flash-miss' : Number(hits2) > Number(hits) ? 'live-flash-hit' : null;
+            if (!flash) {
+                return;
+            }
+            const el = this.$el;
+            el.classList.remove('live-flash-goal', 'live-flash-miss', 'live-flash-hit');
+            void el.offsetWidth;
+            el.classList.add(flash);
+            setTimeout(() => el.classList.remove(flash), 1800);
+            if (flash === 'live-flash-goal') {
+                el.querySelectorAll('[data-live-score]').forEach((score) => {
+                    score.classList.remove('live-roll');
+                    void score.offsetWidth;
+                    score.classList.add('live-roll');
+                });
+            }
+        },
+    }));
+
     // Klapka tablicy jak na starym dworcu (odliczanie na stronie głównej): przy zmianie cyfry górna połówka
     // ze starą cyfrą opada, a dolna z nową dochodzi do końca. CSS: .flap w app.css.
     Alpine.data('uiFlap', (initial) => ({

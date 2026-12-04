@@ -353,20 +353,28 @@ final class LiveOdds
 
     /**
      * Zapis stanu do historii pojedynku (raz na wersję kolejki i pięciominutowy odcinek zegara) i cała historia.
+     * Nowy punkt, gdy zmieniły się szanse, opis albo stan pojedynku ($state: gole, typ, zawodnicy, pytania). Opis punktu
+     * z $describe (co się zmieniło od poprzedniego punktu), a bez zmiany do opisania: $label.
      *
      * @param  array{win: int, draw: int, loss: int}  $odds
+     * @param  array<string, mixed>  $state
+     * @param  (callable(array<string, mixed>, array<string, mixed>): ?string)|null  $describe
      * @return list<array{at: int, win: int, draw: int, loss: int, label: string}>
      */
-    public static function track(Matchday $matchday, string $key, array $odds, string $label): array
+    public static function track(Matchday $matchday, string $key, array $odds, string $label, array $state = [], ?callable $describe = null): array
     {
         $cacheKey = 'live.odds.'.$matchday->id.'.'.$key;
-        /** @var list<array{at: int, win: int, draw: int, loss: int, label: string, stamp?: string}> $history */
+        /** @var list<array{at: int, win: int, draw: int, loss: int, label: string, stamp?: string, state?: array<string, mixed>}> $history */
         $history = Cache::get($cacheKey, []);
         $stamp = LiveScore::version($matchday).'.'.intdiv(now()->getTimestamp(), 300);
         $last = $history === [] ? null : $history[count($history) - 1];
         if ($last === null || ($last['stamp'] ?? '') !== $stamp) {
-            if ($last === null || $last['win'] !== $odds['win'] || $last['draw'] !== $odds['draw'] || $last['label'] !== $label) {
-                $history[] = ['at' => now()->getTimestamp(), 'win' => $odds['win'], 'draw' => $odds['draw'], 'loss' => $odds['loss'], 'label' => $label, 'stamp' => $stamp];
+            $changed = $last !== null && ($last['state'] ?? []) !== $state;
+            if ($last !== null && $changed && $describe !== null && isset($last['state'])) {
+                $label = $describe($last['state'], $state) ?? $label;
+            }
+            if ($last === null || $changed || $last['win'] !== $odds['win'] || $last['draw'] !== $odds['draw'] || $last['label'] !== $label) {
+                $history[] = ['at' => now()->getTimestamp(), 'win' => $odds['win'], 'draw' => $odds['draw'], 'loss' => $odds['loss'], 'label' => $label, 'stamp' => $stamp, 'state' => $state];
                 Cache::put($cacheKey, $history, self::HISTORY_TTL);
             }
         }
@@ -390,7 +398,7 @@ final class LiveOdds
     /**
      * Historia bez znacznika wersji.
      *
-     * @param  list<array{at: int, win: int, draw: int, loss: int, label: string, stamp?: string}>  $history
+     * @param  list<array{at: int, win: int, draw: int, loss: int, label: string, stamp?: string, state?: array<string, mixed>}>  $history
      * @return list<array{at: int, win: int, draw: int, loss: int, label: string}>
      */
     private static function clean(array $history): array

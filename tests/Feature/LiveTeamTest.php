@@ -108,7 +108,7 @@ test('after the matchday the page shows the final result from the saved scores',
     $this->actingAs($me)->get(route('my-live'))
         ->assertOk()
         ->assertSee(__(':team: recent games', ['team' => 'Kolejorz Kaczory']))
-        ->assertSee(__('won'));
+        ->assertSee(__('final results'));
 });
 
 test('any duel has its own live page, with the viewer\'s team on the left', function () {

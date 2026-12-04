@@ -219,7 +219,8 @@ final class LiveTeam
     }
 
     /**
-     * Szanse i historia szans dla paneli na żywo (historia osobno dla każdej strony patrzenia).
+     * Szanse i historia szans dla paneli na żywo (historia osobno dla każdej strony patrzenia). Każdy punkt historii
+     * ma opis, co się zmieniło w pojedynku (gol, pytanie, zawodnicy, typ).
      *
      * @param  list<array<string, mixed>>  $panels
      * @param  array<string, mixed>  $snapshot
@@ -233,10 +234,114 @@ final class LiveTeam
         foreach ($panels as $i => $panel) {
             $odds = LiveOdds::duel($matchday, $panel, $score, $phase);
             $panels[$i]['odds'] = $odds;
-            $panels[$i]['history'] = LiveOdds::track($matchday, self::historyKey($panel), $odds, $label);
+            $panels[$i]['history'] = LiveOdds::track($matchday, self::historyKey($panel), $odds, $label, self::state($panel),
+                fn (array $before, array $after) => self::describe($panel, $before, $after));
         }
 
         return $panels;
+    }
+
+    /**
+     * Po zmianie w protokole albo w pytaniach (LiveScore::touch): punkt historii szans dla każdego pojedynku z ludźmi
+     * w kolejce, od razu, a nie dopiero przy otwarciu strony. Dzięki temu każda zmiana ma swój punkt na wykresie.
+     */
+    public static function trackAll(int $matchdayId): void
+    {
+        $matchday = Matchday::find($matchdayId);
+        if (! $matchday instanceof Matchday || ! LiveScore::isLive($matchday)) {
+            return;
+        }
+        $snapshot = LiveScore::snapshot($matchday);
+        /** @var array<int, array<string, mixed>> $fixtures */
+        $fixtures = $snapshot['fixtures'] ?? [];
+        /** @var array<string, array<string, mixed>> $sides */
+        $sides = $snapshot['sides'] ?? [];
+        $score = [(int) $snapshot['score'][0], (int) $snapshot['score'][1]];
+        $final = ($snapshot['phase'] ?? '') === 'full_time';
+        $models = Fixture::with(self::teamRelations())->whereIn('id', array_keys($fixtures))->get()->keyBy('id');
+
+        $panels = [];
+        foreach ($fixtures as $id => $fx) {
+            $model = $models->get($id);
+            if (! $model instanceof Fixture || (self::teamOf($model, 'home')?->user_id === null && self::teamOf($model, 'away')?->user_id === null)) {
+                continue;
+            }
+            $panel = self::livePanel($matchday, $model, $fx, $sides, $score, $final);
+            if ($panel !== null) {
+                $panels[] = $panel;
+                $panels[] = self::swap($panel);
+            }
+        }
+        self::withOdds($matchday, $panels, $snapshot);
+    }
+
+    /**
+     * Stan pojedynku do historii: gole i składniki obu stron.
+     *
+     * @param  array<string, mixed>  $panel
+     * @return array<string, mixed>
+     */
+    private static function state(array $panel): array
+    {
+        $side = function (string $key) use ($panel): array {
+            $n = $panel[$key]['numbers'] ?? [];
+
+            return [
+                'goals' => (int) ($panel['fixture'][$key]['now'] ?? 0),
+                'tip' => (int) ($n['tip']['now'] ?? 0),
+                'players' => (int) ($n['players']['now'] ?? 0),
+                'clean' => (int) ($n['clean']['now'] ?? 0),
+                'qa' => [(int) ($n['qa']['hits'] ?? 0), (string) ($n['qa']['state'] ?? '')],
+                'qd' => [(int) ($n['qd']['hits'] ?? 0), (string) ($n['qd']['state'] ?? '')],
+            ];
+        };
+
+        return ['home' => $side('home'), 'away' => $side('away')];
+    }
+
+    /**
+     * Co się zmieniło w pojedynku między dwoma punktami historii (najważniejsze najpierw, najwyżej dwie rzeczy).
+     *
+     * @param  array<string, mixed>  $panel
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     */
+    private static function describe(array $panel, array $before, array $after): ?string
+    {
+        $home = (string) $panel['home']['name'];
+        $away = (string) $panel['away']['name'];
+        $b = fn (string $side, string $key) => $before[$side][$key] ?? null;
+        $a = fn (string $side, string $key) => $after[$side][$key] ?? null;
+        $parts = [];
+        if ($b('home', 'goals') !== $a('home', 'goals') || $b('away', 'goals') !== $a('away', 'goals')) {
+            $parts[] = __(':home :score :away', ['home' => $home, 'score' => $a('home', 'goals').':'.$a('away', 'goals'), 'away' => $away]);
+        }
+        foreach (['home' => $home, 'away' => $away] as $side => $team) {
+            $texts = [
+                'qa' => [__(':team: a miss in attack', ['team' => $team]), __(':team: an attack question went in', ['team' => $team])],
+                'qd' => [__(':team: a miss in defence', ['team' => $team]), __(':team: a defence question went in', ['team' => $team])],
+            ];
+            foreach ($texts as $key => [$miss, $hit]) {
+                [$hitsBefore, $stateBefore] = $b($side, $key) ?? [0, ''];
+                [$hitsAfter, $stateAfter] = $a($side, $key) ?? [0, ''];
+                if ($stateAfter === 'lost' && $stateBefore !== 'lost') {
+                    $parts[] = $miss;
+                } elseif ($hitsAfter > $hitsBefore) {
+                    $parts[] = $hit;
+                }
+            }
+            if ((int) $a($side, 'players') > (int) $b($side, 'players')) {
+                $parts[] = __(':team: +:n from players', ['team' => $team, 'n' => (int) $a($side, 'players') - (int) $b($side, 'players')]);
+            }
+            if ((int) $a($side, 'clean') < (int) $b($side, 'clean')) {
+                $parts[] = __(':team: clean sheet lost', ['team' => $team]);
+            }
+            if ($a($side, 'tip') !== $b($side, 'tip')) {
+                $parts[] = __(':team: :n for the tip', ['team' => $team, 'n' => (int) $a($side, 'tip')]);
+            }
+        }
+
+        return $parts === [] ? null : implode(' · ', array_slice($parts, 0, 2));
     }
 
     /** @param  array<string, mixed>  $panel */
