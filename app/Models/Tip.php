@@ -54,7 +54,10 @@ class Tip extends Model
      */
     public function score(?bool $lechHome = null): string
     {
-        $lechHome ??= (bool) ($this->matchday?->is_home ?? true);
+        if ($lechHome === null) {
+            $matchday = $this->matchday;
+            $lechHome = $matchday instanceof Matchday ? $matchday->is_home : true;
+        }
 
         return ScoreLine::format($lechHome, $this->lech_goals, $this->opponent_goals);
     }
