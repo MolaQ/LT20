@@ -114,7 +114,7 @@ final class ResponsiveImage
     private static function write(GdImage $source, int $width, int $height, int $w, string $target): bool
     {
         $h = max(1, (int) round($height * $w / $width));
-        $image = imagecreatetruecolor($w, $h);
+        $image = imagecreatetruecolor(max(1, $w), $h);
         imagealphablending($image, false);
         imagesavealpha($image, true);
         imagecopyresampled($image, $source, 0, 0, 0, 0, $w, $h, $width, $height);
