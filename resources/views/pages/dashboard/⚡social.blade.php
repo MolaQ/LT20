@@ -467,7 +467,7 @@ new class extends Component {
                     <x-ui.btn size="sm" variant="ghost" icon="arrow-path" x-on:click="load()" x-bind:disabled="loading">{{ __('Refresh') }}</x-ui.btn>
                 </div>
 
-                <p x-show="loading" class="flex items-center gap-2 text-sm text-ui-muted">
+                <p x-show="loading" x-cloak class="flex items-center gap-2 text-sm text-ui-muted">
                     <svg class="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25" />
                         <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
@@ -479,18 +479,7 @@ new class extends Component {
 
                 {{-- Miniatura mieści całą grafikę (size-full + object-contain), opublikowany plik to zawsze pełny obraz. --}}
                 {{-- Grupy tematyczne (Kolejka, Ligi, Puchary, Nagrody) i sekcje po stronie, z której pochodzi grafika --}}
-                {{-- Najpierw wybór: cała grupa (przycisk) albo jedna strona z listy; wczytują się tylko jej grafiki --}}
-                <select x-on:change="pickPage($event.target.value); $event.target.value = ''"
-                    class="h-9 w-full rounded-lg border border-ui-line bg-ui-surface px-2.5 text-sm text-ui-ink focus:border-club focus:outline-none sm:w-80">
-                    <option value="">{{ __('Load one page…') }}</option>
-                    <template x-for="name in groups" :key="name">
-                        <optgroup x-bind:label="name">
-                            <template x-for="source in sources.filter((s) => s.group === name)" :key="source.url">
-                                <option x-bind:value="source.url" x-text="source.label"></option>
-                            </template>
-                        </optgroup>
-                    </template>
-                </select>
+                {{-- Najpierw grupa (Kolejka, Ligi, Puchary…), potem jej strony jako przyciski; wczytują się tylko wybrane --}}
                 <div class="flex flex-wrap gap-2">
                     <button type="button" x-on:click="group = ''" class="rounded-full border px-3 py-1 text-sm transition"
                         x-bind:class="group === '' ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
@@ -502,6 +491,19 @@ new class extends Component {
                             <span x-text="name"></span> <span class="tabular-nums opacity-70" x-text="countLabel(name)"></span>
                         </button>
                     </template>
+                </div>
+                <div x-show="pages(group).length > 1" x-cloak class="flex flex-wrap gap-1.5 rounded-xl bg-ui-raised/60 p-2">
+                    <template x-for="source in pages(group)" :key="source.url">
+                        <button type="button" x-on:click="pickPage(source.url)" class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition"
+                            x-bind:class="pageState(source.url) === 'done' ? 'border-club/50 bg-club/15 text-club' : 'border-ui-line bg-ui-surface hover:border-club/50'">
+                            <svg x-show="pageState(source.url) === 'busy'" class="size-3 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25" />
+                                <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                            </svg>
+                            <span x-text="source.label"></span>
+                        </button>
+                    </template>
+                    <button type="button" x-on:click="loadGroup()" class="rounded-lg px-2.5 py-1 text-xs font-semibold text-club hover:bg-ui-surface">{{ __('Load all') }}</button>
                 </div>
 
                 <template x-for="section in sections" :key="section.url">
@@ -546,7 +548,7 @@ new class extends Component {
                                     <div class="mt-1.5 grid grid-cols-3 border-t border-ui-line text-[11px] font-semibold">
                                         <button type="button" x-on:click="copy(item)" x-bind:disabled="!item.blob" class="py-1.5 hover:bg-ui-raised disabled:opacity-40">{{ __('Copy') }}</button>
                                         <a x-bind:href="item.thumb || '#'" x-bind:download="'lechtyper-' + item.key + '.png'" class="border-x border-ui-line py-1.5 text-center hover:bg-ui-raised">{{ __('Download') }}</a>
-                                        <button type="button" x-on:click="queue(item)" x-bind:disabled="!item.blob || item.busy" class="py-1.5 text-club hover:bg-ui-raised disabled:opacity-40">{{ __('+ Queue') }}</button>
+                                        <button type="button" x-on:click="enqueue(item)" x-bind:disabled="!item.blob || item.busy" class="py-1.5 text-club hover:bg-ui-raised disabled:opacity-40">{{ __('+ Queue') }}</button>
                                     </div>
                                     <button type="button" x-on:click="more = !more" class="border-t border-ui-line py-1 text-[11px] text-ui-muted hover:bg-ui-raised" x-text="more ? @js(__('Less')) : @js(__('More'))"></button>
                                     <div x-show="more" x-cloak class="space-y-1.5 border-t border-ui-line p-2">
