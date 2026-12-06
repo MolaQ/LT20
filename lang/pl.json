@@ -3753,5 +3753,20 @@
     "final result": "wynik końcowy",
     "No changes since kick-off yet.": "Na razie bez zmian od pierwszego gwizdka.",
     "Previous matches": "Wcześniejsze mecze",
-    "Next matches": "Następne mecze"
+    "Next matches": "Następne mecze",
+    "Graphics and posts": "Grafiki i publikacje",
+    "All graphics in one place: copy one for X, add it to the queue for Facebook and Instagram, set the fixed series after the matchday.": "Wszystkie grafiki w jednym miejscu: skopiuj na X, dodaj do kolejki na Facebook i Instagram, ustaw stałą serię po kolejce.",
+    "Graphics": "Grafiki",
+    "Pick a group: Copy puts the graphic on the clipboard (for X), + Queue adds it to the publishing queue on the right.": "Wybierz grupę: Kopiuj wkłada grafikę do schowka (pod X), + Kolejka dodaje ją do kolejki publikacji po prawej.",
+    "Queue together": "Razem do kolejki",
+    "Copy": "Kopiuj",
+    "+ Queue": "+ Kolejka",
+    "The same set after every matchday: one post every 30 minutes between 8:00 and 22:00, in this order. A post with nothing to show is skipped.": "Ten sam zestaw po każdej kolejce: jeden wpis co 30 minut między 8:00 a 22:00, w tej kolejności. Wpis bez danych jest pomijany.",
+    "Schedule the series for matchday :n now": "Zaplanuj serię dla kolejki :n teraz",
+    "Publishing queue": "Kolejka publikacji",
+    "Drag to change the order: the times stay, the posts swap.": "Przeciągnij, żeby zmienić kolejność: godziny zostają, zamieniają się wpisy.",
+    "The queue is empty. Use + Queue next to a graphic.": "Kolejka jest pusta. Użyj „+ Kolejka” przy grafice.",
+    "Connect the Facebook page in Settings below to load the graphics and the queue.": "Połącz stronę na Facebooku w Ustawieniach poniżej, żeby wczytać grafiki i kolejkę.",
+    "Settings and manual scheduling": "Ustawienia i ręczne planowanie",
+    "No network chosen for this post (or Instagram is off).": "Wpis nie ma wybranej sieci (albo Instagram jest wyłączony)."
 }

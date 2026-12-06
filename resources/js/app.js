@@ -329,6 +329,45 @@ document.addEventListener('alpine:init', () => {
 
     // Tablica „Na żywo” (partials/live-board): kolejność kafelków w przeglądarce, układanie (przeciąganie albo strzałki),
     // okno pojedynku i przewijane zmiany co 4 sekundy w kafelku meczu Lecha.
+    // Kolejka publikacji w panelu mediów (06.12.2026): lista przeciągana myszą (albo palcem przez strzałki obok).
+    // Po upuszczeniu wywołuje metodę komponentu Livewire z nową kolejnością kluczy (data-sort-key).
+    Alpine.data('queueSort', (method) => ({
+        dragging: null,
+        over: null,
+        keys() {
+            return [...this.$el.querySelectorAll('[data-sort-key]')].map((li) => li.dataset.sortKey);
+        },
+        start(key) {
+            this.dragging = key;
+        },
+        enter(key) {
+            if (this.dragging !== null) {
+                this.over = key;
+            }
+        },
+        drop(key) {
+            const from = this.dragging;
+            this.dragging = null;
+            this.over = null;
+            if (from === null || from === key) {
+                return;
+            }
+            const keys = this.keys().filter((k) => k !== from);
+            keys.splice(keys.indexOf(key), 0, from);
+            this.$wire.call(method, keys);
+        },
+        move(key, step) {
+            const keys = this.keys();
+            const i = keys.indexOf(key);
+            const j = i + step;
+            if (i < 0 || j < 0 || j >= keys.length) {
+                return;
+            }
+            [keys[i], keys[j]] = [keys[j], keys[i]];
+            this.$wire.call(method, keys);
+        },
+    }));
+
     Alpine.data('liveBoard', (keys) => ({
         order: [],
         arranging: false,

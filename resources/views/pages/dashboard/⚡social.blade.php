@@ -323,6 +323,70 @@ new class extends Component {
         unset($this->recap);
     }
 
+    /**
+     * Kolejka publikacji (06.12.2026): przeciągnięta seria po kolejce w nowej kolejności.
+     *
+     * @param  list<string>  $keys
+     */
+    public function reorderRecap(array $keys): void
+    {
+        $account = Facebook::account();
+        abort_unless($account, 404);
+        $items = $this->recap;
+        $known = array_column($items, 'key');
+        $keys = array_values(array_unique(array_merge(array_intersect(array_map('strval', $keys), $known), $known)));
+        $off = array_column(array_filter($items, fn ($i) => ! $i['on']), 'key');
+        \App\Support\SocialRecap::save($account, $keys, $off);
+        unset($this->recap);
+    }
+
+    /** Facebook albo Instagram przy jednym wpisie serii po kolejce. */
+    public function toggleRecapNetwork(string $key, string $network): void
+    {
+        $account = Facebook::account();
+        abort_unless($account && in_array($network, \App\Support\SocialRecap::NETWORKS, true), 404);
+        $items = $this->recap;
+        $networks = array_column($items, 'networks', 'key');
+        abort_unless(isset($networks[$key]), 404);
+        $networks[$key] = in_array($network, $networks[$key], true)
+            ? array_values(array_diff($networks[$key], [$network]))
+            : [...$networks[$key], $network];
+        $off = array_column(array_filter($items, fn ($i) => ! $i['on']), 'key');
+        \App\Support\SocialRecap::save($account, array_column($items, 'key'), $off, $networks);
+        unset($this->recap);
+    }
+
+    /**
+     * Przeciągnięte zaplanowane wpisy: te same godziny (posortowane), nowa kolejność wpisów. Dzięki temu zmiana
+     * kolejności nie przesuwa terminów publikacji, tylko zamienia, co o której wychodzi.
+     *
+     * @param  list<int|string>  $ids
+     */
+    public function reorderSchedules(array $ids): void
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $schedules = SocialSchedule::where('status', SocialSchedule::PENDING)->whereIn('id', $ids)->get()->keyBy('id');
+        $times = $schedules->pluck('publish_at')->sort()->values();
+        $i = 0;
+        foreach ($ids as $id) {
+            if ($schedule = $schedules->get($id)) {
+                $schedule->forceFill(['publish_at' => $times[$i++]])->save();
+            }
+        }
+        unset($this->schedules, $this->calendar);
+    }
+
+    /** Facebook albo Instagram przy jednym zaplanowanym wpisie. */
+    public function toggleScheduleNetwork(int $id, string $network): void
+    {
+        abort_unless(in_array($network, \App\Support\SocialRecap::NETWORKS, true), 404);
+        $schedule = SocialSchedule::where('status', SocialSchedule::PENDING)->findOrFail($id);
+        $networks = $schedule->networks ?? \App\Support\SocialRecap::NETWORKS;
+        $networks = in_array($network, $networks, true) ? array_values(array_diff($networks, [$network])) : [...$networks, $network];
+        $schedule->forceFill(['networks' => count($networks) === count(\App\Support\SocialRecap::NETWORKS) ? null : array_values($networks)])->save();
+        unset($this->schedules, $this->calendar);
+    }
+
     /** Zaplanowanie serii od razu (bez czekania na harmonogram). */
     public function planRecap(): void
     {
@@ -366,14 +430,250 @@ new class extends Component {
 @endphp
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <x-admin-hero :title="__('Social media')" icon="megaphone"
-        :subtitle="__('Posts on the game\'s Facebook page and Instagram: automatic ones before and after each matchday, the graphics gallery and scheduled posts.')">
+    <x-admin-hero :title="__('Graphics and posts')" icon="megaphone"
+        :subtitle="__('All graphics in one place: copy one for X, add it to the queue for Facebook and Instagram, set the fixed series after the matchday.')">
         <div class="grid grid-cols-2 gap-3 sm:max-w-md">
             <x-admin-hero-stat :label="__('Page')" :value="$account?->name ?? '—'" :tone="$account ? 'good' : 'warn'" />
             <x-admin-hero-stat :label="__('Published')" :value="\App\Models\SocialPost::where('status', \App\Models\SocialPost::PUBLISHED)->count()" />
         </div>
     </x-admin-hero>
 
+    {{-- Jedno miejsce na grafiki (06.12.2026): po lewej wszystkie grafiki serwisu, po prawej kolejka publikacji --}}
+    <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div class="min-w-0">
+        {{-- @js() nie działa w atrybutach komponentu (trafia na stronę dosłownie), stąd Js::from w {{ }}. --}}
+        {{-- Galeria: wszystkie grafiki do udostępnienia z miniaturami (App\Support\SocialGallery, resources/js/fb-gallery.js) --}}
+        @if ($account)
+            @php
+                $galleryConfig = [
+                    'token' => csrf_token(),
+                    'scheduleUrl' => route('dashboard.facebook.schedule'),
+                    'publishUrl' => route('dashboard.facebook.publish'),
+                    'defaultAt' => now()->addDay()->setTime(18, 0)->format('Y-m-d\TH:i'),
+                    'confirmNow' => __('Publish this post on Facebook now?'),
+                    'error' => __('Could not create the image. Try again.'),
+                    'progress' => __('Loading graphics: :page (:current of :total)…'),
+                    'max' => \App\Support\Instagram::CAROUSEL_MAX,
+                    'copied' => __('Image copied: paste it (Ctrl+V) into a post on X or Facebook or a WhatsApp message.'),
+                    'copyFailed' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post.'),
+                ];
+            @endphp
+            <x-ui.card class="space-y-4" wire:ignore x-data="fbGallery({{ \Illuminate\Support\Js::from(\App\Support\SocialGallery::sources()) }}, {{ \Illuminate\Support\Js::from($galleryConfig) }})">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <x-ui.heading size="lg">{{ __('Graphics') }}</x-ui.heading>
+                        <x-ui.text class="text-xs">{{ __('Pick a group: Copy puts the graphic on the clipboard (for X), + Queue adds it to the publishing queue on the right.') }}</x-ui.text>
+                    </div>
+                    <x-ui.btn size="sm" variant="ghost" icon="arrow-path" x-on:click="load()" x-bind:disabled="loading">{{ __('Refresh') }}</x-ui.btn>
+                </div>
+
+                <p x-show="loading" class="flex items-center gap-2 text-sm text-ui-muted">
+                    <svg class="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25" />
+                        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                    </svg>
+                    <span x-text="progress"></span>
+                </p>
+                <p x-show="!loading && items.length === 0" x-cloak class="text-sm text-ui-muted"
+                    x-text="loaded.length === 0 ? @js(__('Pick a group or a single page to load its graphics.')) : @js(__('No graphics found.'))"></p>
+
+                {{-- Miniatura mieści całą grafikę (size-full + object-contain), opublikowany plik to zawsze pełny obraz. --}}
+                {{-- Grupy tematyczne (Kolejka, Ligi, Puchary, Nagrody) i sekcje po stronie, z której pochodzi grafika --}}
+                {{-- Najpierw wybór: cała grupa (przycisk) albo jedna strona z listy; wczytują się tylko jej grafiki --}}
+                <select x-on:change="pickPage($event.target.value); $event.target.value = ''"
+                    class="h-9 w-full rounded-lg border border-ui-line bg-ui-surface px-2.5 text-sm text-ui-ink focus:border-club focus:outline-none sm:w-80">
+                    <option value="">{{ __('Load one page…') }}</option>
+                    <template x-for="name in groups" :key="name">
+                        <optgroup x-bind:label="name">
+                            <template x-for="source in sources.filter((s) => s.group === name)" :key="source.url">
+                                <option x-bind:value="source.url" x-text="source.label"></option>
+                            </template>
+                        </optgroup>
+                    </template>
+                </select>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" x-on:click="group = ''" class="rounded-full border px-3 py-1 text-sm transition"
+                        x-bind:class="group === '' ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
+                        {{ __('All') }} <span class="tabular-nums opacity-70" x-text="count('')"></span>
+                    </button>
+                    <template x-for="name in groups" :key="name">
+                        <button type="button" x-on:click="selectGroup(name)" class="rounded-full border px-3 py-1 text-sm transition"
+                            x-bind:class="group === name ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
+                            <span x-text="name"></span> <span class="tabular-nums opacity-70" x-text="countLabel(name)"></span>
+                        </button>
+                    </template>
+                </div>
+
+                <template x-for="section in sections" :key="section.url">
+                    {{-- Sekcja zwinięta domyślnie: nagłówek z liczbą grafik rozwija i zwija listę --}}
+                    <section class="rounded-xl border border-ui-line">
+                        <button type="button" x-on:click="toggle(section.url)" x-bind:aria-expanded="isOpen(section.url)"
+                            class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-bold hover:bg-ui-raised">
+                            <svg class="size-4 shrink-0 transition" x-bind:class="isOpen(section.url) && 'rotate-90'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z" clip-rule="evenodd" />
+                            </svg>
+                            <span class="rounded-full bg-ui-raised px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ui-muted" x-text="section.group"></span>
+                            <span class="min-w-0 flex-1 truncate" x-text="section.label"></span>
+                            <span class="tabular-nums text-xs font-semibold text-ui-muted" x-text="section.items.length"></span>
+                        </button>
+                        {{-- Kilka grafik sekcji (np. 4 grupy Ligi Mistrzów) jako jeden wpis: album na Facebooku i karuzela na Instagramie --}}
+                        <div x-show="isOpen(section.url) && section.items.length > 1" class="mx-3 mb-2 flex flex-col gap-2 rounded-xl bg-ui-raised p-3 sm:flex-row sm:items-start">
+                            <div class="min-w-0 flex-1 space-y-2">
+                                <p class="text-xs font-semibold">{{ __('All graphics of this section in one post (album on Facebook, carousel on Instagram)') }}</p>
+                                <textarea x-model="album(section).message" rows="2" maxlength="2000"
+                                    class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2.5 py-1.5 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <input type="datetime-local" x-model="album(section).at"
+                                    class="h-9 rounded-lg border border-ui-line bg-ui-surface px-2.5 text-xs text-ui-ink focus:border-club focus:outline-none" />
+                                <div class="flex flex-wrap gap-1.5">
+                                    <x-ui.btn size="xs" variant="primary" icon="plus" x-on:click="queueAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Queue together') }}</x-ui.btn>
+                                    <x-ui.btn size="xs" icon="calendar" x-on:click="scheduleAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Schedule together') }}</x-ui.btn>
+                                    <x-ui.btn size="xs" icon="paper-airplane" x-on:click="publishAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Publish together') }}</x-ui.btn>
+                                </div>
+                            </div>
+                        </div>
+                        {{-- Kompaktowe miniatury: Kopiuj (schowek, pod X), Pobierz, + Kolejka; tekst i termin pod „Więcej” --}}
+                        <div x-show="isOpen(section.url)" class="grid grid-cols-2 gap-2.5 p-3 pt-1 sm:grid-cols-3 2xl:grid-cols-4">
+                            <template x-for="item in section.items" :key="item.key">
+                                <article class="flex flex-col overflow-hidden rounded-xl border border-ui-line" x-data="{ more: false }">
+                                    <a x-bind:href="item.thumb" target="_blank" rel="noopener" class="grid aspect-[4/5] place-items-center overflow-hidden bg-ui-raised">
+                                        <img x-show="item.thumb" x-bind:src="item.thumb" alt="" class="size-full object-contain" />
+                                        <span x-show="!item.thumb && !item.error" class="px-2 text-center text-xs text-ui-muted">{{ __('Creating the image…') }}</span>
+                                        <span x-show="item.error" class="px-2 text-center text-xs text-bad">{{ __('Could not create the image. Try again.') }}</span>
+                                    </a>
+                                    <p class="truncate px-2 pt-1.5 text-xs font-semibold" x-text="item.title" x-bind:title="item.title"></p>
+                                    <div class="mt-1.5 grid grid-cols-3 border-t border-ui-line text-[11px] font-semibold">
+                                        <button type="button" x-on:click="copy(item)" x-bind:disabled="!item.blob" class="py-1.5 hover:bg-ui-raised disabled:opacity-40">{{ __('Copy') }}</button>
+                                        <a x-bind:href="item.thumb || '#'" x-bind:download="'lechtyper-' + item.key + '.png'" class="border-x border-ui-line py-1.5 text-center hover:bg-ui-raised">{{ __('Download') }}</a>
+                                        <button type="button" x-on:click="queue(item)" x-bind:disabled="!item.blob || item.busy" class="py-1.5 text-club hover:bg-ui-raised disabled:opacity-40">{{ __('+ Queue') }}</button>
+                                    </div>
+                                    <button type="button" x-on:click="more = !more" class="border-t border-ui-line py-1 text-[11px] text-ui-muted hover:bg-ui-raised" x-text="more ? @js(__('Less')) : @js(__('More'))"></button>
+                                    <div x-show="more" x-cloak class="space-y-1.5 border-t border-ui-line p-2">
+                                        <textarea x-model="item.message" rows="3" maxlength="2000"
+                                            class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
+                                        <input type="datetime-local" x-model="item.at"
+                                            class="h-8 w-full rounded-lg border border-ui-line bg-ui-surface px-2 text-xs text-ui-ink focus:border-club focus:outline-none" />
+                                        <div class="flex flex-wrap gap-1.5">
+                                            <x-ui.btn size="xs" icon="calendar" x-on:click="schedule(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Schedule') }}</x-ui.btn>
+                                            <x-ui.btn size="xs" icon="paper-airplane" x-on:click="publish(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Publish now') }}</x-ui.btn>
+                                        </div>
+                                    </div>
+                                </article>
+                            </template>
+                        </div>
+                    </section>
+                </template>
+            </x-ui.card>
+        @endif
+            @if (! $account)
+                <x-ui.card>{{ __('Connect the Facebook page in Settings below to load the graphics and the queue.') }}</x-ui.card>
+            @endif
+        </div>
+        {{--
+            Kolejka publikacji (06.12.2026): u góry stała seria po kolejce (ten sam zestaw po każdej kolejce, kolejność
+            przeciąganiem albo strzałkami, przy każdym wpisie Facebook i Instagram oraz włącznik), niżej zaplanowane wpisy
+            (przeciągnięcie zamienia godziny, a nie przesuwa terminów).
+        --}}
+        <aside class="space-y-4 lg:sticky lg:top-4">
+            <x-ui.card class="space-y-3">
+                <div>
+                    <x-ui.heading size="lg">{{ __('Series after the matchday') }}</x-ui.heading>
+                    <x-ui.text class="text-xs">{{ __('The same set after every matchday: one post every 30 minutes between 8:00 and 22:00, in this order. A post with nothing to show is skipped.') }}</x-ui.text>
+                </div>
+                @php
+                    $recapCandidate = $season ? \App\Support\SocialAutoPost::resultsCandidate($season) : null;
+                @endphp
+                @if ($recapCandidate && ! \App\Support\SocialRecap::planned($recapCandidate))
+                    <x-ui.btn size="sm" icon="calendar" wire:click="planRecap" class="w-full">{{ __('Schedule the series for matchday :n now', ['n' => $recapCandidate->number]) }}</x-ui.btn>
+                @endif
+                <ol class="space-y-1" x-data="queueSort('reorderRecap')">
+                    @foreach ($this->recap as $i => $item)
+                        <li wire:key="recap-{{ $item['key'] }}" data-sort-key="{{ $item['key'] }}" draggable="true"
+                            x-on:dragstart="start(@js($item['key']))" x-on:dragenter.prevent="enter(@js($item['key']))" x-on:dragover.prevent x-on:drop.prevent="drop(@js($item['key']))"
+                            x-bind:class="over === @js($item['key']) ? 'ring-2 ring-club' : ''"
+                            @class(['flex cursor-grab items-center gap-1.5 rounded-lg border border-ui-line px-2 py-1 active:cursor-grabbing', 'bg-ui-raised/60' => $item['on'], 'opacity-60' => ! $item['on']])>
+                            <span class="w-5 shrink-0 text-right text-[11px] font-semibold tabular-nums text-ui-muted">{{ $i + 1 }}.</span>
+                            <span @class(['min-w-0 flex-1 truncate text-xs font-semibold', 'line-through' => ! $item['on']])>{{ $item['label'] }}</span>
+                            <span class="flex shrink-0 flex-col">
+                                <button type="button" x-on:click="move(@js($item['key']), -1)" class="text-ui-muted hover:text-club disabled:opacity-30" @disabled($loop->first) aria-label="{{ __('Move up') }}"><x-ui.icon name="chevron-up" variant="micro" class="size-3.5" /></button>
+                                <button type="button" x-on:click="move(@js($item['key']), 1)" class="text-ui-muted hover:text-club disabled:opacity-30" @disabled($loop->last) aria-label="{{ __('Move down') }}"><x-ui.icon name="chevron-down" variant="micro" class="size-3.5" /></button>
+                            </span>
+                            @foreach (['facebook' => 'FB', 'instagram' => 'IG'] as $network => $short)
+                                <button type="button" wire:click="toggleRecapNetwork('{{ $item['key'] }}', '{{ $network }}')" title="{{ $network === 'facebook' ? 'Facebook' : 'Instagram' }}"
+                                    @class(['shrink-0 rounded px-1 py-0.5 text-[10px] font-bold ring-1', 'bg-[#1877f2] text-white ring-[#1877f2]' => $network === 'facebook' && in_array($network, $item['networks'], true), 'bg-[#c13584] text-white ring-[#c13584]' => $network === 'instagram' && in_array($network, $item['networks'], true), 'text-ui-muted ring-ui-line' => ! in_array($network, $item['networks'], true)])>{{ $short }}</button>
+                            @endforeach
+                            <button type="button" role="switch" aria-checked="{{ $item['on'] ? 'true' : 'false' }}" wire:click="toggleRecap('{{ $item['key'] }}')" aria-label="{{ $item['label'] }}"
+                                @class(['relative h-5 w-9 shrink-0 rounded-full transition', 'bg-club' => $item['on'], 'bg-ui-line' => ! $item['on']])>
+                                <span @class(['absolute top-0.5 size-4 rounded-full bg-white shadow transition-all', 'left-4.5' => $item['on'], 'left-0.5' => ! $item['on']])></span>
+                            </button>
+                        </li>
+                    @endforeach
+                </ol>
+            </x-ui.card>
+
+            <x-ui.card class="space-y-3">
+                <div>
+                    <x-ui.heading size="lg">{{ __('Publishing queue') }}</x-ui.heading>
+                    <x-ui.text class="text-xs">{{ __('Drag to change the order: the times stay, the posts swap.') }}</x-ui.text>
+                </div>
+                <ul class="space-y-1.5" x-data="queueSort('reorderSchedules')">
+                    @forelse ($this->schedules as $schedule)
+                        @php
+                            $pending = $schedule->status === \App\Models\SocialSchedule::PENDING;
+                            $label = match ($schedule->source) {
+                                \App\Models\SocialSchedule::TABLE => __('Table').': '.($schedule->competition?->name ?: $schedule->competition?->type->label()),
+                                \App\Models\SocialSchedule::RECAP => \App\Support\SocialRecap::items()[$schedule->recap] ?? __('Graphic'),
+                                default => \Illuminate\Support\Str::before($schedule->message, "\n") ?: __('Graphic'),
+                            };
+                        @endphp
+                        <li wire:key="schedule-{{ $schedule->id }}" data-sort-key="{{ $schedule->id }}" draggable="{{ $pending ? 'true' : 'false' }}"
+                            x-on:dragstart="start('{{ $schedule->id }}')" x-on:dragenter.prevent="enter('{{ $schedule->id }}')" x-on:dragover.prevent x-on:drop.prevent="drop('{{ $schedule->id }}')"
+                            x-bind:class="over === '{{ $schedule->id }}' ? 'ring-2 ring-club' : ''"
+                            @class(['flex items-center gap-2 rounded-lg border p-1.5', 'cursor-grab border-ui-line bg-ui-raised/60' => $pending, 'border-bad/50 bg-bad-soft' => ! $pending])>
+                            @if ($schedule->image_path)
+                                <img src="{{ route('dashboard.facebook.schedule-image', $schedule) }}" alt="" loading="lazy" class="h-11 w-9 shrink-0 rounded object-cover" />
+                            @else
+                                <span class="grid h-11 w-9 shrink-0 place-items-center rounded bg-ui-surface"><x-ui.icon name="table-cells" variant="micro" class="size-4 text-ui-muted" /></span>
+                            @endif
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-xs font-semibold" title="{{ $schedule->message }}">{{ $label }}</p>
+                                <p class="text-[11px] tabular-nums text-ui-muted">{{ $schedule->publish_at->translatedFormat('D d.m H:i') }}</p>
+                                @if ($schedule->error)
+                                    <p class="truncate text-[11px] text-bad" title="{{ $schedule->error }}">{{ $schedule->error }}</p>
+                                @endif
+                            </div>
+                            @if ($pending)
+                                @foreach (['facebook' => 'FB', 'instagram' => 'IG'] as $network => $short)
+                                    <button type="button" wire:click="toggleScheduleNetwork({{ $schedule->id }}, '{{ $network }}')" title="{{ $network === 'facebook' ? 'Facebook' : 'Instagram' }}"
+                                        @class(['shrink-0 rounded px-1 py-0.5 text-[10px] font-bold ring-1', 'bg-[#1877f2] text-white ring-[#1877f2]' => $network === 'facebook' && $schedule->wants($network), 'bg-[#c13584] text-white ring-[#c13584]' => $network === 'instagram' && $schedule->wants($network), 'text-ui-muted ring-ui-line' => ! $schedule->wants($network)])>{{ $short }}</button>
+                                @endforeach
+                            @endif
+                            <span class="flex shrink-0 flex-col gap-0.5">
+                                <button type="button" wire:click="publishSchedule({{ $schedule->id }})" wire:confirm="{{ __('Publish this post on Facebook now?') }}" class="text-ui-muted hover:text-club" title="{{ $pending ? __('Publish now') : __('Try again') }}" aria-label="{{ $pending ? __('Publish now') : __('Try again') }}"><x-ui.icon name="paper-airplane" variant="micro" class="size-3.5" /></button>
+                                @if ($pending)
+                                    <button type="button" wire:click="editSchedule({{ $schedule->id }})" class="text-ui-muted hover:text-club" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><x-ui.icon name="pencil-square" variant="micro" class="size-3.5" /></button>
+                                    <button type="button" wire:click="cancelSchedule({{ $schedule->id }})" class="text-ui-muted hover:text-bad" title="{{ __('Cancel') }}" aria-label="{{ __('Cancel') }}"><x-ui.icon name="x-mark" variant="micro" class="size-3.5" /></button>
+                                @endif
+                            </span>
+                        </li>
+                    @empty
+                        <li class="py-3 text-center text-xs text-ui-muted">{{ __('The queue is empty. Use + Queue next to a graphic.') }}</li>
+                    @endforelse
+                </ul>
+            </x-ui.card>
+        </aside>
+
+    </div>
+
+    {{-- Ustawienia: połączenie, wpisy automatyczne i ręczne planowanie (zwinięte, rzadko potrzebne) --}}
+    <details class="group/settings rounded-2xl border border-ui-line bg-ui-surface" @if (! $account) open @endif>
+        <summary class="flex cursor-pointer list-none items-center gap-2 px-5 py-3 font-semibold [&::-webkit-details-marker]:hidden">
+            <x-ui.icon name="cog-6-tooth" variant="micro" class="size-4 text-club" />
+            <span class="flex-1">{{ __('Settings and manual scheduling') }}</span>
+            <x-ui.icon name="chevron-down" variant="micro" class="size-4 transition group-open/settings:rotate-180" />
+        </summary>
+        <div class="space-y-6 border-t border-ui-line p-4">
     <div class="grid gap-6 lg:grid-cols-2">
         <x-ui.card class="space-y-4">
             <x-ui.heading size="lg">{{ __('Connection') }}</x-ui.heading>
@@ -458,128 +758,7 @@ new class extends Component {
             <x-ui.text class="text-xs">{{ __('Any other graphic: press the share button next to it and choose “Publish on Facebook”.') }}</x-ui.text>
         </x-ui.card>
     </div>
-
-    {{-- @js() nie działa w atrybutach komponentu (trafia na stronę dosłownie), stąd Js::from w {{ }}. --}}
-    {{-- Galeria: wszystkie grafiki do udostępnienia z miniaturami (App\Support\SocialGallery, resources/js/fb-gallery.js) --}}
-    @if ($account)
-        @php
-            $galleryConfig = [
-                'token' => csrf_token(),
-                'scheduleUrl' => route('dashboard.facebook.schedule'),
-                'publishUrl' => route('dashboard.facebook.publish'),
-                'defaultAt' => now()->addDay()->setTime(18, 0)->format('Y-m-d\TH:i'),
-                'confirmNow' => __('Publish this post on Facebook now?'),
-                'error' => __('Could not create the image. Try again.'),
-                'progress' => __('Loading graphics: :page (:current of :total)…'),
-                'max' => \App\Support\Instagram::CAROUSEL_MAX,
-            ];
-        @endphp
-        <x-ui.card class="space-y-4" wire:ignore x-data="fbGallery({{ \Illuminate\Support\Js::from(\App\Support\SocialGallery::sources()) }}, {{ \Illuminate\Support\Js::from($galleryConfig) }})">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <x-ui.heading size="lg">{{ __('Graphics gallery') }}</x-ui.heading>
-                    <x-ui.text class="text-xs">{{ __('Every graphic that can be shared on the site, ready to schedule or publish.') }}</x-ui.text>
-                </div>
-                <x-ui.btn size="sm" variant="ghost" icon="arrow-path" x-on:click="load()" x-bind:disabled="loading">{{ __('Refresh') }}</x-ui.btn>
-            </div>
-
-            <p x-show="loading" class="flex items-center gap-2 text-sm text-ui-muted">
-                <svg class="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25" />
-                    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-                </svg>
-                <span x-text="progress"></span>
-            </p>
-            <p x-show="!loading && items.length === 0" x-cloak class="text-sm text-ui-muted"
-                x-text="loaded.length === 0 ? @js(__('Pick a group or a single page to load its graphics.')) : @js(__('No graphics found.'))"></p>
-
-            {{-- Miniatura mieści całą grafikę (size-full + object-contain), opublikowany plik to zawsze pełny obraz. --}}
-            {{-- Grupy tematyczne (Kolejka, Ligi, Puchary, Nagrody) i sekcje po stronie, z której pochodzi grafika --}}
-            {{-- Najpierw wybór: cała grupa (przycisk) albo jedna strona z listy; wczytują się tylko jej grafiki --}}
-            <select x-on:change="pickPage($event.target.value); $event.target.value = ''"
-                class="h-9 w-full rounded-lg border border-ui-line bg-ui-surface px-2.5 text-sm text-ui-ink focus:border-club focus:outline-none sm:w-80">
-                <option value="">{{ __('Load one page…') }}</option>
-                <template x-for="name in groups" :key="name">
-                    <optgroup x-bind:label="name">
-                        <template x-for="source in sources.filter((s) => s.group === name)" :key="source.url">
-                            <option x-bind:value="source.url" x-text="source.label"></option>
-                        </template>
-                    </optgroup>
-                </template>
-            </select>
-            <div class="flex flex-wrap gap-2">
-                <button type="button" x-on:click="group = ''" class="rounded-full border px-3 py-1 text-sm transition"
-                    x-bind:class="group === '' ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
-                    {{ __('All') }} <span class="tabular-nums opacity-70" x-text="count('')"></span>
-                </button>
-                <template x-for="name in groups" :key="name">
-                    <button type="button" x-on:click="selectGroup(name)" class="rounded-full border px-3 py-1 text-sm transition"
-                        x-bind:class="group === name ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
-                        <span x-text="name"></span> <span class="tabular-nums opacity-70" x-text="countLabel(name)"></span>
-                    </button>
-                </template>
-            </div>
-
-            <template x-for="section in sections" :key="section.url">
-                {{-- Sekcja zwinięta domyślnie: nagłówek z liczbą grafik rozwija i zwija listę --}}
-                <section class="rounded-xl border border-ui-line">
-                    <button type="button" x-on:click="toggle(section.url)" x-bind:aria-expanded="isOpen(section.url)"
-                        class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-bold hover:bg-ui-raised">
-                        <svg class="size-4 shrink-0 transition" x-bind:class="isOpen(section.url) && 'rotate-90'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                            <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z" clip-rule="evenodd" />
-                        </svg>
-                        <span class="rounded-full bg-ui-raised px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ui-muted" x-text="section.group"></span>
-                        <span class="min-w-0 flex-1 truncate" x-text="section.label"></span>
-                        <span class="tabular-nums text-xs font-semibold text-ui-muted" x-text="section.items.length"></span>
-                    </button>
-                    {{-- Kilka grafik sekcji (np. 4 grupy Ligi Mistrzów) jako jeden wpis: album na Facebooku i karuzela na Instagramie --}}
-                    <div x-show="isOpen(section.url) && section.items.length > 1" class="mx-3 mb-2 flex flex-col gap-2 rounded-xl bg-ui-raised p-3 sm:flex-row sm:items-start">
-                        <div class="min-w-0 flex-1 space-y-2">
-                            <p class="text-xs font-semibold">{{ __('All graphics of this section in one post (album on Facebook, carousel on Instagram)') }}</p>
-                            <textarea x-model="album(section).message" rows="2" maxlength="2000"
-                                class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2.5 py-1.5 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
-                        </div>
-                        <div class="flex flex-col gap-2">
-                            <input type="datetime-local" x-model="album(section).at"
-                                class="h-9 rounded-lg border border-ui-line bg-ui-surface px-2.5 text-xs text-ui-ink focus:border-club focus:outline-none" />
-                            <div class="flex flex-wrap gap-1.5">
-                                <x-ui.btn size="xs" variant="primary" icon="calendar" x-on:click="scheduleAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Schedule together') }}</x-ui.btn>
-                                <x-ui.btn size="xs" icon="paper-airplane" x-on:click="publishAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Publish together') }}</x-ui.btn>
-                            </div>
-                        </div>
-                    </div>
-                    <div x-show="isOpen(section.url)" class="grid gap-4 p-3 pt-1 sm:grid-cols-2 xl:grid-cols-3">
-                        <template x-for="item in section.items" :key="item.key">
-                            <article class="flex flex-col gap-2 rounded-xl border border-ui-line p-3">
-                                <a x-bind:href="item.thumb" target="_blank" rel="noopener" class="grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-ui-raised">
-                                    <img x-show="item.thumb" x-bind:src="item.thumb" alt="" class="size-full object-contain" />
-                                    <span x-show="!item.thumb && !item.error" class="text-xs text-ui-muted">{{ __('Creating the image…') }}</span>
-                                    <span x-show="item.error" class="text-xs text-bad">{{ __('Could not create the image. Try again.') }}</span>
-                                </a>
-                                <div class="min-w-0">
-                                    <p class="truncate text-sm font-semibold" x-text="item.title"></p>
-                                    <p class="truncate text-xs text-ui-muted" x-text="item.source"></p>
-                                </div>
-                                <textarea x-model="item.message" rows="3" maxlength="2000"
-                                    class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2.5 py-1.5 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
-                                <input type="datetime-local" x-model="item.at"
-                                    class="h-9 rounded-lg border border-ui-line bg-ui-surface px-2.5 text-xs text-ui-ink focus:border-club focus:outline-none" />
-                                <div class="flex flex-wrap gap-1.5">
-                                    <x-ui.btn size="xs" variant="primary" icon="calendar" x-on:click="schedule(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Schedule') }}</x-ui.btn>
-                                    <x-ui.btn size="xs" icon="paper-airplane" x-on:click="publish(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Publish now') }}</x-ui.btn>
-                                    <a x-show="item.thumb" x-bind:href="item.thumb" x-bind:download="'lechtyper-' + item.key + '.png'"
-                                        class="inline-flex h-7 items-center rounded-lg px-2.5 text-xs font-semibold text-ui-muted hover:bg-ui-raised">{{ __('Download') }}</a>
-                                </div>
-                            </article>
-                        </template>
-                    </div>
-                </section>
-            </template>
-        </x-ui.card>
-    @endif
-
-    {{-- Planowanie wpisów --}}
-    <div class="grid gap-6 lg:grid-cols-2">
+            <div class="lg:max-w-xl">
         <x-ui.card class="space-y-4">
             <x-ui.heading size="lg">{{ __('Schedule a post') }}</x-ui.heading>
             <form wire:submit="schedule" class="space-y-4">
@@ -609,65 +788,9 @@ new class extends Component {
                 <x-ui.btn type="submit" variant="primary" icon="calendar" :disabled="! $account">{{ __('Schedule') }}</x-ui.btn>
             </form>
         </x-ui.card>
-
-        <x-ui.card class="space-y-3">
-            <x-ui.heading size="lg">{{ __('Scheduled posts') }}</x-ui.heading>
-            <ul class="divide-y divide-ui-line">
-                @forelse ($this->schedules as $schedule)
-                    <li class="space-y-1.5 py-2.5 text-sm" wire:key="schedule-{{ $schedule->id }}">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="font-semibold tabular-nums">{{ $schedule->publish_at->format('d.m.Y H:i') }}</span>
-                            <x-ui.badge size="sm" :color="$schedule->status === \App\Models\SocialSchedule::FAILED ? 'red' : 'blue'">
-                                {{ match ($schedule->source) {
-                                    \App\Models\SocialSchedule::TABLE => __('Table').': '.($schedule->competition?->name ?: $schedule->competition?->type->label()),
-                                    \App\Models\SocialSchedule::RECAP => \App\Support\SocialRecap::items()[$schedule->recap] ?? __('Graphic'),
-                                    default => __('Graphic'),
-                                } }}
-                            </x-ui.badge>
-                        </div>
-                        <p class="line-clamp-2 whitespace-pre-line text-xs text-ui-muted">{{ $schedule->message }}</p>
-                        @if ($schedule->error)
-                            <p class="text-xs text-bad">{{ $schedule->error }}</p>
-                        @endif
-                        <div class="flex gap-2">
-                            <x-ui.btn size="xs" icon="paper-airplane" wire:click="publishSchedule({{ $schedule->id }})" wire:confirm="{{ __('Publish this post on Facebook now?') }}">
-                                {{ $schedule->status === \App\Models\SocialSchedule::FAILED ? __('Try again') : __('Publish now') }}
-                            </x-ui.btn>
-                            @if ($schedule->status === \App\Models\SocialSchedule::PENDING)
-                                <x-ui.btn size="xs" variant="ghost" icon="x-mark" wire:click="cancelSchedule({{ $schedule->id }})">{{ __('Cancel') }}</x-ui.btn>
-                            @endif
-                        </div>
-                    </li>
-                @empty
-                    <li class="py-4 text-center text-sm text-ui-muted">{{ __('Nothing scheduled. Use the form or “Schedule” in the share preview of any graphic.') }}</li>
-                @endforelse
-            </ul>
-        </x-ui.card>
-    </div>
-
-    {{-- Seria po kolejce: kolejność wpisów (strzałki) i przełącznik każdego wpisu --}}
-    @if ($account)
-        <x-ui.card class="space-y-3">
-            <div>
-                <x-ui.heading size="lg">{{ __('Series after the matchday') }}</x-ui.heading>
-                <x-ui.text class="text-xs">{{ __('After the matchday is settled: one post every 30 minutes from the nearest full or half hour, between 8:00 and 22:00 (the rest the next day from 8:00). A post with nothing to show is skipped, long lists are split evenly into several graphics.') }}</x-ui.text>
             </div>
-            <ol class="divide-y divide-ui-line">
-                @foreach ($this->recap as $i => $item)
-                    <li class="flex items-center gap-2 py-1.5" wire:key="recap-{{ $item['key'] }}">
-                        <span class="w-6 text-right text-xs font-semibold tabular-nums text-ui-muted">{{ $i + 1 }}.</span>
-                        <span @class(['min-w-0 flex-1 truncate text-sm font-semibold', 'text-ui-muted line-through' => ! $item['on']])>{{ $item['label'] }}</span>
-                        <x-ui.btn size="xs" variant="ghost" icon="chevron-up" wire:click="moveRecap('{{ $item['key'] }}', -1)" :disabled="$i === 0" :aria-label="__('Move up')" />
-                        <x-ui.btn size="xs" variant="ghost" icon="chevron-down" wire:click="moveRecap('{{ $item['key'] }}', 1)" :disabled="$loop->last" :aria-label="__('Move down')" />
-                        <button type="button" role="switch" aria-checked="{{ $item['on'] ? 'true' : 'false' }}" wire:click="toggleRecap('{{ $item['key'] }}')"
-                            @class(['relative h-6 w-11 shrink-0 rounded-full transition', 'bg-club' => $item['on'], 'bg-ui-line' => ! $item['on']])>
-                            <span @class(['absolute top-0.5 size-5 rounded-full bg-white shadow transition-all', 'left-5' => $item['on'], 'left-0.5' => ! $item['on']])></span>
-                        </button>
-                    </li>
-                @endforeach
-            </ol>
-        </x-ui.card>
-    @endif
+        </div>
+    </details>
 
     {{-- Kalendarz publikacji: tydzień od poniedziałku, zaplanowane i opublikowane wpisy (Facebook i Instagram) --}}
     @php($calendar = $this->calendar)

@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool $enabled
  * @property bool $auto_open
  * @property bool $auto_results
- * @property array{order?: list<string>, off?: list<string>}|null $recap ustawienia serii po kolejce (App\Support\SocialRecap)
+ * @property array{order?: list<string>, off?: list<string>, networks?: array<string, list<string>>}|null $recap ustawienia serii po kolejce (App\Support\SocialRecap)
  */
 class SocialAccount extends Model
 {
