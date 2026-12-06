@@ -297,10 +297,13 @@ new #[Layout('layouts::public')] class extends Component {
         @endauth
 
         {{-- Pasek meczów Lecha: wszystkie kolejki sezonu w równych kafelkach. Mieszczą się w jednym rzędzie na szerokim ekranie,
-             węższe ekrany przewijają w bok (bieżąca kolejka przewija się sama na środek). Mecze jeszcze niewpisane są wyszarzone. --}}
+             węższe ekrany przesuwają je w bok bez widocznego suwaka: palcem albo strzałkami po bokach (bieżąca kolejka
+             przewija się sama na środek). Mecze jeszcze niewpisane są wyszarzone. --}}
         @if ($this->strip->isNotEmpty())
-            <nav class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" aria-label="{{ __('Lech matches') }}"
-                x-data x-init="const c = $el.querySelector('[data-current]'); if (c && $el.scrollWidth > $el.clientWidth) $el.scrollLeft = c.offsetLeft - $el.offsetLeft - ($el.clientWidth - c.clientWidth) / 2">
+            <div class="relative" x-data="{ left: false, right: false, check() { const n = this.$refs.strip; this.left = n.scrollLeft > 4; this.right = n.scrollLeft + n.clientWidth < n.scrollWidth - 4 }, go(dir) { const n = this.$refs.strip; n.scrollBy({ left: dir * n.clientWidth * 0.8, behavior: 'smooth' }) } }"
+                x-init="$nextTick(() => check())" @resize.window.debounce.150ms="check()">
+            <nav x-ref="strip" @scroll.debounce.50ms="check()" class="-mx-4 -my-1 flex snap-x gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" aria-label="{{ __('Lech matches') }}" data-no-swipe
+                x-init="const c = $el.querySelector('[data-current]'); if (c && $el.scrollWidth > $el.clientWidth) $el.scrollLeft = c.offsetLeft - $el.offsetLeft - ($el.clientWidth - c.clientWidth) / 2">
                 @foreach ($this->strip as $number => $item)
                     @if ($item)
                         @php
@@ -342,6 +345,16 @@ new #[Layout('layouts::public')] class extends Component {
                     @endif
                 @endforeach
             </nav>
+            {{-- Strzałki tylko wtedy, gdy jest dokąd przewinąć --}}
+            <button type="button" x-show="left" x-cloak x-transition.opacity @click="go(-1)" aria-label="{{ __('Previous matches') }}"
+                class="absolute left-0 top-1/2 hidden size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-ui-surface text-club shadow-md ring-1 ring-ui-line hover:bg-ui-raised sm:grid">
+                <x-ui.icon name="chevron-left" variant="micro" class="size-4" />
+            </button>
+            <button type="button" x-show="right" x-cloak x-transition.opacity @click="go(1)" aria-label="{{ __('Next matches') }}"
+                class="absolute right-0 top-1/2 hidden size-8 -translate-y-1/2 translate-x-1/2 place-items-center rounded-full bg-ui-surface text-club shadow-md ring-1 ring-ui-line hover:bg-ui-raised sm:grid">
+                <x-ui.icon name="chevron-right" variant="micro" class="size-4" />
+            </button>
+            </div>
         @endif
 
         {{-- Najbliższa kolejka (albo ostatnia, gdy wszystkie rozegrane): tablica wyników z odliczaniem do pierwszego gwizdka --}}

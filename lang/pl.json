@@ -3751,5 +3751,7 @@
     "players: :n": "zawodnicy: :n",
     "no changes yet": "na razie bez zmian",
     "final result": "wynik końcowy",
-    "No changes since kick-off yet.": "Na razie bez zmian od pierwszego gwizdka."
+    "No changes since kick-off yet.": "Na razie bez zmian od pierwszego gwizdka.",
+    "Previous matches": "Wcześniejsze mecze",
+    "Next matches": "Następne mecze"
 }
