@@ -3768,5 +3768,6 @@
     "The queue is empty. Use + Queue next to a graphic.": "Kolejka jest pusta. Użyj „+ Kolejka” przy grafice.",
     "Connect the Facebook page in Settings below to load the graphics and the queue.": "Połącz stronę na Facebooku w Ustawieniach poniżej, żeby wczytać grafiki i kolejkę.",
     "Settings and manual scheduling": "Ustawienia i ręczne planowanie",
-    "No network chosen for this post (or Instagram is off).": "Wpis nie ma wybranej sieci (albo Instagram jest wyłączony)."
+    "No network chosen for this post (or Instagram is off).": "Wpis nie ma wybranej sieci (albo Instagram jest wyłączony).",
+    "Load all": "Wczytaj wszystkie"
 }

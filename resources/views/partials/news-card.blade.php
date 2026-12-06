@@ -41,8 +41,13 @@
         @include('partials.recap-stats', ['stats' => $recapStats, 'full' => $full])
     @endif
 
-    {{-- Treść z edytora po białej liście (NewsHtml); w skrócie na liście bez obrazków. --}}
-    <div class="news-content {{ $full ? '' : ($recapStats ? 'line-clamp-2 [&_img]:hidden [&_h2]:hidden [&_ul]:hidden' : 'line-clamp-5 [&_img]:hidden') }} flex-1 px-5 py-4 text-sm text-ui-ink">{!! \App\Support\NewsHtml::render($news->body) !!}</div>
+    {{-- Pełny widok: treść z edytora po białej liście (NewsHtml). Na liście sam tekst w kilku liniach: nagłówki, listy
+         i obrazki z treści przycięte przez line-clamp nachodziły na siebie. --}}
+    @if ($full)
+        <div class="news-content flex-1 px-5 py-4 text-sm text-ui-ink">{!! \App\Support\NewsHtml::render($news->body) !!}</div>
+    @else
+        <p @class(['flex-1 break-words px-5 py-4 text-sm text-ui-ink', 'line-clamp-3' => $recapStats, 'line-clamp-5' => ! $recapStats])>{{ \Illuminate\Support\Str::limit(preg_replace('/\s+/u', ' ', \App\Support\NewsHtml::plain($news->body)) ?? '', 600) }}</p>
+    @endif
 
     @if (!$full)
         <div class="px-5 pb-3" data-share-hide aria-hidden="true">

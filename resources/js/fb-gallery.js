@@ -87,13 +87,37 @@ document.addEventListener('alpine:init', () => {
             this.run(sources.filter((s) => urls.includes(s.url)));
         },
 
-        // Wybór grupy (Kolejka, Ligi, Puchary…) wczytuje jej strony, których jeszcze nie ma; „Wszystkie” pokazuje wczytane.
+        // Wybór grupy (Kolejka, Ligi, Puchary…) pokazuje przyciski jej stron; grupa z jedną stroną wczytuje się od razu.
+        // „Wszystkie” pokazuje to, co już wczytane.
         selectGroup(name) {
             this.group = name;
-            if (name) {
-                this.run(sources.filter((s) => s.group === name));
+            const pages = this.pages(name);
+            if (pages.length === 1) {
+                this.pickPage(pages[0].url);
             }
         },
+
+        pages(name) {
+            return name ? sources.filter((s) => s.group === name) : [];
+        },
+
+        // Stan przycisku strony: wczytana, w trakcie (bieżąca albo w kolejce) albo jeszcze nie.
+        pageState(url) {
+            if (this.queue.some((s) => s.url === url) || (this.loading && this.current === url)) {
+                return 'busy';
+            }
+
+            return this.loaded.includes(url) ? 'done' : '';
+        },
+
+        // Cała grupa naraz (przycisk „Wczytaj wszystkie”).
+        loadGroup() {
+            this.pages(this.group).forEach((s) => !this.isOpen(s.url) && this.open.push(s.url));
+            this.run(this.pages(this.group));
+        },
+
+        // Adres strony wczytywanej w tej chwili.
+        current: '',
 
         // Jedna strona z listy (np. tabela Ekstraklasy): wczytuje tylko ją i od razu rozwija jej sekcję.
         pickPage(url) {
@@ -128,6 +152,7 @@ document.addEventListener('alpine:init', () => {
             let index = 0;
             while (this.queue.length > 0) {
                 const source = this.queue.shift();
+                this.current = source.url;
                 index++;
                 this.progress = config.progress.replace(':current', index).replace(':total', index + this.queue.length).replace(':page', source.label);
                 let frame = null;
@@ -173,6 +198,7 @@ document.addEventListener('alpine:init', () => {
             }
 
             this.loading = false;
+            this.current = '';
             this.progress = '';
         },
 
@@ -218,7 +244,8 @@ document.addEventListener('alpine:init', () => {
         },
 
         // „+ Kolejka”: wpis na najbliższy wolny termin w kolejce publikacji (serwer wybiera godzinę).
-        queue(item) {
+        // Nazwa enqueue, bo „queue” to lista stron do wczytania: metoda o tej nazwie ją nadpisywała i nic się nie wczytywało.
+        enqueue(item) {
             return this.send(item, config.scheduleUrl, 'next');
         },
 

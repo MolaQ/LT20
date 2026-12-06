@@ -21,14 +21,14 @@
     </div>
 
     {{-- Liczby typów --}}
-    <div class="grid grid-cols-4 gap-2 text-center">
+    <div @class(['grid gap-2 text-center', 'grid-cols-2 sm:grid-cols-4' => $full, 'grid-cols-2' => ! $full])>
         <div class="flex flex-col items-center justify-center rounded-xl px-1 py-2 {{ $resultClass }}">
-            <span class="text-[10px] font-semibold uppercase tracking-wide opacity-80">{{ $club }}</span>
+            <span class="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide opacity-80">{{ $club }}</span>
             <span class="text-sm font-bold leading-tight">{{ $resultLabel }}</span>
         </div>
         @foreach ([[__('Tips'), $stats['tips']], [__('Exact score'), $stats['exact']], [__('Outcome'), $stats['outcome'].'%']] as [$label, $value])
             <div class="flex flex-col items-center justify-center rounded-xl border border-ui-line px-1 py-2">
-                <span class="truncate text-[10px] font-semibold uppercase tracking-wide text-ui-muted">{{ $label }}</span>
+                <span class="max-w-full text-[10px] font-semibold uppercase leading-tight text-ui-muted">{{ $label }}</span>
                 <span class="font-display text-lg font-bold leading-tight tabular-nums">{{ $value }}</span>
             </div>
         @endforeach
