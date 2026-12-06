@@ -214,7 +214,8 @@ new class extends Component {
     <x-admin-hero :title="__('Lech calendar')" icon="calendar-days"
         :subtitle="__('Preliminary calendar of Lech matches. A new season adds an unnamed match for each matchday: fill in the opponent and the kickoff here or in Matchdays.')">
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <x-admin-hero-stat :label="__('Next match')" :value="$nextMatch ? $nextMatch->opponent : '—'" class="[&_b]:truncate [&_b]:text-xl sm:[&_b]:text-2xl" />
+            {{-- Telefon: nazwa rywala na całą szerokość, żeby się nie ucinała --}}
+            <x-admin-hero-stat :label="__('Next match')" :value="$nextMatch ? $nextMatch->opponent : '—'" class="col-span-2 lg:col-span-1 [&_b]:truncate [&_b]:text-xl sm:[&_b]:text-2xl" />
             <x-admin-hero-stat :label="__('Next kickoff')" :value="$nextMatch?->kickoff_at?->translatedFormat('j M, H:i') ?? '—'" />
             <x-admin-hero-stat :label="__('Upcoming matches')" :value="$upcoming->count()" />
             <x-admin-hero-stat :label="__('To fill in')" :value="$placeholders + $postponed" :tone="$placeholders + $postponed > 0 ? 'warn' : 'good'" />
@@ -244,7 +245,7 @@ new class extends Component {
                     $isNext = $nextMatch && $nextMatch->id === $match->id;
                 @endphp
                 <article wire:key="lech-match-{{ $match->id }}" @class([
-                    'relative flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl border bg-ui-surface py-3 pe-3 ps-5 transition hover:shadow-md sm:flex-nowrap',
+                    'relative flex flex-wrap items-center gap-x-4 gap-y-2 overflow-hidden rounded-2xl border bg-ui-surface py-3 pe-3 ps-5 transition hover:shadow-md sm:flex-nowrap',
                     'border-club ring-2 ring-club/30' => $isNext,
                     'border-ui-line' => !$isNext,
                     'opacity-70' => $past && !$isNext,
@@ -270,7 +271,7 @@ new class extends Component {
                                 {{-- „Mecz bez nazwy” z utworzenia sezonu: czeka na rywala i termin --}}
                                 <x-ui.badge size="sm" color="amber" icon="pencil-square">{{ $match->fixture() }}</x-ui.badge>
                             @else
-                                <span class="truncate font-display text-base font-bold">{{ $match->fixture() }}</span>
+                                <span class="min-w-0 font-display text-base font-bold leading-tight sm:truncate">{{ $match->fixture() }}</span>
                                 @if ($match->lech_goals !== null)
                                     <span class="rounded-lg bg-ui-raised px-2 py-0.5 font-display text-sm font-bold tabular-nums">{{ $match->scoreLine() }}</span>
                                 @endif
@@ -293,7 +294,8 @@ new class extends Component {
                         </div>
                     </div>
 
-                    <div class="flex shrink-0 items-center gap-2">
+                    {{-- Telefon: kolejka gry i przyciski w osobnym wierszu pod meczem, na szerszym ekranie po prawej --}}
+                    <div class="flex w-full shrink-0 items-center justify-between gap-2 border-t border-ui-line pt-2 sm:w-auto sm:justify-end sm:border-0 sm:pt-0">
                         @if ($matchday)
                             <x-ui.badge size="sm" :color="$matchday->status->color()">
                                 {{ $matchday->season?->title }}, {{ __('matchday :n', ['n' => $matchday->number]) }}
