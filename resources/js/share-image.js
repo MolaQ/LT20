@@ -279,6 +279,41 @@ const cleanCopy = (target) => {
     return { holder, copy };
 };
 
+// Obrazek pod X (06.12.2026): wklejona grafika nie chciała się publikować ani z posta, ani ze szkicu. X przyjmuje
+// PNG do 5 MB, a zrzut wysokiej tabeli w podwójnej rozdzielczości potrafi być większy. Dlatego dłuższy bok najwyżej
+// 2048 px, tło bez przezroczystości i, gdy plik dalej jest za duży, kolejne zmniejszenia aż do zapasu poniżej limitu.
+const MAX_SIDE = 2048;
+const MAX_BYTES = 4.5 * 1024 * 1024;
+const fitForSocial = async (blob) => {
+    if (!window.createImageBitmap) {
+        return blob;
+    }
+    const bitmap = await createImageBitmap(blob);
+    try {
+        let scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+        let out = blob;
+        for (let attempt = 0; attempt < 6; attempt++) {
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = getComputedStyle(document.body).backgroundColor || '#0b1220';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            out = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+            if (!out || out.size <= MAX_BYTES) {
+                break;
+            }
+            scale *= 0.8;
+        }
+
+        return out || blob;
+    } finally {
+        bitmap.close?.();
+    }
+};
+
 // Zdjęcie elementu [data-share-target] jako PNG (Blob). Używa go przycisk udostępniania i galeria grafik
 // w panelu Facebooka (window.shareCapture, wołane z ukrytej ramki ze stroną serwisu).
 const capture = async (target, brand) => {
@@ -314,7 +349,13 @@ const capture = async (target, brand) => {
             throw new Error('empty image');
         }
 
-        return blob;
+        try {
+            return await fitForSocial(blob);
+        } catch (e) {
+            console.warn(e);
+
+            return blob;
+        }
     } finally {
         holder.remove();
     }
