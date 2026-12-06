@@ -31,8 +31,18 @@
         <x-share-image :title="$news->title" class="relative z-10 text-white" />
     </header>
 
+    {{-- Podsumowanie kolejki: wynik i liczby typów jako grafika nad tekstem (partials/recap-stats); tekst na liście krócej. --}}
+    @php
+        $recapStats = $news->kind === \App\Models\News::RECAP && $news->matchday_id
+            ? (($recapMatchday = \App\Models\Matchday::find($news->matchday_id)) ? \App\Support\MatchRecap::stats($recapMatchday) : null)
+            : null;
+    @endphp
+    @if ($recapStats)
+        @include('partials.recap-stats', ['stats' => $recapStats, 'full' => $full])
+    @endif
+
     {{-- Treść z edytora po białej liście (NewsHtml); w skrócie na liście bez obrazków. --}}
-    <div class="news-content {{ $full ? '' : 'line-clamp-5 [&_img]:hidden' }} flex-1 px-5 py-4 text-sm text-ui-ink">{!! \App\Support\NewsHtml::render($news->body) !!}</div>
+    <div class="news-content {{ $full ? '' : ($recapStats ? 'line-clamp-2 [&_img]:hidden [&_h2]:hidden [&_ul]:hidden' : 'line-clamp-5 [&_img]:hidden') }} flex-1 px-5 py-4 text-sm text-ui-ink">{!! \App\Support\NewsHtml::render($news->body) !!}</div>
 
     @if (!$full)
         <div class="px-5 pb-3" data-share-hide aria-hidden="true">
