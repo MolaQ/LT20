@@ -63,7 +63,7 @@ final class SocialSchedules
     {
         $last = SocialSchedule::where('status', SocialSchedule::PENDING)->where('publish_at', '>', now())->max('publish_at');
 
-        return $last ? SocialRecap::nextSlot(Carbon::parse($last)) : SocialRecap::firstSlot(now()->addMinutes(5));
+        return $last ? SocialRecap::nextSlot(Carbon::parse($last)) : SocialRecap::firstSlot(Carbon::now()->addMinutes(5));
     }
 
     public static function table(Competition $competition, string $message, Carbon $at, ?int $userId = null): SocialSchedule
