@@ -50,3 +50,17 @@ test('no summary news before the matchday is settled', function () {
     expect(MatchRecap::tick())->toBe(0)
         ->and(News::where('kind', News::RECAP)->count())->toBe(0);
 });
+
+test('a summary news shows the score and tip numbers as graphics, also for summaries written earlier', function () {
+    $matchday = previewMatchday();
+    $matchday->update(['lech_goals' => 2, 'opponent_goals' => 1, 'kickoff_at' => now()->subDay()]);
+    $news = News::create(['matchday_id' => $matchday->id, 'kind' => News::RECAP, 'title' => 'Podsumowanie', 'body' => '<p>Tekst</p>', 'published_at' => now()]);
+
+    expect(MatchRecap::stats($matchday))->toMatchArray(['home_goals' => 2, 'away_goals' => 1, 'result' => 'win']);
+
+    $this->get(route('news.show', $news))
+        ->assertOk()
+        ->assertSee('2:1')
+        ->assertSee(__('Victory'))
+        ->assertSee(__('Exact score'));
+});
