@@ -71,6 +71,19 @@ const showPreview = (blob, file, labels) => {
         toast(text, good ? 'success' : 'warning');
     };
 
+    // Kliknięcie pola z tekstem od razu kopiuje tekst (06.12.2026), jak przycisk „Kopiuj tekst”.
+    textBox.style.cursor = 'copy';
+    textBox.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(textBox.textContent);
+            done(labels.textCopied);
+        } catch (e) {
+            console.warn(e);
+            getSelection()?.selectAllChildren(textBox);
+            done(labels.copyFailedText, false);
+        }
+    });
+
     const buttons = document.createElement('div');
     buttons.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end';
 
