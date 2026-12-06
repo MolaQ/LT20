@@ -146,7 +146,7 @@ final class SocialSchedules
 
         // Limit zapytań Instagrama: wpis tylko na Instagram czeka w kolejce do końca przerwy, a przy wpisie na obie sieci
         // Instagram dostaje osobny wpis w kolejce (Facebook już poszedł).
-        if (Instagram::$limited && $schedule->wants('instagram')) {
+        if (Instagram::limited() && $schedule->wants('instagram')) {
             $retryAt = (Instagram::pausedUntil() ?? Carbon::now()->addMinutes(Instagram::PAUSE_MINUTES))->copy()->addMinutes(5);
             if (! $schedule->wants('facebook')) {
                 $schedule->forceFill(['publish_at' => $retryAt, 'error' => $post->error, 'social_post_id' => $post->id])->save();

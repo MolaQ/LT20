@@ -42,6 +42,11 @@ final class Instagram
     /** Czy ostatnia próba publikacji skończyła się limitem albo trwającą przerwą (wtedy wpis wraca do kolejki). */
     public static bool $limited = false;
 
+    public static function limited(): bool
+    {
+        return self::$limited;
+    }
+
     /** Koniec przerwy po limicie zapytań albo null, gdy Instagram przyjmuje wpisy. */
     public static function pausedUntil(): ?Carbon
     {
