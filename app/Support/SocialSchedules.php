@@ -118,6 +118,7 @@ final class SocialSchedules
 
     public static function publish(SocialSchedule $schedule, ?int $userId = null): SocialSchedule
     {
+        Instagram::$limited = false;
         $png = null;
         $link = null;
 
@@ -143,6 +144,18 @@ final class SocialSchedules
             $post = Facebook::publish($schedule->message, $png, $link, SocialPost::MANUAL, null, $userId ?? $schedule->user_id, $schedule->networks);
         }
 
+        // Limit zapytań Instagrama: wpis tylko na Instagram czeka w kolejce do końca przerwy, a przy wpisie na obie sieci
+        // Instagram dostaje osobny wpis w kolejce (Facebook już poszedł).
+        if (Instagram::$limited && $schedule->wants('instagram')) {
+            $retryAt = (Instagram::pausedUntil() ?? Carbon::now()->addMinutes(Instagram::PAUSE_MINUTES))->copy()->addMinutes(5);
+            if (! $schedule->wants('facebook')) {
+                $schedule->forceFill(['publish_at' => $retryAt, 'error' => $post->error, 'social_post_id' => $post->id])->save();
+
+                return $schedule;
+            }
+            self::retryOnInstagram($schedule, $retryAt);
+        }
+
         $schedule->forceFill([
             'status' => $post->status === SocialPost::PUBLISHED ? SocialSchedule::PUBLISHED : SocialSchedule::FAILED,
             'social_post_id' => $post->id,
@@ -154,6 +167,29 @@ final class SocialSchedules
         }
 
         return $schedule;
+    }
+
+    /** Kopia wpisu tylko na Instagram (z kopią grafik, bo pliki oryginału znikają po publikacji). */
+    private static function retryOnInstagram(SocialSchedule $schedule, Carbon $at): SocialSchedule
+    {
+        $copy = fn (?string $path) => $path && Storage::disk(self::DISK)->exists($path)
+            ? tap('social/'.now()->format('Ymd-His').'-'.Str::random(8).'.png', fn (string $to) => Storage::disk(self::DISK)->copy($path, $to))
+            : null;
+        $images = $schedule->images ? array_values(array_filter(array_map($copy, $schedule->images))) : null;
+
+        return SocialSchedule::create([
+            'source' => $schedule->source,
+            'competition_id' => $schedule->competition_id,
+            'matchday_id' => $schedule->matchday_id,
+            'recap' => $schedule->recap,
+            'image_path' => $images[0] ?? $copy($schedule->image_path),
+            'images' => $images ?: null,
+            'message' => $schedule->message,
+            'link' => $schedule->link,
+            'networks' => ['instagram'],
+            'publish_at' => $at,
+            'user_id' => $schedule->user_id,
+        ]);
     }
 
     public static function cancel(SocialSchedule $schedule): void
