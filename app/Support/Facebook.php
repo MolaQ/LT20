@@ -119,10 +119,16 @@ final class Facebook
 
     /**
      * Wpis na stronie: z grafiką PNG (zdjęcie z opisem) albo sam tekst z linkiem. Zwraca zapis w dzienniku
-     * (status published albo failed z komunikatem), nie rzuca wyjątków.
+     * (status published albo failed z komunikatem), nie rzuca wyjątków. $networks: wybór sieci z kolejki (null = wszystkie).
+     *
+     * @param  list<string>|null  $networks
      */
-    public static function publish(string $message, ?string $png = null, ?string $link = null, string $kind = SocialPost::MANUAL, ?int $matchdayId = null, ?int $userId = null): SocialPost
+    public static function publish(string $message, ?string $png = null, ?string $link = null, string $kind = SocialPost::MANUAL, ?int $matchdayId = null, ?int $userId = null, ?array $networks = null): SocialPost
     {
+        // Tylko Instagram (wybór z kolejki publikacji): bez wpisu na Facebooku.
+        if (! self::wants($networks, 'facebook')) {
+            return self::onlyInstagram($message, $png !== null ? [$png] : [], $link, $kind, $matchdayId, $userId, $networks);
+        }
         $message = self::signed($message);
         $post = new SocialPost([
             'provider' => self::PROVIDER,
@@ -162,7 +168,7 @@ final class Facebook
         $post->save();
 
         // Ta sama grafika z tym samym opisem na Instagramie (tylko wpisy z grafiką, gdy Instagram jest włączony).
-        if ($png !== null && Instagram::enabled()) {
+        if ($png !== null && Instagram::enabled() && self::wants($networks, 'instagram')) {
             Instagram::publish($link ? $message."\n\n".$link : $message, $png, $kind, $matchdayId, $userId);
         }
 
@@ -175,11 +181,15 @@ final class Facebook
      * Jedna grafika albo żadna: zwykły publish().
      *
      * @param  list<string>  $pngs
+     * @param  list<string>|null  $networks
      */
-    public static function publishMany(string $message, array $pngs, ?string $link = null, string $kind = SocialPost::MANUAL, ?int $matchdayId = null, ?int $userId = null): SocialPost
+    public static function publishMany(string $message, array $pngs, ?string $link = null, string $kind = SocialPost::MANUAL, ?int $matchdayId = null, ?int $userId = null, ?array $networks = null): SocialPost
     {
         if (count($pngs) <= 1) {
-            return self::publish($message, $pngs[0] ?? null, $link, $kind, $matchdayId, $userId);
+            return self::publish($message, $pngs[0] ?? null, $link, $kind, $matchdayId, $userId, $networks);
+        }
+        if (! self::wants($networks, 'facebook')) {
+            return self::onlyInstagram($message, $pngs, $link, $kind, $matchdayId, $userId, $networks);
         }
 
         $message = self::signed($message);
@@ -218,9 +228,39 @@ final class Facebook
 
         $post->save();
 
-        if (Instagram::enabled()) {
+        if (Instagram::enabled() && self::wants($networks, 'instagram')) {
             Instagram::publishMany($caption, $pngs, $kind, $matchdayId, $userId);
         }
+
+        return $post;
+    }
+
+    /**
+     * Wybór sieci z kolejki publikacji: null = wszystkie (Instagram dalej tylko, gdy jest włączony).
+     *
+     * @param  list<string>|null  $networks
+     */
+    public static function wants(?array $networks, string $network): bool
+    {
+        return $networks === null || in_array($network, $networks, true);
+    }
+
+    /**
+     * Wpis tylko na Instagramie (Facebook odznaczony w kolejce). Bez grafiki albo bez Instagrama: nieudany wpis
+     * w dzienniku z wyjaśnieniem, żeby kolejka pokazała błąd zamiast cicho nic nie zrobić.
+     *
+     * @param  list<string>  $pngs
+     * @param  list<string>|null  $networks
+     */
+    private static function onlyInstagram(string $message, array $pngs, ?string $link, string $kind, ?int $matchdayId, ?int $userId, ?array $networks): SocialPost
+    {
+        $caption = $link ? self::signed($message)."\n\n".$link : $message;
+        if ($pngs !== [] && Instagram::enabled() && self::wants($networks, 'instagram')) {
+            return Instagram::publishMany($caption, $pngs, $kind, $matchdayId, $userId);
+        }
+
+        $post = new SocialPost(['provider' => Instagram::PROVIDER, 'kind' => $kind, 'matchday_id' => $matchdayId, 'user_id' => $userId, 'message' => self::signed($message)]);
+        $post->forceFill(['status' => SocialPost::FAILED, 'error' => __('No network chosen for this post (or Instagram is off).')])->save();
 
         return $post;
     }

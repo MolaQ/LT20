@@ -141,3 +141,16 @@ test('a recap post with several graphics goes out as one album and the files are
         && str_contains((string) $request['attached_media[1]'], 'p2')
         && str_contains((string) $request['message'], 'https://lechtyper.pl/results'));
 });
+
+test('each series post keeps its own networks and the order can be dragged', function () {
+    config(['services.facebook.app_id' => '123', 'services.facebook.app_secret' => 'secret']);
+    $page = SocialAccount::create(['provider' => 'facebook', 'account_id' => '999', 'name' => 'Strona', 'token' => 't']);
+
+    SocialRecap::save($page, ['tables', 'fans'], [], ['tables' => ['facebook'], 'fans' => ['facebook', 'instagram', 'x']]);
+    $settings = collect(SocialRecap::settings($page->fresh()))->keyBy('key');
+
+    expect(array_slice(array_column(SocialRecap::settings($page->fresh()), 'key'), 0, 2))->toBe(['tables', 'fans'])
+        ->and($settings['tables']['networks'])->toBe(['facebook'])
+        ->and($settings['fans']['networks'])->toBe(['facebook', 'instagram'])
+        ->and($settings['rags']['networks'])->toBe(['facebook', 'instagram']);
+});

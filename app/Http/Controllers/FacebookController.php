@@ -91,10 +91,11 @@ class FacebookController extends Controller
     {
         $data = $request->validate(self::imageRules() + [
             'message' => ['nullable', 'string', 'max:2000'],
-            'publish_at' => ['required', 'date', 'after:now'],
+            // Bez daty („+ Kolejka” w galerii): najbliższy wolny termin w kolejce publikacji.
+            'publish_at' => ['nullable', 'date', 'after:now'],
         ]);
 
-        $at = Carbon::parse($data['publish_at'], config('app.timezone'));
+        $at = filled($data['publish_at'] ?? null) ? Carbon::parse($data['publish_at'], config('app.timezone')) : SocialSchedules::nextFree();
         SocialSchedules::images(self::pngs($request), (string) ($data['message'] ?? ''), $at, $request->user()?->id);
 
         return response()->json(['ok' => true, 'message' => __('Scheduled on Facebook for :date.', ['date' => $at->format('d.m.Y H:i')])]);

@@ -188,13 +188,42 @@ document.addEventListener('alpine:init', () => {
                 const form = new FormData();
                 form.append('image', new File([item.blob], 'lechtyper.png', { type: 'image/png' }));
                 form.append('message', item.message);
-                if (withDate) {
+                if (withDate && withDate !== 'next') {
                     form.append('publish_at', item.at);
                 }
                 await this.post(url, form, withDate);
             } finally {
                 item.busy = false;
             }
+        },
+
+        // „Kopiuj” (06.12.2026): grafika do schowka, np. do posta na X; bez dostępu do schowka plik się pobiera.
+        async copy(item) {
+            if (!item.blob) {
+                return;
+            }
+            try {
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': item.blob })]);
+                window.dispatchEvent(new CustomEvent('ui-toast', { detail: { text: config.copied, variant: 'success' } }));
+            } catch (e) {
+                console.warn(e);
+                const a = document.createElement('a');
+                a.href = item.thumb;
+                a.download = 'lechtyper-' + item.key + '.png';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.dispatchEvent(new CustomEvent('ui-toast', { detail: { text: config.copyFailed, variant: 'warning' } }));
+            }
+        },
+
+        // „+ Kolejka”: wpis na najbliższy wolny termin w kolejce publikacji (serwer wybiera godzinę).
+        queue(item) {
+            return this.send(item, config.scheduleUrl, 'next');
+        },
+
+        queueAll(section) {
+            return this.sendAll(section, config.scheduleUrl, 'next');
         },
 
         // Wszystkie gotowe grafiki sekcji w jednym wpisie (np. 4 grupy Ligi Mistrzów).
@@ -212,7 +241,7 @@ document.addEventListener('alpine:init', () => {
                 const form = new FormData();
                 blobs.forEach((blob, i) => form.append('images[]', new File([blob], 'lechtyper-' + (i + 1) + '.png', { type: 'image/png' })));
                 form.append('message', album.message);
-                if (withDate) {
+                if (withDate && withDate !== 'next') {
                     form.append('publish_at', album.at);
                 }
                 await this.post(url, form, withDate);

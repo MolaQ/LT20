@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $matchday_id
  * @property string|null $recap
  * @property string|null $link
+ * @property list<string>|null $networks facebook, instagram; null = wszędzie
  * @property string $message
  * @property Carbon $publish_at
  * @property string $status
@@ -37,11 +38,17 @@ class SocialSchedule extends Model
 
     public const CANCELLED = 'cancelled';
 
-    protected $fillable = ['source', 'competition_id', 'matchday_id', 'recap', 'image_path', 'images', 'message', 'link', 'publish_at', 'status', 'social_post_id', 'error', 'user_id'];
+    protected $fillable = ['source', 'competition_id', 'matchday_id', 'recap', 'image_path', 'images', 'message', 'link', 'networks', 'publish_at', 'status', 'social_post_id', 'error', 'user_id'];
 
     protected function casts(): array
     {
-        return ['publish_at' => 'datetime', 'images' => 'array'];
+        return ['publish_at' => 'datetime', 'images' => 'array', 'networks' => 'array'];
+    }
+
+    /** Czy wpis idzie na daną sieć (facebook, instagram); bez wyboru: na wszystkie. */
+    public function wants(string $network): bool
+    {
+        return $this->networks === null || in_array($network, $this->networks, true);
     }
 
     /** @return BelongsTo<Competition, $this> */

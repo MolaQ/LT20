@@ -55,6 +55,17 @@ final class SocialSchedules
         ]);
     }
 
+    /**
+     * Najbliższy wolny termin w kolejce publikacji („+ Kolejka” bez daty): pół godziny po ostatnim czekającym wpisie,
+     * a przy pustej kolejce najbliższa pełna godzina albo wpół do; zawsze w oknie serii 8:00–22:00 (SocialRecap).
+     */
+    public static function nextFree(): Carbon
+    {
+        $last = SocialSchedule::where('status', SocialSchedule::PENDING)->where('publish_at', '>', now())->max('publish_at');
+
+        return $last ? SocialRecap::nextSlot(Carbon::parse($last)) : SocialRecap::firstSlot(now()->addMinutes(5));
+    }
+
     public static function table(Competition $competition, string $message, Carbon $at, ?int $userId = null): SocialSchedule
     {
         return SocialSchedule::create([
@@ -124,12 +135,12 @@ final class SocialSchedules
 
         if ($schedule->source === SocialSchedule::IMAGE && count($schedule->images ?? []) > 1) {
             // Kilka grafik z galerii w jednym wpisie.
-            $post = Facebook::publishMany($schedule->message, self::load($schedule->images ?? []), null, SocialPost::MANUAL, null, $userId ?? $schedule->user_id);
+            $post = Facebook::publishMany($schedule->message, self::load($schedule->images ?? []), null, SocialPost::MANUAL, null, $userId ?? $schedule->user_id, $schedule->networks);
         } elseif ($schedule->source === SocialSchedule::RECAP) {
             // Seria po kolejce: gotowe grafiki (jedna albo kilka: album i karuzela) i link zapisany przy planowaniu.
-            $post = Facebook::publishMany($schedule->message, self::load($schedule->images ?? []), $schedule->link, SocialPost::RECAP, $schedule->matchday_id, $userId ?? $schedule->user_id);
+            $post = Facebook::publishMany($schedule->message, self::load($schedule->images ?? []), $schedule->link, SocialPost::RECAP, $schedule->matchday_id, $userId ?? $schedule->user_id, $schedule->networks);
         } else {
-            $post = Facebook::publish($schedule->message, $png, $link, SocialPost::MANUAL, null, $userId ?? $schedule->user_id);
+            $post = Facebook::publish($schedule->message, $png, $link, SocialPost::MANUAL, null, $userId ?? $schedule->user_id, $schedule->networks);
         }
 
         $schedule->forceFill([

@@ -68,7 +68,9 @@ final class SocialRecap
     /**
      * Wpisy w kolejności z ustawień (nowe rodzaje na końcu) z informacją, czy są włączone.
      *
-     * @return list<array{key: string, label: string, on: bool}>
+     * Sieci (06.12.2026): przy każdym wpisie osobno Facebook i Instagram (domyślnie oba).
+     *
+     * @return list<array{key: string, label: string, on: bool, networks: list<string>}>
      */
     public static function settings(?SocialAccount $account = null): array
     {
@@ -77,20 +79,33 @@ final class SocialRecap
         $saved = $account->recap ?? [];
         $order = array_values(array_unique(array_merge(array_intersect($saved['order'] ?? [], array_keys($items)), array_keys($items))));
         $off = $saved['off'] ?? [];
+        $networks = $saved['networks'] ?? [];
 
-        return array_map(fn (string $key) => ['key' => $key, 'label' => $items[$key], 'on' => ! in_array($key, $off, true)], $order);
+        return array_map(fn (string $key) => [
+            'key' => $key,
+            'label' => $items[$key],
+            'on' => ! in_array($key, $off, true),
+            'networks' => array_values(array_intersect(self::NETWORKS, $networks[$key] ?? self::NETWORKS)),
+        ], $order);
     }
+
+    /** Sieci, na które może iść wpis serii. */
+    public const NETWORKS = ['facebook', 'instagram'];
 
     /**
      * @param  list<string>  $order
      * @param  list<string>  $off
+     * @param  array<string, list<string>>|null  $networks  klucz wpisu => sieci (null = bez zmian)
      */
-    public static function save(SocialAccount $account, array $order, array $off): void
+    public static function save(SocialAccount $account, array $order, array $off, ?array $networks = null): void
     {
         $keys = array_keys(self::items());
+        $saved = $account->recap ?? [];
+        $networks ??= $saved['networks'] ?? [];
         $account->forceFill(['recap' => [
             'order' => array_values(array_intersect($order, $keys)),
             'off' => array_values(array_intersect($off, $keys)),
+            'networks' => collect($networks)->only($keys)->map(fn ($list) => array_values(array_intersect(self::NETWORKS, (array) $list)))->all(),
         ]])->save();
     }
 
@@ -110,7 +125,7 @@ final class SocialRecap
         $count = 0;
 
         foreach (self::settings() as $item) {
-            if (! $item['on']) {
+            if (! $item['on'] || $item['networks'] === []) {
                 continue;
             }
             foreach (self::build($item['key'], $matchday) as $post) {
@@ -128,6 +143,8 @@ final class SocialRecap
                     'images' => $paths,
                     'message' => $post['message'],
                     'link' => $post['link'],
+                    // Oba: null, jak dotąd (Instagram zależy wtedy od przełącznika w panelu).
+                    'networks' => count($item['networks']) === count(self::NETWORKS) ? null : $item['networks'],
                     'publish_at' => $at,
                 ]);
                 $count++;

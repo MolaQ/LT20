@@ -240,7 +240,7 @@ test('the graphics gallery lists the site pages with shareable graphics', functi
         ->toContain(route('results', ['season_slug' => 'sezon-1', 'competition_slug' => 'ekstraklasa', 'round_slug' => 'kolejka-1']));
 
     Livewire::actingAs(fbAdmin())->test('pages::dashboard.social')
-        ->assertSee('Graphics gallery')
+        ->assertSee('Publishing queue')
         ->assertSeeHtml('fbGallery(JSON.parse(')
         ->assertDontSeeHtml('@js(');
 });
@@ -368,4 +368,49 @@ test('several gallery graphics scheduled together go out as one album', function
     expect($schedule->fresh()->status)->toBe(SocialSchedule::PUBLISHED)
         ->and(SocialPost::where('provider', 'facebook')->sole()->external_id)->toBe('999_88');
     Http::assertSent(fn ($request) => str_ends_with($request->url(), '/999/feed') && str_contains((string) $request['attached_media[3]'], 'g4'));
+});
+
+test('+ Queue without a date puts the graphic in the next free slot after the last queued post', function () {
+    fbConnect();
+    Storage::fake('local');
+    Carbon::setTestNow(Carbon::parse('2026-12-07 10:10'));
+    SocialSchedules::image('png', 'Pierwszy', Carbon::parse('2026-12-07 12:00'));
+
+    $this->actingAs(fbAdmin())
+        ->post(route('dashboard.facebook.schedule'), ['image' => UploadedFile::fake()->image('g.png'), 'message' => 'Drugi'])
+        ->assertOk()
+        ->assertJson(['ok' => true]);
+
+    expect(SocialSchedule::where('message', 'Drugi')->sole()->publish_at->format('Y-m-d H:i'))->toBe('2026-12-07 12:30');
+    Carbon::setTestNow();
+});
+
+test('dragging queued posts swaps their times and each post can skip Facebook or Instagram', function () {
+    fbConnect();
+    Storage::fake('local');
+    $a = SocialSchedules::image('png', 'A', now()->addHour());
+    $b = SocialSchedules::image('png', 'B', now()->addHours(2));
+    [$first, $second] = [$a->publish_at, $b->publish_at];
+
+    Livewire::actingAs(fbAdmin())->test('pages::dashboard.social')
+        ->call('reorderSchedules', [$b->id, $a->id])
+        ->call('toggleScheduleNetwork', $a->id, 'facebook');
+
+    expect($b->fresh()->publish_at->equalTo($first))->toBeTrue()
+        ->and($a->fresh()->publish_at->equalTo($second))->toBeTrue()
+        ->and($a->fresh()->networks)->toBe(['instagram'])
+        ->and($a->fresh()->wants('facebook'))->toBeFalse()
+        ->and($b->fresh()->networks)->toBeNull();
+});
+
+test('a post meant only for Instagram does not go to Facebook', function () {
+    fbConnect();
+    Http::fake();
+
+    $post = Facebook::publish('Tylko Instagram', 'png', null, SocialPost::MANUAL, null, null, ['instagram']);
+
+    // Instagram nie jest podłączony: nic nie idzie do Facebooka, a dziennik mówi dlaczego.
+    Http::assertNothingSent();
+    expect($post->status)->toBe(SocialPost::FAILED)
+        ->and($post->provider)->toBe('instagram');
 });
