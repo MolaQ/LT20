@@ -4,6 +4,9 @@ namespace App\Support;
 
 use App\Models\SocialAccount;
 use App\Models\SocialPost;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -27,6 +30,30 @@ final class Instagram
 
     /** Najwięcej grafik w karuzeli Instagrama. */
     public const CAROUSEL_MAX = 10;
+
+    /** Kody błędów Meta oznaczające limit zapytań (aplikacji, użytkownika, konta Instagram). */
+    private const LIMIT_CODES = [4, 17, 32, 613, 80002];
+
+    /** Przerwa po limicie: tyle minut nie wysyłamy nic na Instagram, potem kolejna próba. */
+    public const PAUSE_MINUTES = 60;
+
+    private const PAUSE_KEY = 'instagram:paused-until';
+
+    /** Czy ostatnia próba publikacji skończyła się limitem albo trwającą przerwą (wtedy wpis wraca do kolejki). */
+    public static bool $limited = false;
+
+    public static function limited(): bool
+    {
+        return self::$limited;
+    }
+
+    /** Koniec przerwy po limicie zapytań albo null, gdy Instagram przyjmuje wpisy. */
+    public static function pausedUntil(): ?Carbon
+    {
+        $until = Cache::get(self::PAUSE_KEY);
+
+        return $until && Carbon::parse($until)->isFuture() ? Carbon::parse($until) : null;
+    }
 
     public static function account(): ?SocialAccount
     {
@@ -88,8 +115,15 @@ final class Instagram
             'message' => Facebook::signed($caption),
         ]);
         $files = [];
+        self::$limited = false;
 
         try {
+            // Po limicie zapytań Meta nie wysyłamy nic do końca przerwy: każda próba też liczy się do limitu.
+            if ($until = self::pausedUntil()) {
+                self::$limited = true;
+                throw new RuntimeException(__('Instagram request limit reached. Next attempt after :time.', ['time' => $until->format('H:i')]));
+            }
+
             $account = self::account();
             if (! $account) {
                 throw new RuntimeException(__('Instagram is not connected.'));
@@ -159,7 +193,7 @@ final class Instagram
     private static function waitFor(string $container, string $token): void
     {
         for ($i = 0; $i < 10; $i++) {
-            $status = Facebook::get($container, ['fields' => 'status_code', 'access_token' => $token])['status_code'] ?? 'FINISHED';
+            $status = self::get($container, ['fields' => 'status_code', 'access_token' => $token])['status_code'] ?? 'FINISHED';
             if ($status === 'FINISHED') {
                 return;
             }
@@ -260,9 +294,33 @@ final class Instagram
      */
     private static function post(string $path, array $data): array
     {
-        $response = Http::asForm()->timeout(60)->post(Facebook::url($path), $data);
+        return self::check(Http::asForm()->timeout(60)->post(Facebook::url($path), $data));
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array<string, mixed>
+     */
+    private static function get(string $path, array $query): array
+    {
+        return self::check(Http::timeout(20)->get(Facebook::url($path), $query));
+    }
+
+    /**
+     * Błąd Meta jako wyjątek; limit zapytań włącza przerwę dla Instagrama (PAUSE_MINUTES).
+     *
+     * @return array<string, mixed>
+     */
+    private static function check(Response $response): array
+    {
         $json = $response->json() ?? [];
         if ($response->failed() || isset($json['error'])) {
+            $code = (int) ($json['error']['code'] ?? 0);
+            if (in_array($code, self::LIMIT_CODES, true) || $response->status() === 429) {
+                self::$limited = true;
+                $until = now()->addMinutes(self::PAUSE_MINUTES);
+                Cache::put(self::PAUSE_KEY, $until->toIso8601String(), $until);
+            }
             throw new RuntimeException((string) ($json['error']['message'] ?? 'HTTP '.$response->status()));
         }
 

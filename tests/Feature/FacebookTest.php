@@ -414,3 +414,33 @@ test('a post meant only for Instagram does not go to Facebook', function () {
     expect($post->status)->toBe(SocialPost::FAILED)
         ->and($post->provider)->toBe('instagram');
 });
+
+test('an Instagram request limit pauses Instagram and puts its part of the post back in the queue', function () {
+    fbConnect();
+    Storage::fake('local');
+    Carbon::setTestNow('2026-12-06 18:00');
+    SocialAccount::create(['provider' => 'instagram', 'account_id' => '555', 'name' => '@lechtyper', 'token' => 'page-token']);
+    Http::fake([
+        'graph.facebook.com/*/999/photos' => Http::response(['id' => '1', 'post_id' => '999_1']),
+        'graph.facebook.com/*/555/media' => Http::response(['error' => ['message' => 'Application request limit reached', 'code' => 4]], 400),
+    ]);
+    $schedule = SocialSchedules::image('png', 'Tabela', Carbon::now()->subMinute());
+
+    SocialSchedules::due();
+
+    $retry = SocialSchedule::where('status', SocialSchedule::PENDING)->sole();
+    expect($schedule->fresh()->status)->toBe(SocialSchedule::PUBLISHED)
+        ->and(Instagram::pausedUntil())->not->toBeNull()
+        ->and($retry->networks)->toBe(['instagram'])
+        ->and($retry->publish_at->format('H:i'))->toBe('19:05')
+        ->and(Storage::disk('local')->exists($retry->image_path))->toBeTrue();
+
+    // W czasie przerwy wpis tylko na Instagram czeka dalej, bez zapytań do Meta.
+    $retry->forceFill(['publish_at' => Carbon::now()->subMinute()])->save();
+    SocialSchedules::due();
+
+    expect($retry->fresh()->status)->toBe(SocialSchedule::PENDING)
+        ->and($retry->fresh()->publish_at->format('H:i'))->toBe('19:05');
+    Http::assertSentCount(2);
+    Carbon::setTestNow();
+});
