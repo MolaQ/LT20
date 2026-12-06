@@ -388,8 +388,8 @@ test('+ Queue without a date puts the graphic in the next free slot after the la
 test('dragging queued posts swaps their times and each post can skip Facebook or Instagram', function () {
     fbConnect();
     Storage::fake('local');
-    $a = SocialSchedules::image('png', 'A', now()->addHour());
-    $b = SocialSchedules::image('png', 'B', now()->addHours(2));
+    $a = SocialSchedules::image('png', 'A', Carbon::now()->addHour());
+    $b = SocialSchedules::image('png', 'B', Carbon::now()->addHours(2));
     [$first, $second] = [$a->publish_at, $b->publish_at];
 
     Livewire::actingAs(fbAdmin())->test('pages::dashboard.social')
