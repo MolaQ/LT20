@@ -97,7 +97,7 @@ final class ResultsStats
         // Dorobek kolejki (trafienia i bonusy) z rozliczonych typów w typie rozgrywek pucharu, jak w tabeli lig.
         $matchdayIds = Matchday::where('season_id', $competition->season_id)->pluck('id', 'number');
         $scores = TeamScore::whereIn('matchday_id', $matchdayIds->values())
-            ->whereIn('season_team_id', $teams->filter()->map(fn ($t) => $t->id)->values())
+            ->whereIn('season_team_id', CompetitionEntry::where('competition_id', $competition->id)->pluck('season_team_id'))
             ->where('score_set', $competition->type->scoreSet()->value)
             ->toBase()->get(['matchday_id', 'season_team_id', 'exact_hit', 'outcome_hit', 'offense_bonus', 'defense_bonus'])
             ->keyBy(fn ($s) => $s->matchday_id.'-'.$s->season_team_id);
