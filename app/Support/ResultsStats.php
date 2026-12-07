@@ -28,8 +28,9 @@ final class ResultsStats
     public static function season(Competition $competition, Collection $table, int $maxRound, ?int $myTeamId): array
     {
         $items = $table->isNotEmpty()
-            ? $table->filter(fn (array $row) => $row['team'] instanceof SeasonTeam && $row['played'] > 0)
-                ->map(fn (array $row) => ['team' => $row['team'], 'won' => $row['won'], 'for' => $row['for'], 'against' => $row['against'], 'exact' => $row['exact'],
+            ? $table->values()->map(fn (array $row, int $i) => $row + ['place' => $i + 1])
+                ->filter(fn (array $row) => $row['team'] instanceof SeasonTeam && $row['played'] > 0)
+                ->map(fn (array $row) => ['team' => $row['team'], 'place' => $row['place'], 'won' => $row['won'], 'for' => $row['for'], 'against' => $row['against'], 'exact' => $row['exact'],
                     'outcome_hits' => $row['outcome_hits'], 'offense_bonus' => $row['offense_bonus'] ?? 0, 'defense_bonus' => $row['defense_bonus'] ?? 0,
                     'bonus' => $row['bonus'], 'played' => $row['played']])
                 ->values()
@@ -140,7 +141,9 @@ final class ResultsStats
     private static function block(string $title, string $icon, string $unit, array $items, string $key, ?int $myTeamId, bool $desc = true): ?array
     {
         $ranked = collect($items)->filter(fn ($row) => ! $desc || $row[$key] > 0)
+            // Remis: wyższe miejsce w tabeli (rozgrywki z tabelą), potem mniej meczów i nazwa.
             ->sort(fn ($a, $b) => ($desc ? $b[$key] <=> $a[$key] : $a[$key] <=> $b[$key])
+                ?: (($a['place'] ?? 0) <=> ($b['place'] ?? 0))
                 ?: ($desc ? $a['played'] <=> $b['played'] : $b['played'] <=> $a['played'])
                 ?: strcmp((string) $a['team']->name, (string) $b['team']->name))
             ->values();
