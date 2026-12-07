@@ -143,7 +143,8 @@ final class ResultsStats
         $fixtures = Fixture::where('competition_id', $competition->id)->where('round', '<=', max(1, $maxRound))
             ->whereNotNull('home_goals')->whereColumn('home_goals', '!=', 'away_goals')
             ->whereNotNull('home_entry_id')->whereNotNull('away_entry_id')
-            ->orderByRaw('ABS(home_goals - away_goals) DESC')->orderByRaw('(CASE WHEN home_goals > away_goals THEN home_goals ELSE away_goals END) DESC')->orderBy('id')
+            // Kolumny goli są bez znaku (MySQL: odejmowanie poza zakresem przy ujemnym wyniku), więc różnica przez CASE.
+            ->orderByRaw('(CASE WHEN home_goals > away_goals THEN home_goals - away_goals ELSE away_goals - home_goals END) DESC')->orderByRaw('(CASE WHEN home_goals > away_goals THEN home_goals ELSE away_goals END) DESC')->orderBy('id')
             ->with(['home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'])
             ->limit(3)->get();
         if ($fixtures->isEmpty()) {
