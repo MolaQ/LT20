@@ -45,6 +45,9 @@ final class ResultsStats
         $blocks[] = self::block(__('Biggest offensive bonus'), 'arrow-trending-up', __('Pts'), $items, 'offense_bonus', $myTeamId);
         $blocks[] = self::block(__('Biggest defensive bonus'), 'shield-check', __('Pts'), $items, 'defense_bonus', $myTeamId);
         $blocks[] = self::block(__('Biggest total bonus'), 'star', __('Pts'), $items, 'bonus', $myTeamId);
+        if ($table->isEmpty()) {
+            $blocks[] = self::block(__('Most wins on penalties'), 'flag', '', $items, 'penalties', $myTeamId);
+        }
         if ($table->isNotEmpty()) {
             $blocks[] = self::block(__('Fewest goals conceded'), 'lock-closed', __('Goals'), $items, 'against', $myTeamId, false);
         }
@@ -83,7 +86,7 @@ final class ResultsStats
     /**
      * Puchary: wygrane i gole każdego zespołu z rozegranych meczów do wybranej rundy.
      *
-     * @return Collection<int, array{team: SeasonTeam, won: int, for: int, against: int, exact: int, outcome_hits: int, offense_bonus: int, defense_bonus: int, bonus: int, played: int}>
+     * @return Collection<int, array{team: SeasonTeam, won: int, for: int, against: int, exact: int, outcome_hits: int, offense_bonus: int, defense_bonus: int, bonus: int, penalties: int, played: int}>
      */
     private static function fromFixtures(Competition $competition, int $maxRound): Collection
     {
@@ -93,7 +96,7 @@ final class ResultsStats
 
         $rows = [];
         $fixtures = Fixture::where('competition_id', $competition->id)->where('round', '<=', max(1, $maxRound))
-            ->whereNotNull('home_goals')->toBase()->get(['round', 'home_entry_id', 'away_entry_id', 'home_goals', 'away_goals', 'winner_entry_id']);
+            ->whereNotNull('home_goals')->toBase()->get(['round', 'home_entry_id', 'away_entry_id', 'home_goals', 'away_goals', 'winner_entry_id', 'decided_by_time']);
         // Dorobek kolejki (trafienia i bonusy) z rozliczonych typów w typie rozgrywek pucharu, jak w tabeli lig.
         $matchdayIds = Matchday::where('season_id', $competition->season_id)->pluck('id', 'number');
         $scores = TeamScore::whereIn('matchday_id', $matchdayIds->values())
@@ -107,7 +110,7 @@ final class ResultsStats
                 if (! $team instanceof SeasonTeam) {
                     continue;
                 }
-                $rows[$entry] ??= ['team' => $team, 'won' => 0, 'for' => 0, 'against' => 0, 'exact' => 0, 'outcome_hits' => 0, 'offense_bonus' => 0, 'defense_bonus' => 0, 'bonus' => 0, 'played' => 0];
+                $rows[$entry] ??= ['team' => $team, 'won' => 0, 'for' => 0, 'against' => 0, 'exact' => 0, 'outcome_hits' => 0, 'offense_bonus' => 0, 'defense_bonus' => 0, 'bonus' => 0, 'penalties' => 0, 'played' => 0];
                 if ($score = $scores->get(($matchdayIds[$f->round] ?? 0).'-'.$team->id)) {
                     $rows[$entry]['exact'] += (int) $score->exact_hit;
                     $rows[$entry]['outcome_hits'] += (int) $score->outcome_hit;
@@ -117,6 +120,8 @@ final class ResultsStats
                 }
                 $won = $f->winner_entry_id !== null ? (int) $f->winner_entry_id === (int) $entry : $for > $against;
                 $rows[$entry]['won'] += (int) $won;
+                // Awans po karnych: remis rozstrzygnięty czasem typu (decided_by_time) na korzyść tego zespołu.
+                $rows[$entry]['penalties'] += (int) ($won && $f->decided_by_time);
                 $rows[$entry]['for'] += (int) $for;
                 $rows[$entry]['against'] += (int) $against;
                 $rows[$entry]['played']++;
