@@ -3778,5 +3778,9 @@
     "With an odd number one more league game is added, so the rows are full.": "Przy nieparzystej liczbie dochodzi jeszcze jeden mecz ligowy, żeby rzędy były pełne.",
     "All finished seasons": "Wszystkie zakończone sezony",
     "Fewest goals conceded": "Najmniej straconych goli",
-    "Biggest wins": "Najwyższe zwycięstwa"
+    "Biggest wins": "Najwyższe zwycięstwa",
+    "Most correct outcomes": "Najwięcej poprawnych rozstrzygnięć",
+    "Biggest offensive bonus": "Największy bonus ofensywny",
+    "Biggest defensive bonus": "Największy bonus defensywny",
+    "Biggest total bonus": "Największy bonus łączny"
 }
