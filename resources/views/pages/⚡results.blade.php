@@ -728,14 +728,27 @@ new #[Layout('layouts::public')] class extends Component {
     #[Computed]
     public function seasonStats(): array
     {
-        return $this->competition ? \App\Support\ResultsStats::season($this->competition, $this->hasTable ? $this->table : collect(), max(1, $this->round), $this->myTeamId) : [];
+        // Błąd statystyk nie może wyłączyć całej strony wyników: zapis w logu, bloków po prostu nie ma.
+        try {
+            return $this->competition ? \App\Support\ResultsStats::season($this->competition, $this->hasTable ? $this->table : collect(), max(1, $this->round), $this->myTeamId) : [];
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [];
+        }
     }
 
     /** Statystyki wszystkich zakończonych sezonów tych rozgrywek (rekordy historii). */
     #[Computed]
     public function allStats(): array
     {
-        return $this->competition ? \App\Support\ResultsStats::allSeasons($this->competition) : [];
+        try {
+            return $this->competition ? \App\Support\ResultsStats::allSeasons($this->competition) : [];
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [];
+        }
     }
 
     /** Id zespołu zalogowanego gracza na liście sezonu (do wyróżnienia w tabeli). */

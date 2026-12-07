@@ -25,6 +25,7 @@
     @php
         // Grafika: wiersz na kolejkę do ostatniej, w której jest mecz (albo do odpadnięcia), bez pustego ogona sezonu.
         $graphicRounds = [];
+        try {
         $lastStage = max(array_merge([1], array_keys(array_filter($path ?? [], fn ($list) => count($list) > 0))));
         foreach (range(1, max($lastStage, min($rounds, $current ?? 1))) as $stage) {
             $graphicRounds[] = [
@@ -49,9 +50,16 @@
                 })->values()->all(),
             ];
         }
+        } catch (\Throwable $e) {
+            // Grafika jest dodatkiem: błąd nie może wyłączyć strony z meczami (zapis w logu).
+            report($e);
+            $graphicRounds = [];
+        }
     @endphp
+    @if ($graphicRounds !== [])
     <x-matches-graphic id="my-matches-graphic" :title="$competitionName ?? $title" :team="$teamName ?? ''" :status="$status"
         :color-key="$colorKey ?? 'league_1'" :rounds="$graphicRounds" :per-round="$perRound" />
+    @endif
     {{-- Telefon: pasek przesuwany w bok, wybrana kolejka przewinięta na środek --}}
     <div class="relative overflow-x-auto p-4" data-no-swipe wire:key="path-scroll-{{ $current ?? 0 }}"
         x-init="const c = $el.querySelector('[data-current]'); if (c && $el.scrollWidth > $el.clientWidth) $el.scrollLeft = c.offsetLeft - ($el.clientWidth - c.clientWidth) / 2">
