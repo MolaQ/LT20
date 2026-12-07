@@ -143,6 +143,59 @@ final class PlayerGraphics
         ])->all());
     }
 
+    /**
+     * Drużyny z największą sumą kryterium wszystkich swoich zawodników Lecha (07.12.2026, np. łączne doświadczenie kadry).
+     *
+     * @return list<array{user_id: int, club: string, players: int, fielded: int, value: float}>
+     */
+    public static function teams(string $scope, ?Matchday $matchday, string $by, ?string $position = null, int $limit = self::RANKING): array
+    {
+        $by = in_array($by, self::CRITERIA, true) ? $by : 'experience';
+
+        if ($scope === 'matchday') {
+            if (! $matchday) {
+                return [];
+            }
+            $sum = match ($by) {
+                'goals' => 'SUM(dp.goals * dp.matches)',
+                'assists' => 'SUM(dp.assists * dp.matches)',
+                'clean_sheets' => 'SUM(CASE WHEN dp.clean_sheet = 1 THEN dp.matches ELSE 0 END)',
+                'contribution' => 'SUM((dp.attack + dp.defense) * dp.matches)',
+                default => 'SUM(dp.experience * dp.matches)',
+            };
+            $query = DB::table('designated_players as dp')
+                ->join('lech_players as lp', 'lp.id', '=', 'dp.lech_player_id')
+                ->join('users as u', 'u.id', '=', 'dp.user_id')
+                ->where('dp.matchday_id', $matchday->id)->where('dp.counted', true)->where('dp.matches', '>', 0)
+                ->when($position, fn ($q) => $q->where('lp.position', $position))
+                ->groupBy('dp.user_id', 'u.team_name', 'u.name')
+                ->selectRaw("dp.user_id, COALESCE(NULLIF(u.team_name, ''), u.name) as club, COUNT(DISTINCT dp.lech_player_id) as players,
+                    SUM(dp.matches) as fielded, {$sum} as value, SUM(dp.experience * dp.matches) as experience");
+        } else {
+            $seasonId = $scope === 'season' ? self::season($matchday)?->id : null;
+            $query = DB::table('star_stats as s')
+                ->join('users as u', 'u.id', '=', 's.user_id')
+                ->where('s.season_id', $seasonId ?? 0)
+                ->when($position, fn ($q) => $q->where('s.position', $position))
+                ->groupBy('s.user_id', 'u.team_name', 'u.name')
+                ->selectRaw("s.user_id, COALESCE(NULLIF(u.team_name, ''), u.name) as club, COUNT(DISTINCT s.lech_player_id) as players,
+                    SUM(s.fielded) as fielded, SUM(s.{$by}) as value, SUM(s.experience) as experience");
+        }
+
+        // Remisy: większe doświadczenie, mniej występów (lepiej wykorzystani zawodnicy), nazwa drużyny.
+        $rows = DB::query()->fromSub($query, 'x')->where('value', '>', 0)
+            ->orderByDesc('value')->orderByDesc('experience')->orderBy('fielded')->orderBy('club')
+            ->limit($limit)->get();
+
+        return array_values($rows->map(fn (object $r): array => [
+            'user_id' => (int) $r->user_id,
+            'club' => (string) $r->club,
+            'players' => (int) $r->players,
+            'fielded' => (int) $r->fielded,
+            'value' => (float) $r->value,
+        ])->all());
+    }
+
     /** Ile drużyn miało zawodnika w zakresie (z jakąkolwiek liczbą, nie tylko z kryterium). */
     public static function owners(string $scope, ?Matchday $matchday, int $playerId): int
     {

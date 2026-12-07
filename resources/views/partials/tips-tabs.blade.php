@@ -6,30 +6,38 @@
 @if ($tab === 'competitions')
     @php
         $trophyIcons = \App\Support\HallOfFame::iconUrls();
-        // Kolor kafelka meczu według punktów za typ w tej kolejce: 3 niebieski, 2 zielony, 1 żółty, 0 czerwony.
-        $tipClasses = [
-            3 => 'border-blue-300 bg-blue-50 dark:border-blue-500/40 dark:bg-blue-500/10',
-            2 => 'border-green-300 bg-green-50 dark:border-green-500/40 dark:bg-green-500/10',
-            1 => 'border-yellow-300 bg-yellow-50 dark:border-yellow-500/40 dark:bg-yellow-500/10',
-            0 => 'border-red-300 bg-red-50 dark:border-red-500/40 dark:bg-red-500/10',
-        ];
-        // Forma w nagłówku: zielona W (wygrana), żółta R (remis), czerwona P (porażka).
-        $formClasses = ['W' => 'bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-200', 'D' => 'bg-yellow-400 text-yellow-950', 'L' => 'bg-red-600 text-white'];
+        // 07.12.2026: kolory meczów jak na /results (pasek u góry: zielony wygrana, szary remis, czerwony porażka,
+        // bursztynowy przed meczem), a nie według punktów za typ (czerwone tło przy 0 pkt wyglądało jak przegrana).
+        $stripClasses = ['W' => 'bg-green-500', 'D' => 'bg-zinc-400', 'L' => 'bg-red-500'];
+        // Forma w nagłówku: zielona W (wygrana), szara R (remis, jak na /results), czerwona P (porażka).
+        $formClasses = ['W' => 'bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-200', 'D' => 'bg-zinc-300 text-zinc-800 dark:bg-zinc-600 dark:text-zinc-100', 'L' => 'bg-red-600 text-white'];
         $formLetters = ['W' => 'W', 'D' => 'R', 'L' => 'P'];
     @endphp
 
     {{--
         Kafelki meczów: kolumna na kolejkę (9 w rzędzie na dużym ekranie, po 3 na mniejszych), w Lidze Legend dwa mecze
         jedna pod drugim. Kolejki bez meczu: szare „odpadł” po odpadnięciu, inaczej puste miejsce na przyszły mecz.
-        Puchar Polski na końcu listy.
+        Puchar Polski na końcu listy. Nagłówek w barwach rozgrywek; przycisk udostępniania robi grafikę 4:5
+        z meczami jeden pod drugim (x-matches-graphic, Liga Legend: dwa mecze w wierszu).
     --}}
     @forelse (collect($this->myCompetitions)->sortBy(fn ($row) => $row['type'] === \App\Enums\CompetitionType::Cup ? 1 : 0)->values() as $row)
         @php
             $perRound = $row['type'] === \App\Enums\CompetitionType::Legends ? 2 : 1;
             $byRound = collect($row['matches'])->groupBy('round');
         @endphp
-        <section data-share-target class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm" wire:key="comp-{{ $loop->index }}">
-            <div class="lech-bar flex flex-wrap items-center gap-3 px-4 py-3">
+        @php
+            $graphicId = 'comp-graphic-' . $loop->index;
+            $lastRound = max(1, (int) $byRound->keys()->max(), (int) ($row['eliminated_round'] ?? 0));
+            $graphicRounds = collect(range(1, min(\App\Models\Matchday::PER_SEASON, $lastRound)))->map(fn ($round) => [
+                'label' => $row['type']->stageLabel($round),
+                'matches' => $byRound->get($round, collect())->values()->map(fn ($m) => ['rival' => $m['rival'], 'score' => $m['score'], 'outcome' => $m['outcome']])->all(),
+            ])->all();
+        @endphp
+        <x-matches-graphic :id="$graphicId" :title="$row['name']" :team="auth()->user()->team_name ?: auth()->user()->name" :status="$row['status']"
+            :color-key="$row['trophy']" :rounds="$graphicRounds" :per-round="$perRound" />
+        <section class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm" wire:key="comp-{{ $loop->index }}">
+            <div class="flex flex-wrap items-center gap-3 px-4 py-3"
+                style="{{ \App\Support\CompetitionColors::style($row['trophy']) }} background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); box-shadow: inset 0 -2px 0 var(--c-accent);">
                 <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-ui-surface shadow-xs">
                     @if (isset($trophyIcons[$row['trophy']]))
                         <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['trophy']] }}" alt="" class="size-7 object-contain" title="{{ __('Trophy to win') }}">
@@ -39,11 +47,11 @@
                 </span>
                 <div class="min-w-0 flex-1">
                     <div class="truncate font-semibold">{{ $row['name'] }}</div>
-                    <div class="text-xs text-lech-200">{{ $row['status'] }}</div>
+                    <div class="text-xs opacity-80">{{ $row['status'] }}</div>
                 </div>
                 @if ($row['points'] !== null)
                     <div class="text-right">
-                        <div class="text-xl font-bold tabular-nums text-white">{{ __(':points pts', ['points' => $row['points']]) }}</div>
+                        <div class="text-xl font-bold tabular-nums">{{ __(':points pts', ['points' => $row['points']]) }}</div>
                         {{-- Forma: plakietka na każdy rozegrany mecz w kolejności kolejek (W wygrana, R remis, P porażka) --}}
                         <div class="mt-1 flex flex-wrap justify-end gap-1">
                             @foreach ($row['matches'] as $formMatch)
@@ -55,7 +63,7 @@
                         </div>
                     </div>
                 @endif
-                <x-share-image :title="$row['name']" class="text-white" />
+                <x-share-image :title="$row['name']" data-share-for="#{{ $graphicId }}" />
             </div>
 
             <div class="grid grid-cols-3 gap-2 p-3 lg:grid-cols-9">
@@ -73,17 +81,20 @@
                             @if ($match)
                                 {{-- Kliknięcie otwiera uniwersalne okno pojedynku (pages::home.duel-modal) --}}
                                 <button type="button" wire:click="$dispatch('show-duel', { id: {{ $match['fixture_id'] }} })" title="{{ __('Match details') }}"
-                                    class="{{ $match['tip_points'] !== null ? $tipClasses[$match['tip_points']] : 'border-ui-line' }} flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl border px-1.5 py-2 text-center text-sm transition hover:shadow-md">
-                                    <span class="w-full truncate text-xs font-medium">{{ $match['rival'] }}</span>
-                                    <span class="flex items-center gap-1">
-                                        @if ($match['outcome'])
-                                            <span class="{{ $formClasses[$match['outcome']] }} flex size-5 items-center justify-center rounded text-[10px] font-black">{{ $formLetters[$match['outcome']] }}</span>
+                                    class="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-surface text-center text-sm transition hover:shadow-md">
+                                    <span class="{{ $match['outcome'] ? $stripClasses[$match['outcome']] : ($match['score'] === null ? 'bg-amber-400' : 'bg-ui-line') }} block h-1.5 w-full"></span>
+                                    <span class="flex w-full flex-1 flex-col items-center gap-0.5 px-1.5 py-2">
+                                        <span class="w-full truncate text-xs font-medium">{{ $match['rival'] }}</span>
+                                        <span class="flex items-center gap-1">
+                                            @if ($match['outcome'])
+                                                <span class="{{ $formClasses[$match['outcome']] }} flex size-5 items-center justify-center rounded text-[10px] font-black">{{ $formLetters[$match['outcome']] }}</span>
+                                            @endif
+                                            <span class="font-bold tabular-nums">{{ $match['score'] ?? '–:–' }}</span>
+                                        </span>
+                                        @if ($match['tip_points'] !== null)
+                                            <span class="text-[11px] text-ui-muted">{{ __('Tip: :points pts', ['points' => $match['tip_points']]) }}</span>
                                         @endif
-                                        <span class="font-bold tabular-nums">{{ $match['score'] ?? '–:–' }}</span>
                                     </span>
-                                    @if ($match['tip_points'] !== null)
-                                        <span class="text-[11px] text-ui-muted">{{ __(':points pts', ['points' => $match['tip_points']]) }}</span>
-                                    @endif
                                 </button>
                             @elseif ($gone)
                                 {{-- Zespół już odpadł z rozgrywek (puchary, Liga Legend) --}}
@@ -114,7 +125,7 @@
         $stats = $data['mine'];
         $extras = $this->myExtras;
         $trophyIcons = \App\Support\HallOfFame::iconUrls();
-        $formClasses = ['W' => 'bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-200', 'D' => 'bg-yellow-400 text-yellow-950', 'L' => 'bg-red-600 text-white'];
+        $formClasses = ['W' => 'bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-200', 'D' => 'bg-zinc-300 text-zinc-800 dark:bg-zinc-600 dark:text-zinc-100', 'L' => 'bg-red-600 text-white'];
         $formLetters = ['W' => 'W', 'D' => 'R', 'L' => 'P'];
     @endphp
 

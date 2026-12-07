@@ -240,7 +240,7 @@ new class extends Component
                 @php $hits = MatchdayGraphics::hits($md); @endphp
                 <x-graphic-card :title="__('Top games of the matchday')" :when="__('Before the match')"
                     :text="__('Top games of matchday :n in the game: :games. Follow them at :site.', ['n' => $md->number, 'games' => collect($hits)->map(fn ($h) => $h['competition'] . ': ' . $h['home'] . ' – ' . $h['away'])->implode(', '), 'site' => $site]) . $hashtag"
-                    :badge="$hits === [] ? __('No fixtures in this matchday yet.') : __('Chosen automatically, human pairs first: the league leader against the runner-up (from Ekstraklasa down, otherwise 1st against 3rd), Liga Legend 1st against 2nd, the Puchar Polski pair with the lowest list positions, one pair from each European cup plus the next best one, and the friendly of the highest placed players.')">
+                    :badge="$hits === [] ? __('No fixtures in this matchday yet.') : __('Chosen automatically, human pairs first: the league leader against the runner-up (from Ekstraklasa down, otherwise 1st against 3rd), Liga Legend 1st against 2nd, the Puchar Polski pair with the lowest list positions, one pair from each European cup plus the next best one, and the friendly of the highest placed players.') . ' ' . __('With an odd number one more league game is added, so the rows are full.')">
                     <div class="flex h-full flex-col p-4">
                         {!! $top !!}
                         <div class="mt-2 text-lg font-black leading-tight">{{ __('Top games of the matchday') }}</div>

@@ -43,6 +43,9 @@
                 default => $matchdaysByNumber[$stage]->opponent . ($matchdaysByNumber[$stage]->kickoff_at ? ', ' . $matchdaysByNumber[$stage]->kickoff_at->translatedFormat('j M H:i') : ''),
             },
             'current' => $this->number,
+            'colorKey' => $pathEntry['trophy'] ?? 'league_1',
+            'competitionName' => $pathEntry['name'],
+            'teamName' => auth()->user()?->team_name ?: auth()->user()?->name,
         ])
     </div>
 @endif

@@ -6,7 +6,9 @@
     Parametry: $title, $status, $rounds (liczba kolejek), $perRound (meczów w kolejce), $path (kolejka => lista meczów),
     $entryId (wpis gracza), $eliminated (kolejka odpadnięcia albo null), $stageLabel (fn(int): string),
     $stageUrl (fn(int): string, link etykiety kolejki) albo $stageAction (metoda komponentu wywoływana z numerem kolejki),
-    opcjonalnie $stageExtra (fn(int): string, tekst pod etykietą), $current (wybrana kolejka).
+    opcjonalnie $stageExtra (fn(int): string, tekst pod etykietą), $current (wybrana kolejka),
+    $colorKey (barwy rozgrywek grafiki), $competitionName i $teamName (podpisy grafiki).
+    07.12.2026: przycisk udostępniania robi grafikę 4:5 z meczami jeden pod drugim (x-matches-graphic).
     Używany na /results (ligi, podwórkowa, Liga Legend, puchary europejskie) i na /tips („Twoje mecze ligowe”).
 --}}
 <section class="lech-bar-shadow overflow-hidden rounded-2xl border border-lech-950/20 bg-ui-surface dark:border-lech-900">
@@ -15,8 +17,41 @@
             <x-ui.icon name="trophy" class="size-5 text-lech-200" />
             {{ $title }}
         </h3>
-        <span class="text-sm font-semibold text-lech-200">{{ $status }}</span>
+        <span class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-lech-200">{{ $status }}</span>
+            <x-share-image :title="$title" data-share-for="#my-matches-graphic" class="text-white" />
+        </span>
     </header>
+    @php
+        // Grafika: wiersz na kolejkę do ostatniej, w której jest mecz (albo do odpadnięcia), bez pustego ogona sezonu.
+        $graphicRounds = [];
+        $lastStage = max(array_merge([1], array_keys(array_filter($path ?? [], fn ($list) => count($list) > 0))));
+        foreach (range(1, max($lastStage, min($rounds, $current ?? 1))) as $stage) {
+            $graphicRounds[] = [
+                'label' => $stageLabel($stage),
+                'matches' => collect($path[$stage] ?? [])->map(function ($fx) use ($entryId) {
+                    $home = $fx->home_entry_id === $entryId;
+                    $mine = $home ? $fx->home_goals : $fx->away_goals;
+                    $theirs = $home ? $fx->away_goals : $fx->home_goals;
+                    $rival = $fx->isBye() ? \App\Models\Fixture::VIRTUAL_OPPONENT : (($home ? $fx->away : $fx->home)?->seasonTeam?->name ?? __('Opponent not known yet'));
+
+                    return [
+                        'rival' => $rival,
+                        'score' => $fx->isPlayed() ? $mine . ':' . $theirs : null,
+                        'outcome' => match (true) {
+                            ! $fx->isPlayed() => null,
+                            (bool) $fx->decided_by_time => $fx->winner_entry_id === $entryId ? 'W' : 'L',
+                            $mine > $theirs => 'W',
+                            $mine === $theirs => 'D',
+                            default => 'L',
+                        },
+                    ];
+                })->values()->all(),
+            ];
+        }
+    @endphp
+    <x-matches-graphic id="my-matches-graphic" :title="$competitionName ?? $title" :team="$teamName ?? ''" :status="$status"
+        :color-key="$colorKey ?? 'league_1'" :rounds="$graphicRounds" :per-round="$perRound" />
     {{-- Telefon: pasek przesuwany w bok, wybrana kolejka przewinięta na środek --}}
     <div class="relative overflow-x-auto p-4" data-no-swipe wire:key="path-scroll-{{ $current ?? 0 }}"
         x-init="const c = $el.querySelector('[data-current]'); if (c && $el.scrollWidth > $el.clientWidth) $el.scrollLeft = c.offsetLeft - ($el.clientWidth - c.clientWidth) / 2">
