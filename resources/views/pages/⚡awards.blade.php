@@ -397,60 +397,73 @@ new #[Layout('layouts::public')] class extends Component {
         </div>
 
         {{-- Obrazek na sociale tabeli (03.12.2026): zamiast zdjęcia tabeli grafika 4:5 w stylu kart (podium i miejsca 4–9),
-             leży poza ekranem; przycisk w belce panelu wskazuje ją przez data-share-for. --}}
+             leży poza ekranem; przycisk w belce panelu wskazuje ją przez data-share-for. Od 07.12.2026 poza ekranem są grafiki
+             wszystkich nagród (galeria w panelu mediów pokazuje każdą), a strzelcy tylko wybranej ligi. --}}
         @php
             $top = array_slice($this->ranking, 0, 9);
-            $unit = $current['unit'] ?? __('Goals');
-            $scope = $award === 'scorers' ? ($this->leagues[$this->league]['name'] ?? '') : $this->season?->title;
+            $graphics = [];
+            foreach (array_keys(\App\Support\AwardRace::AWARDS) as $key) {
+                $rows = $key === $award ? $top : array_slice(\App\Support\AwardRace::ranking($this->season, $key), 0, 9);
+                $rows = array_values(array_filter($rows, fn ($row) => $row['value'] > 0));
+                if ($rows !== []) {
+                    $graphics[$key] = ['rows' => $rows, 'label' => $meta[$key]['label'], 'unit' => $meta[$key]['unit'] ?? __('Pts'), 'scope' => $this->season?->title];
+                }
+            }
+            if ($award === 'scorers' && $top !== []) {
+                $graphics['scorers'] = ['rows' => $top, 'label' => $current['label'], 'unit' => __('Goals'), 'scope' => $this->leagues[$this->league]['name'] ?? ''];
+            }
+            $hasGraphic = isset($graphics[$award]);
         @endphp
-        @if ($top !== [])
-            <div class="pointer-events-none fixed top-0 -left-[20000px] w-[540px]" aria-hidden="true">
-                <div id="award-graphic" class="pg" data-share-target data-share-size="1080" wire:key="award-graphic-{{ $award }}-{{ $league }}">
-                    <div class="pg-head">
-                        <span class="pg-tag">{{ $race['last'] ? __('After matchday :number', ['number' => $race['last']]) : $scope }}</span>
-                        <x-app-logo-icon class="pg-logo" />
-                    </div>
-                    <div class="pg-title">
-                        <div class="pg-eyebrow">{{ $scope }}</div>
-                        <div class="pg-poster {{ mb_strlen($current['label']) > 16 ? 'pg-long' : '' }}">{{ $current['label'] }}</div>
-                    </div>
-                    <div class="pg-cards">
-                        @foreach ([1, 0, 2] as $place)
-                            @if ($row = $top[$place] ?? null)
-                                <div class="pg-card {{ ['pg-gold', 'pg-silver', 'pg-bronze'][$place] }}">
-                                    <div class="pg-card-in">
-                                        <div class="pg-poster pg-rank">{{ $row['rank'] }}</div>
-                                        <div class="pg-poster pg-name" style="margin-top: 2cqw">{{ $row['name'] }}</div>
-                                        <div class="pg-club">{{ $leagueName((int) ($row['tier'] ?? 0)) }}</div>
-                                        <div class="pg-poster pg-value">{{ $row['value'] }} <span class="pg-unit">{{ $unit }}</span></div>
+        @if ($graphics !== [])
+            <div class="pointer-events-none fixed top-0 -left-[20000px] w-[540px] space-y-4" aria-hidden="true">
+                @foreach ($graphics as $key => $graphic)
+                    <div id="award-graphic-{{ $key }}" class="pg" data-share-target data-share-size="1080" wire:key="award-graphic-{{ $key }}-{{ $league }}">
+                        <div class="pg-head">
+                            <span class="pg-tag">{{ $race['last'] ? __('After matchday :number', ['number' => $race['last']]) : $graphic['scope'] }}</span>
+                            <x-app-logo-icon class="pg-logo" />
+                        </div>
+                        <div class="pg-title">
+                            <div class="pg-eyebrow">{{ $graphic['scope'] }}</div>
+                            <div class="pg-poster {{ mb_strlen($graphic['label']) > 16 ? 'pg-long' : '' }}">{{ $graphic['label'] }}</div>
+                        </div>
+                        <div class="pg-cards">
+                            @foreach ([1, 0, 2] as $place)
+                                @if ($row = $graphic['rows'][$place] ?? null)
+                                    <div class="pg-card {{ ['pg-gold', 'pg-silver', 'pg-bronze'][$place] }}">
+                                        <div class="pg-card-in">
+                                            <div class="pg-poster pg-rank">{{ $row['rank'] }}</div>
+                                            <div class="pg-poster pg-name" style="margin-top: 2cqw">{{ $row['name'] }}</div>
+                                            <div class="pg-club">{{ $leagueName((int) ($row['tier'] ?? 0)) }}</div>
+                                            <div class="pg-poster pg-value">{{ $row['value'] }} <span class="pg-unit">{{ $graphic['unit'] }}</span></div>
+                                        </div>
                                     </div>
+                                @endif
+                            @endforeach
+                        </div>
+                        <div class="pg-list">
+                            @foreach (array_slice($graphic['rows'], 3) as $row)
+                                <div class="pg-row">
+                                    <span class="pg-poster pg-rank">{{ $row['rank'] }}</span>
+                                    <span class="pg-row-text"><b>{{ $row['name'] }}</b><span>{{ $leagueName((int) ($row['tier'] ?? 0)) }}</span></span>
+                                    <span class="pg-poster pg-value">{{ $row['value'] }}</span>
                                 </div>
-                            @endif
-                        @endforeach
+                            @endforeach
+                        </div>
+                        <div class="pg-foot">
+                            <span>{{ config('club.hashtag') ? '#' . config('club.hashtag') : '' }}</span>
+                            <span class="pg-site">{{ parse_url((string) config('app.url'), PHP_URL_HOST) ?: config('app.name') }}</span>
+                        </div>
+                        {{-- Dla galerii w panelu mediów: grafika z własnym przyciskiem (niewidocznym, poza ekranem) --}}
+                        <div data-share-hide><x-share-image :title="$graphic['label']" /></div>
                     </div>
-                    <div class="pg-list">
-                        @foreach (array_slice($top, 3) as $row)
-                            <div class="pg-row">
-                                <span class="pg-poster pg-rank">{{ $row['rank'] }}</span>
-                                <span class="pg-row-text"><b>{{ $row['name'] }}</b><span>{{ $leagueName((int) ($row['tier'] ?? 0)) }}</span></span>
-                                <span class="pg-poster pg-value">{{ $row['value'] }}</span>
-                            </div>
-                        @endforeach
-                    </div>
-                    <div class="pg-foot">
-                        <span>{{ config('club.hashtag') ? '#' . config('club.hashtag') : '' }}</span>
-                        <span class="pg-site">{{ parse_url((string) config('app.url'), PHP_URL_HOST) ?: config('app.name') }}</span>
-                    </div>
-                    {{-- Dla galerii w panelu mediów: grafika z własnym przyciskiem (niewidocznym, poza ekranem) --}}
-                    <div data-share-hide><x-share-image :title="$current['label']" /></div>
-                </div>
+                @endforeach
             </div>
         @endif
 
-        <x-lech-panel :title="$current['label']" :subtitle="$current['rule']" :icon="$current['icon']" flush :share="$top === []">
-            @if ($top !== [])
+        <x-lech-panel :title="$current['label']" :subtitle="$current['rule']" :icon="$current['icon']" flush :share="! $hasGraphic">
+            @if ($hasGraphic)
                 <x-slot:actions>
-                    <x-share-image :title="$current['label']" data-share-for="#award-graphic" class="text-white" />
+                    <x-share-image :title="$current['label']" data-share-for="#award-graphic-{{ $award }}" class="text-white" />
                 </x-slot:actions>
             @endif
             <div class="flex flex-wrap items-center gap-3 border-b border-ui-line p-3">

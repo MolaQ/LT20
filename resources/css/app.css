@@ -1254,3 +1254,84 @@
         animation: none;
     }
 }
+
+/* ==========================================================================
+   Grafika „Moje mecze” (x-matches-graphic, 07.12.2026): mecze jeden pod drugim w barwach rozgrywek,
+   pasek i plakietka wyniku jak na /results (zielony wygrana, szary remis, czerwony porażka, bursztynowy przed meczem).
+   ========================================================================== */
+.mg .pg-tag { color: #0b1f4d; }
+.mg .pg-title .pg-poster { color: inherit; }
+.mg-eyebrow { color: var(--mg-accent); }
+.mg-list {
+    position: absolute;
+    top: 29cqw;
+    bottom: 12.5cqw;
+    left: 5.9cqw;
+    right: 5.9cqw;
+    display: flex;
+    flex-direction: column;
+    gap: 1cqw;
+}
+.mg-round {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 1.4cqw;
+}
+.mg-label {
+    width: 12cqw;
+    flex-shrink: 0;
+    align-self: center;
+    font-size: 2.6cqw;
+    line-height: 1;
+    color: var(--mg-accent);
+}
+.mg-match {
+    --mg-out: rgb(255 255 255 / 0.25);
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 1.4cqw;
+    padding: 0 1.8cqw;
+    border-radius: 1.3cqw;
+    background: rgb(4 16 44 / 0.5);
+    box-shadow: inset 1cqw 0 0 var(--mg-out);
+    color: #fff;
+}
+.mg-W { --mg-out: #22c55e; }
+.mg-D { --mg-out: #a1a1aa; }
+.mg-L { --mg-out: #ef4444; }
+.mg-P { --mg-out: #fbbf24; }
+.mg-E { opacity: 0.45; }
+.mg-rival {
+    flex: 1;
+    min-width: 0;
+    padding-left: 0.8cqw;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 2.6cqw;
+    font-weight: 700;
+}
+.mg-score { font-size: 4cqw; line-height: 1; }
+.mg-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.8cqw;
+    height: 3.8cqw;
+    flex-shrink: 0;
+    border-radius: 0.8cqw;
+    background: var(--mg-out);
+    font-size: 2.1cqw;
+    font-weight: 900;
+    color: #fff;
+}
+.mg-D .mg-badge { color: #18181b; }
+.mg-two .mg-label { width: 9cqw; font-size: 2.2cqw; }
+.mg-two .mg-match { padding: 0 1.2cqw; gap: 1cqw; }
+.mg-two .mg-rival { font-size: 2cqw; }
+.mg-two .mg-score { font-size: 3.2cqw; }
+.mg-two .mg-badge { width: 3.2cqw; height: 3.2cqw; font-size: 1.8cqw; }

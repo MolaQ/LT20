@@ -220,7 +220,37 @@ final class MatchdayGraphics
             $hits[] = $friendly;
         }
 
+        // Parzysta liczba hitów (07.12.2026): grafika ma rzędy po dwa, więc przy nieparzystej (od 3) dochodzi
+        // drugi mecz ligowy: najciekawszy z pozostałych, od Ekstraklasy w dół, zaraz po pierwszym hicie ligowym.
+        if (count($hits) >= 3 && count($hits) % 2 === 1 && ($extra = self::extraLeagueHit($leagues, $of, $matchday, $hits))) {
+            $at = $league ? 1 : 0;
+            array_splice($hits, $at, 0, [$extra]);
+        }
+
         return $hits;
+    }
+
+    /**
+     * Dodatkowy hit ligowy: najciekawsza para (ludzie przed botami) najwyższej ligi, w której jest mecz spoza hitów.
+     *
+     * @param  Collection<int, Competition>  $leagues  od najwyższej
+     * @param  Closure(Competition): Collection<int, Fixture>  $of
+     * @param  list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string}>  $hits
+     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string}|null
+     */
+    private static function extraLeagueHit(Collection $leagues, Closure $of, Matchday $matchday, array $hits): ?array
+    {
+        $taken = array_map(fn (array $hit) => $hit['home'].'|'.$hit['away'], $hits);
+        foreach ($leagues as $league) {
+            $places = self::places($league, $matchday);
+            $free = $of($league)->reject(fn (Fixture $f) => in_array(self::team($f->home)?->name.'|'.self::team($f->away)?->name, $taken, true));
+            $best = self::best($free, fn (Fixture $f) => self::pairScore($places, $f));
+            if ($best) {
+                return self::row($league, $best, self::placeNote($places, $best->home_entry_id, $matchday), self::placeNote($places, $best->away_entry_id, $matchday));
+            }
+        }
+
+        return null;
     }
 
     /**

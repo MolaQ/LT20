@@ -997,6 +997,9 @@ new #[Layout('layouts::public')] class extends Component {
                 'stageLabel' => fn (int $stage) => $this->hasTable ? __('Matchday :number', ['number' => $stage]) : \App\Support\EuropeanCup::stageLabel($stage),
                 'stageUrl' => fn (int $stage) => $this->pageUrl($stage),
                 'current' => $round,
+                'colorKey' => $colorKey,
+                'competitionName' => $this->competition->name ?: $this->competition->type->label(),
+                'teamName' => $pathEntry->seasonTeam?->name ?? '',
             ])
         @endif
 

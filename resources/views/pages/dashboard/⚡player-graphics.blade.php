@@ -104,6 +104,7 @@ new class extends Component
             foreach (PlayerGraphics::standouts($this->matchday, 'contribution', 3) as $id) {
                 $list[] = $g('player', 'matchday', 'contribution', null, $id);
             }
+            $list[] = $g('teams', 'matchday', 'experience');
 
             return $list;
         }
@@ -118,7 +119,14 @@ new class extends Component
             ];
         }
 
-        return [$g($this->player ? 'player' : 'ranking', $this->scope, $this->by, $this->position ?: null, $this->player)];
+        $kind = match (true) {
+            $this->player > 0 => 'player',
+            // -1: ranking drużyn (suma kryterium całej kadry Lecha) zamiast par drużyna + zawodnik (07.12.2026).
+            $this->player === -1 => 'teams',
+            default => 'ranking',
+        };
+
+        return [$g($kind, $this->scope, $this->by, $this->position ?: null, $this->player)];
     }
 }; ?>
 
@@ -179,6 +187,7 @@ new class extends Component
                 <span class="font-semibold">{{ __('Footballer') }}</span>
                 <select wire:model.live="player" class="{{ $select }}">
                     <option value="0">{{ __('Ranking of all') }}</option>
+                    <option value="-1">{{ __('Ranking of teams (whole squad)') }}</option>
                     @foreach ($this->players as $option)
                         <option value="{{ $option->id }}">{{ $option->number ? $option->number . '. ' : '' }}{{ $option->name }}</option>
                     @endforeach
@@ -205,6 +214,14 @@ new class extends Component
                     $owners = $star ? PlayerGraphics::owners($graphic['scope'], $md, $star->id) : 0;
                     $title = $star ? __(':name: where does he play best?', ['name' => $star->name]) . ' · ' . $scopeLabel : '';
                     $text = $rows ? __(':name: where does he play best? :list.', ['name' => $star->name, 'list' => collect($rows)->map(fn ($r, $k) => ($k + 1) . '. ' . $r['club'] . ' ' . $fmt($r['value']))->implode(', ')]) : '';
+                } elseif ($graphic['kind'] === 'teams') {
+                    // Drużyny: suma kryterium całej kadry; w kartach i na liście nazwa drużyny, pod nią zawodnicy i występy.
+                    $rows = array_map(fn ($r) => $r + ['name' => $r['club'], 'number' => null, 'position' => null,
+                        'club' => trans_choice(':count footballer|:count footballers', $r['players']) . ' · ' . $units['fielded'] . ' ' . $r['fielded']],
+                        PlayerGraphics::teams($graphic['scope'], $md, $graphic['by'], $graphic['position']));
+                    $eyebrow = $graphic['position'] ? __('Teams') . ' · ' . $positions[$graphic['position']] : __('Teams');
+                    $title = $eyebrow . ': ' . mb_strtolower($criteria[$graphic['by']]) . ' · ' . $scopeLabel;
+                    $text = $rows ? $title . ': ' . collect($rows)->map(fn ($r, $k) => ($k + 1) . '. ' . $r['name'] . ' ' . $fmt($r['value']))->implode(', ') . '.' : '';
                 } else {
                     $rows = PlayerGraphics::rows($graphic['scope'], $md, $graphic['by'], $graphic['position']);
                     $eyebrow = $graphic['position'] ? $positions[$graphic['position']] : __('Stars of the game');
@@ -215,7 +232,7 @@ new class extends Component
 
             @if ($rows === [])
                 <x-ui.card wire:key="pg-{{ $i }}-{{ md5(json_encode($graphic)) }}">
-                    <x-ui.text>{{ $graphic['kind'] === 'player' ? __('This player has no numbers in the chosen range.') : __('No players with numbers for this criterion in the chosen range.') }}</x-ui.text>
+                    <x-ui.text>{{ $graphic['kind'] === 'player' ? __('This player has no numbers in the chosen range.') : ($graphic['kind'] === 'teams' ? __('No teams with numbers for this criterion in the chosen range.') : __('No players with numbers for this criterion in the chosen range.')) }}</x-ui.text>
                 </x-ui.card>
             @else
                 <div class="flex flex-col gap-2 rounded-xl border border-ui-line bg-ui-surface p-3" wire:key="pg-{{ $i }}-{{ md5(json_encode($graphic)) }}">
@@ -242,7 +259,9 @@ new class extends Component
                                         <div class="pg-card {{ $frames[$place] }}">
                                             <div class="pg-card-in">
                                                 <div class="pg-poster pg-rank">{{ $place + 1 }}</div>
-                                                <div class="pg-no">{{ $row['number'] ? __('No. :n', ['n' => $row['number']]) . ' · ' : '' }}{{ $row['position']->short() }}</div>
+                                                @if ($row['position'])
+                                                    <div class="pg-no">{{ $row['number'] ? __('No. :n', ['n' => $row['number']]) . ' · ' : '' }}{{ $row['position']->short() }}</div>
+                                                @endif
                                                 <div class="pg-poster pg-name">{{ $row['name'] }}</div>
                                                 <div class="pg-club">{{ $row['club'] }}</div>
                                                 <div class="pg-poster pg-value">{{ $fmt($row['value']) }} <span class="pg-unit">{{ $unit }}</span></div>
