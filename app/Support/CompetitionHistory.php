@@ -144,7 +144,7 @@ final class CompetitionHistory
     public static function records(string $key): array
     {
         // Zapamiętane do następnej zmiany (App\Support\PageCache: koniec sezonu, nagrody, nazwy zespołów).
-        return self::hydrate(PageCache::remember('history:records:'.$key, fn () => self::dehydrate(self::computeRecords($key))));
+        return self::hydrate(PageCache::remember('history:records:v2:'.$key, fn () => self::dehydrate(self::computeRecords($key))));
     }
 
     /**
@@ -195,6 +195,11 @@ final class CompetitionHistory
             self::top(__('Most wins'), 'check-badge', $standings, $stat('won')),
             self::top(__('Most points'), 'chart-bar', $standings, $stat('points')),
             self::top(__('Most exact tips'), 'sparkles', $standings, $stat('exact')),
+            // 07.12.2026: poprawne rozstrzygnięcia i bonusy (podział na ofensywny i defensywny w tabelach końcowych od tego dnia).
+            self::top(__('Most correct outcomes'), 'check-circle', $standings, $stat('outcome_hits')),
+            self::top(__('Biggest offensive bonus'), 'arrow-trending-up', $standings, $stat('offense_bonus')),
+            self::top(__('Biggest defensive bonus'), 'shield-check', $standings, $stat('defense_bonus')),
+            self::top(__('Biggest total bonus'), 'star', $standings, $stat('bonus')),
             self::top(__('Most seasons played'), 'calendar', $standings, fn ($rows) => $rows->count()),
             self::best(__('Most points in a season'), 'star', $standings, fn ($s) => (int) ($s->stats['points'] ?? 0), $seasons, fn ($s) => $competitions[$s->competition_id]->season_id ?? null),
             self::best(__('Most goals in a season'), 'bolt', $standings, fn ($s) => (int) ($s->stats['for'] ?? 0), $seasons, fn ($s) => $competitions[$s->competition_id]->season_id ?? null),

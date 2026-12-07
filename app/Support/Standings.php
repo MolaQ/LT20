@@ -45,7 +45,7 @@ final class Standings
                 'team' => $entry->seasonTeam,
                 'played' => 0, 'won' => 0, 'drawn' => 0, 'lost' => 0,
                 'for' => 0, 'against' => 0, 'diff' => 0, 'points' => 0,
-                'exact' => 0, 'diff_hits' => 0, 'outcome_hits' => 0, 'bonus' => 0, 'red' => 0, 'yellow' => 0,
+                'exact' => 0, 'diff_hits' => 0, 'outcome_hits' => 0, 'bonus' => 0, 'offense_bonus' => 0, 'defense_bonus' => 0, 'red' => 0, 'yellow' => 0,
                 'hof' => $season ? HallOfFame::teamPointsBefore($season, $entry->seasonTeam?->user_id, $entry->seasonTeam?->bot_id) : 0,
             ];
         }
@@ -103,6 +103,9 @@ final class Standings
                     $row['diff_hits'] += (int) $score->diff_hit;
                     $row['outcome_hits'] += (int) $score->outcome_hit;
                     $row['bonus'] += (int) $score->offense_bonus + (int) $score->defense_bonus;
+                    // Osobno bonus ofensywny i defensywny (statystyki na /results, 07.12.2026).
+                    $row['offense_bonus'] += (int) $score->offense_bonus;
+                    $row['defense_bonus'] += (int) $score->defense_bonus;
                     $row['red'] += (int) $score->red_cards;
                     $row['yellow'] += (int) $score->yellow_cards;
                 }
