@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Competition;
+use App\Models\CompetitionEntry;
+use App\Models\Fixture;
+use App\Models\SeasonTeam;
+use Illuminate\Support\Collection;
+
+/**
+ * Statystyki pod tabelą i wynikami na /results (07.12.2026): bloki w barwach rozgrywek, w każdym najlepsza trójka
+ * i (gdy jest niżej) zespół zalogowanego gracza z miejscem. Przełącznik: oglądany sezon albo wszystkie sezony.
+ *  - sezon: liczone z tabeli po wybranej kolejce (ligi, Liga Legend, podwórkowa) albo z meczów (puchary),
+ *  - wszystkie sezony: rekordy zakończonych sezonów z historii rozgrywek (App\Support\CompetitionHistory::records).
+ */
+final class ResultsStats
+{
+    /**
+     * Bloki oglądanego sezonu.
+     *
+     * @param  Collection<int, array<string, mixed>>  $table  wiersze App\Support\Standings::for (pusta w pucharach)
+     * @return list<array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool}>, me: array{rank: int, name: string, bot: bool, value: string, mine: bool}|null}>
+     */
+    public static function season(Competition $competition, Collection $table, int $maxRound, ?int $myTeamId): array
+    {
+        $items = $table->isNotEmpty()
+            ? $table->filter(fn (array $row) => $row['team'] instanceof SeasonTeam && $row['played'] > 0)
+                ->map(fn (array $row) => ['team' => $row['team'], 'won' => $row['won'], 'for' => $row['for'], 'against' => $row['against'], 'exact' => $row['exact'], 'played' => $row['played']])
+                ->values()
+            : self::fromFixtures($competition, $maxRound);
+
+        $items = $items->values()->all();
+        $blocks = [
+            self::block(__('Most wins'), 'check-badge', __('W'), $items, 'won', $myTeamId),
+            self::block(__('Most goals'), 'fire', __('Goals'), $items, 'for', $myTeamId),
+        ];
+        if ($table->isNotEmpty()) {
+            $blocks[] = self::block(__('Most exact tips'), 'sparkles', __('Ex.'), $items, 'exact', $myTeamId);
+            $blocks[] = self::block(__('Fewest goals conceded'), 'shield-check', __('Goals'), $items, 'against', $myTeamId, false);
+        }
+        $blocks[] = self::biggestWins($competition, $maxRound);
+
+        return array_values(array_filter($blocks));
+    }
+
+    /**
+     * Rekordy wszystkich zakończonych sezonów tych rozgrywek (najlepsza trójka, bez zespołu gracza).
+     *
+     * @return list<array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool}>, me: null}>
+     */
+    public static function allSeasons(Competition $competition): array
+    {
+        $key = $competition->trophyKey();
+        if (! array_key_exists($key, CompetitionColors::labels())) {
+            return [];
+        }
+
+        return array_values(array_map(fn (array $record) => [
+            'title' => $record['title'],
+            'icon' => $record['icon'],
+            'unit' => '',
+            'rows' => array_map(fn (array $row, int $i) => [
+                'rank' => $i + 1,
+                'name' => $row['team']['name'].($row['season'] ? ' · '.$row['season'] : ''),
+                'bot' => (bool) $row['team']['bot'],
+                'value' => $row['value'],
+                'mine' => false,
+            ], $record['rows'], array_keys($record['rows'])),
+            'me' => null,
+        ], CompetitionHistory::records($key)));
+    }
+
+    /**
+     * Puchary: wygrane i gole każdego zespołu z rozegranych meczów do wybranej rundy.
+     *
+     * @return Collection<int, array{team: SeasonTeam, won: int, for: int, against: int, exact: int, played: int}>
+     */
+    private static function fromFixtures(Competition $competition, int $maxRound): Collection
+    {
+        $teams = CompetitionEntry::where('competition_id', $competition->id)
+            ->with(['seasonTeam.user:id,name,team_name', 'seasonTeam.bot:id,name'])->get()->keyBy('id')
+            ->map(fn (CompetitionEntry $e) => $e->seasonTeam);
+
+        $rows = [];
+        $fixtures = Fixture::where('competition_id', $competition->id)->where('round', '<=', max(1, $maxRound))
+            ->whereNotNull('home_goals')->toBase()->get(['home_entry_id', 'away_entry_id', 'home_goals', 'away_goals', 'winner_entry_id']);
+        foreach ($fixtures as $f) {
+            foreach ([[$f->home_entry_id, $f->home_goals, $f->away_goals], [$f->away_entry_id, $f->away_goals, $f->home_goals]] as [$entry, $for, $against]) {
+                $team = $entry ? ($teams[$entry] ?? null) : null;
+                if (! $team instanceof SeasonTeam) {
+                    continue;
+                }
+                $rows[$entry] ??= ['team' => $team, 'won' => 0, 'for' => 0, 'against' => 0, 'exact' => 0, 'played' => 0];
+                $won = $f->winner_entry_id !== null ? (int) $f->winner_entry_id === (int) $entry : $for > $against;
+                $rows[$entry]['won'] += (int) $won;
+                $rows[$entry]['for'] += (int) $for;
+                $rows[$entry]['against'] += (int) $against;
+                $rows[$entry]['played']++;
+            }
+        }
+
+        return collect(array_values($rows));
+    }
+
+    /**
+     * Najlepsza trójka według liczby (przy remisie mniej meczów, potem nazwa) i zespół gracza, gdy jest niżej.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool}>, me: array{rank: int, name: string, bot: bool, value: string, mine: bool}|null}|null
+     */
+    private static function block(string $title, string $icon, string $unit, array $items, string $key, ?int $myTeamId, bool $desc = true): ?array
+    {
+        $ranked = collect($items)->filter(fn ($row) => ! $desc || $row[$key] > 0)
+            ->sort(fn ($a, $b) => ($desc ? $b[$key] <=> $a[$key] : $a[$key] <=> $b[$key])
+                ?: ($desc ? $a['played'] <=> $b['played'] : $b['played'] <=> $a['played'])
+                ?: strcmp((string) $a['team']->name, (string) $b['team']->name))
+            ->values();
+        if ($ranked->isEmpty()) {
+            return null;
+        }
+
+        $line = fn (array $row, int $i) => [
+            'rank' => $i + 1,
+            'name' => (string) $row['team']->name,
+            'bot' => $row['team']->user_id === null,
+            'value' => (string) $row[$key],
+            'mine' => $myTeamId !== null && $row['team']->id === $myTeamId,
+        ];
+        $rows = array_values($ranked->take(3)->map($line)->all());
+        $mine = $myTeamId ? $ranked->search(fn ($row) => $row['team']->id === $myTeamId) : false;
+
+        return ['title' => $title, 'icon' => $icon, 'unit' => $unit, 'rows' => $rows, 'me' => $mine !== false && $mine >= 3 ? $line($ranked[$mine], $mine) : null];
+    }
+
+    /**
+     * Najwyższe zwycięstwa (różnica bramek, potem więcej strzelonych): trzy mecze.
+     *
+     * @return array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool}>, me: null}|null
+     */
+    private static function biggestWins(Competition $competition, int $maxRound): ?array
+    {
+        $fixtures = Fixture::where('competition_id', $competition->id)->where('round', '<=', max(1, $maxRound))
+            ->whereNotNull('home_goals')->whereColumn('home_goals', '!=', 'away_goals')
+            ->whereNotNull('home_entry_id')->whereNotNull('away_entry_id')
+            ->orderByRaw('ABS(home_goals - away_goals) DESC')->orderByRaw('(CASE WHEN home_goals > away_goals THEN home_goals ELSE away_goals END) DESC')->orderBy('id')
+            ->with(['home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'])
+            ->limit(3)->get();
+        if ($fixtures->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'title' => (string) __('Biggest wins'),
+            'icon' => 'bolt',
+            'unit' => '',
+            'rows' => array_values($fixtures->values()->map(function (Fixture $f, int $i): array {
+                $homeWon = $f->home_goals > $f->away_goals;
+                $team = fn (mixed $entry): string => $entry instanceof CompetitionEntry && $entry->seasonTeam instanceof SeasonTeam ? (string) $entry->seasonTeam->name : '';
+
+                return [
+                    'rank' => $i + 1,
+                    'name' => trim($team($homeWon ? $f->home : $f->away).' – '.$team($homeWon ? $f->away : $f->home), ' –'),
+                    'bot' => false,
+                    'value' => max($f->home_goals, $f->away_goals).':'.min($f->home_goals, $f->away_goals),
+                    'mine' => false,
+                ];
+            })->all()),
+            'me' => null,
+        ];
+    }
+}

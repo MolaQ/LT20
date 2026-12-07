@@ -724,6 +724,20 @@ new #[Layout('layouts::public')] class extends Component {
         return $page;
     }
 
+    /** Statystyki pod tabelą i wynikami (App\Support\ResultsStats, 07.12.2026): oglądany sezon do wybranej kolejki. */
+    #[Computed]
+    public function seasonStats(): array
+    {
+        return $this->competition ? \App\Support\ResultsStats::season($this->competition, $this->hasTable ? $this->table : collect(), max(1, $this->round), $this->myTeamId) : [];
+    }
+
+    /** Statystyki wszystkich zakończonych sezonów tych rozgrywek (rekordy historii). */
+    #[Computed]
+    public function allStats(): array
+    {
+        return $this->competition ? \App\Support\ResultsStats::allSeasons($this->competition) : [];
+    }
+
     /** Id zespołu zalogowanego gracza na liście sezonu (do wyróżnienia w tabeli). */
     #[Computed]
     public function myTeamId(): ?int
@@ -1451,6 +1465,8 @@ new #[Layout('layouts::public')] class extends Component {
                 </section>
             @endif
         </div>
+
+        @include('partials.results-stats', ['colorKey' => $colorKey, 'round' => $round])
     @endif
 
     @include('partials.results-modals')
