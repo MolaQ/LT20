@@ -3775,5 +3775,8 @@
     ":count footballer|:count footballers": ":count zawodnik|:count zawodników|:count zawodników",
     "Ranking of teams (whole squad)": "Ranking drużyn (cała kadra)",
     "No teams with numbers for this criterion in the chosen range.": "Brak drużyn z liczbami dla tego kryterium w wybranym zakresie.",
-    "With an odd number one more league game is added, so the rows are full.": "Przy nieparzystej liczbie dochodzi jeszcze jeden mecz ligowy, żeby rzędy były pełne."
+    "With an odd number one more league game is added, so the rows are full.": "Przy nieparzystej liczbie dochodzi jeszcze jeden mecz ligowy, żeby rzędy były pełne.",
+    "All finished seasons": "Wszystkie zakończone sezony",
+    "Fewest goals conceded": "Najmniej straconych goli",
+    "Biggest wins": "Najwyższe zwycięstwa"
 }
