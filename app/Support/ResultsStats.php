@@ -120,7 +120,7 @@ final class ResultsStats
                 }
                 $won = $f->winner_entry_id !== null ? (int) $f->winner_entry_id === (int) $entry : $for > $against;
                 $rows[$entry]['won'] += (int) $won;
-                // Awans po karnych: remis rozstrzygnięty czasem typu (decided_by_time) na korzyść tego zespołu.
+                // Awans po karnych: remis rozstrzygnięty na korzyść tego zespołu (decided_by_time: najpierw doświadczenie składu, potem czas typu).
                 $rows[$entry]['penalties'] += (int) ($won && $f->decided_by_time);
                 $rows[$entry]['for'] += (int) $for;
                 $rows[$entry]['against'] += (int) $against;
