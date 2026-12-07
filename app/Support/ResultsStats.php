@@ -30,6 +30,7 @@ final class ResultsStats
                 ->values()
             : self::fromFixtures($competition, $maxRound);
 
+        $items = $items->values()->all();
         $blocks = [
             self::block(__('Most wins'), 'check-badge', __('W'), $items, 'won', $myTeamId),
             self::block(__('Most goals'), 'fire', __('Goals'), $items, 'for', $myTeamId),
@@ -59,13 +60,13 @@ final class ResultsStats
             'title' => $record['title'],
             'icon' => $record['icon'],
             'unit' => '',
-            'rows' => array_values(array_map(fn (array $row, int $i) => [
+            'rows' => array_map(fn (array $row, int $i) => [
                 'rank' => $i + 1,
                 'name' => $row['team']['name'].($row['season'] ? ' · '.$row['season'] : ''),
                 'bot' => (bool) $row['team']['bot'],
                 'value' => $row['value'],
                 'mine' => false,
-            ], $record['rows'], array_keys($record['rows']))),
+            ], $record['rows'], array_keys($record['rows'])),
             'me' => null,
         ], CompetitionHistory::records($key)));
     }
@@ -105,12 +106,12 @@ final class ResultsStats
     /**
      * Najlepsza trójka według liczby (przy remisie mniej meczów, potem nazwa) i zespół gracza, gdy jest niżej.
      *
-     * @param  Collection<int, array<string, mixed>>  $items
+     * @param  array<int, array<string, mixed>>  $items
      * @return array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool}>, me: array{rank: int, name: string, bot: bool, value: string, mine: bool}|null}|null
      */
-    private static function block(string $title, string $icon, string $unit, Collection $items, string $key, ?int $myTeamId, bool $desc = true): ?array
+    private static function block(string $title, string $icon, string $unit, array $items, string $key, ?int $myTeamId, bool $desc = true): ?array
     {
-        $ranked = $items->filter(fn ($row) => ! $desc || $row[$key] > 0)
+        $ranked = collect($items)->filter(fn ($row) => ! $desc || $row[$key] > 0)
             ->sort(fn ($a, $b) => ($desc ? $b[$key] <=> $a[$key] : $a[$key] <=> $b[$key])
                 ?: ($desc ? $a['played'] <=> $b['played'] : $b['played'] <=> $a['played'])
                 ?: strcmp((string) $a['team']->name, (string) $b['team']->name))
@@ -126,7 +127,7 @@ final class ResultsStats
             'value' => (string) $row[$key],
             'mine' => $myTeamId !== null && $row['team']->id === $myTeamId,
         ];
-        $rows = $ranked->take(3)->map($line)->values()->all();
+        $rows = array_values($ranked->take(3)->map($line)->all());
         $mine = $myTeamId ? $ranked->search(fn ($row) => $row['team']->id === $myTeamId) : false;
 
         return ['title' => $title, 'icon' => $icon, 'unit' => $unit, 'rows' => $rows, 'me' => $mine !== false && $mine >= 3 ? $line($ranked[$mine], $mine) : null];
@@ -150,22 +151,21 @@ final class ResultsStats
         }
 
         return [
-            'title' => __('Biggest wins'),
+            'title' => (string) __('Biggest wins'),
             'icon' => 'bolt',
             'unit' => '',
-            'rows' => $fixtures->values()->map(function (Fixture $f, int $i): array {
+            'rows' => array_values($fixtures->values()->map(function (Fixture $f, int $i): array {
                 $homeWon = $f->home_goals > $f->away_goals;
-                $winner = ($homeWon ? $f->home : $f->away)?->seasonTeam;
-                $loser = ($homeWon ? $f->away : $f->home)?->seasonTeam;
+                $team = fn (mixed $entry): string => $entry instanceof CompetitionEntry && $entry->seasonTeam instanceof SeasonTeam ? (string) $entry->seasonTeam->name : '';
 
                 return [
                     'rank' => $i + 1,
-                    'name' => trim(($winner?->name ?? '').' – '.($loser?->name ?? ''), ' –'),
+                    'name' => trim($team($homeWon ? $f->home : $f->away).' – '.$team($homeWon ? $f->away : $f->home), ' –'),
                     'bot' => false,
                     'value' => max($f->home_goals, $f->away_goals).':'.min($f->home_goals, $f->away_goals),
                     'mine' => false,
                 ];
-            })->all(),
+            })->all()),
             'me' => null,
         ];
     }
