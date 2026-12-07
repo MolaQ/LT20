@@ -8,6 +8,7 @@ use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\User;
 use App\Support\ResultsStats;
+use Livewire\Livewire;
 
 // Statystyki pod tabelą i wynikami na /results (07.12.2026): najlepsza trójka pucharu z meczów i najwyższe zwycięstwa.
 
@@ -26,4 +27,22 @@ test('cup stats count wins and goals from the played fixtures and list the bigge
 
     expect(array_column($blocks['fire']['rows'], 'name'))->toBe(['Ada FC', 'Cezary', 'Bob United'])
         ->and($blocks['bolt']['rows'][0])->toMatchArray(['name' => 'Ada FC – Darek', 'value' => '5:0']);
+});
+
+test('a player sees the stats and his matches on the results page', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $league = Competition::create(['season_id' => $season->id, 'type' => 'league', 'tier' => 1, 'name' => 'Ekstraklasa']);
+    $users = [];
+    $entries = [];
+    foreach (['Ada FC', 'Bob United'] as $i => $name) {
+        $users[] = $user = User::factory()->create(['team_name' => $name]);
+        $team = SeasonTeam::create(['season_id' => $season->id, 'position' => $i + 1, 'user_id' => $user->id]);
+        $entries[] = CompetitionEntry::create(['competition_id' => $league->id, 'season_team_id' => $team->id, 'seed' => $i + 1]);
+    }
+    Fixture::create(['competition_id' => $league->id, 'round' => 1, 'home_entry_id' => $entries[0]->id, 'away_entry_id' => $entries[1]->id, 'home_goals' => 3, 'away_goals' => 1]);
+
+    $page = Livewire::actingAs($users[0])->test('pages::results', ['season_slug' => 'sezon-1', 'competition_slug' => $league->slug(), 'round_slug' => 'kolejka-1']);
+
+    $page->assertOk()->assertSee(__('Statistics'))->assertSee('3:1');
+    expect(collect($page->instance()->seasonStats)->pluck('title'))->toContain(__('Most wins'), __('Biggest wins'));
 });
