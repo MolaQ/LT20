@@ -887,7 +887,7 @@ new class extends Component {
                             to jedna karta z jednym Tak / Nie / Unieważnij dla wszystkich (settleQuestions), więc mniej przewijania.
                         --}}
                         @php
-                            // Rozstrzygnięte (Tak / Nie / Unieważnij we wszystkich zestawach) idą na koniec, pod nagłówek, żeby ich
+                            // Rozstrzygnięte (Tak / Nie / Unieważnij we wszystkich zestawach) idą na sam koniec, pod nagłówek, żeby ich
                             // nie przewijać; przestawienie jest płynne (flipList), bez przeładowania strony.
                             $groupState = function ($group): string {
                                 $states = $group->map(fn ($q) => $q->voided ? 'void' : ($q->correct === null ? '' : ($q->correct ? 'yes' : 'no')))->unique()->values();
@@ -895,7 +895,10 @@ new class extends Component {
                                 return $states->count() === 1 ? (string) $states->first() : 'mixed';
                             };
                             $questionGroups = $allQuestions->groupBy(fn ($q) => mb_strtolower(trim((string) $q->text)))
-                                ->sortBy(fn ($group) => in_array($groupState($group), ['yes', 'no', 'void'], true) ? 1 : 0);
+                                // Nierozstrzygnięte według etapu rozstrzygnięcia (najpierw te z początku meczu, na końcu „po meczu”).
+                                ->sortBy(fn ($group) => in_array($groupState($group), ['yes', 'no', 'void'], true)
+                                    ? 1000
+                                    : \App\Support\Questions::stageIndex($stages[$group->first()->id] ?? \App\Support\Questions::DEFAULT_STAGE));
                             $settledCount = $questionGroups->filter(fn ($group) => in_array($groupState($group), ['yes', 'no', 'void'], true))->count();
                             $settledShown = false;
                         @endphp
