@@ -67,7 +67,7 @@ final class Questions
      * Do którego etapu pytania da się już rozstrzygnąć w trwającym meczu, albo null, gdy meczu nie ma na żywo
      * (przed gwizdkiem i po przeliczeniu panel pokazuje wszystkie pytania).
      * Etap meczu z LiveScore: dogrywka odsłania obie jej połowy, „koniec meczu” wszystko, łącznie z karnymi.
-     * Bez dogrywki zegar sam nie dochodzi do końca, więc od 108. minuty drugą połowę traktujemy jak koniec meczu.
+     * Bez dogrywki zegar sam nie dochodzi do końca, więc 45 minut po początku drugiej połowy traktujemy ją jak koniec meczu.
      */
     public static function stageNow(Matchday $matchday): ?string
     {
@@ -76,8 +76,9 @@ final class Questions
         }
 
         $phase = LiveScore::phase($matchday);
-        if ($phase === 'second_half' && $matchday->live_phase === null && $matchday->kickoff_at !== null
-            && $matchday->kickoff_at->diffInMinutes(now(), false) >= 108) {
+        // Druga połowa z zegara (bez etapu ustawionego na sztywno): 45 minut od jej początku liczymy jak koniec meczu.
+        $clock = $phase === 'second_half' ? LiveScore::clock($matchday) : null;
+        if ($clock !== null && now()->getTimestamp() - $clock['from'] >= 45 * 60) {
             return 'full_time';
         }
 

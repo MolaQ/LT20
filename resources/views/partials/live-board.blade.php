@@ -60,7 +60,7 @@
             </div>
             <p @class(['pb-2 pt-1 text-center text-xs font-bold', 'text-bad' => $live, 'text-ui-muted' => !$live])>
                 @if ($live)
-                    <span class="mr-1 inline-block size-1.5 animate-pulse rounded-full bg-bad align-middle"></span>{{ __('LIVE') }} · {{ \App\Support\LiveScore::phaseLabel($data['snapshot']['phase']) }}
+                    <span class="mr-1 inline-block size-1.5 animate-pulse rounded-full bg-bad align-middle"></span>{{ __('LIVE') }} · {{ \App\Support\LiveScore::phaseLabel($data['snapshot']['phase']) }}<x-live-minute :matchday="$data['matchday']" prefix=" · " />
                 @else
                     {{ __('Matchday :n', ['n' => $data['matchday']->number]) }} · {{ __('final results') }}
                 @endif
@@ -69,10 +69,11 @@
                 @if ($feed === [])
                     <p class="text-xs text-ui-muted">{{ __('Changes in your games show up here.') }}</p>
                 @else
-                    <div x-ref="feed" class="min-h-11">
+                    {{-- Wpisy jeden na drugim (jedna komórka siatki): przy zmianie wpisu nic nie skacze, tylko się przenika --}}
+                    <div x-ref="feed" class="grid min-h-11">
                         @foreach ($feed as $i => $row)
-                            <div x-show="spot === {{ $i }}" @if ($i > 0) x-cloak @endif x-transition.opacity.duration.300ms
-                                @class(['flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5', 'comp-chip' => $row['trophy'], 'bg-ui-raised' => !$row['trophy']])
+                            <div x-show="spot === {{ $i }}" @if ($i > 0) x-cloak @endif x-transition.opacity.duration.500ms
+                                @class(['col-start-1 row-start-1 flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5', 'comp-chip' => $row['trophy'], 'bg-ui-raised' => !$row['trophy']])
                                 @if ($row['trophy']) style="{{ \App\Support\CompetitionColors::style($row['trophy']) }}" @endif>
                                 <span class="shrink-0 text-[11px] font-bold opacity-90">{{ $row['competition'] }}</span>
                                 <span class="min-w-0 flex-1 text-xs font-semibold" style="color: var(--c-ink, inherit)">{{ $row['label'] }}</span>

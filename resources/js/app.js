@@ -155,6 +155,23 @@ document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine;
 
     // Licznik +/− (np. gole w typie). Wartość przez x-modelable, więc działa z wire:model.
+    // Minuta meczu na żywo (x-live-minute): od chwili początku połowy, po 45./90. minucie jako doliczony czas („45+2'”).
+    Alpine.data('liveMinute', (from, base, cap, prefix = '') => ({
+        label: '',
+        timer: null,
+        init() {
+            this.tick();
+            this.timer = setInterval(() => this.tick(), 15000);
+        },
+        destroy() {
+            clearInterval(this.timer);
+        },
+        tick() {
+            const minute = base + Math.floor(Math.max(0, Date.now() / 1000 - from) / 60);
+            this.label = prefix + (minute > cap ? `${cap}+${minute - cap}'` : `${minute}'`);
+        },
+    }));
+
     Alpine.data('uiCounter', (min = 0, max = 9) => ({
         value: min,
         bump: false,
@@ -389,7 +406,7 @@ document.addEventListener('alpine:init', () => {
                 if (count > 1 && !this.arranging) {
                     this.spot = (this.spot + 1) % count;
                 }
-            }, 4000);
+            }, 8000);
         },
         destroy() {
             clearInterval(this.timer);

@@ -702,12 +702,11 @@
     .tip-sweep { display: none; }
 }
 
-/* Na żywo (App\Support\LiveScore): przesuwające się światło na pasku NA ŻYWO, pulsująca kropka i przerywana ramka
-   wyniku, który może się jeszcze zmienić. Bez animacji dla osób, które ich nie chcą. */
+/* Na żywo (App\Support\LiveScore): pasek NA ŻYWO, pulsująca kropka i przerywana ramka wyniku, który może się jeszcze
+   zmienić. 08.12.2026: jedyna stała animacja to kropka; przesuwające się światło i pulsujące ramki migały na ekranach
+   zostawionych na cały mecz. */
 .live-sweep {
     background: linear-gradient(110deg, var(--color-lech-950), var(--club-primary) 45%, var(--color-lech-950));
-    background-size: 220% 100%;
-    animation: live-sweep 3.5s linear infinite;
 }
 
 .live-dot {
@@ -720,23 +719,10 @@
     outline-offset: -1.5px;
 }
 
-/* Kafelek z liczbą, która jeszcze może się zmienić: przerywana ramka, która pulsuje. */
+/* Kafelek z liczbą, która jeszcze może się zmienić: przerywana ramka (bez pulsowania). */
 .live-open {
     outline: 2px dashed var(--ui-club);
     outline-offset: -2px;
-    animation: live-breathe 1.6s ease-in-out infinite;
-}
-
-@keyframes live-breathe {
-    50% {
-        outline-color: color-mix(in srgb, var(--ui-club) 25%, transparent);
-    }
-}
-
-@keyframes live-sweep {
-    to {
-        background-position: -220% 0;
-    }
 }
 
 @keyframes live-ping {
@@ -750,7 +736,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .live-sweep,
     .live-dot {
         animation: none;
     }

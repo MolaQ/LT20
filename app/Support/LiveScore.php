@@ -99,27 +99,136 @@ final class LiveScore
         return $at ? Carbon::createFromTimestamp((int) $at) : null;
     }
 
+    /** Przerwa trwa tyle minut: po tym czasie od kliknięcia „Przerwa” druga połowa rusza sama. */
+    public const HALF_TIME_MINUTES = 15;
+
     /**
-     * Etap meczu teraz: ustawiony w protokole albo, bez wyboru admina, z zegara od pierwszego gwizdka
-     * (do 48. minuty pierwsza połowa, do 63. przerwa, potem druga połowa, a przy zaznaczonej dogrywce od 112. minuty dogrywka).
+     * Etap meczu w protokole (08.12.2026): zapisujemy chwilę kliknięcia, żeby minuta i etap nie rozjeżdżały się
+     * przez doliczony czas. „auto” czyści wybór i czasy (etap znowu z zegara od pierwszego gwizdka).
+     * Kliknięcie wcześniejszego etapu (poprawka pomyłki) usuwa czasy etapów po nim.
+     */
+    public static function setPhase(Matchday $matchday, string $phase): void
+    {
+        if (! in_array($phase, self::PHASES, true)) {
+            $matchday->update(['live_phase' => null, 'live_phase_times' => null]);
+
+            return;
+        }
+        $index = array_search($phase, self::PHASES, true);
+        $times = array_filter(
+            (array) ($matchday->live_phase_times ?? []),
+            fn ($at, $key) => is_string($key) && in_array($key, self::PHASES, true) && array_search($key, self::PHASES, true) < $index,
+            ARRAY_FILTER_USE_BOTH,
+        );
+        $times[$phase] = now()->getTimestamp();
+        $matchday->update(['live_phase' => $phase, 'live_phase_times' => $times]);
+    }
+
+    /**
+     * Chwile kliknięcia etapów (etap => czas).
+     *
+     * @return array<string, Carbon>
+     */
+    public static function phaseTimes(Matchday $matchday): array
+    {
+        $out = [];
+        foreach ((array) ($matchday->live_phase_times ?? []) as $phase => $at) {
+            if (is_string($phase) && is_numeric($at)) {
+                $out[$phase] = Carbon::createFromTimestamp((int) $at);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Etap meczu teraz. „Koniec meczu” i „Dogrywka” z protokołu obowiązują zawsze. Poza tym liczy się ostatni kliknięty
+     * etap z jego czasem: po „Przerwie” druga połowa rusza sama po HALF_TIME_MINUTES minutach, a „1. połowa” (opóźniony
+     * mecz) przesuwa zegar na chwilę kliknięcia. Bez kliknięć zegar od pierwszego gwizdka: do 48. minuty pierwsza
+     * połowa, do 63. przerwa, potem druga połowa, a przy zaznaczonej dogrywce po 49 minutach drugiej połowy dogrywka.
      */
     public static function phase(Matchday $matchday): string
     {
-        if (in_array($matchday->live_phase, self::PHASES, true)) {
-            return (string) $matchday->live_phase;
+        $manual = $matchday->live_phase;
+        if ($manual === 'full_time' || $manual === 'extra_time') {
+            return $manual;
         }
-        if ($matchday->kickoff_at === null) {
+        $times = self::phaseTimes($matchday);
+        // Etap ustawiony ręcznie przed zapisywaniem czasów (stare kolejki): obowiązuje jak dotąd.
+        if (in_array($manual, self::PHASES, true) && ! isset($times[$manual])) {
+            return (string) $manual;
+        }
+        $second = self::secondHalfStart($matchday, $times);
+        if ($second === null) {
             return 'first_half';
         }
-        $minutes = $matchday->kickoff_at->diffInMinutes(now(), false);
+        if ($second->gt(now())) {
+            $halfTime = $times['half_time'] ?? $second->copy()->subMinutes(self::HALF_TIME_MINUTES);
+
+            return isset($times['half_time']) || $halfTime->lte(now()) ? 'half_time' : 'first_half';
+        }
         $extra = $matchday->lechMatch instanceof LechMatch && $matchday->lechMatch->extra_time;
 
-        return match (true) {
-            $minutes < 48 => 'first_half',
-            $minutes < 63 => 'half_time',
-            $extra && $minutes >= 112 => 'extra_time',
-            default => 'second_half',
-        };
+        return $extra && $second->diffInMinutes(now(), false) >= 49 ? 'extra_time' : 'second_half';
+    }
+
+    /**
+     * Początek drugiej połowy: kliknięta „2. połowa”, albo HALF_TIME_MINUTES po kliknięciu „Przerwy”,
+     * albo 63 minuty od pierwszego gwizdka (kliknięta „1. połowa” zastępuje godzinę meczu).
+     *
+     * @param  array<string, Carbon>  $times
+     */
+    private static function secondHalfStart(Matchday $matchday, array $times): ?Carbon
+    {
+        if (isset($times['second_half'])) {
+            return $times['second_half'];
+        }
+        if (isset($times['half_time'])) {
+            return $times['half_time']->copy()->addMinutes(self::HALF_TIME_MINUTES);
+        }
+        $start = $times['first_half'] ?? $matchday->kickoff_at;
+
+        return $start?->copy()->addMinutes(63);
+    }
+
+    /**
+     * Minuta meczu do napisu („67'”, „45+2'”, „90+4'”) jako dane dla zegara w przeglądarce (komponent x-live-minute):
+     * od kiedy liczyć (from), od jakiej minuty (base) i do jakiej bez doliczonego czasu (cap). Null w przerwie,
+     * dogrywce i po końcu meczu.
+     *
+     * @return array{from: int, base: int, cap: int}|null
+     */
+    public static function clock(Matchday $matchday): ?array
+    {
+        $phase = self::phase($matchday);
+        $times = self::phaseTimes($matchday);
+        if ($phase === 'first_half') {
+            $start = $times['first_half'] ?? $matchday->kickoff_at;
+
+            return $start ? ['from' => $start->getTimestamp(), 'base' => 1, 'cap' => 45] : null;
+        }
+        if ($phase === 'second_half' && in_array($matchday->live_phase, [null, 'first_half', 'half_time', 'second_half'], true)) {
+            if (in_array($matchday->live_phase, self::PHASES, true) && ! isset($times[$matchday->live_phase])) {
+                return null;
+            }
+            $second = self::secondHalfStart($matchday, $times);
+
+            return $second ? ['from' => $second->getTimestamp(), 'base' => 46, 'cap' => 90] : null;
+        }
+
+        return null;
+    }
+
+    /** Minuta meczu teraz jako napis (bez zegara w przeglądarce), np. w panelu admina. */
+    public static function minuteLabel(Matchday $matchday): ?string
+    {
+        $clock = self::clock($matchday);
+        if ($clock === null) {
+            return null;
+        }
+        $minute = $clock['base'] + intdiv(max(0, now()->getTimestamp() - $clock['from']), 60);
+
+        return $minute > $clock['cap'] ? $clock['cap'].'+'.($minute - $clock['cap'])."'" : $minute."'";
     }
 
     /** Etykieta etapu meczu. */

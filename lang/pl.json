@@ -3783,5 +3783,7 @@
     "Biggest offensive bonus": "Największy bonus ofensywny",
     "Biggest defensive bonus": "Największy bonus defensywny",
     "Biggest total bonus": "Największy bonus łączny",
-    "Most wins on penalties": "Najwięcej awansów po karnych"
+    "Most wins on penalties": "Najwięcej awansów po karnych",
+    "Players see: :phase": "Gracze widzą: :phase",
+    "Click “Half-time” at the whistle and “2nd half” at the restart: the minute counts from your click, so added time does not shift it. Without a click after half-time the 2nd half starts by itself after 15 minutes. “Full time” fixes the score and clean sheets. “Auto” clears the clicks and the clock from kick-off leads again.": "Kliknij „Przerwa” przy gwizdku i „2. połowa” przy wznowieniu: minuta liczy się od Twojego kliknięcia, więc doliczony czas jej nie przesuwa. Bez kliknięcia po przerwie druga połowa rusza sama po 15 minutach. „Koniec meczu” utrwala wynik i czyste konta. „Auto” czyści kliknięcia i znowu prowadzi zegar od pierwszego gwizdka."
 }
