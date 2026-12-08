@@ -83,7 +83,9 @@ test('a player can choose the kinds of notifications', function () {
     $user->forceFill(['push_prefs' => ['results' => false]])->save();
 
     expect($user->fresh()->wantsPush('results'))->toBeFalse()
-        ->and($user->fresh()->wantsPush('open'))->toBeTrue();
+        ->and($user->fresh()->wantsPush('open'))->toBeTrue()
+        // Na żywo tylko po wyraźnym włączeniu.
+        ->and($user->fresh()->wantsPush('live'))->toBeFalse();
 });
 
 test('the day-before reminder goes once to players without a tip', function () {

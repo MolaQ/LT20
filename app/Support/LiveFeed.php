@@ -273,6 +273,7 @@ final class LiveFeed
         $events = Cache::get($eventsKey, []);
         $prev = Cache::get($prevKey);
         $next = self::lastId($events) + 1;
+        $firstNew = $next;
         $now = now()->getTimestamp();
         $add = function (?int $competition, ?int $fixture, string $type, string $title, string $text, array $users) use (&$events, &$next, $now): void {
             $events[] = ['id' => $next++, 'at' => $now, 'competition' => $competition, 'fixture' => $fixture, 'type' => $type,
@@ -327,6 +328,16 @@ final class LiveFeed
                         }
                     }
                 }
+            }
+        }
+
+        // Nowe zdarzenia z udziałem graczy: push tylko dla tych, którzy go włączyli (Push::liveEvents).
+        $fresh = array_values(array_filter($events, fn (array $e) => $e['id'] >= $firstNew && $e['users'] !== []));
+        if ($fresh !== []) {
+            try {
+                Push::liveEvents($matchday, $fresh);
+            } catch (\Throwable $e) {
+                report($e);
             }
         }
 

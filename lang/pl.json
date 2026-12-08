@@ -3817,5 +3817,8 @@
     "Full screen": "Pełny ekran",
     "Screen stays on": "Ekran nie gaśnie",
     "Keep screen on": "Nie wygaszaj ekranu",
-    "Open the live studio": "Otwórz Studio na żywo"
+    "Open the live studio": "Otwórz Studio na żywo",
+    "Live: my duels": "Na żywo: moje pojedynki",
+    "Goals and lost bonuses in your duels while Lech is playing. Off until you switch it on.": "Gole i utracone bonusy w Twoich pojedynkach w trakcie meczu Lecha. Wyłączone, dopóki sam nie włączysz.",
+    "Push notifications about my duels (switch on in settings)": "Powiadomienia push o moich pojedynkach (włącz w ustawieniach)"
 }
