@@ -1320,3 +1320,210 @@
 .mg-two .mg-rival { font-size: 2cqw; }
 .mg-two .mg-score { font-size: 3.2cqw; }
 .mg-two .mg-badge { width: 3.2cqw; height: 3.2cqw; font-size: 1.8cqw; }
+
+/* Studio na żywo (strona /na-zywo/studio, resources/js/live-studio.js): ciemna plansza niezależnie od motywu, jedyna
+   stała animacja to kropka LIVE. Wiersze tabeli mają stałą wysokość i stoją na pozycji z transform, więc po zmianie
+   miejsca płynnie przesuwają się w nowe miejsce zamiast przebudowy. Zmieniony wynik świeci raz (studio-flash). */
+.studio {
+    background: #060b16;
+    color: #e8edf6;
+    border-radius: 1.5rem;
+    padding: 0.75rem;
+    min-height: 70dvh;
+}
+
+.studio-full,
+.studio:fullscreen {
+    max-width: none;
+    border-radius: 0;
+    padding: 1.25rem 1.5rem;
+    overflow-y: auto;
+    min-height: 100dvh;
+}
+
+.studio-eyebrow {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgb(255 255 255 / 0.65);
+}
+
+.studio-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.9rem 1.1rem;
+    border-radius: 1.1rem;
+    color: var(--sink, #fff);
+    background: linear-gradient(120deg, var(--s1, #0b2f74), var(--s2, #1d4ed8));
+    transition: background 0.6s ease;
+}
+
+.studio-score {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    border-radius: 0.9rem;
+    background: rgb(255 255 255 / 0.13);
+    padding: 0.4rem 0.9rem;
+}
+
+.studio-card {
+    border-radius: 1.1rem;
+    border: 1px solid #1c2840;
+    background: #0e1626;
+    padding: 0.8rem 0.9rem;
+}
+
+.studio-digest {
+    background: linear-gradient(120deg, #1e293b, #0f172a);
+    border-color: #334155;
+}
+
+.studio-row {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0 0.4rem;
+    border-top: 1px solid #16213a;
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.studio-fx {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 4.25rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.4rem;
+    border-top: 1px solid #16213a;
+}
+
+.studio-me {
+    background: rgb(29 78 216 / 0.22);
+    border-radius: 0.7rem;
+    box-shadow: inset 3px 0 0 #60a5fa;
+}
+
+.studio-goals {
+    text-align: center;
+    font-weight: 800;
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+    border-radius: 0.55rem;
+    background: #16213a;
+    padding: 0.15rem 0;
+    transition: background-color 0.8s ease, color 0.8s ease;
+}
+
+.studio-flash {
+    background: #22c55e;
+    color: #04130a;
+}
+
+.studio-tag {
+    display: inline-block;
+    margin-inline: 0.3rem;
+    border-radius: 0.35rem;
+    padding: 0 0.35rem;
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: #f87171;
+    background: rgb(239 68 68 / 0.15);
+    vertical-align: middle;
+}
+
+.studio-chip {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    border-radius: 999px;
+    background: #16213a;
+    color: #b6c3da;
+    padding: 0.3rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.studio-chip:hover {
+    color: #fff;
+}
+
+.studio-chip-on {
+    background: #fff;
+    color: #0b2f74;
+}
+
+.studio-bar {
+    position: sticky;
+    bottom: 0.5rem;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    overflow: hidden;
+    border-radius: 1rem;
+    border: 1px solid #1c2840;
+    background: rgb(10 17 32 / 0.94);
+    padding: 0.65rem 0.6rem 0.5rem;
+}
+
+.studio-progress {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 4px;
+    transition: width 0.25s linear;
+}
+
+.studio-toasts {
+    position: fixed;
+    z-index: 80;
+    left: 0.75rem;
+    right: 0.75rem;
+    top: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    pointer-events: none;
+}
+
+@media (min-width: 1024px) {
+    .studio-toasts {
+        left: auto;
+        top: auto;
+        right: 1.75rem;
+        bottom: 5.5rem;
+        width: 24rem;
+    }
+}
+
+.studio-toast {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    border-radius: 1rem;
+    border-left: 6px solid #22c55e;
+    background: #f8fafc;
+    color: #0b1220;
+    padding: 0.8rem 0.9rem;
+    box-shadow: 0 24px 60px -12px rgb(0 0 0 / 0.8);
+}
+
+.studio-toast-bad {
+    border-left-color: #ef4444;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .studio-row,
+    .studio-goals,
+    .studio-progress {
+        transition: none;
+    }
+}

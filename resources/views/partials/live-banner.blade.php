@@ -67,5 +67,6 @@
                 {{ __('Last update :time.', ['time' => $updated->diffForHumans()]) }}
             @endif
         </p>
+        <a href="{{ route('live-studio') }}" wire:navigate class="inline-flex items-center gap-1 text-sm font-semibold text-club hover:underline">{{ __('Open the live studio') }} →</a>
     </div>
 </details>

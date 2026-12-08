@@ -6,9 +6,11 @@ import './share-image';
 import './fb-gallery';
 import { registerImageCropper } from './image-cropper';
 import { registerBannerRotator } from './banner-rotator';
+import { registerLiveStudio } from './live-studio';
 
 registerImageCropper();
 registerBannerRotator();
+registerLiveStudio();
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

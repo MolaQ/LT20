@@ -207,3 +207,10 @@ test('the live feed writes the state and competition files and records a goal of
 
     File::deleteDirectory(public_path('live'));
 });
+
+test('the live studio opens for guests and players', function () {
+    [, , $home] = liveSetup();
+
+    $this->get(route('live-studio'))->assertOk()->assertSee('liveStudio', false);
+    $this->actingAs($home)->get(route('live-studio'))->assertOk();
+});
