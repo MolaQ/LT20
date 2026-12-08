@@ -3823,5 +3823,11 @@
     "Push notifications about my duels (switch on in settings)": "Powiadomienia push o moich pojedynkach (włącz w ustawieniach)",
     "The choice is saved on your account. ★ your competitions.": "Wybór zapisuje się na Twoim koncie. ★ Twoje rozgrywki.",
     "Live files: :seconds s for :count competitions, :time.": "Pliki na żywo: :seconds s dla :count rozgrywek, :time.",
-    "The public/live folder is not writable: files go through PHP.": "Katalog public/live nie jest zapisywalny: pliki idą przez PHP."
+    "The public/live folder is not writable: files go through PHP.": "Katalog public/live nie jest zapisywalny: pliki idą przez PHP.",
+    "Different answers in the sets: a tap sets all of them.": "Różne odpowiedzi w zestawach: dotknięcie ustawia wszystkie.",
+    "Settle a question as soon as the answer is certain; tapping the same button again undoes it. “Void” cancels the question for everyone. The same question in several sets is settled once for all of them.": "Rozstrzygaj pytanie, gdy odpowiedź jest pewna; ponowne dotknięcie tego samego przycisku cofa wybór. „Unieważnij” anuluje pytanie dla wszystkich. To samo pytanie w kilku zestawach rozstrzygasz raz dla wszystkich.",
+    "Live pages are working, but slower than they could.": "Strony na żywo działają, ale wolniej, niż mogłyby.",
+    "The server cannot write to the public/live folder, so every viewer goes through PHP. The installation script sets it within a minute; if this message stays, set the permissions of public/live to 775 in the file manager.": "Serwer nie może zapisywać w katalogu public/live, więc każdy oglądający idzie przez PHP. Skrypt instalacyjny ustawia to w ciągu minuty; jeśli ten komunikat zostaje, ustaw w menedżerze plików uprawnienia public/live na 775.",
+    "Live updates are late (:seconds s).": "Zmiany na żywo docierają z opóźnieniem (:seconds s).",
+    "Players see your changes with this delay. Nothing to do now; tell Claude if it repeats.": "Gracze widzą Twoje zmiany z takim opóźnieniem. Teraz nic nie musisz robić; daj znać, jeśli to się powtarza."
 }

@@ -81,3 +81,18 @@ test('matchday questions in the match report carry their settling stage and wait
 
     expect($first->fresh()->correct)->toBeTrue();
 });
+
+test('the same question in several sets is settled with one tap', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $match = LechMatch::create(['opponent' => 'Wisła', 'kickoff_at' => now()->subMinutes(100)]);
+    $matchday = Matchday::create(['season_id' => $season->id, 'number' => 1, 'status' => MatchdayStatus::Planned->value,
+        'opponent' => 'Wisła', 'kickoff_at' => $match->kickoff_at, 'lech_match_id' => $match->id, 'is_draft' => false]);
+    $league = MatchdayQuestion::create(['matchday_id' => $matchday->id, 'score_set' => 'league', 'position' => 1, 'text' => 'Czy Lech wygra mecz?']);
+    $cup = MatchdayQuestion::create(['matchday_id' => $matchday->id, 'score_set' => 'cup', 'position' => 1, 'text' => 'Czy Lech wygra mecz?']);
+
+    Livewire::actingAs(reportAdmin())->test('pages::dashboard.match-report', ['lechMatchId' => $match->id, 'matchdayId' => $matchday->id])
+        ->call('settleQuestions', [$league->id, $cup->id], 'no');
+
+    expect($league->fresh()->correct)->toBeFalse()
+        ->and($cup->fresh()->correct)->toBeFalse();
+});
