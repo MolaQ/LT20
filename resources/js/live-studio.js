@@ -16,6 +16,7 @@ const PICK_KEY = 'studio-competitions';
 const SEEN_KEY = 'studio-seen';
 const ROW = 44;
 const MAX_ROWS = 12;
+const MAX_FIXTURES = 12;
 
 const load = (key, fallback) => {
     try {
@@ -442,6 +443,38 @@ export function registerLiveStudio() {
                     }
                 }
                 return list.map((r, i) => ({ ...r, y: i * ROW }));
+            },
+
+            // Pojedynki: gdy mieszczą się wszystkie (do MAX_FIXTURES, np. puchary europejskie), wszystkie w kolejności
+            // z kolejki. W dużym pucharze i lidze: 11 pojedynków, w których coś się zmieniło (gol albo stracony bonus),
+            // plus pojedynek zalogowanego gracza, a gdy gracz nie gra, 12. Kolejność od góry tabeli (według lepiej
+            // ustawionej drużyny pary), w pucharze od najwyżej rozstawionych.
+            fixtures(board) {
+                const all = board?.fixtures ?? [];
+                if (all.length <= MAX_FIXTURES) {
+                    return all;
+                }
+                const place = new Map((board.table ?? []).map((r) => [r.entry, r.place]));
+                const of = (side) => (board.table ? place.get(side.entry) : side.seed) ?? 9999;
+                const rank = (fx) => Math.min(of(fx.home), of(fx.away));
+                const changed = (fx) => fx.home.goals + fx.away.goals > 0
+                    || fx.home.attack_lost || fx.home.defense_lost || fx.away.attack_lost || fx.away.defense_lost;
+                const own = all.find((fx) => this.isMe(fx.home) || this.isMe(fx.away)) ?? null;
+                // Najpierw pojedynki ze zmianą, wolne miejsca (np. na początku meczu) dopełniają najwyżej ustawione bez zmian.
+                const ranked = all
+                    .map((fx, i) => ({ fx, i }))
+                    .filter(({ fx }) => fx !== own)
+                    .sort((a, b) => rank(a.fx) - rank(b.fx) || a.i - b.i);
+                const picked = [...ranked.filter(({ fx }) => changed(fx)), ...ranked.filter(({ fx }) => !changed(fx))]
+                    .slice(0, own ? MAX_FIXTURES - 1 : MAX_FIXTURES)
+                    .sort((a, b) => rank(a.fx) - rank(b.fx) || a.i - b.i)
+                    .map(({ fx }) => fx);
+
+                return own ? [...picked, own] : picked;
+            },
+
+            hiddenFixtures(board) {
+                return Math.max(0, (board?.fixtures ?? []).length - this.fixtures(board).length);
             },
 
             tableHeight(board) {

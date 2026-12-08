@@ -3831,5 +3831,7 @@
     "Live updates are late (:seconds s).": "Zmiany na żywo docierają z opóźnieniem (:seconds s).",
     "Players see your changes with this delay. Nothing to do now; tell Claude if it repeats.": "Gracze widzą Twoje zmiany z takim opóźnieniem. Teraz nic nie musisz robić; daj znać, jeśli to się powtarza.",
     "No live coverage for this matchday": "Bez relacji na żywo w tej kolejce",
-    "Use it when nobody will enter events during the match: no live studio, LIVE bar or live tables; players see the results after the recalculation.": "Włącz, gdy nikt nie będzie wpisywał zdarzeń w trakcie meczu: bez Studia, paska NA ŻYWO i tabel na żywo; gracze zobaczą wyniki po przeliczeniu kolejki."
+    "Use it when nobody will enter events during the match: no live studio, LIVE bar or live tables; players see the results after the recalculation.": "Włącz, gdy nikt nie będzie wpisywał zdarzeń w trakcie meczu: bez Studia, paska NA ŻYWO i tabel na żywo; gracze zobaczą wyniki po przeliczeniu kolejki.",
+    "All results": "Wszystkie wyniki",
+    "more duels": "pojedynków więcej"
 }

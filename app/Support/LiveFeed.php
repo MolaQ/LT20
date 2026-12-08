@@ -196,6 +196,7 @@ final class LiveFeed
                     $state = $key !== null ? ($snapshot['sides'][$key] ?? null) : null;
                     $sides[$side] = $team($entryId) + [
                         'entry' => $entryId,
+                        'seed' => $entryId !== null ? $entries->get($entryId)?->seed : null,
                         'goals' => (int) $fx[$side]['now'],
                         'min' => (int) $fx[$side]['min'],
                         'max' => (int) $fx[$side]['max'],

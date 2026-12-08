@@ -161,7 +161,7 @@ new #[Layout('layouts::shell')] class extends Component {
                     <section class="studio-card" :class="current.table ? '' : 'lg:col-span-2'">
                         <p class="studio-eyebrow mb-2 flex justify-between"><span>{{ __('Duels of the matchday') }}</span><span x-text="minute() ? `{{ __('as of') }} ${minute()}` : state.matchday.phase_label"></span></p>
                         <div class="space-y-1">
-                            <template x-for="fx in current.fixtures" :key="fx.id">
+                            <template x-for="fx in fixtures(current)" :key="fx.id">
                                 <div class="studio-fx" :class="(isMe(fx.home) || isMe(fx.away)) ? 'studio-me' : ''">
                                     <span class="min-w-0 truncate text-right font-semibold">
                                         <span x-show="fx.home.attack_lost || fx.home.defense_lost" class="studio-tag" x-text="fx.home.attack_lost ? '{{ __('−att. bonus') }}' : '{{ __('−def. bonus') }}'"></span>
@@ -175,6 +175,10 @@ new #[Layout('layouts::shell')] class extends Component {
                                 </div>
                             </template>
                         </div>
+                        <p x-show="hiddenFixtures(current) > 0" class="mt-2 flex justify-between gap-3 text-xs text-white/60">
+                            <span x-text="`+${hiddenFixtures(current)} {{ __('more duels') }}`"></span>
+                            <a x-show="current.url" :href="current.url" data-share-hide class="font-semibold hover:text-white">{{ __('All results') }} →</a>
+                        </p>
                     </section>
                 </div>
             </template>
@@ -226,7 +230,7 @@ new #[Layout('layouts::shell')] class extends Component {
     <div x-show="live" x-cloak class="studio-bar">
         <div class="studio-progress" :style="`width: ${progress}%; background: ${current ? current.colors.bg2 : '#60a5fa'}`"></div>
         <button type="button" class="studio-chip" @click="go(index - 1)" aria-label="{{ __('Previous') }}">‹</button>
-        <div class="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none]">
+        <div class="studio-chips flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none]">
             <template x-for="(id, i) in order" :key="id">
                 <button type="button" class="studio-chip shrink-0" :class="i === index ? 'studio-chip-on' : ''" @click="go(i)">
                     <span class="mr-1.5 inline-block size-2 rounded-full" :style="`background: ${boards[id].colors.bg2}`"></span><span x-text="boards[id].name"></span>
@@ -236,8 +240,7 @@ new #[Layout('layouts::shell')] class extends Component {
         </div>
         <button type="button" class="studio-chip" @click="go(index + 1)" aria-label="{{ __('Next') }}">›</button>
         <button type="button" class="studio-chip" @click="togglePause()" x-text="paused ? '▶ {{ __('Play') }}' : '⏸ {{ __('Pause') }}'"></button>
-        <button type="button" class="studio-chip hidden sm:inline-flex" @click="settings = !settings">⚙</button>
-        <button type="button" class="studio-chip" @click="toggleFullscreen()" x-text="canFullscreen ? (fullscreen ? '{{ __('Exit full screen') }}' : '⛶ {{ __('Full screen') }}') : (wakeLock ? '☀ {{ __('Screen stays on') }}' : '☀ {{ __('Keep screen on') }}')"></button>
-        <button type="button" class="studio-chip sm:hidden" @click="settings = !settings">⚙</button>
+                <button type="button" class="studio-chip" @click="toggleFullscreen()" x-text="canFullscreen ? (fullscreen ? '{{ __('Exit full screen') }}' : '⛶ {{ __('Full screen') }}') : (wakeLock ? '☀ {{ __('Screen stays on') }}' : '☀ {{ __('Keep screen on') }}')"></button>
+        <button type="button" class="studio-chip" @click="settings = !settings">⚙</button>
     </div>
 </div>
