@@ -446,8 +446,9 @@ export function registerLiveStudio() {
             },
 
             // Pojedynki: gdy mieszczą się wszystkie (do MAX_FIXTURES, np. puchary europejskie), wszystkie w kolejności
-            // z kolejki. W dużym pucharze i lidze: tylko te, w których coś się zmieniło (gol albo stracony bonus), od góry
-            // tabeli (puchar: od najwyżej rozstawionych), a jedno miejsce zawsze dla pojedynku zalogowanego gracza.
+            // z kolejki. W dużym pucharze i lidze: 11 pojedynków, w których coś się zmieniło (gol albo stracony bonus),
+            // plus pojedynek zalogowanego gracza, a gdy gracz nie gra, 12. Kolejność od góry tabeli (według lepiej
+            // ustawionej drużyny pary), w pucharze od najwyżej rozstawionych.
             fixtures(board) {
                 const all = board?.fixtures ?? [];
                 if (all.length <= MAX_FIXTURES) {
@@ -459,11 +460,14 @@ export function registerLiveStudio() {
                 const changed = (fx) => fx.home.goals + fx.away.goals > 0
                     || fx.home.attack_lost || fx.home.defense_lost || fx.away.attack_lost || fx.away.defense_lost;
                 const own = all.find((fx) => this.isMe(fx.home) || this.isMe(fx.away)) ?? null;
-                const picked = all
+                // Najpierw pojedynki ze zmianą, wolne miejsca (np. na początku meczu) dopełniają najwyżej ustawione bez zmian.
+                const ranked = all
                     .map((fx, i) => ({ fx, i }))
-                    .filter(({ fx }) => fx !== own && changed(fx))
-                    .sort((a, b) => rank(a.fx) - rank(b.fx) || a.i - b.i)
+                    .filter(({ fx }) => fx !== own)
+                    .sort((a, b) => rank(a.fx) - rank(b.fx) || a.i - b.i);
+                const picked = [...ranked.filter(({ fx }) => changed(fx)), ...ranked.filter(({ fx }) => !changed(fx))]
                     .slice(0, own ? MAX_FIXTURES - 1 : MAX_FIXTURES)
+                    .sort((a, b) => rank(a.fx) - rank(b.fx) || a.i - b.i)
                     .map(({ fx }) => fx);
 
                 return own ? [...picked, own] : picked;

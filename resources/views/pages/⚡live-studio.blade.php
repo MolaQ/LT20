@@ -176,7 +176,7 @@ new #[Layout('layouts::shell')] class extends Component {
                             </template>
                         </div>
                         <p x-show="hiddenFixtures(current) > 0" class="mt-2 flex justify-between gap-3 text-xs text-white/60">
-                            <span x-text="fixtures(current).length ? `{{ __('Showing duels with changes.') }} +${hiddenFixtures(current)} {{ __('more') }}` : `{{ __('No changes yet in') }} ${hiddenFixtures(current)} {{ __('duels') }}`"></span>
+                            <span x-text="`+${hiddenFixtures(current)} {{ __('more duels') }}`"></span>
                             <a x-show="current.url" :href="current.url" data-share-hide class="font-semibold hover:text-white">{{ __('All results') }} →</a>
                         </p>
                     </section>
