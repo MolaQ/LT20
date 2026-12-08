@@ -107,7 +107,7 @@ final class LiveFeed
 
             $list = [];
             foreach ($built as $id => $competition) {
-                $competition['events'] = array_values(array_slice(array_filter($events, fn (array $e) => $e['competition'] === $id || $e['competition'] === null), -self::EVENTS_PER_FILE));
+                $competition['events'] = array_slice(array_filter($events, fn (array $e) => $e['competition'] === $id || $e['competition'] === null), -self::EVENTS_PER_FILE);
                 $path = 'm'.$matchday->id.'/'.$tag.'/c'.$id.'.json';
                 self::write($path, $competition);
                 $list[] = [
@@ -229,7 +229,7 @@ final class LiveFeed
                 'colors' => CompetitionColors::for($key),
                 'top' => self::isTop($competition),
                 'round' => $matchday->number,
-                'url' => $competition->season ? route('results', ['season_slug' => 'sezon-'.$competition->season->number, 'competition_slug' => $competition->slug(), 'round_slug' => 'kolejka-'.$matchday->number]) : null,
+                'url' => $competition->season instanceof Season ? route('results', ['season_slug' => 'sezon-'.$competition->season->number, 'competition_slug' => $competition->slug(), 'round_slug' => 'kolejka-'.$matchday->number]) : null,
                 'table' => $table,
                 'fixtures' => $fixtures,
             ];
@@ -330,7 +330,7 @@ final class LiveFeed
             }
         }
 
-        $events = array_values(array_slice($events, -self::EVENTS_KEEP));
+        $events = array_slice($events, -self::EVENTS_KEEP);
         Cache::put($eventsKey, $events, self::TTL);
         Cache::put($prevKey, $current, self::TTL);
 
