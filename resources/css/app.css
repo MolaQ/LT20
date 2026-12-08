@@ -1532,3 +1532,10 @@
 .studio-strip {
     background: linear-gradient(110deg, var(--color-lech-950), var(--club-primary));
 }
+
+/* Grafika planszy Studia (x-share-image): kopia dostaje ciemne tło i odstępy, bo tło ma tylko kontener Studia. */
+.studio-board.is-sharing {
+    background: #060b16;
+    color: #e8edf6;
+    padding: 16px 16px 4px;
+}

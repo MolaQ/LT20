@@ -37,6 +37,26 @@ new #[Layout('layouts::shell')] class extends Component {
             ->all();
     }
 
+    /** Wybór rozgrywek z konta (null = domyślne): ten sam na telefonie i komputerze. @return list<int>|null */
+    #[Computed]
+    public function picks(): ?array
+    {
+        $picks = auth()->user()?->live_studio_picks;
+
+        return is_array($picks) ? array_values(array_map('intval', $picks)) : null;
+    }
+
+    /** Zapis wyboru rozgrywek na koncie (null = domyślne). @param  array<int, mixed>|null  $ids */
+    public function savePicks(?array $ids): void
+    {
+        $user = auth()->user();
+        if ($user === null) {
+            return;
+        }
+        $user->forceFill(['live_studio_picks' => $ids === null ? null : array_values(array_unique(array_map('intval', array_slice($ids, 0, 200))))])->save();
+        $this->skipRender();
+    }
+
     /** Najbliższy mecz, gdy teraz nic nie gra. */
     #[Computed]
     public function next(): ?Matchday
@@ -48,7 +68,7 @@ new #[Layout('layouts::shell')] class extends Component {
     }
 }; ?>
 
-<div x-data="liveStudio({ me: @js(auth()->id()), mine: @js($this->mine), duration: 20000 })"
+<div x-data="liveStudio({ me: @js(auth()->id()), mine: @js($this->mine), picks: @js($this->picks), duration: 20000 })"
     class="studio relative mx-auto w-full max-w-7xl"
     :class="fullscreen ? 'studio-full' : ''"
     @touchstart.passive="touchStart($event)" @touchend.passive="touchEnd($event)" data-no-swipe>
@@ -72,7 +92,8 @@ new #[Layout('layouts::shell')] class extends Component {
     </template>
 
     <template x-if="live">
-        <div class="space-y-3 pb-20">
+        {{-- data-share-target: „Udostępnij” robi grafikę planszy (nagłówek, tabela i pojedynki), bez ustawień i powiadomień --}}
+        <div class="studio-board space-y-3 pb-20" data-share-target>
             {{-- Nagłówek planszy w kolorach rozgrywek, wynik i minuta meczu Lecha --}}
             <div class="studio-top" :style="current ? `--s1: ${current.colors.bg1}; --s2: ${current.colors.bg2}; --sink: ${current.colors.ink}` : ''">
                 <div class="min-w-0">
@@ -85,13 +106,14 @@ new #[Layout('layouts::shell')] class extends Component {
                         <p class="font-display text-3xl font-bold tabular-nums sm:text-4xl" x-text="state.matchday.is_home ? `${state.matchday.score[0]}:${state.matchday.score[1]}` : `${state.matchday.score[1]}:${state.matchday.score[0]}`"></p>
                     </div>
                     <span class="rounded-lg bg-red-500 px-2 py-0.5 text-sm font-bold tabular-nums text-white" x-text="minute() || state.matchday.phase_label"></span>
+                    <x-share-image :title="__('Live studio')" free />
                 </div>
             </div>
 
-            <p x-show="offline" x-cloak class="text-center text-xs font-semibold text-amber-300">{{ __('No connection, reconnecting… The last state stays on screen.') }}</p>
+            <p x-show="offline" x-cloak data-share-hide class="text-center text-xs font-semibold text-amber-300">{{ __('No connection, reconnecting… The last state stays on screen.') }}</p>
 
             {{-- Od ostatniego zerknięcia --}}
-            <div x-show="digest" x-cloak x-transition.opacity.duration.400ms class="studio-card studio-digest">
+            <div x-show="digest" x-cloak x-transition.opacity.duration.400ms data-share-hide class="studio-card studio-digest">
                 <div class="flex items-start justify-between gap-3">
                     <p class="studio-eyebrow" x-text="digest ? `{{ __('Since your last glance') }} · ${digest.minutes} min` : ''"></p>
                     <button type="button" class="studio-chip" @click="digest = null">{{ __('Close') }}</button>
@@ -132,7 +154,7 @@ new #[Layout('layouts::shell')] class extends Component {
                                 </div>
                             </template>
                         </div>
-                        <a x-show="current.url" :href="current.url" class="mt-2 inline-block text-xs font-semibold text-white/60 hover:text-white">{{ __('Full table') }} →</a>
+                        <a x-show="current.url" :href="current.url" data-share-hide class="mt-2 inline-block text-xs font-semibold text-white/60 hover:text-white">{{ __('Full table') }} →</a>
                     </section>
 
                     {{-- Pojedynki kolejki --}}
@@ -158,7 +180,7 @@ new #[Layout('layouts::shell')] class extends Component {
             </template>
 
             {{-- Ustawienia: wybór rozgrywek --}}
-            <div x-show="settings" x-cloak x-transition.opacity class="studio-card">
+            <div x-show="settings" x-cloak x-transition.opacity data-share-hide class="studio-card">
                 <div class="flex items-center justify-between gap-3">
                     <p class="studio-eyebrow">{{ __('Competitions on screen') }}</p>
                     <button type="button" class="studio-chip" @click="resetPicks()">{{ __('Default') }}</button>
@@ -171,7 +193,13 @@ new #[Layout('layouts::shell')] class extends Component {
                         </button>
                     </template>
                 </div>
-                <p class="mt-2 text-xs text-white/60">{{ __('The choice is kept in this browser. ★ your competitions.') }}</p>
+                <p class="mt-2 text-xs text-white/60">
+                    @auth
+                        {{ __('The choice is saved on your account. ★ your competitions.') }}
+                    @else
+                        {{ __('The choice is kept in this browser. ★ your competitions.') }}
+                    @endauth
+                </p>
                 @auth
                     <a href="{{ route('notifications.edit') }}" wire:navigate class="mt-2 inline-block text-xs font-semibold text-white/80 underline hover:text-white">🔔 {{ __('Push notifications about my duels (switch on in settings)') }}</a>
                 @endauth

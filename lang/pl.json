@@ -3820,5 +3820,8 @@
     "Open the live studio": "Otwórz Studio na żywo",
     "Live: my duels": "Na żywo: moje pojedynki",
     "Goals and lost bonuses in your duels while Lech is playing. Off until you switch it on.": "Gole i utracone bonusy w Twoich pojedynkach w trakcie meczu Lecha. Wyłączone, dopóki sam nie włączysz.",
-    "Push notifications about my duels (switch on in settings)": "Powiadomienia push o moich pojedynkach (włącz w ustawieniach)"
+    "Push notifications about my duels (switch on in settings)": "Powiadomienia push o moich pojedynkach (włącz w ustawieniach)",
+    "The choice is saved on your account. ★ your competitions.": "Wybór zapisuje się na Twoim koncie. ★ Twoje rozgrywki.",
+    "Live files: :seconds s for :count competitions, :time.": "Pliki na żywo: :seconds s dla :count rozgrywek, :time.",
+    "The public/live folder is not writable: files go through PHP.": "Katalog public/live nie jest zapisywalny: pliki idą przez PHP."
 }

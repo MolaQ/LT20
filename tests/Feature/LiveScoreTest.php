@@ -214,3 +214,13 @@ test('the live studio opens for guests and players', function () {
     $this->get(route('live-studio'))->assertOk()->assertSee('liveStudio', false);
     $this->actingAs($home)->get(route('live-studio'))->assertOk();
 });
+
+test('the studio keeps the chosen competitions on the account', function () {
+    [, $league, $home] = liveSetup();
+
+    Livewire::actingAs($home)->test('pages::live-studio')->call('savePicks', [$league->id, (string) $league->id]);
+    expect($home->fresh()->live_studio_picks)->toBe([$league->id]);
+
+    Livewire::actingAs($home)->test('pages::live-studio')->call('savePicks', null);
+    expect($home->fresh()->live_studio_picks)->toBeNull();
+});

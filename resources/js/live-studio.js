@@ -109,7 +109,8 @@ export function registerLiveStudio() {
             now: Date.now(),
 
             init() {
-                this.picked = load(PICK_KEY, null);
+                // Zalogowany: wybór z konta (ten sam na każdym urządzeniu), gość: z pamięci przeglądarki.
+                this.picked = this.me ? (options.picks ?? null) : load(PICK_KEY, null);
                 this.seen = Number(load(SEEN_KEY, 0)) || 0;
                 this.poll();
                 this.timers.push(setInterval(() => this.tick(), 250));
@@ -207,16 +208,24 @@ export function registerLiveStudio() {
             toggle(id) {
                 const all = (this.state?.competitions ?? []).filter((c) => this.isPicked(c)).map((c) => c.id);
                 this.picked = all.includes(id) ? all.filter((x) => x !== id) : [...all, id];
-                save(PICK_KEY, this.picked);
+                this.storePicks();
                 this.version = null;
                 this.loadBoards(this.state).then(() => (this.version = this.state?.v ?? null));
             },
 
             resetPicks() {
                 this.picked = null;
-                save(PICK_KEY, null);
+                this.storePicks();
                 this.version = null;
                 this.loadBoards(this.state).then(() => (this.version = this.state?.v ?? null));
+            },
+
+            storePicks() {
+                if (this.me) {
+                    this.$wire.savePicks(this.picked).catch?.(() => {});
+                } else {
+                    save(PICK_KEY, this.picked);
+                }
             },
 
             get order() {
