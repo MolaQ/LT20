@@ -16,6 +16,7 @@ const PICK_KEY = 'studio-competitions';
 const SEEN_KEY = 'studio-seen';
 const ROW = 44;
 const MAX_ROWS = 12;
+const MAX_FIXTURES = 12;
 
 const load = (key, fallback) => {
     try {
@@ -442,6 +443,35 @@ export function registerLiveStudio() {
                     }
                 }
                 return list.map((r, i) => ({ ...r, y: i * ROW }));
+            },
+
+            // Pojedynki: gdy mieszczą się wszystkie (do MAX_FIXTURES, np. puchary europejskie), wszystkie w kolejności
+            // z kolejki. W dużym pucharze i lidze: tylko te, w których coś się zmieniło (gol albo stracony bonus), od góry
+            // tabeli (puchar: w kolejności losowania), a jedno miejsce zawsze dla pojedynku zalogowanego gracza.
+            fixtures(board) {
+                const all = board?.fixtures ?? [];
+                if (all.length <= MAX_FIXTURES) {
+                    return all;
+                }
+                const place = new Map((board.table ?? []).map((r) => [r.entry, r.place]));
+                const rank = (fx) => Math.min(place.get(fx.home.entry) ?? 999, place.get(fx.away.entry) ?? 999);
+                const changed = (fx) => fx.home.goals + fx.away.goals > 0
+                    || fx.home.attack_lost || fx.home.defense_lost || fx.away.attack_lost || fx.away.defense_lost;
+                const own = all.find((fx) => this.isMe(fx.home) || this.isMe(fx.away)) ?? null;
+                const picked = all
+                    .map((fx, i) => ({ fx, i }))
+                    .filter(({ fx }) => fx !== own && changed(fx))
+                    .sort((a, b) => rank(a.fx) - rank(b.fx) || a.i - b.i)
+                    .slice(0, own ? MAX_FIXTURES - 1 : MAX_FIXTURES)
+                    .map(({ fx }) => fx);
+                const order = new Map(all.map((fx, i) => [fx.id, i]));
+                const list = own ? [...picked, own] : picked;
+
+                return board.table ? list : list.sort((a, b) => order.get(a.id) - order.get(b.id));
+            },
+
+            hiddenFixtures(board) {
+                return Math.max(0, (board?.fixtures ?? []).length - this.fixtures(board).length);
             },
 
             tableHeight(board) {

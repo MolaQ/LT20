@@ -161,7 +161,7 @@ new #[Layout('layouts::shell')] class extends Component {
                     <section class="studio-card" :class="current.table ? '' : 'lg:col-span-2'">
                         <p class="studio-eyebrow mb-2 flex justify-between"><span>{{ __('Duels of the matchday') }}</span><span x-text="minute() ? `{{ __('as of') }} ${minute()}` : state.matchday.phase_label"></span></p>
                         <div class="space-y-1">
-                            <template x-for="fx in current.fixtures" :key="fx.id">
+                            <template x-for="fx in fixtures(current)" :key="fx.id">
                                 <div class="studio-fx" :class="(isMe(fx.home) || isMe(fx.away)) ? 'studio-me' : ''">
                                     <span class="min-w-0 truncate text-right font-semibold">
                                         <span x-show="fx.home.attack_lost || fx.home.defense_lost" class="studio-tag" x-text="fx.home.attack_lost ? '{{ __('−att. bonus') }}' : '{{ __('−def. bonus') }}'"></span>
@@ -175,6 +175,10 @@ new #[Layout('layouts::shell')] class extends Component {
                                 </div>
                             </template>
                         </div>
+                        <p x-show="hiddenFixtures(current) > 0" class="mt-2 flex justify-between gap-3 text-xs text-white/60">
+                            <span x-text="fixtures(current).length ? `{{ __('Showing duels with changes.') }} +${hiddenFixtures(current)} {{ __('more') }}` : `{{ __('No changes yet in') }} ${hiddenFixtures(current)} {{ __('duels') }}`"></span>
+                            <a x-show="current.url" :href="current.url" data-share-hide class="font-semibold hover:text-white">{{ __('All results') }} →</a>
+                        </p>
                     </section>
                 </div>
             </template>
