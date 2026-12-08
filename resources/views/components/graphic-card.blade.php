@@ -12,13 +12,21 @@
         <span class="text-xs font-normal text-ui-muted">{{ $when }}</span>
     </div>
 
-    <div data-share-target data-share-size="1080"
-        class="relative overflow-hidden rounded-lg text-white"
-        :class="fmt === 'story' ? 'aspect-[9/16]' : 'aspect-square'"
-        style="background: {{ $background ?? 'linear-gradient(135deg, #061331 0%, #0b1f4d 45%, #1740b0 100%)' }}">
-        {{ $slot }}
-        <div class="absolute right-2 bottom-2" data-share-hide>
-            <x-share-image :title="$title" class="bg-black/40 text-white" />
+    {{--
+        08.12.2026: grafika ma zawsze 360 px szerokości (story 360 × 640), a na ekranie jest tylko skalowana do szerokości
+        karty (graphicScale). Dzięki temu układ i wielkość napisów są takie same na każdym ekranie i na obrazku 1080 px,
+        a treść nie wychodzi poza kadr w wąskiej kolumnie.
+    --}}
+    <div x-data="graphicScale" class="relative w-full overflow-hidden rounded-lg" :style="`height: ${height}px`">
+        <div data-share-target data-share-size="1080" data-fit-more="{{ __('and :n more') }}"
+            class="relative w-[360px] origin-top-left overflow-hidden rounded-lg text-white"
+            :class="fmt === 'story' ? 'aspect-[9/16]' : 'aspect-square'"
+            :style="`transform: scale(${scale})`"
+            style="background: {{ $background ?? 'linear-gradient(135deg, #061331 0%, #0b1f4d 45%, #1740b0 100%)' }}">
+            {{ $slot }}
+            <div class="absolute right-2 bottom-2" data-share-hide>
+                <x-share-image :title="$title" class="bg-black/40 text-white" />
+            </div>
         </div>
     </div>
 

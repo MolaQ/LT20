@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property int $lech_goals
  * @property int $opponent_goals
  * @property Carbon $saved_at
+ * @property Carbon|null $created_at
  * @property int|null $save_order numer ostatniego zapisu (tip_saves.id): mniejszy = wcześniejszy, rozstrzyga remisy
  */
 class Tip extends Model

@@ -180,13 +180,13 @@ new class extends Component
                         <div class="flex h-full flex-col p-4">
                             {!! $top !!}
                             <div class="mt-3 text-lg font-black leading-tight">{{ trans_choice(':n question|:n questions', count($questions), ['n' => count($questions)]) }}<br><span class="text-sm font-bold text-lech-200">{{ $setLabel }}</span></div>
-                            <div class="my-auto space-y-1.5">
+                            <div class="my-auto space-y-1.5" data-fit-list>
                                 @foreach ($questions as $i => $q)
                                     <div class="rounded-lg bg-white/10 px-2 py-1.5 text-xs">
                                         <div class="flex items-center gap-2"><span class="grid size-5 shrink-0 place-items-center rounded-full bg-amber-400 text-[10px] font-bold text-lech-950">{{ $i + 1 }}</span><span class="leading-tight">{{ $q['text'] }}</span></div>
                                         @if ($closed && $q['yes'] !== null)
                                             <div class="mt-1 flex h-1.5 overflow-hidden rounded-full bg-white/15"><div class="bg-emerald-400" style="width: {{ $q['yes'] }}%"></div></div>
-                                            <div class="mt-0.5 flex justify-between text-[10px] text-lech-200"><span>{{ __('Yes') }} {{ $q['yes'] }}%</span><span>{{ __('No') }} {{ 100 - $q['yes'] }}%</span></div>
+                                            <div class="mt-0.5 flex justify-between text-[10px] text-lech-200" data-fit-detail><span>{{ __('Yes') }} {{ $q['yes'] }}%</span><span>{{ __('No') }} {{ 100 - $q['yes'] }}%</span></div>
                                         @endif
                                     </div>
                                 @endforeach
@@ -224,7 +224,8 @@ new class extends Component
                                 <div class="text-xs">
                                     <div class="flex justify-between"><span>{{ $label }}</span><b>{{ $percent }}%</b></div>
                                     <div class="mt-0.5 h-2.5 rounded-full bg-white/10">
-                                        <div class="h-2.5 rounded-full" style="width: {{ max(2, $percent) }}%; background: {{ $color }}; {{ MatchdayGraphics::isLight($color) ? 'box-shadow: inset 0 0 0 1px rgba(255,255,255,.9), 0 0 0 1px rgba(0,0,0,.35)' : '' }}"></div>
+                                        {{-- Obwódka tylko dla jasnych barw drużyn; szary remis jej nie potrzebuje --}}
+                                        <div class="h-2.5 rounded-full" style="width: {{ max(2, $percent) }}%; background: {{ $color }}; {{ $color !== '#a3a3a3' && MatchdayGraphics::isLight($color) ? 'box-shadow: inset 0 0 0 1px rgba(255,255,255,.9), 0 0 0 1px rgba(0,0,0,.35)' : '' }}"></div>
                                     </div>
                                 </div>
                             @endforeach
@@ -236,6 +237,77 @@ new class extends Component
                     </div>
                 </x-graphic-card>
 
+                {{--
+                    Wiara kibiców w czasie (08.12.2026): udział typów na Lecha, remis i rywala od pierwszego do ostatniego typu,
+                    jako pasma 100% (Lech na dole). Po prawej obecne wartości, pod wykresem zmiana wiary w Lecha.
+                --}}
+                @php
+                    $belief = MatchdayInsights::belief($md);
+                    $W = 300;
+                    $H = 130;
+                    $band = function (array $points, int $low, int $high) use ($W, $H): string {
+                        $n = count($points);
+                        $top = [];
+                        $bottom = [];
+                        foreach ($points as $i => $p) {
+                            $x = round($n > 1 ? $i * $W / ($n - 1) : 0, 1);
+                            $under = array_sum(array_slice($p, 0, $low));
+                            $over = array_sum(array_slice($p, 0, $high));
+                            $bottom[] = $x . ',' . round($H - $under * $H / 100, 1);
+                            $top[] = $x . ',' . round($H - $over * $H / 100, 1);
+                        }
+
+                        return implode(' ', array_merge($top, array_reverse($bottom)));
+                    };
+                    $beliefColors = [$lechSide['colors'][0], '#737373', $rivalSide['colors'][0]];
+                    if (strtolower($beliefColors[0]) === strtolower($beliefColors[2])) {
+                        $beliefColors[2] = $rivalSide['colors'][1] ?? '#ef4444';
+                    }
+                    $firstBelief = $belief['points'][0] ?? [0, 0, 0];
+                    $lastBelief = $belief === [] ? [0, 0, 0] : $belief['points'][count($belief['points']) - 1];
+                @endphp
+                <x-graphic-card :title="__('Belief of the fans over time')" :when="__('Before the match')"
+                    :text="$belief === [] ? '' : __('Belief of the fans in :club: :from% at the start, :to% now (:count tips). Add yours at :site.', ['club' => $club, 'from' => $firstBelief[0], 'to' => $lastBelief[0], 'count' => $belief['count'], 'site' => $site]) . $hashtag"
+                    :badge="$belief === [] ? __('At least two tips are needed for the chart.') : __('Each tip counts from the moment it was first saved, with its current score.')">
+                    <div class="flex h-full flex-col p-4">
+                        {!! $top !!}
+                        <div class="mt-3 text-lg font-black leading-tight">{{ __('Belief of the fans') }}</div>
+                        <div class="text-xs text-lech-200">{{ $fixture }}</div>
+                        @if ($belief !== [])
+                            <div class="my-auto">
+                                <div class="flex items-stretch gap-2">
+                                    <svg viewBox="0 0 {{ $W }} {{ $H }}" preserveAspectRatio="none" class="h-32 min-w-0 flex-1 overflow-hidden rounded-lg">
+                                        @foreach ([[0, 1], [1, 2], [2, 3]] as $k => [$low, $high])
+                                            <polygon points="{{ $band($belief['points'], $low, $high) }}" fill="{{ $beliefColors[$k] }}" />
+                                        @endforeach
+                                        @foreach ([25, 50, 75] as $line)
+                                            <line x1="0" x2="{{ $W }}" y1="{{ $H - $line * $H / 100 }}" y2="{{ $H - $line * $H / 100 }}" stroke="rgba(0,0,0,.25)" stroke-width="1" stroke-dasharray="3 4" vector-effect="non-scaling-stroke" />
+                                        @endforeach
+                                    </svg>
+                                    <div class="flex w-16 shrink-0 flex-col-reverse justify-between text-[10px] leading-tight">
+                                        @foreach ([[$club, $lastBelief[0]], [__('A draw'), $lastBelief[1]], [$md->opponent, $lastBelief[2]]] as $k => [$label, $value])
+                                            <div><span class="mr-1 inline-block size-2 rounded-sm" style="background: {{ $beliefColors[$k] }}"></span><b class="text-xs">{{ $value }}%</b><div class="truncate text-lech-200">{{ $label }}</div></div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                                <div class="mt-1 flex justify-between text-[10px] text-lech-200">
+                                    <span>{{ $belief['from']->translatedFormat('D H:i') }}</span><span>{{ $belief['to']->translatedFormat('D H:i') }}</span>
+                                </div>
+                            </div>
+                            <div class="rounded-lg bg-white/10 p-2 text-center text-xs">
+                                {{ __('Belief in :club', ['club' => $club]) }}:
+                                <b>{{ $firstBelief[0] }}%</b> → <b class="text-base">{{ $lastBelief[0] }}%</b>
+                                @if ($lastBelief[0] !== $firstBelief[0])
+                                    <span class="{{ $lastBelief[0] > $firstBelief[0] ? 'text-emerald-300' : 'text-red-300' }}">{{ $lastBelief[0] > $firstBelief[0] ? '▲' : '▼' }}{{ abs($lastBelief[0] - $firstBelief[0]) }}</span>
+                                @endif
+                            </div>
+                        @else
+                            <div class="my-auto text-center text-sm text-lech-200">{{ __('At least two tips are needed for the chart.') }}</div>
+                        @endif
+                        {!! $cta !!}
+                    </div>
+                </x-graphic-card>
+
                 {{-- Hity kolejki w grze (4.12.2026): bloki w barwach rozgrywek, dwie kolumny, najchętniej pary ludzi --}}
                 @php $hits = MatchdayGraphics::hits($md); @endphp
                 <x-graphic-card :title="__('Top games of the matchday')" :when="__('Before the match')"
@@ -244,7 +316,7 @@ new class extends Component
                     <div class="flex h-full flex-col p-4">
                         {!! $top !!}
                         <div class="mt-2 text-lg font-black leading-tight">{{ __('Top games of the matchday') }}</div>
-                        <div class="my-auto grid grid-cols-2 gap-1.5">
+                        <div class="my-auto grid grid-cols-2 gap-1.5" data-fit-list>
                             @foreach ($hits as $i => $hit)
                                 @php $c = \App\Support\CompetitionColors::for($hit['key']); @endphp
                                 <div class="{{ $loop->last && count($hits) % 2 === 1 ? 'col-span-2' : '' }} min-w-0 rounded-lg px-2 py-1"
@@ -275,7 +347,7 @@ new class extends Component
                         {!! $top !!}
                         <div class="mt-3 text-lg font-black leading-tight">{{ __('Welcome to the game!') }}</div>
                         <div class="text-xs text-lech-200">{{ trans_choice(':count new player after matchday :n|:count new players after matchday :n', count($newcomers), ['n' => $after]) }}</div>
-                        <div class="my-auto space-y-1.5">
+                        <div class="my-auto space-y-1.5" data-fit-list>
                             @foreach (array_slice($newcomers, 0, 8) as $newcomer)
                                 <div class="flex items-center justify-between gap-2 rounded-lg bg-white/10 px-2 py-1.5 text-xs">
                                     <span class="truncate font-semibold">{{ $newcomer['team'] }}</span>
@@ -346,7 +418,7 @@ new class extends Component
                                     <div class="text-[11px] font-semibold">{{ __(':hits of :tips outcomes', ['hits' => $leader['outcome'], 'tips' => $leader['tips']]) }}</div>
                                 </div>
                             @endif
-                            <div class="my-auto space-y-1.5">
+                            <div class="my-auto space-y-1.5" data-fit-list>
                                 @foreach (array_slice($best['rows'] ?? [], 1) as $i => $row)
                                     <div class="flex items-center gap-2 rounded-lg bg-white/10 px-2 py-1.5 text-xs">
                                         <span class="grid size-5 shrink-0 place-items-center rounded-full bg-white/20 text-[10px] font-bold">{{ $i + 2 }}</span>

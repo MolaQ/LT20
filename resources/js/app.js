@@ -197,6 +197,66 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    // Grafika kolejki (x-graphic-card): stałe 360 px szerokości, na ekranie skalowana do szerokości karty.
+    Alpine.data('graphicScale', () => ({
+        scale: 1,
+        height: 360,
+        observer: null,
+        init() {
+            const target = this.$el.querySelector('[data-share-target]');
+            let lastHeight = 0;
+            const fit = () => {
+                this.scale = this.$el.clientWidth / 360;
+                this.height = target.offsetHeight * this.scale;
+                if (target.offsetHeight !== lastHeight) {
+                    lastHeight = target.offsetHeight;
+                    this.shorten(target);
+                }
+            };
+            this.observer = new ResizeObserver(fit);
+            this.observer.observe(this.$el);
+            this.observer.observe(target);
+            fit();
+            document.fonts?.ready.then(() => this.shorten(target));
+        },
+        // Krótsza wersja zamiast uciętej (głównie kwadrat): gdy treść nie mieści się w kadrze, najpierw znikają szczegóły
+        // ([data-fit-detail]), potem ostatnie pozycje najdłuższej listy ([data-fit-list]), a na końcu listy pojawia się
+        // „i N więcej” (tekst z data-fit-more grafiki).
+        shorten(target) {
+            const lists = [...target.querySelectorAll('[data-fit-list]')];
+            const details = [...target.querySelectorAll('[data-fit-detail]')];
+            target.querySelectorAll('.fit-more').forEach((el) => el.remove());
+            details.forEach((el) => { el.style.display = ''; });
+            lists.forEach((list) => [...list.children].forEach((el) => { el.style.display = ''; }));
+            const over = () => target.scrollHeight > target.clientHeight + 1;
+            if (!over()) {
+                return;
+            }
+            details.forEach((el) => { el.style.display = 'none'; });
+            const label = target.dataset.fitMore || '+:n';
+            for (let guard = 0; guard < 60 && over(); guard++) {
+                const visible = (list) => [...list.children].filter((el) => !el.classList.contains('fit-more') && el.style.display !== 'none');
+                const list = lists.filter((l) => visible(l).length > 1).sort((a, b) => visible(b).length - visible(a).length)[0];
+                if (!list) {
+                    break;
+                }
+                const items = visible(list);
+                items[items.length - 1].style.display = 'none';
+                const hidden = [...list.children].filter((el) => !el.classList.contains('fit-more') && el.style.display === 'none').length;
+                let more = list.querySelector(':scope > .fit-more');
+                if (!more) {
+                    more = document.createElement('div');
+                    more.className = 'fit-more col-span-full text-center text-[11px] text-white/70';
+                    list.appendChild(more);
+                }
+                more.textContent = label.replace(':n', hidden);
+            }
+        },
+        destroy() {
+            this.observer?.disconnect();
+        },
+    }));
+
     // Lista, której elementy Livewire przestawia (np. rozstrzygnięte pytania w protokole idą na koniec): przed kliknięciem
     // zapamiętuje położenie dzieci z [data-flip], po przestawieniu płynnie przesuwa je z dawnego miejsca (FLIP, 350 ms).
     Alpine.data('flipList', () => ({
