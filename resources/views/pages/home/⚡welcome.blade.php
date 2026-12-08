@@ -287,6 +287,9 @@ new #[Layout('layouts::public')] class extends Component {
             </x-slot:aside>
         </x-page-banner>
 
+        {{-- Na żywo: wynik, minuta i ostatnie zmiany z przejściem do Studia (widoczne tylko w trakcie meczu) --}}
+        @include('partials.live-strip')
+
         {{-- Ostrzeżenie „kartki” po kolejkach bez typu (App\Support\Inactivity). --}}
         @auth
             <x-inactivity-warning />

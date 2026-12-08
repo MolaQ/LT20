@@ -1527,3 +1527,8 @@
         transition: none;
     }
 }
+
+/* Pasek „Na żywo” na stronie głównej (partials/live-strip): ciemny, w kolorach klubu, bez ruchomego tła. */
+.studio-strip {
+    background: linear-gradient(110deg, var(--color-lech-950), var(--club-primary));
+}

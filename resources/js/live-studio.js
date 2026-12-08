@@ -36,6 +36,52 @@ const save = (key, value) => {
 
 export function registerLiveStudio() {
     document.addEventListener('alpine:init', () => {
+        // Pasek „Na żywo” na stronie głównej: state.json co 20 sekund, ostatnie 3 zdarzenia (najpierw gracza).
+        window.Alpine.data('liveStrip', (options = {}) => ({
+            me: options.me ?? null,
+            state: null,
+            version: null,
+            events: [],
+            now: Date.now(),
+            timer: null,
+            init() {
+                this.poll();
+            },
+            destroy() {
+                clearTimeout(this.timer);
+            },
+            async poll() {
+                this.now = Date.now();
+                if (!document.hidden) {
+                    try {
+                        const res = await fetch(`/live/state.json?t=${Math.floor(Date.now() / 10000)}`, { cache: 'no-store' });
+                        const state = await res.json();
+                        if (state.live && state.v !== this.version) {
+                            const files = await Promise.all((state.competitions ?? []).slice(0, 12).map((c) => fetch(c.file, { cache: 'force-cache' }).then((r) => r.json()).catch(() => null)));
+                            const all = files.filter(Boolean).flatMap((f) => f.events ?? []);
+                            const unique = [...new Map(all.map((e) => [e.id, e])).values()]
+                                .map((e) => ({ ...e, mine: this.me !== null && (e.users ?? []).includes(this.me) }))
+                                .sort((a, b) => Number(b.mine) - Number(a.mine) || b.id - a.id);
+                            this.events = unique.slice(0, 3);
+                        }
+                        this.version = state.v;
+                        this.state = state;
+                    } catch (e) {
+                        // Bez sieci zostaje ostatni stan.
+                    }
+                }
+                this.timer = setTimeout(() => this.poll(), 20000);
+            },
+            minute() {
+                const clock = this.state?.matchday?.clock;
+                if (!clock) {
+                    return '';
+                }
+                const minute = clock.base + Math.floor(Math.max(0, this.now / 1000 - clock.from) / 60);
+                return minute > clock.cap ? `${clock.cap}+${minute - clock.cap}'` : `${minute}'`;
+            },
+        }));
+
         window.Alpine.data('liveStudio', (options = {}) => ({
             me: options.me ?? null,
             mine: options.mine ?? [],
