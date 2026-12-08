@@ -19,6 +19,7 @@ use App\Models\MatchEvent;
 use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\Tip;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -129,7 +130,7 @@ final class LiveScore
     /**
      * Chwile kliknięcia etapów (etap => czas).
      *
-     * @return array<string, Carbon>
+     * @return array<string, CarbonInterface>
      */
     public static function phaseTimes(Matchday $matchday): array
     {
@@ -178,9 +179,9 @@ final class LiveScore
      * Początek drugiej połowy: kliknięta „2. połowa”, albo HALF_TIME_MINUTES po kliknięciu „Przerwy”,
      * albo 63 minuty od pierwszego gwizdka (kliknięta „1. połowa” zastępuje godzinę meczu).
      *
-     * @param  array<string, Carbon>  $times
+     * @param  array<string, CarbonInterface>  $times
      */
-    private static function secondHalfStart(Matchday $matchday, array $times): ?Carbon
+    private static function secondHalfStart(Matchday $matchday, array $times): ?CarbonInterface
     {
         if (isset($times['second_half'])) {
             return $times['second_half'];
