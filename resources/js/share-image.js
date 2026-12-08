@@ -263,7 +263,9 @@ const cleanCopy = (target) => {
     }
     copy.removeAttribute('id');
     copy.classList.add('is-sharing');
-    copy.style.width = target.getBoundingClientRect().width + 'px';
+    // Grafika o stałej szerokości może być na ekranie przeskalowana (transform), więc liczy się szerokość układu.
+    copy.style.width = (target.dataset.shareSize ? target.offsetWidth : target.getBoundingClientRect().width) + 'px';
+    copy.style.transform = 'none';
     copy.style.margin = '0';
 
     const holder = document.createElement('div');
@@ -283,9 +285,10 @@ const cleanCopy = (target) => {
             el.style.height = 'auto';
         }
     }
-    // Szeroka tabela: kopia rośnie o tyle, ile brakuje najbardziej ściśniętemu elementowi.
+    // Szeroka tabela: kopia rośnie o tyle, ile brakuje najbardziej ściśniętemu elementowi (nie w grafikach o stałym
+    // rozmiarze: tam skrócone napisy z wielokropkiem rozszerzały kadr i psuły proporcje).
     const missing = Math.max(0, ...[copy, ...copy.querySelectorAll('*')].map((el) => el.scrollWidth - el.clientWidth));
-    if (missing > 0) {
+    if (missing > 0 && !target.dataset.shareSize) {
         copy.style.width = Math.ceil(copy.getBoundingClientRect().width + missing) + 'px';
     }
 
@@ -345,7 +348,7 @@ const capture = async (target, brand) => {
         }
 
         const options = {
-            pixelRatio: size ? size / target.getBoundingClientRect().width : 2,
+            pixelRatio: size ? size / target.offsetWidth : 2,
             // Obrazek, który się nie wczyta (np. z innej domeny), zamienia się w przezroczysty zamiast przerywać zdjęcie.
             imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
             backgroundColor: getComputedStyle(document.body).backgroundColor,

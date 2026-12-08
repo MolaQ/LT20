@@ -3833,5 +3833,11 @@
     "No live coverage for this matchday": "Bez relacji na żywo w tej kolejce",
     "Use it when nobody will enter events during the match: no live studio, LIVE bar or live tables; players see the results after the recalculation.": "Włącz, gdy nikt nie będzie wpisywał zdarzeń w trakcie meczu: bez Studia, paska NA ŻYWO i tabel na żywo; gracze zobaczą wyniki po przeliczeniu kolejki.",
     "All results": "Wszystkie wyniki",
-    "more duels": "pojedynków więcej"
+    "more duels": "pojedynków więcej",
+    "At least two tips are needed for the chart.": "Wykres pojawi się po co najmniej dwóch typach.",
+    "Each tip counts from the moment it was first saved, with its current score.": "Każdy typ liczy się od chwili pierwszego zapisu, z obecnym wynikiem.",
+    "Belief in :club": "Typy na zwycięstwo (:club)",
+    "Belief of the fans over time": "Wiara kibiców w czasie",
+    "Belief of the fans": "Wiara kibiców",
+    "Belief of the fans in :club: :from% at the start, :to% now (:count tips). Add yours at :site.": "Wiara kibiców w zwycięstwo (:club): na starcie :from%, teraz :to% (typów: :count). Dodaj swój typ na :site."
 }

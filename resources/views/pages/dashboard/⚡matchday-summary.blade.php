@@ -160,9 +160,11 @@ new class extends Component {
                             @if ($scorers !== [])
                                 <div class="mt-auto">
                                     <div class="text-[10px] uppercase tracking-wider text-lech-200">{{ __('Most goals in the matchday') }}</div>
-                                    @foreach ($scorers as $i => $row)
-                                        <div class="flex justify-between text-xs"><span class="truncate">{{ $i + 1 }}. {{ $row['name'] }}</span><b>{{ $row['goals'] }}</b></div>
-                                    @endforeach
+                                    <div data-fit-list>
+                                        @foreach ($scorers as $i => $row)
+                                            <div class="flex justify-between text-xs"><span class="truncate">{{ $i + 1 }}. {{ $row['name'] }}</span><b>{{ $row['goals'] }}</b></div>
+                                        @endforeach
+                                    </div>
                                 </div>
                             @endif
                         </div>
@@ -178,7 +180,7 @@ new class extends Component {
                                 <div class="mt-3 text-lg font-black leading-tight">{{ __('Against the tide') }}<br><span class="text-amber-300">{{ __('and they got it right!') }}</span></div>
                                 <div class="my-auto">
                                     <div class="rounded-lg bg-white/10 p-2 text-xs">{{ __('Only :percent% tipped :outcome.', ['percent' => $against['percent'], 'outcome' => $against['outcome']]) }}<br>{{ $against['exact'] ? __('The exact score :score was hit by:', ['score' => $score]) : __('The winner was hit by:') }}</div>
-                                    <div class="mt-2 space-y-0.5 text-sm font-semibold">
+                                    <div class="mt-2 space-y-0.5 text-sm font-semibold" data-fit-list>
                                         @foreach ($against['names'] as $name)
                                             <div class="truncate">{{ $name }}</div>
                                         @endforeach
@@ -201,7 +203,7 @@ new class extends Component {
                         <div class="flex h-full flex-col p-4">
                             {!! $top !!}
                             <div class="mt-3 text-lg font-black leading-tight">{{ __('Badges of the matchday') }}</div>
-                            <div class="my-auto space-y-1.5">
+                            <div class="my-auto space-y-1.5" data-fit-list>
                                 @foreach ($shown as $earned)
                                     <div class="flex items-center gap-2 rounded-lg bg-white/10 px-2 py-1 text-xs">
                                         <x-badge-icon :badge="$earned['badge']" :tier="$earned['tier']" :icon="$earned['icon']" class="size-7" />
@@ -225,7 +227,7 @@ new class extends Component {
                         <div class="flex h-full flex-col p-4">
                             {!! $top !!}
                             <div class="mt-3 text-lg font-black leading-tight">{{ __('Race for the awards') }}</div>
-                            <div class="my-auto space-y-1.5">
+                            <div class="my-auto space-y-1.5" data-fit-list>
                                 @foreach ($leaders as $leader)
                                     <div class="rounded-lg bg-white/10 px-2 py-1.5 text-xs">
                                         <div class="text-[10px] uppercase tracking-wider text-amber-300">★ {{ $leader['label'] }}</div>
@@ -247,7 +249,7 @@ new class extends Component {
                             {!! $top !!}
                             <div class="mt-3 text-lg font-black leading-tight">{{ __('Fans vs reality') }}</div>
                             <div class="text-xs text-lech-200">{{ $fixture }} {{ $score }}</div>
-                            <div class="my-auto space-y-1.5">
+                            <div class="my-auto space-y-1.5" data-fit-list>
                                 @foreach ($scores as $row)
                                     <div class="text-xs">
                                         <div class="flex justify-between"><span @class(['font-bold text-amber-300' => $row['hit']])>{{ $row['score'] }} {{ $row['hit'] ? '✓' : '' }}</span><b>{{ $row['percent'] }}%</b></div>
@@ -267,7 +269,7 @@ new class extends Component {
                         <div class="flex h-full flex-col p-4">
                             {!! $top !!}
                             <div class="mt-3 text-lg font-black leading-tight">{{ __('Answers') }}<br><span class="text-sm font-bold text-lech-200">{{ $setLabel }}</span></div>
-                            <div class="my-auto space-y-1.5">
+                            <div class="my-auto space-y-1.5" data-fit-list>
                                 @foreach ($questions as $q)
                                     @php $right = $q['yes'] === null || $q['correct'] === null ? null : ($q['correct'] ? $q['yes'] : 100 - $q['yes']); @endphp
                                     <div class="rounded-lg bg-white/10 px-2 py-1.5 text-xs">
@@ -278,7 +280,7 @@ new class extends Component {
                                             @endif
                                         </div>
                                         @if ($right !== null)
-                                            <div class="mt-0.5 text-[10px] text-lech-200">{{ __(':percent% answered right', ['percent' => $right]) }}</div>
+                                            <div class="mt-0.5 text-[10px] text-lech-200" data-fit-detail>{{ __(':percent% answered right', ['percent' => $right]) }}</div>
                                         @endif
                                     </div>
                                 @endforeach
@@ -296,11 +298,11 @@ new class extends Component {
                         {!! $top !!}
                         <div class="mt-3 text-lg font-black leading-tight">🧽 {{ __('Wet rags') }}</div>
                         <div class="text-xs text-white/70">{{ __('Lost to a bot') }}</div>
-                        <div class="my-auto space-y-1.5">
+                        <div class="my-auto space-y-1.5" data-fit-list>
                             @forelse (array_slice($rags, 0, 6) as $rag)
                                 <div class="rounded-lg bg-white/10 px-2 py-1 text-xs">
                                     <div class="flex justify-between gap-2 font-semibold"><span class="truncate">{{ $rag['team'] }}</span><span class="shrink-0">{{ $rag['score'] }}</span></div>
-                                    <div class="truncate text-[10px] text-white/60">{{ __('vs :bot', ['bot' => $rag['bot']]) }} · {{ $rag['competition'] }}</div>
+                                    <div class="truncate text-[10px] text-white/60" data-fit-detail>{{ __('vs :bot', ['bot' => $rag['bot']]) }} · {{ $rag['competition'] }}</div>
                                 </div>
                             @empty
                                 <div class="text-center text-sm font-bold">{{ __('Nobody lost to a bot this time. The bots go home empty-handed!') }}</div>
@@ -319,7 +321,7 @@ new class extends Component {
                             {!! $top !!}
                             <div class="mt-3 text-lg font-black leading-tight">{{ __('Out of the Legends League') }}</div>
                             <div class="text-xs text-lech-200">{{ __('Two defeats in one matchday') }}</div>
-                            <div class="my-auto space-y-1 text-sm font-semibold">
+                            <div class="my-auto space-y-1 text-sm font-semibold" data-fit-list>
                                 @foreach (array_slice($out, 0, 8) as $name)
                                     <div class="truncate">✗ {{ $name }}</div>
                                 @endforeach
