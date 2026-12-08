@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $kickoff_at
  * @property MatchdayStatus $status
  * @property string|null $live_phase etap meczu na żywo (App\Support\LiveScore::PHASES), ustawia admin w protokole
+ * @property bool $live_disabled kolejka bez relacji na żywo (admin nie wpisuje zdarzeń w trakcie meczu)
  * @property array<array-key, mixed>|null $live_phase_times chwile kliknięcia etapów w protokole (etap => znacznik czasu)
  * @property Carbon|null $push_open_at powiadomienie „typowanie otwarte” wysłane
  * @property Carbon|null $push_eve_at przypomnienie dzień przed meczem wysłane
@@ -52,6 +53,7 @@ class Matchday extends Model
         'opponent_goals',
         'live_phase',
         'live_phase_times',
+        'live_disabled',
     ];
 
     protected $attributes = [
@@ -75,6 +77,7 @@ class Matchday extends Model
             'recap_sent' => 'integer',
             'status' => MatchdayStatus::class,
             'is_draft' => 'boolean',
+            'live_disabled' => 'boolean',
             'lech_goals' => 'integer',
             'opponent_goals' => 'integer',
         ];
