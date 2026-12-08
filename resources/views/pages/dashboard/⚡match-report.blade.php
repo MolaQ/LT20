@@ -887,14 +887,27 @@ new class extends Component {
                             to jedna karta z jednym Tak / Nie / Unieważnij dla wszystkich (settleQuestions), więc mniej przewijania.
                         --}}
                         @php
-                            $questionGroups = $allQuestions->groupBy(fn ($q) => mb_strtolower(trim((string) $q->text)));
+                            // Rozstrzygnięte (Tak / Nie / Unieważnij we wszystkich zestawach) idą na sam koniec, pod nagłówek, żeby ich
+                            // nie przewijać; przestawienie jest płynne (flipList), bez przeładowania strony.
+                            $groupState = function ($group): string {
+                                $states = $group->map(fn ($q) => $q->voided ? 'void' : ($q->correct === null ? '' : ($q->correct ? 'yes' : 'no')))->unique()->values();
+
+                                return $states->count() === 1 ? (string) $states->first() : 'mixed';
+                            };
+                            $questionGroups = $allQuestions->groupBy(fn ($q) => mb_strtolower(trim((string) $q->text)))
+                                // Nierozstrzygnięte według etapu rozstrzygnięcia (najpierw te z początku meczu, na końcu „po meczu”).
+                                ->sortBy(fn ($group) => in_array($groupState($group), ['yes', 'no', 'void'], true)
+                                    ? 1000
+                                    : \App\Support\Questions::stageIndex($stages[$group->first()->id] ?? \App\Support\Questions::DEFAULT_STAGE));
+                            $settledCount = $questionGroups->filter(fn ($group) => in_array($groupState($group), ['yes', 'no', 'void'], true))->count();
+                            $settledShown = false;
                         @endphp
-                        <div class="space-y-2 p-4">
+                        <div class="space-y-2 p-4" x-data="flipList" x-on:click.capture="snap()">
                             @foreach ($questionGroups as $groupKey => $group)
                                 @php
                                     $ids = $group->pluck('id')->all();
-                                    $states = $group->map(fn ($q) => $q->voided ? 'void' : ($q->correct === null ? '' : ($q->correct ? 'yes' : 'no')))->unique()->values();
-                                    $state = $states->count() === 1 ? $states->first() : 'mixed';
+                                    $state = $groupState($group);
+                                    $settled = in_array($state, ['yes', 'no', 'void'], true);
                                     $first = $group->first();
                                     $stage = $stages[$first->id] ?? \App\Support\Questions::DEFAULT_STAGE;
                                     $waits = \App\Support\Questions::stageIndex($stage) > $nowIndex && $state === '';
@@ -908,8 +921,16 @@ new class extends Component {
                                         default => __('Saved. Tap again to undo.'),
                                     };
                                 @endphp
-                                <div @class(['space-y-2 rounded-xl p-3', 'bg-ui-raised/50' => $state === '' || $state === 'mixed', 'bg-good-soft' => $state === 'yes', 'bg-bad-soft' => $state === 'no', 'bg-ui-raised' => $state === 'void'])
-                                    wire:key="lqg-{{ md5((string) $groupKey) }}" @if ($waits) x-show="all" x-cloak @endif>
+                                @if ($settled && !$settledShown)
+                                    @php
+                                        $settledShown = true;
+                                    @endphp
+                                    <p class="flex items-center gap-2 pt-2 text-[11px] font-bold uppercase tracking-wide text-ui-muted" wire:key="lqg-settled-head" data-flip="settled-head">
+                                        <span class="h-px flex-1 bg-ui-line"></span>{{ __('Settled questions') }} ({{ $settledCount }})<span class="h-px flex-1 bg-ui-line"></span>
+                                    </p>
+                                @endif
+                                <div @class(['space-y-2 rounded-xl p-3', 'bg-ui-raised/50' => $state === '' || $state === 'mixed', 'bg-good-soft' => $state === 'yes', 'bg-bad-soft' => $state === 'no', 'bg-ui-raised' => $state === 'void', 'opacity-80' => $settled])
+                                    wire:key="lqg-{{ md5((string) $groupKey) }}" data-flip="{{ md5((string) $groupKey) }}" @if ($waits) x-show="all" x-cloak @endif>
                                     <p class="text-sm font-semibold leading-snug {{ $state === 'void' ? 'text-ui-muted line-through' : '' }}">{{ $first->text }}</p>
                                     <div class="flex flex-wrap gap-1">
                                         @foreach ($group as $q)

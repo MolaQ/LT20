@@ -197,6 +197,39 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    // Lista, której elementy Livewire przestawia (np. rozstrzygnięte pytania w protokole idą na koniec): przed kliknięciem
+    // zapamiętuje położenie dzieci z [data-flip], po przestawieniu płynnie przesuwa je z dawnego miejsca (FLIP, 350 ms).
+    Alpine.data('flipList', () => ({
+        rects: null,
+        observer: null,
+        init() {
+            this.observer = new MutationObserver(() => this.play());
+            this.observer.observe(this.$el, { childList: true });
+        },
+        destroy() {
+            this.observer?.disconnect();
+        },
+        snap() {
+            this.rects = new Map([...this.$el.querySelectorAll(':scope > [data-flip]')].map((el) => [el.dataset.flip, el.getBoundingClientRect().top]));
+        },
+        play() {
+            if (!this.rects || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                return;
+            }
+            const rects = this.rects;
+            this.rects = null;
+            this.$el.querySelectorAll(':scope > [data-flip]').forEach((el) => {
+                const before = rects.get(el.dataset.flip);
+                const delta = before === undefined ? 0 : before - el.getBoundingClientRect().top;
+                if (Math.abs(delta) < 2) {
+                    return;
+                }
+                el.animate([{ transform: `translateY(${delta}px)`, opacity: 0.6 }, { transform: 'translateY(0)', opacity: 1 }],
+                    { duration: 350, easing: 'cubic-bezier(.2,.7,.2,1)' });
+            });
+        },
+    }));
+
     // Minuta meczu na żywo (x-live-minute): od chwili początku połowy, po 45./90. minucie jako doliczony czas („45+2'”).
     Alpine.data('liveMinute', (from, base, cap, prefix = '') => ({
         label: '',
