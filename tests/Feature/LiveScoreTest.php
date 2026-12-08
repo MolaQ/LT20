@@ -15,8 +15,10 @@ use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\Tip;
 use App\Models\User;
+use App\Support\LiveFeed;
 use App\Support\LiveScore;
 use App\Support\Standings;
+use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission as PermissionModel;
 use Spatie\Permission\Models\Role;
@@ -141,4 +143,74 @@ test('without a stage from the admin the stage follows the clock', function () {
 
     $matchday->update(['live_phase' => 'full_time']);
     expect(LiveScore::phase($matchday->fresh()))->toBe('full_time');
+});
+
+test('clicked stages keep the clock right despite added time', function () {
+    [$matchday] = liveSetup();
+    $matchday->update(['kickoff_at' => now()->subMinutes(52)]);
+
+    // Przerwa kliknięta w 50. minucie zegara (5 minut doliczonych): przerwa trwa, choć sam zegar mówiłby inaczej.
+    $this->travel(-2)->minutes();
+    LiveScore::setPhase($matchday->fresh(), 'half_time');
+    $this->travelBack();
+    expect(LiveScore::phase($matchday->fresh()))->toBe('half_time')
+        ->and(LiveScore::clock($matchday->fresh()))->toBeNull();
+
+    // Bez kliknięcia „2. połowa” rusza sama 15 minut po przerwie i liczy od 46. minuty.
+    $this->travel(13)->minutes();
+    expect(LiveScore::phase($matchday->fresh()))->toBe('second_half')
+        ->and(LiveScore::minuteLabel($matchday->fresh()))->toBe("46'");
+    $this->travelBack();
+
+    // Kliknięta „2. połowa”: minuta od kliknięcia, po 90. jako doliczony czas.
+    LiveScore::setPhase($matchday->fresh(), 'second_half');
+    $this->travel(47)->minutes();
+    expect(LiveScore::phase($matchday->fresh()))->toBe('second_half')
+        ->and(LiveScore::minuteLabel($matchday->fresh()))->toBe("90+3'");
+    $this->travelBack();
+
+    // Powrót do wcześniejszego etapu (pomyłka) usuwa czasy późniejszych, „Auto” czyści wszystko.
+    LiveScore::setPhase($matchday->fresh(), 'half_time');
+    expect(array_keys($matchday->fresh()->live_phase_times))->toBe(['half_time']);
+    LiveScore::setPhase($matchday->fresh(), 'auto');
+    expect($matchday->fresh()->live_phase)->toBeNull()
+        ->and($matchday->fresh()->live_phase_times)->toBeNull();
+});
+
+test('the first half minute shows added time', function () {
+    [$matchday] = liveSetup();
+    $matchday->update(['kickoff_at' => now()->subMinutes(46)->subSeconds(30)]);
+
+    expect(LiveScore::phase($matchday->fresh()))->toBe('first_half')
+        ->and(LiveScore::minuteLabel($matchday->fresh()))->toBe("45+2'");
+});
+
+test('the live feed writes the state and competition files and records a goal of Lech', function () {
+    [$matchday, $league] = liveSetup(1, 0);
+
+    $state = LiveFeed::publish($matchday);
+    expect($state['live'])->toBeTrue()
+        ->and($state['competitions'])->toHaveCount(1)
+        ->and($state['competitions'][0]['id'])->toBe($league->id)
+        ->and($state['last_event'])->toBe(0);
+    $file = json_decode((string) file_get_contents(public_path(ltrim($state['competitions'][0]['file'], '/'))), true);
+    expect($file['fixtures'])->toHaveCount(1)
+        ->and($file['table'])->toHaveCount(2);
+
+    $matchday->forceFill(['lech_goals' => 2])->save();
+    LiveScore::touch($matchday);
+    $state = LiveFeed::publish($matchday->fresh());
+
+    expect($state['last_event'])->toBeGreaterThan(0)
+        ->and(json_decode((string) file_get_contents(public_path('live/state.json')), true)['v'])->toBe($state['v']);
+    $this->get('/live/state.json')->assertOk();
+
+    File::deleteDirectory(public_path('live'));
+});
+
+test('the live studio opens for guests and players', function () {
+    [, , $home] = liveSetup();
+
+    $this->get(route('live-studio'))->assertOk()->assertSee('liveStudio', false);
+    $this->actingAs($home)->get(route('live-studio'))->assertOk();
 });

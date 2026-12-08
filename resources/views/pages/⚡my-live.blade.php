@@ -81,7 +81,7 @@ new #[Layout('layouts::shell')] class extends Component {
     }
 }; ?>
 
-<div @class(["mx-auto flex w-full flex-col gap-3.5", "max-w-3xl" => $this->fixture !== null, "max-w-6xl" => $this->fixture === null]) @if ($this->data['live'] ?? false) wire:poll.20s="livePing" @endif>
+<div @class(["mx-auto flex w-full flex-col gap-3.5", "max-w-3xl" => $this->fixture !== null, "max-w-6xl" => $this->fixture === null]) @if ($this->data['live'] ?? false) x-data="liveWatch" @endif>
     @php
         $data = $this->data;
     @endphp
@@ -97,7 +97,11 @@ new #[Layout('layouts::shell')] class extends Component {
             {{-- Tablica: kafelek meczu Lecha ze zmianami i kafelki pojedynków (partials/live-board) --}}
             <div class="flex flex-wrap items-baseline justify-between gap-x-3">
                 <h1 class="font-display text-xl font-bold">{{ $data['title'] }}</h1>
-                <p class="text-xs text-ui-muted">{{ __('Matchday :n', ['n' => $data['matchday']->number]) }} · {{ $data['matchday']->fixture }}</p>
+                <p class="text-xs text-ui-muted">{{ __('Matchday :n', ['n' => $data['matchday']->number]) }} · {{ $data['matchday']->fixture }}
+                    @if ($data['live'])
+                        · <a href="{{ route('live-studio') }}" wire:navigate class="font-semibold text-club hover:underline">{{ __('Open the live studio') }} →</a>
+                    @endif
+                </p>
             </div>
             @if ($data['panels'] === [])
                 <x-ui.card>{{ $played ? __('Your team has no game in this matchday.') : __('Your games show up here from kick-off.') }}</x-ui.card>

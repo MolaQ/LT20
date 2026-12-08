@@ -2,6 +2,7 @@
 
 use App\Support\Automats;
 use App\Support\EveMail;
+use App\Support\LiveFeed;
 use App\Support\MatchPreview;
 use App\Support\MatchRecap;
 use App\Support\Premium;
@@ -96,3 +97,12 @@ Artisan::command('users:unverified', function () {
 })->purpose('Remind about the email confirmation and delete abandoned sign-ups');
 
 Schedule::command('users:unverified')->hourly()->withoutOverlapping();
+
+// Wyniki na żywo jako pliki JSON (App\Support\LiveFeed): co minutę etap meczu w live/state.json, a po przeliczeniu kolejki
+// „nie na żywo”. Pełne przeliczenie idzie od razu po każdej zmianie admina (LiveScore::touch), tu tylko jako zapas.
+Artisan::command('live:feed', function () {
+    LiveFeed::tick();
+    $this->info('Live feed checked');
+})->purpose('Refresh the live score files (stage of the match, end of the live matchday)');
+
+Schedule::command('live:feed')->everyMinute()->withoutOverlapping();

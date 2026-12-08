@@ -1,6 +1,6 @@
 {{--
     NA ŻYWO nad tabelą (App\Support\LiveScore): od gwizdka do przeliczenia kolejki. Dotknięcie rozwija, co już rozliczone,
-    a co czeka. wire:poll pyta tylko o numer wersji i przeładowuje stronę dopiero po zmianie admina (livePing).
+    a co czeka. liveWatch czyta plik live/state.json (bez PHP) i prosi o nowe dane (livePing) dopiero po zmianie admina albo etapu.
     Parametry: $live (LiveScore::snapshot), $matchday.
 --}}
 @php
@@ -12,13 +12,13 @@
     $wait = 'rounded-lg px-2 py-0.5 text-xs font-semibold text-club outline-dashed outline-[1.5px] -outline-offset-[1.5px] outline-club/50 bg-lech-50 dark:bg-lech-950/40';
     $openQuestions = $progress['questions'] - $progress['questions_settled'];
 @endphp
-<details wire:poll.20s="livePing" class="group overflow-hidden rounded-2xl ui-glow">
+<details x-data="liveWatch" class="group overflow-hidden rounded-2xl ui-glow">
     <summary class="live-sweep flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-white [&::-webkit-details-marker]:hidden">
         <span class="live-dot size-3 shrink-0 rounded-full bg-red-500"></span>
         <span class="min-w-0">
             <span class="block font-display text-2xl font-bold leading-none tracking-[.12em]">{{ __('LIVE') }}</span>
             <span class="mt-0.5 block truncate text-xs text-white/80">
-                {{ \App\Support\LiveScore::phaseLabel($live['phase']) }} · {{ __('tap to see what is settled') }}
+                {{ \App\Support\LiveScore::phaseLabel($live['phase']) }}<x-live-minute :matchday="$matchday" prefix=" · " /> · {{ __('tap to see what is settled') }}
             </span>
         </span>
         <span class="ms-auto shrink-0 rounded-lg bg-white/15 px-2.5 py-0.5 font-display text-2xl font-bold tabular-nums">
@@ -67,5 +67,6 @@
                 {{ __('Last update :time.', ['time' => $updated->diffForHumans()]) }}
             @endif
         </p>
+        <a href="{{ route('live-studio') }}" wire:navigate class="inline-flex items-center gap-1 text-sm font-semibold text-club hover:underline">{{ __('Open the live studio') }} →</a>
     </div>
 </details>

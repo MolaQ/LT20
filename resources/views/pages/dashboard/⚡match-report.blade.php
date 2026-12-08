@@ -534,7 +534,8 @@ new class extends Component {
             return;
         }
         // „auto” (albo nieznany etap) = etap z zegara (LiveScore::phase).
-        $this->matchday->update(['live_phase' => in_array($phase, LiveScore::PHASES, true) ? $phase : null]);
+        // Z chwilą kliknięcia (LiveScore::setPhase): minuta i etap liczą się od niej, bez przesunięcia o doliczony czas.
+        LiveScore::setPhase($this->matchday, $phase);
         LiveScore::touch($this->matchday);
         unset($this->matchday);
     }
@@ -684,11 +685,14 @@ new class extends Component {
                                 // Bez wyboru etap idzie sam z zegarem; klik potrzebny tylko na „Koniec meczu” (utrwala wynik) albo gdy mecz się opóźnia.
                                 $auto = $md->live_phase === null;
                                 $nowPhase = \App\Support\LiveScore::phase($md);
+                                $nowMinute = \App\Support\LiveScore::minuteLabel($md);
+                                $phaseTimes = \App\Support\LiveScore::phaseTimes($md);
                                 $phaseButtons = ['auto' => __('Auto'), 'first_half' => null, 'half_time' => null, 'second_half' => null, 'full_time' => null];
                             @endphp
                             <div class="grid grid-cols-5 gap-1 rounded-xl bg-ui-raised p-1">
                                 @foreach ($phaseButtons as $phaseKey => $phaseText)
-                                    @php $phaseOn = $phaseKey === 'auto' ? $auto : $md->live_phase === $phaseKey; @endphp
+                                    {{-- Podświetlony etap, który widzą gracze (np. po przerwie druga połowa rusza sama), a „Auto”, gdy nic nie kliknięto --}}
+                                    @php $phaseOn = $phaseKey === 'auto' ? $auto : $nowPhase === $phaseKey; @endphp
                                     <button type="button" wire:click="setPhase('{{ $phaseKey }}')" @disabled(!$editable) wire:key="phase-{{ $phaseKey }}"
                                         class="{{ $phaseOn ? 'bg-club text-club-ink shadow-sm' : 'text-ui-muted hover:text-ui-ink' }} {{ $phaseKey === 'full_time' && !$phaseOn ? 'text-red-600 dark:text-red-400' : '' }} rounded-lg px-1 py-1.5 text-[11px] font-semibold leading-tight transition disabled:opacity-50">
                                         {{ $phaseText ?? \App\Support\LiveScore::phaseLabel($phaseKey) }}
@@ -697,9 +701,17 @@ new class extends Component {
                             </div>
                             @if ($match?->extra_time)
                                 <button type="button" wire:click="setPhase('extra_time')" @disabled(!$editable)
-                                    class="{{ $md->live_phase === 'extra_time' ? 'bg-club text-club-ink shadow-sm' : 'bg-ui-raised text-ui-muted hover:text-ui-ink' }} w-full rounded-lg px-2 py-1.5 text-[11px] font-semibold transition disabled:opacity-50">{{ __('Extra time') }}</button>
+                                    class="{{ $nowPhase === 'extra_time' ? 'bg-club text-club-ink shadow-sm' : 'bg-ui-raised text-ui-muted hover:text-ui-ink' }} w-full rounded-lg px-2 py-1.5 text-[11px] font-semibold transition disabled:opacity-50">{{ __('Extra time') }}</button>
                             @endif
-                            <x-ui.text class="text-xs">{{ $auto ? __('Auto: the stage follows the clock from kick-off, now: :phase. Click only “Full time” (it fixes the score and clean sheets) or a stage when the match is delayed.', ['phase' => \App\Support\LiveScore::phaseLabel($nowPhase)]) : __('Set by hand. “Auto” lets the clock lead again.') }}</x-ui.text>
+                            <p class="text-sm font-semibold">{{ __('Players see: :phase', ['phase' => \App\Support\LiveScore::phaseLabel($nowPhase)]) }}@if ($nowMinute) · {{ $nowMinute }}@endif</p>
+                            @if ($phaseTimes !== [])
+                                <p class="text-xs text-ui-muted">
+                                    @foreach ($phaseTimes as $timeKey => $timeAt)
+                                        {{ \App\Support\LiveScore::phaseLabel($timeKey) }} {{ $timeAt->timezone(config('app.timezone'))->format('H:i') }}@if (!$loop->last) · @endif
+                                    @endforeach
+                                </p>
+                            @endif
+                            <x-ui.text class="text-xs">{{ __('Click “Half-time” at the whistle and “2nd half” at the restart: the minute counts from your click, so added time does not shift it. Without a click after half-time the 2nd half starts by itself after 15 minutes. “Full time” fixes the score and clean sheets. “Auto” clears the clicks and the clock from kick-off leads again.') }}</x-ui.text>
                             <x-ui.text class="text-xs">{{ __('Every change here, in the score, the line-up, the protocol and the questions refreshes the live pages of the players at once.') }}</x-ui.text>
                         </div>
                     @endif

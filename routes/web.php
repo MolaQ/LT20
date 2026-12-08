@@ -4,6 +4,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\BannerController;
 use App\Http\Controllers\EmailRemindersController;
 use App\Http\Controllers\FacebookController;
+use App\Http\Controllers\LiveFeedController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\OgImageController;
@@ -31,6 +32,7 @@ Route::livewire('results/{season_slug?}/{competition_slug?}/{round_slug?}', 'pag
 // Statystyki premium (przebudowa 2.0): forma, serie, odznaki, „co jeśli” i mapa typów.
 Route::livewire('my-stats', 'pages::my-stats')->middleware(['auth', 'verified'])->name('my-stats');
 Route::livewire('na-zywo', 'pages::my-live')->middleware(['auth', 'verified'])->name('my-live');
+Route::livewire('na-zywo/studio', 'pages::live-studio')->name('live-studio');
 Route::livewire('na-zywo/mecz/{fixture}', 'pages::my-live')->whereNumber('fixture')->name('live-duel');
 Route::livewire('sparingi', 'pages::friendlies')->middleware(['auth', 'verified'])->name('friendlies');
 Route::livewire('sparing/{token}', 'pages::friendly-invite')->name('friendly.invite');
@@ -62,6 +64,8 @@ Route::post('locale/{locale}', LocaleController::class)->name('locale.switch');
 
 // PWA: manifest z konfiguracji klubu i strona bez internetu (service worker: public/sw.js).
 Route::get('manifest.webmanifest', ManifestController::class)->name('manifest');
+// Wyniki na żywo (App\Support\LiveFeed): zapas, gdy pliku nie ma w public/live.
+Route::get('live/{path}', LiveFeedController::class)->where('path', '(state|m[0-9]+/[0-9]+-[0-9]+/c[0-9]+)\.json')->name('live.feed');
 
 // Grafika dla Instagrama (App\Support\Instagram): JPEG pod losową nazwą, dostępny tylko na czas publikacji.
 Route::get('media/ig/{name}', [FacebookController::class, 'instagramImage'])->where('name', '[A-Za-z0-9]{40}\.jpg')->name('instagram.image');
