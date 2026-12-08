@@ -3829,5 +3829,7 @@
     "Live pages are working, but slower than they could.": "Strony na żywo działają, ale wolniej, niż mogłyby.",
     "The server cannot write to the public/live folder, so every viewer goes through PHP. The installation script sets it within a minute; if this message stays, set the permissions of public/live to 775 in the file manager.": "Serwer nie może zapisywać w katalogu public/live, więc każdy oglądający idzie przez PHP. Skrypt instalacyjny ustawia to w ciągu minuty; jeśli ten komunikat zostaje, ustaw w menedżerze plików uprawnienia public/live na 775.",
     "Live updates are late (:seconds s).": "Zmiany na żywo docierają z opóźnieniem (:seconds s).",
-    "Players see your changes with this delay. Nothing to do now; tell Claude if it repeats.": "Gracze widzą Twoje zmiany z takim opóźnieniem. Teraz nic nie musisz robić; daj znać, jeśli to się powtarza."
+    "Players see your changes with this delay. Nothing to do now; tell Claude if it repeats.": "Gracze widzą Twoje zmiany z takim opóźnieniem. Teraz nic nie musisz robić; daj znać, jeśli to się powtarza.",
+    "No live coverage for this matchday": "Bez relacji na żywo w tej kolejce",
+    "Use it when nobody will enter events during the match: no live studio, LIVE bar or live tables; players see the results after the recalculation.": "Włącz, gdy nikt nie będzie wpisywał zdarzeń w trakcie meczu: bez Studia, paska NA ŻYWO i tabel na żywo; gracze zobaczą wyniki po przeliczeniu kolejki."
 }

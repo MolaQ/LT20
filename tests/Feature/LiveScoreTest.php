@@ -224,3 +224,18 @@ test('the studio keeps the chosen competitions on the account', function () {
     Livewire::actingAs($home)->test('pages::live-studio')->call('savePicks', null);
     expect($home->fresh()->live_studio_picks)->toBeNull();
 });
+
+test('a matchday without live coverage is not live', function () {
+    [$matchday] = liveSetup();
+    $matchday->update(['lech_match_id' => LechMatch::create(['opponent' => 'GKS Katowice', 'is_home' => true, 'kickoff_at' => $matchday->kickoff_at])->id]);
+    PermissionModel::findOrCreate(Permission::SeasonEdit->value, 'web');
+    $admin = User::factory()->create();
+    $admin->givePermissionTo(Permission::SeasonEdit->value);
+
+    expect(LiveScore::isLive($matchday->fresh()))->toBeTrue();
+    Livewire::actingAs($admin)->test('pages::dashboard.match-report', ['lechMatchId' => $matchday->lech_match_id, 'matchdayId' => $matchday->id])
+        ->call('toggleLive');
+
+    expect($matchday->fresh()->live_disabled)->toBeTrue()
+        ->and(LiveScore::isLive($matchday->fresh()))->toBeFalse();
+});

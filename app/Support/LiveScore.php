@@ -51,6 +51,8 @@ final class LiveScore
     public static function isLive(?Matchday $matchday): bool
     {
         return $matchday !== null
+            // Kolejka bez relacji na żywo (przełącznik w protokole): wyniki dopiero po przeliczeniu.
+            && ! $matchday->live_disabled
             && $matchday->status === MatchdayStatus::Planned
             && $matchday->kickoff_at !== null
             && $matchday->kickoff_at->lte(now())

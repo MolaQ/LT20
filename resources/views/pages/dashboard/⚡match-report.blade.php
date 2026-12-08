@@ -226,6 +226,18 @@ new class extends Component {
     }
 
     /** Dogrywka: kto grał do końca 90 minut, gra do końca dogrywki (i odwrotnie po wyłączeniu). */
+    /** Kolejka bez relacji na żywo (08.12.2026): bez Studia, paska NA ŻYWO i tabel na żywo, wyniki dopiero po przeliczeniu. */
+    public function toggleLive(): void
+    {
+        abort_unless(auth()->user()?->can(Permission::SeasonEdit->value), 403);
+        if (!$this->matchday) {
+            return;
+        }
+        $this->matchday->update(['live_disabled' => !$this->matchday->live_disabled]);
+        LiveScore::touch($this->matchday);
+        unset($this->matchday);
+    }
+
     public function toggleExtraTime(): void
     {
         $match = $this->lechMatch;
@@ -696,6 +708,9 @@ new class extends Component {
                                     <span class="flex items-center gap-1.5 text-xs font-bold text-red-600 dark:text-red-400"><span class="live-dot size-2 rounded-full bg-red-500"></span>{{ __('LIVE') }}</span>
                                 @endif
                             </div>
+                            <x-ui.checkbox :checked="$md->live_disabled" wire:click="toggleLive" :label="__('No live coverage for this matchday')"
+                                :description="__('Use it when nobody will enter events during the match: no live studio, LIVE bar or live tables; players see the results after the recalculation.')" />
+                            @if (!$md->live_disabled)
                             @php
                                 // Bez wyboru etap idzie sam z zegarem; klik potrzebny tylko na „Koniec meczu” (utrwala wynik) albo gdy mecz się opóźnia.
                                 $auto = $md->live_phase === null;
@@ -738,6 +753,7 @@ new class extends Component {
                                 <x-ui.callout variant="warning" icon="clock" :heading="__('Live updates are late (:seconds s).', ['seconds' => (int) round($feedStats['ms'] / 1000)])">
                                     {{ __('Players see your changes with this delay. Nothing to do now; tell Claude if it repeats.') }}
                                 </x-ui.callout>
+                            @endif
                             @endif
                         </div>
                     @endif
