@@ -569,6 +569,21 @@ new class extends Component {
     }
 
     /** Rozstrzygnięcie pytania w trakcie meczu: 'yes', 'no', 'void' albo '' (cofnięcie). */
+    /**
+     * To samo pytanie w kilku zestawach naraz (08.12.2026): jedno dotknięcie rozstrzyga wszystkie.
+     *
+     * @param  array<int, int|string>  $questionIds
+     */
+    public function settleQuestions(array $questionIds, string $value): void
+    {
+        abort_unless(auth()->user()?->can(Permission::SeasonEdit->value), 403);
+        $ids = array_slice(array_map('intval', $questionIds), 0, 20);
+        foreach (MatchdayQuestion::where('matchday_id', $this->matchdayId)->whereIn('id', $ids)->get() as $question) {
+            Questions::settle($question, in_array($value, ['yes', 'no', 'void'], true) ? $value : '');
+        }
+        unset($this->liveQuestions, $this->liveStages);
+    }
+
     public function settleQuestion(int $questionId, string $value): void
     {
         abort_unless(auth()->user()?->can(Permission::SeasonEdit->value), 403);
@@ -630,8 +645,8 @@ new class extends Component {
         <div class="grid gap-6 max-lg:gap-3 lg:grid-cols-3">
             {{-- 1/3: wynik --}}
             <div class="max-lg:contents lg:space-y-4">
-                <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm max-lg:order-1">
-                    <div class="space-y-4 px-4 py-5 max-lg:py-4">
+                <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm max-lg:order-1 max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none">
+                    <div class="space-y-4 px-4 py-5 max-lg:hidden">
                         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                             {{-- Gospodarz po lewej, jak w prawdziwym meczu --}}
                             @php
@@ -714,14 +729,15 @@ new class extends Component {
                             <x-ui.text class="text-xs">{{ __('Click “Half-time” at the whistle and “2nd half” at the restart: the minute counts from your click, so added time does not shift it. Without a click after half-time the 2nd half starts by itself after 15 minutes. “Full time” fixes the score and clean sheets. “Auto” clears the clicks and the clock from kick-off leads again.') }}</x-ui.text>
                             <x-ui.text class="text-xs">{{ __('Every change here, in the score, the line-up, the protocol and the questions refreshes the live pages of the players at once.') }}</x-ui.text>
                             @php $feedStats = \App\Support\LiveFeed::stats(); @endphp
-                            @if ($feedStats)
-                                {{-- Czas przeliczenia plików na żywo (App\Support\LiveFeed) po ostatnim wpisie --}}
-                                <p @class(['text-xs font-semibold', 'text-bad' => $feedStats['ms'] > 5000 || !$feedStats['public'], 'text-ui-muted' => $feedStats['ms'] <= 5000 && $feedStats['public']])>
-                                    {{ __('Live files: :seconds s for :count competitions, :time.', ['seconds' => number_format($feedStats['ms'] / 1000, 1, ',', ''), 'count' => $feedStats['competitions'], 'time' => \Illuminate\Support\Carbon::createFromTimestamp($feedStats['at'])->timezone(config('app.timezone'))->format('H:i:s')]) }}
-                                    @unless ($feedStats['public'])
-                                        {{ __('The public/live folder is not writable: files go through PHP.') }}
-                                    @endunless
-                                </p>
+                            {{-- Tylko przy problemie z plikami na żywo (App\Support\LiveFeed), z tym, co zrobić --}}
+                            @if ($feedStats && !$feedStats['public'])
+                                <x-ui.callout variant="warning" icon="exclamation-triangle" :heading="__('Live pages are working, but slower than they could.')">
+                                    {{ __('The server cannot write to the public/live folder, so every viewer goes through PHP. The installation script sets it within a minute; if this message stays, set the permissions of public/live to 775 in the file manager.') }}
+                                </x-ui.callout>
+                            @elseif ($feedStats && $feedStats['ms'] > 10000)
+                                <x-ui.callout variant="warning" icon="clock" :heading="__('Live updates are late (:seconds s).', ['seconds' => (int) round($feedStats['ms'] / 1000)])">
+                                    {{ __('Players see your changes with this delay. Nothing to do now; tell Claude if it repeats.') }}
+                                </x-ui.callout>
                             @endif
                         </div>
                     @endif
@@ -783,12 +799,34 @@ new class extends Component {
                 </div>
 
                 {{-- Telefon: zakładki pod wynikiem, przyklejone do góry przy przewijaniu --}}
-                <nav class="sticky top-0 z-20 -mx-1 grid gap-1 rounded-2xl bg-ui-bg/90 p-1 backdrop-blur max-lg:order-2 lg:hidden" style="grid-template-columns: repeat({{ count($mobileTabs) }}, minmax(0, 1fr))" aria-label="{{ __('Match report') }}">
+                {{-- 08.12.2026: na telefonie wynik z +/− jedzie razem z zakładkami, więc gol wpisuje się z każdej zakładki bez przewijania do góry --}}
+                <nav class="sticky top-0 z-20 -mx-1 space-y-1 rounded-2xl bg-ui-bg/90 p-1 backdrop-blur max-lg:order-2 lg:hidden" aria-label="{{ __('Match report') }}">
+                    <div class="flex items-center justify-center gap-2 rounded-xl border border-ui-line bg-ui-surface px-2 py-1.5">
+                        @foreach ($boardSides as $side => $team)
+                            @if (! $loop->first)
+                                <span class="text-xl font-black text-zinc-400">:</span>
+                            @endif
+                            @php $miniGoals = $side === 'lech' ? $match->lech_goals : $match->opponent_goals; @endphp
+                            <div class="flex min-w-0 items-center gap-1" wire:key="mini-{{ $side }}">
+                                @if ($loop->first)
+                                    <span class="max-w-20 truncate text-xs font-bold">{{ $team }}</span>
+                                @endif
+                                <button type="button" wire:click="bump('{{ $side }}', -1)" @disabled(!$editable || !$miniGoals) class="grid size-9 place-items-center rounded-lg border border-ui-line text-lg font-black text-club disabled:opacity-30" aria-label="{{ __('One goal less') }}">−</button>
+                                <span class="lech-banner grid h-10 w-10 place-items-center rounded-xl text-2xl font-black tabular-nums">{{ $miniGoals ?? 0 }}</span>
+                                <button type="button" wire:click="bump('{{ $side }}', 1)" @disabled(!$editable) class="grid size-9 place-items-center rounded-lg border border-club/40 bg-club/10 text-lg font-black text-club disabled:opacity-30" aria-label="{{ __('One goal more') }}">+</button>
+                                @if ($loop->last)
+                                    <span class="max-w-20 truncate text-xs font-bold">{{ $team }}</span>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="grid gap-1" style="grid-template-columns: repeat({{ count($mobileTabs) }}, minmax(0, 1fr))">
                     @foreach ($mobileTabs as $tabKey => $tabLabel)
                         <button type="button" x-on:click="tab = '{{ $tabKey }}'" x-bind:aria-pressed="tab === '{{ $tabKey }}'"
                             x-bind:class="tab === '{{ $tabKey }}' ? 'bg-club text-club-ink shadow-sm' : 'bg-ui-surface text-ui-ink'"
                             class="min-h-11 rounded-xl border border-ui-line text-sm font-semibold">{{ $tabLabel }}</button>
                     @endforeach
+                    </div>
                 </nav>
 
                 @foreach ($this->warnings as $warning)
@@ -813,7 +851,7 @@ new class extends Component {
                         $segOff = 'border-ui-line bg-ui-surface text-ui-ink hover:border-club/50';
                     @endphp
                     <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm max-lg:order-4" x-bind:class="{{ $only('questions') }}"
-                        x-data="{ open: '{{ $this->liveQuestions->keys()->first() }}', all: false }">
+                        x-data="{ all: false }">
                         <div class="flex items-center justify-between gap-2 px-4 pt-4">
                             <x-ui.heading size="sm">{{ __('Matchday questions') }}</x-ui.heading>
                             <span class="text-xs font-semibold tabular-nums text-ui-muted">{{ __(':settled of :total settled', ['settled' => $allQuestions->filter(fn ($q) => $q->voided || $q->correct !== null)->count(), 'total' => $allQuestions->count()]) }}</span>
@@ -828,50 +866,53 @@ new class extends Component {
                                 @endif
                             </div>
                         @endif
+                        {{--
+                            08.12.2026: bez rozwijania zestawów. To samo pytanie w kilku zestawach (Ekstraklasa, Puchar, Liga Legend…)
+                            to jedna karta z jednym Tak / Nie / Unieważnij dla wszystkich (settleQuestions), więc mniej przewijania.
+                        --}}
+                        @php
+                            $questionGroups = $allQuestions->groupBy(fn ($q) => mb_strtolower(trim((string) $q->text)));
+                        @endphp
                         <div class="space-y-2 p-4">
-                            @foreach ($this->liveQuestions as $set => $setQuestions)
+                            @foreach ($questionGroups as $groupKey => $group)
                                 @php
-                                    $settled = $setQuestions->filter(fn ($q) => $q->voided || $q->correct !== null)->count();
+                                    $ids = $group->pluck('id')->all();
+                                    $states = $group->map(fn ($q) => $q->voided ? 'void' : ($q->correct === null ? '' : ($q->correct ? 'yes' : 'no')))->unique()->values();
+                                    $state = $states->count() === 1 ? $states->first() : 'mixed';
+                                    $first = $group->first();
+                                    $stage = $stages[$first->id] ?? \App\Support\Questions::DEFAULT_STAGE;
+                                    $waits = \App\Support\Questions::stageIndex($stage) > $nowIndex && $state === '';
+                                    $answers = $group->sum(fn ($q) => (int) ($crowd[$q->id]['answers'] ?? 0));
+                                    $yesWeighted = $group->sum(fn ($q) => ($crowd[$q->id]['yes'] ?? 0) * (int) ($crowd[$q->id]['answers'] ?? 0));
+                                    $yes = $answers > 0 ? (int) round($yesWeighted / $answers) : null;
+                                    $idsJs = implode(',', $ids);
+                                    $stateNote = match ($state) {
+                                        '' => __('waiting'),
+                                        'mixed' => __('Different answers in the sets: a tap sets all of them.'),
+                                        default => __('Saved. Tap again to undo.'),
+                                    };
                                 @endphp
-                                <section class="rounded-xl border border-ui-line" wire:key="qset-{{ $set }}">
-                                    <button type="button" x-on:click="open = open === '{{ $set }}' ? '' : '{{ $set }}'" x-bind:aria-expanded="open === '{{ $set }}'"
-                                        class="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-start">
-                                        <span class="flex-1 text-sm font-bold">{{ \App\Support\Questions::setLabel($set) }}</span>
-                                        <span class="{{ $settled === $setQuestions->count() ? 'bg-good text-white' : 'bg-ui-raised text-ui-muted' }} rounded-full px-2 py-0.5 text-xs font-bold tabular-nums">{{ $settled }}/{{ $setQuestions->count() }}</span>
-                                        <x-ui.icon name="chevron-down" variant="micro" class="text-ui-muted transition" x-bind:class="open === '{{ $set }}' && 'rotate-180'" />
-                                    </button>
-                                    <div class="mx-3 h-1.5 overflow-hidden rounded-full bg-ui-raised">
-                                        <div class="h-full rounded-full bg-good" style="width: {{ $setQuestions->count() ? round($settled / $setQuestions->count() * 100) : 0 }}%"></div>
-                                    </div>
-                                    <div x-show="open === '{{ $set }}'" x-cloak class="space-y-2 p-3">
-                                        @foreach ($setQuestions as $question)
-                                            @php
-                                                $state = $question->voided ? 'void' : ($question->correct === null ? '' : ($question->correct ? 'yes' : 'no'));
-                                                $stats = $crowd[$question->id] ?? ['yes' => null, 'answers' => 0];
-                                                $stage = $stages[$question->id] ?? \App\Support\Questions::DEFAULT_STAGE;
-                                                $waits = \App\Support\Questions::stageIndex($stage) > $nowIndex && $state === '';
-                                            @endphp
-                                            <div class="space-y-2 rounded-xl bg-ui-raised/50 p-3" wire:key="lq-{{ $question->id }}" @if ($waits) x-show="all" x-cloak @endif>
-                                                <div class="flex items-start gap-2">
-                                                    <span class="grid size-6 shrink-0 place-items-center rounded-md bg-ui-surface text-xs font-bold text-ui-muted">{{ $question->position }}</span>
-                                                    <span class="flex-1 text-sm font-semibold leading-snug {{ $question->voided ? 'text-ui-muted line-through' : '' }}">{{ $question->text }}</span>
-                                                </div>
-                                                <div class="grid grid-cols-3 gap-1.5">
-                                                    <button type="button" wire:click="settleQuestion({{ $question->id }}, '{{ $state === 'yes' ? '' : 'yes' }}')" @disabled(!$canSettle) aria-pressed="{{ $state === 'yes' ? 'true' : 'false' }}" class="{{ $segBtn }} {{ $state === 'yes' ? 'border-good bg-good text-white' : $segOff }}">{{ __('Yes') }}</button>
-                                                    <button type="button" wire:click="settleQuestion({{ $question->id }}, '{{ $state === 'no' ? '' : 'no' }}')" @disabled(!$canSettle) aria-pressed="{{ $state === 'no' ? 'true' : 'false' }}" class="{{ $segBtn }} {{ $state === 'no' ? 'border-bad bg-bad text-white' : $segOff }}">{{ __('No') }}</button>
-                                                    <button type="button" wire:click="settleQuestion({{ $question->id }}, '{{ $state === 'void' ? '' : 'void' }}')" @disabled(!$canSettle) aria-pressed="{{ $state === 'void' ? 'true' : 'false' }}" title="{{ __('Void the question') }}" class="{{ $segBtn }} {{ $state === 'void' ? 'border-zinc-500 bg-zinc-500 text-white' : $segOff }}">{{ __('Void') }}</button>
-                                                </div>
-                                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ui-muted">
-                                                    <span class="inline-flex items-center gap-1 rounded-full bg-club/10 px-2 py-0.5 font-semibold text-club"><x-ui.icon name="clock" variant="micro" class="size-3" />{{ \App\Support\Questions::stageLabel($stage) }}</span>
-                                                    <span class="tabular-nums">{{ trans_choice(':count answer|:count answers', $stats['answers'], ['count' => $stats['answers']]) }}@if ($stats['yes'] !== null) · {{ $stats['yes'] }}% {{ __('YES') }}@endif</span>
-                                                    <span>{{ $state === '' ? __('waiting') : __('Saved. Tap again to undo.') }}</span>
-                                                </div>
-                                            </div>
+                                <div @class(['space-y-2 rounded-xl p-3', 'bg-ui-raised/50' => $state === '' || $state === 'mixed', 'bg-good-soft' => $state === 'yes', 'bg-bad-soft' => $state === 'no', 'bg-ui-raised' => $state === 'void'])
+                                    wire:key="lqg-{{ md5((string) $groupKey) }}" @if ($waits) x-show="all" x-cloak @endif>
+                                    <p class="text-sm font-semibold leading-snug {{ $state === 'void' ? 'text-ui-muted line-through' : '' }}">{{ $first->text }}</p>
+                                    <div class="flex flex-wrap gap-1">
+                                        @foreach ($group as $q)
+                                            <span class="rounded-md bg-ui-surface px-1.5 py-0.5 text-[10px] font-bold text-ui-muted">{{ \App\Support\Questions::setLabel($q->score_set) }} · {{ $q->position }}</span>
                                         @endforeach
                                     </div>
-                                </section>
+                                    <div class="grid grid-cols-3 gap-1.5">
+                                        <button type="button" wire:click="settleQuestions([{{ $idsJs }}], '{{ $state === 'yes' ? '' : 'yes' }}')" @disabled(!$canSettle) aria-pressed="{{ $state === 'yes' ? 'true' : 'false' }}" class="{{ $segBtn }} {{ $state === 'yes' ? 'border-good bg-good text-white' : $segOff }}">{{ __('Yes') }}</button>
+                                        <button type="button" wire:click="settleQuestions([{{ $idsJs }}], '{{ $state === 'no' ? '' : 'no' }}')" @disabled(!$canSettle) aria-pressed="{{ $state === 'no' ? 'true' : 'false' }}" class="{{ $segBtn }} {{ $state === 'no' ? 'border-bad bg-bad text-white' : $segOff }}">{{ __('No') }}</button>
+                                        <button type="button" wire:click="settleQuestions([{{ $idsJs }}], '{{ $state === 'void' ? '' : 'void' }}')" @disabled(!$canSettle) aria-pressed="{{ $state === 'void' ? 'true' : 'false' }}" title="{{ __('Void the question') }}" class="{{ $segBtn }} {{ $state === 'void' ? 'border-zinc-500 bg-zinc-500 text-white' : $segOff }}">{{ __('Void') }}</button>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ui-muted">
+                                        <span class="inline-flex items-center gap-1 rounded-full bg-club/10 px-2 py-0.5 font-semibold text-club"><x-ui.icon name="clock" variant="micro" class="size-3" />{{ \App\Support\Questions::stageLabel($stage) }}</span>
+                                        <span class="tabular-nums">{{ trans_choice(':count answer|:count answers', $answers, ['count' => $answers]) }}@if ($yes !== null) · {{ $yes }}% {{ __('YES') }}@endif</span>
+                                        <span>{{ $stateNote }}</span>
+                                    </div>
+                                </div>
                             @endforeach
-                            <x-ui.text class="pt-1 text-xs">{{ __('Settle a question as soon as the answer is certain; tapping the same button again undoes it. “Void” cancels the question for everyone.') }}</x-ui.text>
+                            <x-ui.text class="pt-1 text-xs">{{ __('Settle a question as soon as the answer is certain; tapping the same button again undoes it. “Void” cancels the question for everyone. The same question in several sets is settled once for all of them.') }}</x-ui.text>
                         </div>
                     </div>
                 @endif
