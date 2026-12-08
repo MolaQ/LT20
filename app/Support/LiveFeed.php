@@ -97,6 +97,7 @@ final class LiveFeed
     public static function publish(Matchday $matchday): array
     {
         return Cache::lock('live.feed.publish.'.$matchday->id, 30)->block(25, function () use ($matchday): array {
+            $started = microtime(true);
             $matchday->refresh();
             $snapshot = LiveScore::snapshot($matchday);
             $version = LiveScore::version($matchday);
@@ -141,6 +142,14 @@ final class LiveFeed
             ];
             self::writeState($state);
             self::cleanup($matchday->id, $tag);
+            // Czas przeliczenia do panelu admina (protokół): przy wielu ligach od razu widać, gdy coś zwalnia.
+            Cache::put('live.feed.stats', [
+                'ms' => (int) round((microtime(true) - $started) * 1000),
+                'competitions' => count($list),
+                'at' => now()->getTimestamp(),
+                'version' => $version,
+                'public' => is_file(public_path(self::DIR.'/state.json')),
+            ], self::TTL);
 
             return $state;
         });
@@ -354,6 +363,19 @@ final class LiveFeed
         $last = $events === [] ? null : $events[array_key_last($events)];
 
         return is_array($last) ? (int) ($last['id'] ?? 0) : 0;
+    }
+
+    /**
+     * Ostatnie przeliczenie plików: czas w ms, liczba rozgrywek, chwila, wersja i czy pliki leżą w public/live.
+     *
+     * @return array{ms: int, competitions: int, at: int, version: int, public: bool}|null
+     */
+    public static function stats(): ?array
+    {
+        /** @var array{ms: int, competitions: int, at: int, version: int, public: bool}|null $stats */
+        $stats = Cache::get('live.feed.stats');
+
+        return $stats;
     }
 
     /** @return array<string, mixed> */

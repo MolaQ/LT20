@@ -713,6 +713,16 @@ new class extends Component {
                             @endif
                             <x-ui.text class="text-xs">{{ __('Click “Half-time” at the whistle and “2nd half” at the restart: the minute counts from your click, so added time does not shift it. Without a click after half-time the 2nd half starts by itself after 15 minutes. “Full time” fixes the score and clean sheets. “Auto” clears the clicks and the clock from kick-off leads again.') }}</x-ui.text>
                             <x-ui.text class="text-xs">{{ __('Every change here, in the score, the line-up, the protocol and the questions refreshes the live pages of the players at once.') }}</x-ui.text>
+                            @php $feedStats = \App\Support\LiveFeed::stats(); @endphp
+                            @if ($feedStats)
+                                {{-- Czas przeliczenia plików na żywo (App\Support\LiveFeed) po ostatnim wpisie --}}
+                                <p @class(['text-xs font-semibold', 'text-bad' => $feedStats['ms'] > 5000 || !$feedStats['public'], 'text-ui-muted' => $feedStats['ms'] <= 5000 && $feedStats['public']])>
+                                    {{ __('Live files: :seconds s for :count competitions, :time.', ['seconds' => number_format($feedStats['ms'] / 1000, 1, ',', ''), 'count' => $feedStats['competitions'], 'time' => \Illuminate\Support\Carbon::createFromTimestamp($feedStats['at'])->timezone(config('app.timezone'))->format('H:i:s')]) }}
+                                    @unless ($feedStats['public'])
+                                        {{ __('The public/live folder is not writable: files go through PHP.') }}
+                                    @endunless
+                                </p>
+                            @endif
                         </div>
                     @endif
 
