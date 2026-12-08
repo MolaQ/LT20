@@ -13,7 +13,7 @@ Wszystko robi jedno zadanie cron i paczka ZIP z komputera. Ścieżki: `LOGIN` to
    ```
 6. Po 1–2 minutach sprawdź `typer/storage/logs/instalacja.log`. Na końcu powinno być `=== GOTOWE ===`.
 
-Skrypt sam: poprawia uprawnienia (foldery 755, pliki 644), podpina `public_html` pod `typer/public` (stary folder zostaje jako `public_html_stary_…`), tworzy `APP_KEY` i klucze push (VAPID), uruchamia migracje, raz wpisuje dane startowe (role, admin, boty, kadra, ikony trofeów, newsy), robi `storage:link` i `optimize`.
+Skrypt sam: poprawia uprawnienia (foldery 755, pliki 644), podpina `public_html` pod `typer/public` (stary folder zostaje jako `public_html_stary_…`), tworzy `APP_KEY` i klucze push (VAPID), uruchamia migracje, raz wpisuje dane startowe (role, admin, boty, kadra, ikony trofeów, newsy), robi `storage:link` i `optimize`, zakłada katalog `public/live` (pliki wyników na żywo) z prawem zapisu.
 
 Admin z danych startowych: `marcin.molak@gmail.com`, hasło `password`. **Zmień je od razu po zalogowaniu.**
 

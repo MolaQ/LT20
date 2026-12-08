@@ -59,6 +59,8 @@ if [ -n "$(LC_ALL=C find "$APP/resources/views" -type f -name '*[! -~]*' -print 
 fi
 
 mkdir -p storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views storage/app/public bootstrap/cache
+# Wyniki na żywo (App\Support\LiveFeed): PHP zapisuje tu pliki JSON, które serwer WWW podaje bez PHP.
+mkdir -p public/live && chmod 775 public/live 2>/dev/null
 
 # PHP 8.3 lub nowszy (Laravel 13): domyślne polecenie php bywa starsze niż wersja wybrana dla strony w panelu.
 PHPBIN=""
@@ -116,7 +118,7 @@ if [ -f "$AKT/flaga.json" ]; then
         && [ -f "$AKT/nowa/artisan" ] && [ -f "$AKT/nowa/public/index.php" ] && [ -f "$AKT/nowa/vendor/autoload.php" ]; then
         # Poprzednia wersja kodu zostaje jako jedna kopia do cofnięcia (bez wgranych plików, logów i .env).
         mkdir -p "$DOMENA/kopie-typer"
-        if tar -czf "$KOPIA_KODU.nowa" -C "$APP" --exclude=./storage --exclude=./node_modules --exclude=./public/storage --exclude=./.env . 2>>"$LOG"; then
+        if tar -czf "$KOPIA_KODU.nowa" -C "$APP" --exclude=./storage --exclude=./node_modules --exclude=./public/storage --exclude=./public/live --exclude=./.env . 2>>"$LOG"; then
             mv -f "$KOPIA_KODU.nowa" "$KOPIA_KODU"
         else
             rm -f "$KOPIA_KODU.nowa"
