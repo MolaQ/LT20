@@ -226,7 +226,7 @@ new #[Layout('layouts::shell')] class extends Component {
     <div x-show="live" x-cloak class="studio-bar">
         <div class="studio-progress" :style="`width: ${progress}%; background: ${current ? current.colors.bg2 : '#60a5fa'}`"></div>
         <button type="button" class="studio-chip" @click="go(index - 1)" aria-label="{{ __('Previous') }}">‹</button>
-        <div class="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none]">
+        <div class="studio-chips flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none]">
             <template x-for="(id, i) in order" :key="id">
                 <button type="button" class="studio-chip shrink-0" :class="i === index ? 'studio-chip-on' : ''" @click="go(i)">
                     <span class="mr-1.5 inline-block size-2 rounded-full" :style="`background: ${boards[id].colors.bg2}`"></span><span x-text="boards[id].name"></span>
@@ -236,8 +236,7 @@ new #[Layout('layouts::shell')] class extends Component {
         </div>
         <button type="button" class="studio-chip" @click="go(index + 1)" aria-label="{{ __('Next') }}">›</button>
         <button type="button" class="studio-chip" @click="togglePause()" x-text="paused ? '▶ {{ __('Play') }}' : '⏸ {{ __('Pause') }}'"></button>
-        <button type="button" class="studio-chip hidden sm:inline-flex" @click="settings = !settings">⚙</button>
-        <button type="button" class="studio-chip" @click="toggleFullscreen()" x-text="canFullscreen ? (fullscreen ? '{{ __('Exit full screen') }}' : '⛶ {{ __('Full screen') }}') : (wakeLock ? '☀ {{ __('Screen stays on') }}' : '☀ {{ __('Keep screen on') }}')"></button>
-        <button type="button" class="studio-chip sm:hidden" @click="settings = !settings">⚙</button>
+                <button type="button" class="studio-chip" @click="toggleFullscreen()" x-text="canFullscreen ? (fullscreen ? '{{ __('Exit full screen') }}' : '⛶ {{ __('Full screen') }}') : (wakeLock ? '☀ {{ __('Screen stays on') }}' : '☀ {{ __('Keep screen on') }}')"></button>
+        <button type="button" class="studio-chip" @click="settings = !settings">⚙</button>
     </div>
 </div>

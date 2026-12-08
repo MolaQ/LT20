@@ -1474,6 +1474,17 @@
     padding: 0.65rem 0.6rem 0.5rem;
 }
 
+@media (max-width: 639px) {
+    .studio-bar {
+        flex-wrap: wrap;
+    }
+
+    .studio-bar .studio-chips {
+        flex: 0 0 100%;
+        order: -1;
+    }
+}
+
 .studio-progress {
     position: absolute;
     left: 0;
