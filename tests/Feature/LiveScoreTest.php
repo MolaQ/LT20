@@ -15,8 +15,10 @@ use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\Tip;
 use App\Models\User;
+use App\Support\LiveFeed;
 use App\Support\LiveScore;
 use App\Support\Standings;
+use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission as PermissionModel;
 use Spatie\Permission\Models\Role;
@@ -181,4 +183,27 @@ test('the first half minute shows added time', function () {
 
     expect(LiveScore::phase($matchday->fresh()))->toBe('first_half')
         ->and(LiveScore::minuteLabel($matchday->fresh()))->toBe("45+2'");
+});
+
+test('the live feed writes the state and competition files and records a goal of Lech', function () {
+    [$matchday, $league] = liveSetup(1, 0);
+
+    $state = LiveFeed::publish($matchday);
+    expect($state['live'])->toBeTrue()
+        ->and($state['competitions'])->toHaveCount(1)
+        ->and($state['competitions'][0]['id'])->toBe($league->id)
+        ->and($state['last_event'])->toBe(0);
+    $file = json_decode((string) file_get_contents(public_path(ltrim($state['competitions'][0]['file'], '/'))), true);
+    expect($file['fixtures'])->toHaveCount(1)
+        ->and($file['table'])->toHaveCount(2);
+
+    $matchday->forceFill(['lech_goals' => 2])->save();
+    LiveScore::touch($matchday);
+    $state = LiveFeed::publish($matchday->fresh());
+
+    expect($state['last_event'])->toBeGreaterThan(0)
+        ->and(json_decode((string) file_get_contents(public_path('live/state.json')), true)['v'])->toBe($state['v']);
+    $this->get('/live/state.json')->assertOk();
+
+    File::deleteDirectory(public_path('live'));
 });

@@ -3,6 +3,7 @@
 /public/build
 /public/fonts-manifest.dev.json
 /public/hot
+/public/live
 /public/storage
 /storage/*.key
 /storage/pail

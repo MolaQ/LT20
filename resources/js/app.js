@@ -155,6 +155,46 @@ document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine;
 
     // Licznik +/− (np. gole w typie). Wartość przez x-modelable, więc działa z wire:model.
+    // Strony na żywo (wyniki, „Moja drużyna gra”): zamiast pytać serwer co 20 sekund, czytamy mały plik live/state.json
+    // (App\\Support\\LiveFeed, podaje go serwer WWW bez PHP) i prosimy Livewire o nowe dane tylko po zmianie wersji
+    // albo etapu meczu, a poza tym raz na 5 minut (szanse płyną z czasem). Brak sieci: spokojnie próbujemy dalej, bez błędów.
+    Alpine.data('liveWatch', (method = 'livePing') => ({
+        seen: null,
+        last: Date.now(),
+        timer: null,
+        delay: 15000,
+        init() {
+            this.schedule();
+        },
+        destroy() {
+            clearTimeout(this.timer);
+        },
+        schedule() {
+            this.timer = setTimeout(() => this.check(), this.delay);
+        },
+        async check() {
+            if (document.hidden) {
+                this.schedule();
+                return;
+            }
+            try {
+                const res = await fetch(`/live/state.json?t=${Math.floor(Date.now() / 10000)}`, { cache: 'no-store' });
+                const state = await res.json();
+                const mark = `${state.v}|${state.matchday?.phase ?? ''}`;
+                const changed = this.seen !== null && mark !== this.seen;
+                this.seen = mark;
+                this.delay = 15000;
+                if (changed || Date.now() - this.last > 300000) {
+                    this.last = Date.now();
+                    await this.$wire[method]();
+                }
+            } catch (e) {
+                this.delay = Math.min(this.delay * 2, 60000);
+            }
+            this.schedule();
+        },
+    }));
+
     // Minuta meczu na żywo (x-live-minute): od chwili początku połowy, po 45./90. minucie jako doliczony czas („45+2'”).
     Alpine.data('liveMinute', (from, base, cap, prefix = '') => ({
         label: '',

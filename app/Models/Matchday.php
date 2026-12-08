@@ -24,7 +24,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $kickoff_at
  * @property MatchdayStatus $status
  * @property string|null $live_phase etap meczu na żywo (App\Support\LiveScore::PHASES), ustawia admin w protokole
- * @property array<string, int>|null $live_phase_times chwile kliknięcia etapów w protokole (etap => znacznik czasu)
+ * @property array<array-key, mixed>|null $live_phase_times chwile kliknięcia etapów w protokole (etap => znacznik czasu)
  * @property Carbon|null $push_open_at powiadomienie „typowanie otwarte” wysłane
  * @property Carbon|null $push_eve_at przypomnienie dzień przed meczem wysłane
  * @property Carbon|null $push_reminder_at przypomnienie przed końcem typowania wysłane

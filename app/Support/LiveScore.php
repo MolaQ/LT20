@@ -88,6 +88,8 @@ final class LiveScore
             } catch (\Throwable $e) {
                 report($e);
             }
+            // Pliki JSON dla Studia i strony wyników (LiveFeed): liczone raz, oglądający tylko je pobierają.
+            LiveFeed::publishSafely($id);
         });
     }
 
