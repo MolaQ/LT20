@@ -87,10 +87,10 @@ class User extends Authenticatable implements MustVerifyEmail
         ];
     }
 
-    /** Czy gracz chce powiadomienie push danego rodzaju (App\Support\Push::KINDS). Domyślnie wszystkie włączone. */
+    /** Czy gracz chce powiadomienie push danego rodzaju (App\Support\Push::KINDS). Domyślnie włączone, poza „live” (tylko po włączeniu). */
     public function wantsPush(string $kind): bool
     {
-        return (bool) ($this->push_prefs[$kind] ?? true);
+        return (bool) ($this->push_prefs[$kind] ?? $kind !== 'live');
     }
 
     /**

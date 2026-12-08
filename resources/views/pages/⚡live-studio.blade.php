@@ -172,6 +172,9 @@ new #[Layout('layouts::shell')] class extends Component {
                     </template>
                 </div>
                 <p class="mt-2 text-xs text-white/60">{{ __('The choice is kept in this browser. ★ your competitions.') }}</p>
+                @auth
+                    <a href="{{ route('notifications.edit') }}" wire:navigate class="mt-2 inline-block text-xs font-semibold text-white/80 underline hover:text-white">🔔 {{ __('Push notifications about my duels (switch on in settings)') }}</a>
+                @endauth
             </div>
         </div>
     </template>

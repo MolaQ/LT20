@@ -75,7 +75,7 @@ new class extends Component {
     {
         $prefs = [];
         foreach (Push::KINDS as $kind) {
-            $prefs[$kind] = (bool) ($this->prefs[$kind] ?? true);
+            $prefs[$kind] = (bool) ($this->prefs[$kind] ?? $kind !== 'live');
         }
 
         auth()->user()->forceFill(['push_prefs' => $prefs])->save();
@@ -122,6 +122,7 @@ new class extends Component {
             'lineup' => [__('Squad and questions'), __('With the last call, if you have tipped but left a squad empty or questions unanswered.')],
             'results' => [__('Results and points'), __('The score and your points after the matchday is settled.')],
             'rival' => [__('Your rival has tipped'), __('Your league rival has tipped and you have not yet.')],
+            'live' => [__('Live: my duels'), __('Goals and lost bonuses in your duels while Lech is playing. Off until you switch it on.')],
             'friendly' => [__('Friendlies'), __('Someone challenges you to a friendly or accepts your challenge.')],
             'message' => [__('Messages'), auth()->user()?->hasRole(\App\Enums\RoleName::Admin->value)
                 ? __('A player writes to you or the administrator replies to your message.')

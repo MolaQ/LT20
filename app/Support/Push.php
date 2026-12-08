@@ -23,7 +23,7 @@ use Throwable;
 final class Push
 {
     /** Rodzaje powiadomień (klucze users.push_prefs). */
-    public const KINDS = ['open', 'eve', 'reminder', 'lineup', 'results', 'rival', 'friendly', 'message'];
+    public const KINDS = ['open', 'eve', 'reminder', 'lineup', 'results', 'rival', 'friendly', 'message', 'live'];
 
     /** „Typowanie otwarte” najwyżej tyle dni przed meczem (dalsze kolejki czekają). */
     public const OPEN_DAYS = 7;
@@ -198,6 +198,39 @@ final class Push
                 ['score' => $score, 'points' => $points, 'bonus' => $bonus],
             );
         });
+    }
+
+    /**
+     * Na żywo (08.12.2026, App\Support\LiveFeed): gol w pojedynku albo utracony bonus trafia do graczy z tego pojedynku,
+     * tylko gdy sami włączyli rodzaj „live” (domyślnie wyłączony). Tag pojedynku: kolejne zdarzenie zastępuje poprzednie.
+     *
+     * @param  list<array<string, mixed>>  $events
+     */
+    public static function liveEvents(Matchday $matchday, array $events): int
+    {
+        $userIds = [];
+        foreach ($events as $event) {
+            foreach ((array) ($event['users'] ?? []) as $userId) {
+                $userIds[(int) $userId][] = $event;
+            }
+        }
+        if (! self::enabled() || $userIds === []) {
+            return 0;
+        }
+        $users = self::wanting(self::recipients($matchday)->whereKey(array_keys($userIds))->get(), 'live');
+        $sent = 0;
+        foreach ($users as $user) {
+            foreach ($userIds[$user->id] as $event) {
+                $sent += self::send(collect([$user]), fn () => new PushMessage(
+                    (string) $event['title'],
+                    (string) ($event['text'] ?? ''),
+                    route('live-studio'),
+                    'live-'.$matchday->id.'-'.($event['fixture'] ?? 0),
+                ));
+            }
+        }
+
+        return $sent;
     }
 
     /** Pierwszy typ gracza w kolejce: jego rywal w lidze (gracz, nie bot), który jeszcze nie typował, dostaje sygnał. */
