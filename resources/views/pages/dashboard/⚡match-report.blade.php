@@ -919,7 +919,9 @@ new class extends Component {
                                     };
                                 @endphp
                                 @if ($settled && !$settledShown)
-                                    @php($settledShown = true)
+                                    @php
+                                        $settledShown = true;
+                                    @endphp
                                     <p class="flex items-center gap-2 pt-2 text-[11px] font-bold uppercase tracking-wide text-ui-muted" wire:key="lqg-settled-head" data-flip="settled-head">
                                         <span class="h-px flex-1 bg-ui-line"></span>{{ __('Settled questions') }} ({{ $settledCount }})<span class="h-px flex-1 bg-ui-line"></span>
                                     </p>
