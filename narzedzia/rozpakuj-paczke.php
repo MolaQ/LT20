@@ -58,7 +58,7 @@ function typer_paczka_wpis_dozwolony(string $nazwa): bool
         return false;
     }
 
-    foreach (['.env', 'storage/', 'public/storage', 'node_modules/', '.git/'] as $pomijane) {
+    foreach (['.env', 'storage/', 'public/storage', 'public/live/', 'node_modules/', '.git/'] as $pomijane) {
         if ($nazwa === rtrim($pomijane, '/') || str_starts_with($nazwa, $pomijane)) {
             return false;
         }

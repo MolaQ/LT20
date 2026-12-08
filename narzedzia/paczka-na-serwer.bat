@@ -60,7 +60,7 @@ popd
 
 echo [2/5] Kopiuje pliki strony ...
 robocopy "%ZRODLO%" "%ROBOCZY%\typer" /E /XJ /R:1 /W:1 /NFL /NDL /NP ^
-    /XD "%ZRODLO%\node_modules" "%ZRODLO%\.git" "%ZRODLO%\vendor" "%ZRODLO%\tests" "%ZRODLO%\_baza" "%ZRODLO%\public\storage" "%ZRODLO%\storage\app\public" "%ZRODLO%\storage\logs" "%ZRODLO%\storage\framework\cache" "%ZRODLO%\storage\framework\sessions" "%ZRODLO%\storage\framework\views" ^
+    /XD "%ZRODLO%\node_modules" "%ZRODLO%\.git" "%ZRODLO%\vendor" "%ZRODLO%\tests" "%ZRODLO%\_baza" "%ZRODLO%\public\storage" "%ZRODLO%\public\live" "%ZRODLO%\storage\app\public" "%ZRODLO%\storage\logs" "%ZRODLO%\storage\framework\cache" "%ZRODLO%\storage\framework\sessions" "%ZRODLO%\storage\framework\views" ^
     /XF .env .env.backup .phpunit.result.cache hot *.sqlite
 if %ERRORLEVEL% GEQ 8 (
     echo Kopiowanie plikow nie powiodlo sie ^(kod %ERRORLEVEL%^).
