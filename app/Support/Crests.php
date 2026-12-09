@@ -250,14 +250,15 @@ final class Crests
             [$primary, $secondary] = [$secondary, $primary];
         }
         $divisions = array_keys(Crest::DIVISIONS);
-        $division = mt_rand(1, 8) === 1 ? 'plain' : $divisions[array_rand($divisions)];
-        if ($division === 'plain' && in_array($primary, ['white', 'silver'], true)) {
+        $plain = mt_rand(1, 8) === 1;
+        $division = $plain ? 'plain' : (string) $divisions[array_rand($divisions)];
+        if ($plain && in_array($primary, ['white', 'silver'], true)) {
             [$primary, $secondary] = [$secondary, $primary];
         }
-        $used = $division === 'plain' ? [$primary] : [$primary, $secondary];
+        $used = $plain ? [$primary] : [$primary, $secondary];
         $borders = array_values(array_filter(
             array_merge(self::BORDERS, in_array('white', $used, true) ? ['white'] : []),
-            fn (string $c) => ! ($division === 'plain' && $c === $primary) && ! (count($used) === 2 && in_array($c, $used, true) && $c !== 'white'),
+            fn (string $c) => ! ($plain && $c === $primary) && ! (count($used) === 2 && in_array($c, $used, true) && $c !== 'white'),
         ));
         $ink = self::pick(array_values(array_filter(array_keys(Crest::COLORS), fn ($c) => self::contrasts($primary, $c))), 'white');
 
