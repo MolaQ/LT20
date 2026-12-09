@@ -17,6 +17,7 @@ use App\Models\TeamScore;
 use App\Models\Tip;
 use Closure;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Dane do grafik kolejki w panelu (Promocja → Grafiki kolejki): zapowiedź w barwach drużyn, pytania,
@@ -550,5 +551,83 @@ final class MatchdayGraphics
         }
 
         return $leaders;
+    }
+
+    /**
+     * Puchary europejskie po fazie grupowej (09.12.2026, grafiki po kolejce 5): dla każdych rozgrywek pary 1/8 finału
+     * (z miejscem w grupie, np. „A1 – D4”) i zespoły, które odpadły (miejsca 5 i 6 w grupach). Puste, dopóki drabinka
+     * nie jest rozlosowana (EuropeanCup::drawKnockout po przeliczeniu ostatniej kolejki grupowej).
+     *
+     * @return list<array{name: string, key: string, pairs: list<array{0: string, 1: string, 2: string, 3: string}>, out: list<array{0: string, 1: string}>}>
+     */
+    public static function europeanKnockout(Matchday $matchday): array
+    {
+        $competitions = Competition::where('season_id', $matchday->season_id)
+            ->whereIn('type', array_map(fn (CompetitionType $t) => $t->value, array_filter(CompetitionType::cases(), fn (CompetitionType $t) => $t->isEuropean())))
+            ->get();
+        $out = [];
+        foreach ($competitions as $competition) {
+            $fixtures = Fixture::where('competition_id', $competition->id)->where('round', EuropeanCup::GROUP_ROUNDS + 1)
+                ->whereNotNull('home_entry_id')->orderBy('home_seat')->get();
+            if ($fixtures->isEmpty()) {
+                continue;
+            }
+            // Miejsce w grupie każdego wpisu: „A1” … „D6”, i nazwy drużyn.
+            $where = [];
+            $names = [];
+            foreach (EuropeanCup::groupTables($competition) as $group => $table) {
+                foreach ($table->values() as $i => $row) {
+                    $where[(int) $row['entry_id']] = $group.($i + 1);
+                    $names[(int) $row['entry_id']] = (string) $row['team']->name;
+                }
+            }
+            $pairs = [];
+            foreach ($fixtures as $fx) {
+                $home = (int) $fx->home_entry_id;
+                $away = (int) $fx->away_entry_id;
+                $pairs[] = [$names[$home] ?? '?', $where[$home] ?? '', $names[$away] ?? '?', $where[$away] ?? ''];
+            }
+            $gone = CompetitionEntry::where('competition_id', $competition->id)->where('eliminated_round', EuropeanCup::GROUP_ROUNDS)->pluck('id')
+                ->map(fn ($id) => [(string) ($names[(int) $id] ?? '?'), (string) ($where[(int) $id] ?? '')])
+                ->sortBy(fn (array $row) => $row[1])
+                ->values()
+                ->all();
+            $out[] = [
+                'name' => $competition->name ?: $competition->type->label(),
+                'key' => $competition->trophyKey(),
+                'pairs' => $pairs,
+                'out' => array_values($gone),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Najbardziej doświadczone kadry (09.12.2026): drużyny graczy (bez botów) z największą sumą doświadczenia
+     * zawodników Lecha zebranego w klubie (ze wszystkich sezonów, jak Squad::clubExperience) i liczbą tych zawodników.
+     *
+     * @return list<array{team: string, total: float, players: int}>
+     */
+    public static function experiencedTeams(int $limit = 8): array
+    {
+        $rows = DB::table('designated_players')
+            ->join('users', 'users.id', '=', 'designated_players.user_id')
+            ->whereNotNull('designated_players.user_id')
+            ->groupBy('designated_players.user_id', 'users.team_name', 'users.name')
+            ->selectRaw('users.team_name, users.name, SUM(designated_players.experience * designated_players.matches) as total, COUNT(DISTINCT designated_players.lech_player_id) as players')
+            ->havingRaw('SUM(designated_players.experience * designated_players.matches) > 0')
+            ->orderByDesc('total')
+            ->limit($limit)
+            ->get()
+            ->map(fn ($row) => [
+                'team' => (string) ($row->team_name ?: $row->name),
+                'total' => round((float) $row->total, 1),
+                'players' => (int) $row->players,
+            ])
+            ->values()
+            ->all();
+
+        return array_values($rows);
     }
 }

@@ -3853,5 +3853,19 @@
     "Preview of matchday :number": "Zapowiedź kolejki :number",
     ":fixture:competition, :date. Tipping is open until kick-off.": ":fixture:competition, :date. Typowanie trwa do pierwszego gwizdka.",
     ":percent% right answers in :used earlier questions (:answers answers)": ":percent% poprawnych odpowiedzi we wcześniejszych pytaniach: :used (odpowiedzi: :answers)",
-    "earlier: :percent% right": "wcześniej: :percent% trafnych"
+    "earlier: :percent% right": "wcześniej: :percent% trafnych",
+    "After the group stage": "Po fazie grupowej",
+    ":competition, round of 16: :pairs. Who goes through?": ":competition, 1/8 finału: :pairs. Kto awansuje?",
+    "A1 = winner of group A. A draw goes to the more experienced line-up, then to the earlier tip.": "A1 = zwycięzca grupy A. Remis rozstrzyga doświadczenie składu, potem wcześniejszy typ.",
+    "Out of :competition": "Odpadli – :competition",
+    "The adventure in :competition is over for: :names. Thanks for the fight!": "Przygoda w rozgrywkach :competition skończyła się dla: :names. Dzięki za walkę!",
+    "They say goodbye": "Pożegnali się",
+    "5th and 6th places in the groups": "5. i 6. miejsca w grupach",
+    "Most experienced squads": "Najbardziej doświadczone kadry",
+    "The most experienced squads in #LechTYPER: :list. Experience decides drawn cup ties! Play at :site.": "Najbardziej doświadczone kadry w #LechTYPER: :list. W pucharach remis rozstrzyga doświadczenie! Graj na :site.",
+    "No experience collected yet.": "Nikt jeszcze nie zebrał doświadczenia.",
+    "Sum of the experience of Lech players in the club, all seasons. Players only, without bots.": "Suma doświadczenia zawodników Lecha w klubie ze wszystkich sezonów. Tylko gracze, bez botów.",
+    "sum of the experience of Lech players in the club": "suma doświadczenia zawodników Lecha w klubie",
+    ":count player in the squad|:count players in the squad": ":count zawodnik w kadrze|:count zawodników w kadrze|:count zawodników w kadrze",
+    ":count Lech player|:count Lech players": ":count zawodnik|:count zawodników|:count zawodników"
 }
