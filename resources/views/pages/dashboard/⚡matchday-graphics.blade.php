@@ -350,7 +350,7 @@ new class extends Component
                         <div class="my-auto space-y-1.5" data-fit-list>
                             @foreach (array_slice($newcomers, 0, 8) as $newcomer)
                                 <div class="flex items-center justify-between gap-2 rounded-lg bg-white/10 px-2 py-1.5 text-xs">
-                                    <span class="truncate font-semibold">{{ $newcomer['team'] }}</span>
+                                    <span class="flex min-w-0 items-center gap-1.5"><x-crest :user-id="$newcomer['user_id'] ?? null" :size="16" /><span class="truncate font-semibold">{{ $newcomer['team'] }}</span></span>
                                     <span class="shrink-0 text-[10px] uppercase tracking-wider text-amber-300">{{ $newcomer['league'] }}</span>
                                 </div>
                             @endforeach
@@ -412,7 +412,7 @@ new class extends Component
                             @if ($best && ($leader = $best['rows'][0] ?? null))
                                 <div class="mt-3 rounded-xl bg-amber-400 px-3 py-2 text-lech-950">
                                     <div class="flex items-center justify-between gap-2">
-                                        <span class="truncate text-base font-black">👑 {{ $leader['team'] }}</span>
+                                        <span class="flex min-w-0 items-center gap-1.5"><x-crest :user-id="$leader['user_id'] ?? null" :size="22" /><span class="truncate text-base font-black">👑 {{ $leader['team'] }}</span></span>
                                         <span class="text-2xl font-black tabular-nums">{{ $leader['percent'] }}%</span>
                                     </div>
                                     <div class="text-[11px] font-semibold">{{ __(':hits of :tips outcomes', ['hits' => $leader['outcome'], 'tips' => $leader['tips']]) }}</div>
@@ -422,6 +422,7 @@ new class extends Component
                                 @foreach (array_slice($best['rows'] ?? [], 1) as $i => $row)
                                     <div class="flex items-center gap-2 rounded-lg bg-white/10 px-2 py-1.5 text-xs">
                                         <span class="grid size-5 shrink-0 place-items-center rounded-full bg-white/20 text-[10px] font-bold">{{ $i + 2 }}</span>
+                                        <x-crest :user-id="$row['user_id'] ?? null" :size="16" />
                                         <span class="min-w-0 flex-1 truncate font-semibold">{{ $row['team'] }}</span>
                                         <span class="shrink-0 text-[10px] text-lech-200">{{ $row['outcome'] }}/{{ $row['tips'] }}</span>
                                         <b class="w-9 shrink-0 text-right tabular-nums">{{ $row['percent'] }}%</b>
@@ -449,7 +450,7 @@ new class extends Component
                         @if ($leader = $experienced[0] ?? null)
                             <div class="mt-3 rounded-xl bg-amber-400 px-3 py-2 text-lech-950">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="truncate text-base font-black">🎖️ {{ $leader['team'] }}</span>
+                                    <span class="flex min-w-0 items-center gap-1.5"><x-crest :user-id="$leader['user_id'] ?? null" :size="22" /><span class="truncate text-base font-black">🎖️ {{ $leader['team'] }}</span></span>
                                     <span class="text-2xl font-black tabular-nums">{{ \App\Support\PlayerGraphics::format($leader['total']) }}</span>
                                 </div>
                                 <div class="text-[11px] font-semibold">{{ trans_choice(':count player with experience|:count players with experience', $leader['players'], ['count' => $leader['players']]) }}</div>
@@ -459,6 +460,7 @@ new class extends Component
                             @foreach (array_slice($experienced, 1) as $i => $row)
                                 <div class="flex items-center gap-2 rounded-lg bg-white/10 px-2 py-1.5 text-xs">
                                     <span class="grid size-5 shrink-0 place-items-center rounded-full bg-white/20 text-[10px] font-bold">{{ $i + 2 }}</span>
+                                    <x-crest :user-id="$row['user_id'] ?? null" :size="16" />
                                     <span class="min-w-0 flex-1 truncate font-semibold">{{ $row['team'] }}</span>
                                     <span class="shrink-0 text-[10px] text-lech-200">{{ trans_choice(':count player with experience|:count players with experience', $row['players'], ['count' => $row['players']]) }}</span>
                                     <b class="w-12 shrink-0 text-right tabular-nums">{{ \App\Support\PlayerGraphics::format($row['total']) }}</b>

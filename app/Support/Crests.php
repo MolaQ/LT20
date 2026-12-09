@@ -84,6 +84,23 @@ final class Crests
     }
 
     /**
+     * Herb po samym id gracza (zestawienia z tablicami zamiast modeli); bot = wspólny herb botów.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function ofUser(?int $userId, bool $bot = false): ?array
+    {
+        if ($bot) {
+            return self::BOT;
+        }
+        if (! $userId) {
+            return null;
+        }
+
+        return self::map()[$userId] ?? self::of(User::query()->find($userId));
+    }
+
+    /**
      * Wszystkie przydzielone herby graczy: id gracza => herb.
      *
      * @return array<int, array<string, mixed>>

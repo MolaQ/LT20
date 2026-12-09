@@ -669,6 +669,7 @@ new #[Layout('layouts::public')] class extends Component {
                                         <span class="text-ui-muted">&middot;</span>
                                     @endif
                                 </span>
+                                <x-crest :team="$row['team']" :size="18" />
                                 <span @class(['min-w-0 flex-1 truncate font-semibold', 'italic' => $row['bot']])><x-supporter-name :user-id="$row['team']?->user_id">{{ $row['name'] }}</x-supporter-name></span>
                                 @if ($row['team'])
                                     <x-champion-trophies :team="$row['team']" />
@@ -791,6 +792,7 @@ new #[Layout('layouts::public')] class extends Component {
                                                     'bg-orange-300 text-orange-950' => $loop->index === 2,
                                                     'bg-ui-raised text-ui-muted' => $loop->index > 2,
                                                 ])>{{ $loop->iteration }}</span>
+                                                <x-crest :user-id="$row['user_id'] ?? null" :size="20" />
                                                 <span class="min-w-0 flex-1">
                                                     <span class="block truncate font-semibold">{{ $row['team'] }}</span>
                                                     @if ($row['note'] !== '')
@@ -922,7 +924,7 @@ new #[Layout('layouts::public')] class extends Component {
                         </span>
                         <span class="relative z-10 min-w-0">
                             <span class="comp-accent block text-[11px] font-bold uppercase tracking-widest">{{ $row['label'] }}</span>
-                            <span class="{{ $row['team']['bot'] ? 'italic' : '' }} block truncate font-display text-base font-semibold">{{ $row['team']['name'] }}</span>
+                            <span class="{{ $row['team']['bot'] ? 'italic' : '' }} flex min-w-0 items-center gap-1.5 font-display text-base font-semibold"><x-crest :user-id="$row['team']['user_id'] ?? null" :bot="$row['team']['bot']" :size="18" /><span class="truncate">{{ $row['team']['name'] }}</span></span>
                             <span class="block text-xs opacity-75">{{ $row['line'] }}</span>
                         </span>
                     </a>

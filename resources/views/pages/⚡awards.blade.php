@@ -373,6 +373,7 @@ new #[Layout('layouts::public')] class extends Component {
                         @forelse ($podium as $i => $row)
                             <span class="{{ $i === 0 ? 'text-base font-bold' : 'text-sm text-lech-100' }} flex items-center gap-2">
                                 <span class="pg-poster w-4 shrink-0 text-center {{ $i === 0 ? 'text-lg text-(--award-gold)' : 'text-white/60' }}">{{ $row['rank'] }}</span>
+                                <x-crest :user-id="$row['user_id'] ?? null" :bot="$row['bot'] ?? false" :size="18" />
                                 <span class="{{ $row['bot'] ? 'italic' : '' }} min-w-0 flex-1 truncate">{{ $row['name'] }}</span>
                                 <span class="pg-poster tabular-nums {{ $i === 0 ? 'text-xl text-(--award-gold)' : '' }}">{{ $row['value'] }}</span>
                             </span>
@@ -432,6 +433,7 @@ new #[Layout('layouts::public')] class extends Component {
                                     <div class="pg-card {{ ['pg-gold', 'pg-silver', 'pg-bronze'][$place] }}">
                                         <div class="pg-card-in">
                                             <div class="pg-poster pg-rank">{{ $row['rank'] }}</div>
+                                            <x-crest :user-id="$row['user_id'] ?? null" :bot="$row['bot'] ?? false" :size="44" class="mt-[0.8cqw] [&>svg]:h-auto [&>svg]:w-[5cqw]" />
                                             <div class="pg-poster pg-name" style="margin-top: 2cqw">{{ $row['name'] }}</div>
                                             <div class="pg-club">{{ $leagueName((int) ($row['tier'] ?? 0)) }}</div>
                                             <div class="pg-poster pg-value">{{ $row['value'] }} <span class="pg-unit">{{ $graphic['unit'] }}</span></div>
@@ -444,6 +446,7 @@ new #[Layout('layouts::public')] class extends Component {
                             @foreach (array_slice($graphic['rows'], 3) as $row)
                                 <div class="pg-row">
                                     <span class="pg-poster pg-rank">{{ $row['rank'] }}</span>
+                                    <x-crest :user-id="$row['user_id'] ?? null" :bot="$row['bot'] ?? false" :size="26" class="[&>svg]:h-auto [&>svg]:w-[4cqw]" />
                                     <span class="pg-row-text"><b>{{ $row['name'] }}</b><span>{{ $leagueName((int) ($row['tier'] ?? 0)) }}</span></span>
                                     <span class="pg-poster pg-value">{{ $row['value'] }}</span>
                                 </div>
@@ -533,6 +536,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 @endif
                                 <td class="px-2 py-2">
                                     <div class="flex flex-wrap items-center gap-1.5">
+                                        <x-crest :user-id="$row['user_id'] ?? null" :bot="$row['bot'] ?? false" :size="20" />
                                         @if ($row['url'])
                                             <a href="{{ $row['url'] }}" wire:navigate class="{{ $row['bot'] ? 'italic' : '' }} font-semibold text-ui-ink hover:text-club hover:underline">{{ $row['name'] }}</a>
                                         @else

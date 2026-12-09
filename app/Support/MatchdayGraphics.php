@@ -112,7 +112,7 @@ final class MatchdayGraphics
      * do pierwszego gwizdka tej kolejki albo do teraz. Z nazwą drużyny i ligą, do której trafił.
      * Pierwsza kolejka sezonu nie ma poprzedniej, więc lista jest pusta.
      *
-     * @return list<array{team: string, league: string}>
+     * @return list<array{team: string, user_id: int|null, league: string}>
      */
     public static function newcomers(Matchday $matchday): array
     {
@@ -143,6 +143,7 @@ final class MatchdayGraphics
 
                 return [
                     'team' => (string) $team->name,
+                    'user_id' => $team->user_id,
                     'league' => $division !== null ? Backyard::name($division) : League::forPosition($position)->label(),
                 ];
             })
@@ -471,7 +472,7 @@ final class MatchdayGraphics
     /**
      * Najwięcej goli w kolejce (liga): trzy zespoły graczy z największym atakiem.
      *
-     * @return list<array{name: string, goals: int}>
+     * @return list<array{name: string, goals: int, user_id: int|null}>
      */
     public static function scorers(Matchday $matchday): array
     {
@@ -483,7 +484,7 @@ final class MatchdayGraphics
             ->orderBy('tip_order')
             ->limit(3)
             ->get()
-            ->map(fn (TeamScore $s) => ['name' => (string) self::team($s)?->name, 'goals' => $s->offense])
+            ->map(fn (TeamScore $s) => ['name' => (string) self::team($s)?->name, 'goals' => $s->offense, 'user_id' => self::team($s)?->user_id])
             ->all());
     }
 
@@ -538,7 +539,7 @@ final class MatchdayGraphics
     /**
      * Liderzy wyścigu o nagrody indywidualne: nagroda => [etykieta, zespół, wartość z jednostką].
      *
-     * @return list<array{label: string, name: string, value: string}>
+     * @return list<array{label: string, name: string, value: string, user_id: int|null, bot: bool}>
      */
     public static function awardLeaders(Season $season): array
     {
@@ -546,7 +547,7 @@ final class MatchdayGraphics
         foreach (AwardRace::meta() as $award => $meta) {
             $first = AwardRace::ranking($season, $award)[0] ?? null;
             if ($first && (int) $first['value'] > 0) {
-                $leaders[] = ['label' => $meta['label'], 'name' => (string) $first['name'], 'value' => $first['value'].' '.$meta['unit']];
+                $leaders[] = ['label' => $meta['label'], 'name' => (string) $first['name'], 'value' => $first['value'].' '.$meta['unit'], 'user_id' => $first['user_id'] ?? null, 'bot' => (bool) ($first['bot'] ?? false)];
             }
         }
 
@@ -607,7 +608,7 @@ final class MatchdayGraphics
      * Najbardziej doświadczone kadry (09.12.2026): drużyny graczy (bez botów) z największą sumą doświadczenia
      * zawodników Lecha zebranego w klubie (ze wszystkich sezonów, jak Squad::clubExperience) i liczbą tych zawodników.
      *
-     * @return list<array{team: string, total: float, players: int}>
+     * @return list<array{team: string, user_id: int, total: float, players: int}>
      */
     public static function experiencedTeams(int $limit = 8): array
     {
@@ -615,13 +616,14 @@ final class MatchdayGraphics
             ->join('users', 'users.id', '=', 'designated_players.user_id')
             ->whereNotNull('designated_players.user_id')
             ->groupBy('designated_players.user_id', 'users.team_name', 'users.name')
-            ->selectRaw('users.team_name, users.name, SUM(designated_players.experience * designated_players.matches) as total, COUNT(DISTINCT CASE WHEN designated_players.experience * designated_players.matches > 0 THEN designated_players.lech_player_id END) as players')
+            ->selectRaw('designated_players.user_id, users.team_name, users.name, SUM(designated_players.experience * designated_players.matches) as total, COUNT(DISTINCT CASE WHEN designated_players.experience * designated_players.matches > 0 THEN designated_players.lech_player_id END) as players')
             ->havingRaw('SUM(designated_players.experience * designated_players.matches) > 0')
             ->orderByDesc('total')
             ->limit($limit)
             ->get()
             ->map(fn ($row) => [
                 'team' => (string) ($row->team_name ?: $row->name),
+                'user_id' => (int) $row->user_id,
                 'total' => round((float) $row->total, 1),
                 'players' => (int) $row->players,
             ])
