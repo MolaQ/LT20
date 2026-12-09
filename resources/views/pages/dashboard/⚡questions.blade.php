@@ -448,6 +448,7 @@ new class extends Component {
 }; ?>
 
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    @php($accuracy = \App\Support\Questions::templateAccuracy())
     @php($heroSets = \App\Support\Questions::sets())
     @php($heroMax = count($heroSets) * \App\Support\Questions::PER_SET)
     @php($heroFull = collect($heroSets)->filter(fn ($s) => $this->allQuestions->where('score_set', $s)->count() >= \App\Support\Questions::PER_SET)->count())
@@ -561,6 +562,9 @@ new class extends Component {
                                         <span class="rounded-full bg-ui-raised px-2 py-0.5">{{ $template->category }}</span>
                                     @endif
                                     <span class="font-normal">{{ trans_choice(':count answer|:count answers', $question->answers_count, ['count' => $question->answers_count]) }}</span>
+                                    @if (($hist = $accuracy[$question->question_template_id] ?? null) && $hist['right'] !== null)
+                                        <span class="rounded-full bg-ui-raised px-2 py-0.5" title="{{ __(':percent% right answers in :used earlier questions (:answers answers)', ['percent' => $hist['right'], 'used' => $hist['used'], 'answers' => $hist['answers']]) }}">{{ __('earlier: :percent% right', ['percent' => $hist['right']]) }}</span>
+                                    @endif
                                 </div>
                             </div>
                             @if ($canEdit && $question->question_template_id)
@@ -626,6 +630,10 @@ new class extends Component {
                                             <span class="ms-1 text-xs">· {{ \App\Support\Questions::setLabel($otherSet) }}</span>
                                         @else
                                             <span class="ms-1 text-xs opacity-60">×{{ $template->times_used }}</span>
+                                        @endif
+                                        @if (($hist = $accuracy[$template->id] ?? null) && $hist['right'] !== null)
+                                            <span class="ms-1 text-xs font-semibold {{ $picked ? '' : ($hist['right'] >= 70 ? 'text-good' : ($hist['right'] <= 35 ? 'text-bad' : 'text-ui-muted')) }}"
+                                                title="{{ __(':percent% right answers in :used earlier questions (:answers answers)', ['percent' => $hist['right'], 'used' => $hist['used'], 'answers' => $hist['answers']]) }}">· {{ $hist['right'] }}% ✓</span>
                                         @endif
                                     </button>
                                     @if ($canEdit)

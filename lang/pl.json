@@ -3851,5 +3851,7 @@
     "Copy the lead and link": "Kopiuj lead i link",
     "Summary of matchday :number": "Podsumowanie kolejki :number",
     "Preview of matchday :number": "Zapowiedź kolejki :number",
-    ":fixture:competition, :date. Tipping is open until kick-off.": ":fixture:competition, :date. Typowanie trwa do pierwszego gwizdka."
+    ":fixture:competition, :date. Tipping is open until kick-off.": ":fixture:competition, :date. Typowanie trwa do pierwszego gwizdka.",
+    ":percent% right answers in :used earlier questions (:answers answers)": ":percent% poprawnych odpowiedzi we wcześniejszych pytaniach: :used (odpowiedzi: :answers)",
+    "earlier: :percent% right": "wcześniej: :percent% trafnych"
 }
