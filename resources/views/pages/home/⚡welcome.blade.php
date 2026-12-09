@@ -181,42 +181,46 @@ new #[Layout('layouts::public')] class extends Component {
             return null;
         }
 
-        // Rozegrane mecze ligi od najnowszych: ostatnia kolejka z wynikiem, forma i zmiana miejsc.
-        $played = \App\Models\Fixture::where('competition_id', $competition->id)->whereNotNull('home_goals')
-            ->orderByDesc('round')->toBase()->get(['round', 'home_entry_id', 'away_entry_id', 'home_goals', 'away_goals']);
-        $round = (int) ($played->first()->round ?? 0);
-        $table = \App\Support\Standings::for($competition)->values();
-        $before = $round >= 2 ? \App\Support\Standings::for($competition, null, $round - 1)->pluck('entry_id')->flip() : collect();
+        // Tabela ligi z formą i zmianą miejsc jest wspólna dla wszystkich graczy i zmienia się dopiero po rozliczeniu
+        // kolejki, więc liczymy ją raz (PageCache, 09.12.2026: szybkość strony głównej); „me” dokładamy osobno.
+        $league = \App\Support\PageCache::remember('home:league:' . $competition->id, function () use ($competition): array {
+            // Rozegrane mecze ligi od najnowszych: ostatnia kolejka z wynikiem, forma i zmiana miejsc.
+            $played = \App\Models\Fixture::where('competition_id', $competition->id)->whereNotNull('home_goals')
+                ->orderByDesc('round')->toBase()->get(['round', 'home_entry_id', 'away_entry_id', 'home_goals', 'away_goals']);
+            $round = (int) ($played->first()->round ?? 0);
+            $table = \App\Support\Standings::for($competition)->values();
+            $before = $round >= 2 ? \App\Support\Standings::for($competition, null, $round - 1)->pluck('entry_id')->flip() : collect();
 
-        $rows = $table->map(fn($row, $index) => [
-            'place' => $index + 1,
-            'entry' => $row['entry_id'],
-            'team' => $row['team'],
-            'name' => $row['team']?->name ?? '—',
-            'bot' => (bool) $row['team']?->is_bot,
-            'goals' => $row['for'] . ':' . $row['against'],
-            'points' => $row['points'],
-            'zone' => \App\Support\Standings::zone($competition, $index + 1, $table->count()),
-            'move' => $before->has($row['entry_id']) ? (int) $before[$row['entry_id']] - $index : 0,
-            'me' => $entry !== null && $row['entry_id'] === $entry->id,
-        ]);
+            $rows = $table->map(fn($row, $index) => [
+                'place' => $index + 1,
+                'entry' => $row['entry_id'],
+                'team' => $row['team'],
+                'name' => $row['team']?->name ?? '—',
+                'bot' => (bool) $row['team']?->is_bot,
+                'goals' => $row['for'] . ':' . $row['against'],
+                'points' => $row['points'],
+                'zone' => \App\Support\Standings::zone($competition, $index + 1, $table->count()),
+                'move' => $before->has($row['entry_id']) ? (int) $before[$row['entry_id']] - $index : 0,
+                // Forma: pięć ostatnich meczów od najstarszego, W/D/L.
+                'form' => $played->filter(fn($f) => (int) $f->home_entry_id === $row['entry_id'] || (int) $f->away_entry_id === $row['entry_id'])
+                    ->take(5)->reverse()->map(function ($f) use ($row): string {
+                        [$for, $against] = (int) $f->home_entry_id === $row['entry_id'] ? [$f->home_goals, $f->away_goals] : [$f->away_goals, $f->home_goals];
+
+                        return $for > $against ? 'W' : ($for == $against ? 'D' : 'L');
+                    })->values()->all(),
+            ])->all();
+
+            return ['round' => $round, 'rows' => $rows];
+        });
+        $round = $league['round'];
+        $rows = collect($league['rows'])->map(fn(array $row) => $row + ['me' => $entry !== null && $row['entry'] === $entry->id]);
 
         $mine = $rows->search(fn($row) => $row['me']);
         // Siedem wierszy z drużyną gracza w środku (3 wyżej, 3 niżej); przy górze lub dole tabeli okno się przesuwa,
         // np. trzecia od końca: cztery wyżej i dwie niżej (09.12.2026).
         $size = 7;
         $start = $mine === false ? 0 : max(0, min($mine - intdiv($size, 2), $rows->count() - $size));
-        $shown = $rows->slice($start, $size)->values()->map(function (array $row) use ($played): array {
-            // Forma: pięć ostatnich meczów od najstarszego, W/D/L.
-            $row['form'] = $played->filter(fn($f) => (int) $f->home_entry_id === $row['entry'] || (int) $f->away_entry_id === $row['entry'])
-                ->take(5)->reverse()->map(function ($f) use ($row): string {
-                    [$for, $against] = (int) $f->home_entry_id === $row['entry'] ? [$f->home_goals, $f->away_goals] : [$f->away_goals, $f->home_goals];
-
-                    return $for > $against ? 'W' : ($for == $against ? 'D' : 'L');
-                })->values()->all();
-
-            return $row;
-        });
+        $shown = $rows->slice($start, $size)->values();
 
         // Rywal gracza w najbliższej kolejce bez wyniku.
         $rival = null;
