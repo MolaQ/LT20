@@ -16,17 +16,17 @@ new #[Layout('layouts::public')] class extends Component {
         abort_unless($news->published_at && $news->published_at->isPast(), 404);
         $this->newsId = $news->id;
 
-        // Podgląd linku na X i Facebooku: początek treści i pierwsze zdjęcie newsa.
-        \App\Support\Seo::description(\App\Support\NewsHtml::plain($news->body));
-        \App\Support\Seo::image(\App\Support\NewsHtml::firstImage($news->body));
+        // Podgląd linku na X i Facebooku: lead i okładka (09.12.2026), a stary news bez okładki: pierwsze zdjęcie z treści.
+        $image = $news->coverUrl() ?? \App\Support\NewsHtml::firstImage($news->body);
+        \App\Support\Seo::description($news->leadText());
+        \App\Support\Seo::image($image);
 
         // Dla Google news to artykuł: daty w Open Graph i opis NewsArticle w danych strukturalnych.
-        $image = \App\Support\NewsHtml::firstImage($news->body);
         \App\Support\Seo::article($news->published_at, $news->updated_at);
         \App\Support\Seo::schema(array_filter([
             '@type' => 'NewsArticle',
             'headline' => \Illuminate\Support\Str::limit($news->title, 110, ''),
-            'description' => \App\Support\Seo::clip(\App\Support\NewsHtml::plain($news->body)),
+            'description' => \App\Support\Seo::clip($news->leadText()),
             'datePublished' => $news->published_at?->toIso8601String(),
             'dateModified' => ($news->updated_at ?? $news->published_at)?->toIso8601String(),
             'image' => $image ? [url($image)] : [asset(\App\Support\Seo::DEFAULT_IMAGE)],

@@ -3,6 +3,7 @@
     W stopce po lewej autor (link do profilu) i data, po prawej kciuki; liczby ocen widać po zagłosowaniu.
     Wymaga w komponencie Livewire metody vote(int $newsId, int $value).
     Zmienne: $news (z withVoteCounts i author), $mine (1, -1 albo 0), $full (pełna treść zamiast skrótu).
+    Schemat od 09.12.2026: okładka (miniatura na liście), tytuł, lead, a w pełnym widoku rozwinięcie.
 --}}
 @php
     $full = $full ?? false;
@@ -28,8 +29,22 @@
                 <a href="{{ route('news.show', $news) }}" wire:navigate class="text-white outline-none after:absolute after:inset-0 after:content-['']">{{ $news->title }}</a>
             </h3>
         @endif
-        <x-share-image :title="$news->title" class="relative z-10 text-white" />
+        {{-- 09.12.2026: udostępnia link z tytułem i leadem (podgląd z okładką robi sam Facebook / X), nie zdjęcie karty --}}
+        <x-share-link :url="route('news.show', $news)" :title="$news->title" :text="$news->leadText()" class="relative z-10 text-white" />
     </header>
+
+    {{-- Okładka: na liście miniatura 600×315, w artykule pełna 1200×630 o ograniczonej wysokości (klik otwiera całą). --}}
+    @if ($news->cover)
+        @if ($full)
+            <a href="{{ $news->coverUrl() }}" target="_blank" rel="noopener" class="block bg-black/5">
+                <img src="{{ $news->coverUrl() }}" alt="{{ $news->title }}" width="1200" height="630"
+                    class="mx-auto block max-h-[38vh] w-full object-contain">
+            </a>
+        @else
+            <img src="{{ $news->thumbUrl() }}" alt="" width="600" height="315" loading="lazy"
+                class="aspect-[1200/630] w-full object-cover transition duration-300 motion-safe:group-hover:scale-[1.02]">
+        @endif
+    @endif
 
     {{-- Podsumowanie kolejki: wynik i liczby typów jako grafika nad tekstem (partials/recap-stats); tekst na liście krócej. --}}
     @php
@@ -43,10 +58,16 @@
 
     {{-- Pełny widok: treść z edytora po białej liście (NewsHtml). Na liście sam tekst w kilku liniach: nagłówki, listy
          i obrazki z treści przycięte przez line-clamp nachodziły na siebie. --}}
+    {{-- Lead (09.12.2026): na liście cały (do 220 znaków, bez ucinania), w artykule pogrubiony nad rozwinięciem. --}}
     @if ($full)
-        <div class="news-content flex-1 px-5 py-4 text-sm text-ui-ink">{!! \App\Support\NewsHtml::render($news->body) !!}</div>
+        <div class="flex-1 px-5 py-4">
+            <p class="break-words text-base font-semibold leading-relaxed text-ui-ink">{{ $news->leadText() }}</p>
+            @if (trim($news->body) !== '')
+                <div class="news-content mt-4 text-sm text-ui-ink">{!! \App\Support\NewsHtml::render($news->body) !!}</div>
+            @endif
+        </div>
     @else
-        <p @class(['flex-1 break-words px-5 py-4 text-sm text-ui-ink', 'line-clamp-3' => $recapStats, 'line-clamp-5' => ! $recapStats])>{{ \Illuminate\Support\Str::limit(preg_replace('/\s+/u', ' ', \App\Support\NewsHtml::plain($news->body)) ?? '', 600) }}</p>
+        <p class="flex-1 break-words px-5 py-4 text-sm text-ui-ink">{{ $news->leadText() }}</p>
     @endif
 
     @if (!$full)

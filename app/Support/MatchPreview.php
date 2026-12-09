@@ -9,7 +9,6 @@ use App\Models\News;
 use App\Models\Season;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\App;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Zapowiedź kolejki jako news (03.12.2026, moduł „Zapowiedzi kolejek”): gdy otwiera się typowanie najbliższej kolejki
@@ -64,16 +63,18 @@ final class MatchPreview
             'matchday_id' => $matchday->id,
             'kind' => News::PREVIEW,
             'title' => $article['title'],
+            'lead' => $article['lead'],
+            'cover' => NewsCover::forMatchday($matchday, News::PREVIEW),
             'body' => $article['body'],
             'published_at' => now(),
         ]);
     }
 
     /**
-     * Tytuł i treść zapowiedzi (HTML z białej listy NewsHtml). Linki wewnętrzne są względne, więc zostają
-     * zwykłymi linkami w tej samej karcie (bez nofollow).
+     * Tytuł, lead i treść zapowiedzi (HTML z białej listy NewsHtml). Linki wewnętrzne są względne, więc zostają
+     * zwykłymi linkami w tej samej karcie (bez nofollow). Grafika jest okładką newsa (NewsCover), nie częścią treści.
      *
-     * @return array{title: string, body: string}
+     * @return array{title: string, lead: string, body: string}
      */
     public static function article(Matchday $matchday): array
     {
@@ -85,10 +86,9 @@ final class MatchPreview
 
         $title = (string) __('Predictor :fixture: preview of matchday :n', ['fixture' => $fixture, 'n' => $matchday->number]);
         $html = [];
-
-        if ($image = self::image($matchday)) {
-            $html[] = '<p><img src="'.e($image).'" alt="'.e($fixture).'" data-width="100" data-align="center"></p>';
-        }
+        $lead = NewsHtml::clip((string) __(':fixture:competition, :date. Tipping is open until kick-off.', [
+            'fixture' => $fixture, 'competition' => $competition ? ' ('.$competition.')' : '', 'date' => $date,
+        ]));
 
         $html[] = '<p>'.$e(__(':fixture:competition kicks off on :date. It is matchday :n of #LechTYPER and tipping is open until kick-off: tip the score after 90 minutes, pick your Lech players and answer the questions.', [
             'fixture' => $fixture, 'competition' => $competition ? ' ('.$competition.')' : '', 'date' => $date, 'n' => $matchday->number,
@@ -116,23 +116,7 @@ final class MatchPreview
         $html[] = '<p>'.$e(__('1 point for the outcome, 1 for the goal difference and 1 for the exact score, up to 3 points. Your Lech players add attack for goals and assists and defence for a clean sheet.')).'</p>';
         $html[] = '<p><strong>'.$link('tips', __('Make your tip')).'</strong> · '.$link('typer', __('Lech Poznań predictor')).' · '.$link('howto', __('Guide for beginners')).'</p>';
 
-        return ['title' => $title, 'body' => NewsHtml::clean(implode("\n", $html))];
-    }
-
-    /**
-     * Grafika „przed meczem” (OgImage::matchday) zapisana jako obrazek newsa: ten sam plik idzie na stronę
-     * i do podglądu linku (og:image). Bez GD zapowiedź jest bez obrazka.
-     */
-    private static function image(Matchday $matchday): ?string
-    {
-        if (! Graphic::available()) {
-            return null;
-        }
-
-        $path = 'news/zapowiedz-kolejka-'.$matchday->id.'.png';
-        Storage::disk('public')->put($path, OgImage::matchday($matchday, 'post'));
-
-        return asset('storage/'.$path);
+        return ['title' => $title, 'lead' => $lead, 'body' => NewsHtml::clean(implode("\n", $html))];
     }
 
     /** @return array<int, string> ostatnie rozegrane mecze Lecha w grze, od najnowszego: „Lech Poznań – Legia 2:1” */

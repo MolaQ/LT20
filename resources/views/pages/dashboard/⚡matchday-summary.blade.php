@@ -69,7 +69,12 @@ new class extends Component {
             return;
         }
 
-        $news = News::create(['user_id' => auth()->id(), 'title' => $article['title'], 'body' => $article['body'], 'published_at' => null]);
+        // Schemat tytuł – lead – okładka – rozwinięcie (09.12.2026): pierwszy akapit jako lead, okładka z wynikiem.
+        $split = \App\Support\NewsHtml::splitLead($article['body']);
+        $news = News::create([
+            'user_id' => auth()->id(), 'title' => $article['title'], 'lead' => $split['lead'], 'body' => $split['body'],
+            'cover' => \App\Support\NewsCover::forMatchday($this->matchday, News::RECAP), 'published_at' => null,
+        ]);
         Audit::log('news.created', null, [], $news->only(['title', 'published_at']), $news->title);
 
         $this->redirectRoute('dashboard.news', ['status' => 'draft'], navigate: true);

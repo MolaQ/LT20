@@ -161,7 +161,7 @@ new class extends Component {
         $like = $this->like($q);
 
         return News::published()
-            ->where(fn ($w) => $w->where('title', 'like', $like)->orWhere('body', 'like', $like))
+            ->where(fn ($w) => $w->where('title', 'like', $like)->orWhere('lead', 'like', $like)->orWhere('body', 'like', $like))
             ->latest('published_at')
             ->limit(self::LIMIT)
             ->get()

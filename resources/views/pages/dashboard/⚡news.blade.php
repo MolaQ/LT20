@@ -3,6 +3,7 @@
 use App\Enums\Permission;
 use App\Models\News;
 use App\Support\Audit;
+use App\Support\NewsCover;
 use App\Support\NewsHtml;
 use App\Support\NewsImage;
 use App\Support\SystemFeed;
@@ -38,7 +39,12 @@ new class extends Component {
 
     public ?int $editId = null;
     public string $title = '';
+    /** Lead (09.12.2026): pusty przy zapisie podpowiada się z pierwszego akapitu treści. */
+    public string $lead = '';
     public string $body = '';
+    /** Okładka: ścieżka zapisanej (NewsCover) i nowo wgrywany plik. */
+    public ?string $coverPath = null;
+    public $cover = null;
     public bool $publish = true;
 
     /** Obrazek wgrywany z edytora (od razu zapisywany przez storeImage). */
@@ -121,13 +127,15 @@ new class extends Component {
     public function openForm(?int $id = null): void
     {
         $this->authorize(Permission::NewsCreate->value);
-        $this->reset('editId', 'title', 'body', 'publish', 'image');
+        $this->reset('editId', 'title', 'lead', 'body', 'publish', 'image', 'cover', 'coverPath');
         $this->resetValidation();
 
         if ($id) {
             $news = News::findOrFail($id);
             $this->editId = $news->id;
             $this->title = $news->title;
+            $this->lead = (string) $news->lead;
+            $this->coverPath = $news->cover;
             // Stary news (zwykły tekst) otwiera się w edytorze jako akapity.
             $this->body = NewsHtml::render($news->body);
             $this->publish = $news->published_at !== null;
@@ -149,29 +157,57 @@ new class extends Component {
         return $url;
     }
 
+    /** Lead z pierwszego akapitu treści (krótki akapit przechodzi z treści do leadu). */
+    public function suggestLead(): void
+    {
+        $split = NewsHtml::splitLead(NewsHtml::clean($this->body));
+        $this->lead = $split['lead'];
+        if ($split['body'] !== NewsHtml::clean($this->body)) {
+            $this->body = $split['body'];
+            $this->dispatch('news-editor-load', html: $this->body);
+        }
+    }
+
+    public function removeCover(): void
+    {
+        $this->reset('cover');
+        $this->coverPath = null;
+    }
+
     public function save(): void
     {
         $this->authorize(Permission::NewsCreate->value);
 
         $this->body = NewsHtml::clean($this->body);
+        // Bez leadu: podpowiedź z pierwszego akapitu (lead jest zawsze, bo pokazuje go karta i udostępnienie).
+        if (trim($this->lead) === '') {
+            $split = NewsHtml::splitLead($this->body);
+            $this->lead = $split['lead'];
+            $this->body = $split['body'];
+        }
+        $this->lead = trim((string) preg_replace('/\s+/u', ' ', $this->lead));
 
         $this->validate([
             'title' => ['required', 'string', 'max:150'],
-            'body' => ['required', 'string', 'max:30000'],
-        ], [], ['title' => __('Title'), 'body' => __('Content')]);
-
-        if (NewsHtml::plain($this->body) === '' && ! str_contains($this->body, '<img')) {
-            $this->addError('body', __('The news has no content.'));
-
-            return;
-        }
+            'lead' => ['required', 'string', 'max:'.NewsHtml::LEAD_MAX],
+            'body' => ['nullable', 'string', 'max:30000'],
+            'cover' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:8192'],
+        ], [], ['title' => __('Title'), 'lead' => __('Lead'), 'body' => __('Content'), 'cover' => __('Cover')]);
 
         $news = $this->editId ? News::findOrFail($this->editId) : new News(['user_id' => auth()->id()]);
         $old = $news->only(['title', 'published_at']);
         $firstPublish = $this->publish && $news->published_at === null;
 
+        $oldCover = $news->cover;
+        $cover = $this->cover ? NewsCover::store($this->cover) : $this->coverPath;
+        if ($oldCover && $oldCover !== $cover) {
+            NewsCover::delete($oldCover);
+        }
+
         $news->fill([
             'title' => trim($this->title),
+            'lead' => $this->lead,
+            'cover' => $cover,
             'body' => $this->body,
             // Data publikacji zostaje przy edycji opublikowanego newsa.
             'published_at' => $this->publish ? ($news->published_at ?? now()) : null,
@@ -184,7 +220,7 @@ new class extends Component {
         }
 
         $this->dispatch('ui-sheet', name: 'news-form', open: false);
-        $this->reset('editId', 'title', 'body', 'publish');
+        $this->reset('editId', 'title', 'lead', 'body', 'publish', 'cover', 'coverPath');
         unset($this->items, $this->counts, $this->stats);
         $this->dispatch('ui-toast', variant: 'success', text: __('News saved.'));
     }
@@ -255,6 +291,7 @@ new class extends Component {
         @forelse ($this->items as $news)
             @php
                 preg_match('/<img[^>]+src="([^"]+)"/i', (string) $news->body, $img);
+                $thumb = $news->thumbUrl() ?? ($img[1] ?? null);
                 $votes = $news->up_count + $news->down_count;
                 $words = count(preg_split('/\s+/u', trim(\App\Support\NewsHtml::plain($news->body)), -1, PREG_SPLIT_NO_EMPTY) ?: []);
             @endphp
@@ -262,8 +299,8 @@ new class extends Component {
                 class="{{ $news->published_at ? 'border-ui-line' : 'border-dashed border-amber-400/70' }} group flex gap-3 overflow-hidden rounded-2xl border bg-ui-surface p-3 transition hover:border-club/40 hover:shadow-md sm:p-4">
                 {{-- Miniatura: pierwszy obrazek newsa albo znak w barwach klubu --}}
                 <div class="relative hidden size-24 shrink-0 overflow-hidden rounded-xl bg-(--club-deep) sm:block">
-                    @if (!empty($img[1]))
-                        <img src="{{ $img[1] }}" alt="" loading="lazy" class="size-full object-cover transition duration-300 group-hover:scale-105">
+                    @if ($thumb)
+                        <img src="{{ $thumb }}" alt="" loading="lazy" class="size-full object-cover transition duration-300 group-hover:scale-105">
                     @else
                         <span class="ui-stripes absolute inset-0"></span>
                         <x-ui.icon name="newspaper" class="absolute inset-0 m-auto size-9 text-(--club-accent)" />
@@ -320,8 +357,39 @@ new class extends Component {
         <form wire:submit="save" class="space-y-5">
             <x-ui.heading size="lg">{{ $editId ? __('Edit news') : __('New news') }}</x-ui.heading>
             <x-ui.input wire:model="title" :label="__('Title')" maxlength="150" required />
+
+            {{-- Lead (09.12.2026): 1–2 zdania z licznikiem; pusty podpowiada się z pierwszego akapitu treści. --}}
+            <div x-data="{ n: $wire.entangle('lead').live }">
+                <div class="mb-1 flex items-end justify-between gap-2">
+                    <span class="text-sm font-semibold">{{ __('Lead') }}</span>
+                    <span class="text-xs tabular-nums" :class="(n || '').length > {{ NewsHtml::LEAD_MAX }} ? 'font-bold text-bad' : 'text-ui-muted'" x-text="`${(n || '').length} / {{ NewsHtml::LEAD_MAX }}`"></span>
+                </div>
+                <x-ui.textarea wire:model="lead" rows="2" maxlength="{{ NewsHtml::LEAD_MAX }}" :placeholder="__('1–2 sentences shown on the card, at the top of the article and when sharing. Leave it empty to take the first paragraph.')" />
+                <button type="button" wire:click="suggestLead" class="mt-1 text-xs font-semibold text-club hover:underline">{{ __('Take it from the first paragraph') }}</button>
+            </div>
+
+            {{-- Okładka: przycinana do 1200×630 (artykuł, podgląd linku) z miniaturą na kartę --}}
+            <div class="space-y-2">
+                <span class="text-sm font-semibold">{{ __('Cover') }}</span>
+                @php $coverPreview = $cover ? $cover->temporaryUrl() : NewsCover::url($coverPath); @endphp
+                @if ($coverPreview)
+                    <div class="relative overflow-hidden rounded-xl border border-ui-line">
+                        <img src="{{ $coverPreview }}" alt="" class="aspect-[1200/630] w-full object-cover">
+                        <button type="button" wire:click="removeCover" class="absolute right-2 top-2 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white hover:bg-black/80">{{ __('Remove') }}</button>
+                    </div>
+                @endif
+                <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-ui-line px-3 py-2.5 text-sm text-ui-muted hover:border-club/50">
+                    <x-ui.icon name="photo" class="size-5" />
+                    <span>{{ $coverPreview ? __('Change the cover') : __('Add a cover') }}</span>
+                    <span class="ml-auto text-xs">{{ __('crop to 1200 × 630, max 8 MB') }}</span>
+                    <input type="file" wire:model="cover" accept="image/png,image/jpeg,image/webp" class="sr-only">
+                </label>
+                <div wire:loading wire:target="cover" class="text-xs text-ui-muted">{{ __('Uploading...') }}</div>
+                <x-ui.error name="cover" />
+            </div>
+
             <div>
-                <x-news-editor :label="__('Content')" />
+                <x-news-editor :label="__('Content (continuation)')" />
                 <x-ui.error name="body" class="mt-1" />
                 <x-ui.error name="image" class="mt-1" />
             </div>

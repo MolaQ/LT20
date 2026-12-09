@@ -65,6 +65,57 @@ final class NewsHtml
         return trim(preg_replace("/\n{3,}/", "\n\n", preg_replace('/[ \t]+/', ' ', $text) ?? '') ?? '');
     }
 
+    /** Najdłuższy lead newsa (znaki). */
+    public const LEAD_MAX = 220;
+
+    /**
+     * Lead z treści (09.12.2026, schemat tytuł – lead – okładka – rozwinięcie): pierwszy akapit tekstu. Krótki akapit
+     * (do LEAD_MAX) przechodzi do leadu i znika z rozwinięcia, dłuższy zostaje w treści, a lead jest jego skrótem.
+     * Obrazek na samym początku treści (akapit z samym <img>) wraca osobno jako kandydat na okładkę i też znika z treści.
+     *
+     * @return array{lead: string, body: string, image: ?string}
+     */
+    public static function splitLead(string $body): array
+    {
+        $rest = trim($body);
+        $image = null;
+        if (self::isHtml($rest) && preg_match('#^<p>\s*(<img[^>]*>)\s*</p>#i', $rest, $m)) {
+            $image = self::firstImage($m[1]);
+            if ($image !== null) {
+                $rest = trim(substr($rest, strlen($m[0])));
+            }
+        }
+
+        if (self::isHtml($rest) && preg_match('#^<p>(.*?)</p>#is', $rest, $m) && ! str_contains($m[1], '<img')) {
+            $text = self::oneLine(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if ($text !== '' && mb_strlen($text) <= self::LEAD_MAX) {
+                return ['lead' => $text, 'body' => trim(substr($rest, strlen($m[0]))), 'image' => $image];
+            }
+
+            return ['lead' => self::clip($text), 'body' => $rest, 'image' => $image];
+        }
+
+        return ['lead' => self::clip(self::oneLine(self::plain($rest))), 'body' => $rest, 'image' => $image];
+    }
+
+    /** Tekst skrócony do $max znaków na granicy słowa, z wielokropkiem. */
+    public static function clip(string $text, int $max = self::LEAD_MAX): string
+    {
+        $text = self::oneLine($text);
+        if (mb_strlen($text) <= $max) {
+            return $text;
+        }
+        $cut = mb_substr($text, 0, $max - 1);
+        $space = mb_strrpos($cut, ' ');
+
+        return (preg_replace('/[\s,;:\-–]+$/u', '', $space !== false && $space > $max / 2 ? mb_substr($cut, 0, $space) : $cut) ?? $cut).'…';
+    }
+
+    private static function oneLine(string $text): string
+    {
+        return trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+    }
+
     /** Adres pierwszego obrazka z treści (miniatura na listach) albo null. */
     public static function firstImage(string $body): ?string
     {
