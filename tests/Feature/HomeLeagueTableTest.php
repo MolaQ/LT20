@@ -18,7 +18,7 @@ use App\Support\MySquads;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
-// Strona startowa: liga gracza (pięć miejsc wokół niego), czołówka Ekstraklasy dla gościa, puls kolejki i ciekawostki sezonu.
+// Strona startowa: liga gracza (siedem miejsc, gracz w środku), czołówka Ekstraklasy dla gościa, puls kolejki i ciekawostki sezonu.
 
 function homeLeague(): array
 {
@@ -35,13 +35,13 @@ function homeLeague(): array
     return [$season, $me];
 }
 
-test('the home page shows five places around the player in his league', function () {
+test('the home page shows seven places around the player in his league', function () {
     [, $me] = homeLeague();
 
     $page = Livewire::actingAs($me)->test('pages::home.welcome');
     $league = $page->instance()->myLeague;
 
-    expect($league['rows'])->toHaveCount(5)
+    expect($league['rows'])->toHaveCount(7)
         ->and($league['mine']['name'])->toBe('FC Kolejorz 1922')
         ->and(collect($league['rows'])->pluck('me')->filter()->count())->toBe(1);
 
@@ -54,7 +54,7 @@ test('a guest sees the top of Ekstraklasa', function () {
     $league = Livewire::test('pages::home.welcome')->instance()->myLeague;
 
     expect($league['mine'])->toBeNull()
-        ->and($league['rows'])->toHaveCount(5)
+        ->and($league['rows'])->toHaveCount(7)
         ->and($league['rows'][0]['place'])->toBe(1);
 });
 
