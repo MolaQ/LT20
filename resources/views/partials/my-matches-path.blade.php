@@ -108,7 +108,7 @@
                             <button type="button" wire:click="$dispatch('show-duel', { id: {{ $fx->id }} })" title="{{ __('Match details') }}"
                                 class="{{ $stage === $current ? 'ring-2 ring-lech-600 dark:ring-lech-400' : '' }} relative flex flex-1 flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-surface text-center transition hover:shadow-md">
                                 <span class="{{ $strip }} relative block h-1.5 w-full"></span>
-                                @if ($opponent && !$fx->isBye())
+                                @if ($opponent?->seasonTeam && !$fx->isBye())
                                     {{-- Herb rywala jako przygaszony znak wodny w rogu kafelka (wariant C, 09.12.2026) --}}
                                     <x-crest :team="$opponent->seasonTeam" :size="80" class="pointer-events-none absolute -bottom-4 -right-3.5 opacity-20" />
                                 @endif
