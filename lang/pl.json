@@ -3906,7 +3906,6 @@
     "Join now": "Dołącz teraz",
     "Join now.": "Dołącz teraz.",
     "Link 1.91:1": "Link 1.91:1",
-    "Lose to a bot and you land in the wet rags gallery.": "Przegrasz z botem? Trafisz do galerii mokrych szmat.",
     "More graphics elsewhere": "Więcej grafik gdzie indziej",
     "My matchday": "Moja kolejka",
     "New players start in Liga podwórkowa and play from the next matchday.": "Nowi gracze zaczynają w Lidze podwórkowej i grają od najbliższej kolejki.",
@@ -3917,7 +3916,6 @@
     "One score of Lech's match plays all your games at once.": "Jeden wynik meczu Lecha rozgrywa naraz wszystkie Twoje mecze.",
     "One tip.": "Jeden typ.",
     "One tip. Four competitions.": "Jeden typ. Cztery rozgrywki.",
-    "People and bots play in the leagues. Lose to a bot and you land in the wet rags gallery. :site": "W ligach grają ludzie i boty. Przegrasz z botem? Trafisz do galerii mokrych szmat. :site",
     "Pick your players": "Wybierz zawodników",
     "Players share their own graphics: my tip (tips page), my matchday (my games) and the invitation (support page).": "Gracze udostępniają też własne grafiki: mój typ (strona typów), moja kolejka (moje mecze) i zaproszenie (strona wsparcia).",
     "Post 4:5": "Post 4:5",
@@ -3986,7 +3984,7 @@
     ":count player with experience|:count players with experience": ":count zawodnik z doświadczeniem|:count zawodników z doświadczeniem|:count zawodników z doświadczeniem",
     "Will you get hit": "Oberwiesz",
     "with a wet rag?": "mokrą szmatą?",
-    "Losing to a bot is like losing a won match: you get hit with a wet rag. After the matchday everyone sees you in the wet rags gallery. :site": "W ligach grają ludzie i boty. Kto przegra z botem, obrywa mokrą szmatą, a po kolejce trafia do galerii mokrych szmat. :site",
-    "Lose a won match to a bot and after the matchday you land in the wet rags gallery.": "Przegrasz z botem? Obrywasz mokrą szmatą, a po kolejce trafiasz do galerii mokrych szmat.",
+    "Losing to a bot is like losing a won match: you get hit with a wet rag. After the matchday everyone sees you in the wet rags gallery. :site": "W ligach grają ludzie i boty. Kto przegra z botem, obrywa mokrą szmatą, a w podsumowaniu kolejki zobaczy to cała liga. :site",
+    "Lose a won match to a bot and after the matchday you land in the wet rags gallery.": "Przegrasz z botem? Obrywasz mokrą szmatą, a w podsumowaniu kolejki zobaczy to cała liga.",
     "This season players got hit with a wet rag :n time.|This season players got hit with a wet rag :n times.": "W tym sezonie gracze oberwali mokrą szmatą już :n raz.|W tym sezonie gracze oberwali mokrą szmatą już :n razy.|W tym sezonie gracze oberwali mokrą szmatą już :n razy."
 }
