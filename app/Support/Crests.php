@@ -258,7 +258,7 @@ final class Crests
         $used = $plain ? [$primary] : [$primary, $secondary];
         $borders = array_values(array_filter(
             array_merge(self::BORDERS, in_array('white', $used, true) ? ['white'] : []),
-            fn (string $c) => ! ($plain && $c === $primary) && ! (count($used) === 2 && in_array($c, $used, true) && $c !== 'white'),
+            fn (string $c) => $plain ? $c !== $primary : ($c === 'white' || ! in_array($c, $used, true)),
         ));
         $ink = self::pick(array_values(array_filter(array_keys(Crest::COLORS), fn ($c) => self::contrasts($primary, $c))), 'white');
 
