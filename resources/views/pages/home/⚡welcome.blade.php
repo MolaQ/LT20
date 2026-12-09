@@ -737,21 +737,16 @@ new #[Layout('layouts::public')] class extends Component {
 
             @if ($stats = $this->seasonStats)
                 {{-- Ciekawostki sezonu: celność typów i najskuteczniejsi --}}
-                <section data-share-target class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface">
-                    <div class="flex items-center justify-between gap-3 border-b border-ui-line px-5 py-4">
-                        <div class="min-w-0">
-                            <p class="text-[11px] font-bold uppercase tracking-widest text-club">{{ trans_choice('After :count matchday|After :count matchdays', $stats['matchdays'], ['count' => $stats['matchdays']]) }}</p>
-                            <h2 class="font-display text-lg font-semibold">{{ __('Season facts') }}</h2>
+                <section data-share-target class="flex flex-col overflow-hidden rounded-2xl border border-ui-line bg-ui-surface">
+                    {{-- Nagłówek jak w karcie ligi obok, w barwach tych samych rozgrywek (09.12.2026) --}}
+                    <div class="comp-banner flex items-center justify-between gap-3 !rounded-none !border-x-0 !border-t-0 px-5 py-4 !shadow-none" style="{{ \App\Support\CompetitionColors::style($this->myLeague['key'] ?? 'league_1') }}">
+                        <div class="relative min-w-0">
+                            <p class="text-[11px] font-bold uppercase tracking-widest opacity-80">{{ trans_choice('After :count matchday|After :count matchdays', $stats['matchdays'], ['count' => $stats['matchdays']]) }}</p>
+                            <h2 class="truncate font-display text-xl font-bold">{{ __('Season facts') }}</h2>
                         </div>
-                        <x-share-image :title="__('Season facts')" class="text-ui-muted" />
-                    </div>
-                    <div class="grid grid-cols-3 divide-x divide-ui-line border-b border-ui-line text-center">
-                        @foreach ([[$stats['outcome'] . '%', __('right outcomes')], [$stats['exact'] . '%', __('exact scores')], [$stats['exact_count'], trans_choice('exact hit|exact hits', (int) $stats['exact_count'])]] as [$value, $label])
-                            <div class="px-2 py-4">
-                                <div class="font-display text-2xl font-bold tabular-nums text-club">{{ $value }}</div>
-                                <div class="text-[11px] font-semibold uppercase leading-tight tracking-wide text-ui-muted">{{ $label }}</div>
-                            </div>
-                        @endforeach
+                        <div class="relative">
+                            <x-share-image :title="__('Season facts')" />
+                        </div>
                     </div>
                     {{-- Rankingi zmieniają się co 8 s z przenikaniem (bez przeładowania). Stan zakładek i paneli ustawia tylko Alpine (statyczna klasa zostałaby na stałe). Zakładki u góry, pasek odlicza czas do następnego;
                          najechanie wstrzymuje. Wszystkie rankingi leżą w jednej komórce siatki (minmax(0,1fr)), więc wysokość nie skacze, a długie teksty się nie rozpychają. --}}
@@ -818,6 +813,15 @@ new #[Layout('layouts::public')] class extends Component {
                                 <div class="h-full origin-left rounded-full bg-club motion-reduce:hidden" x-bind:style="`transform: scaleX(${p / 100}); transition: ${p ? 'transform 8s linear' : 'none'}`" style="transform: scaleX(0)"></div>
                             </div>
                         @endif
+                    </div>
+                    {{-- Ciekawostki (celność typów w sezonie) pod rankingami --}}
+                    <div class="grid grid-cols-3 mt-auto divide-x divide-ui-line border-t border-ui-line text-center">
+                        @foreach ([[$stats['outcome'] . '%', __('right outcomes')], [$stats['exact'] . '%', __('exact scores')], [$stats['exact_count'], trans_choice('exact hit|exact hits', (int) $stats['exact_count'])]] as [$value, $label])
+                            <div class="px-2 py-4">
+                                <div class="font-display text-2xl font-bold tabular-nums text-club">{{ $value }}</div>
+                                <div class="text-[11px] font-semibold uppercase leading-tight tracking-wide text-ui-muted">{{ $label }}</div>
+                            </div>
+                        @endforeach
                     </div>
                 </section>
             @else
