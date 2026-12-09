@@ -596,7 +596,7 @@ final class MatchdayGraphics
                 'name' => $competition->name ?: $competition->type->label(),
                 'key' => $competition->trophyKey(),
                 'pairs' => $pairs,
-                'out' => $gone,
+                'out' => array_values($gone),
             ];
         }
 
@@ -611,7 +611,7 @@ final class MatchdayGraphics
      */
     public static function experiencedTeams(int $limit = 8): array
     {
-        return DB::table('designated_players')
+        $rows = DB::table('designated_players')
             ->join('users', 'users.id', '=', 'designated_players.user_id')
             ->whereNotNull('designated_players.user_id')
             ->groupBy('designated_players.user_id', 'users.team_name', 'users.name')
@@ -627,5 +627,7 @@ final class MatchdayGraphics
             ])
             ->values()
             ->all();
+
+        return array_values($rows);
     }
 }
