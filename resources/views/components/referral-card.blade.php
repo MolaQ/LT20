@@ -45,11 +45,11 @@
                 <x-ui.icon name="link" variant="micro" class="size-4" />
                 <span x-text="copied ? @js(__('Copied')) : @js(__('Copy link'))">{{ __('Copy link') }}</span>
             </button>
-            <a href="https://www.facebook.com/sharer/sharer.php?u={{ urlencode($link) }}" target="_blank" rel="noopener"
+            <button type="button" x-on:click="window.open(@js('https://www.facebook.com/sharer/sharer.php?u=' . urlencode($link)), '_blank', 'noopener')"
                 class="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3 text-sm font-bold transition hover:bg-white/20">
                 <x-ui.icon name="share" variant="micro" class="size-4" />
                 {{ __('Share on Facebook') }}
-            </a>
+            </button>
         </div>
     </div>
 @endif

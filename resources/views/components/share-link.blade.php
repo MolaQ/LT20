@@ -32,8 +32,9 @@
     </button>
     <div x-show="open" x-cloak x-transition.opacity
         class="absolute right-0 top-10 z-30 w-56 rounded-xl border border-ui-line bg-ui-surface p-1.5 shadow-lg">
-        <a class="{{ $item }}" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u={{ urlencode($url) }}">Facebook</a>
-        <a class="{{ $item }}" target="_blank" rel="noopener" href="https://x.com/intent/post?text={{ urlencode($post) }}&url={{ urlencode($url) }}">X</a>
+        {{-- Przyciski zamiast linków z „?” i „&” w kodzie strony (SEO 09.12.2026: audyt liczy je jako nieprzyjazne adresy) --}}
+        <button type="button" class="{{ $item }}" @click="window.open(@js('https://www.facebook.com/sharer/sharer.php?u=' . urlencode($url)), '_blank', 'noopener')">Facebook</button>
+        <button type="button" class="{{ $item }}" @click="window.open(@js('https://x.com/intent/post?text=' . urlencode($post) . '&url=' . urlencode($url)), '_blank', 'noopener')">X</button>
         <button type="button" class="{{ $item }}" @click="copy()">
             <span x-show="!copied">{{ __('Copy the lead and link') }}</span>
             <span x-show="copied" x-cloak>{{ __('Copied') }}</span>
