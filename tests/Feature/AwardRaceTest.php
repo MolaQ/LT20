@@ -121,3 +121,14 @@ test('pitch hooligans rank teams by cards: a yellow is one point, a red three', 
         ->and($rows[1]['name'])->toBe('Ada FC')
         ->and($rows[1]['value'])->toBe(2);
 });
+
+test('an award has a friendly address without a query string', function () {
+    expect(route('awards', ['award_slug' => 'golden-boot']))->toEndWith('/nagrody/golden-boot');
+
+    [, , $ada] = raceSeason();
+
+    Livewire::actingAs($ada)->test('pages::awards', ['award_slug' => 'golden-boot'])
+        ->assertSet('award', 'golden_boot');
+    Livewire::actingAs($ada)->test('pages::awards', ['award_slug' => 'nie-ma-takiej'])
+        ->assertSet('award', 'mvp');
+});

@@ -44,8 +44,12 @@ new #[Layout('layouts::public')] class extends Component {
     /** all, league (moja liga) albo humans (bez botów). */
     public string $filter = 'all';
 
-    public function mount(): void
+    public function mount(?string $award_slug = null): void
     {
+        // Przyjazny adres /nagrody/golden-boot (myślniki zamiast podkreśleń); stare ?nagroda= działa dalej.
+        if ($award_slug !== null) {
+            $this->award = str_replace('-', '_', $award_slug);
+        }
         if (! in_array($this->award, [...array_keys(AwardRace::AWARDS), 'scorers'], true)) {
             $this->award = 'mvp';
         }

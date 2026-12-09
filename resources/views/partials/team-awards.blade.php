@@ -18,7 +18,7 @@
     </div>
     <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         @foreach ($race as $key => $block)
-            <a href="{{ route('awards', $key === 'mvp' ? [] : ['nagroda' => $key]) }}" wire:navigate wire:key="race-{{ $key }}"
+            <a href="{{ route('awards', $key === 'mvp' ? [] : ['award_slug' => str_replace('_', '-', $key)]) }}" wire:navigate wire:key="race-{{ $key }}"
                 class="group overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm transition hover:border-club/40">
                 <div class="flex items-center gap-2 bg-gradient-to-r {{ $block['grad'] }} px-4 py-2.5 text-white">
                     <x-ui.icon :name="$block['icon']" variant="mini" />

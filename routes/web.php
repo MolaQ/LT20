@@ -42,7 +42,8 @@ Route::livewire('stars', 'pages::stars')->name('stars');
 // Strona zawodnika: „Gdzie gra najlepiej?”, ranking drużyn, które go wystawiają (adres: id-nazwisko).
 Route::livewire('stars/{slug}', 'pages::star-player')->where('slug', '[0-9]+(-[a-z0-9-]*)?')->name('stars.player');
 // Wyścig o nagrody indywidualne sezonu na żywo (MVP, Złota Piłka, Złoty But, Złote Rękawice, królowie strzelców).
-Route::livewire('nagrody', 'pages::awards')->name('awards');
+// Nagrody z przyjaznym adresem: /nagrody/golden-boot zamiast ?nagroda=golden_boot (SEO 09.12.2026).
+Route::livewire('nagrody/{award_slug?}', 'pages::awards')->where('award_slug', '[a-z-]+')->name('awards');
 Route::livewire('teams/{user}', 'pages::team-profile')->name('team.show');
 Route::livewire('bots/{bot}', 'pages::bot-profile')->name('bot.show');
 
