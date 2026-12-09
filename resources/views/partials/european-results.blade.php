@@ -157,11 +157,6 @@
                                 'colorKey' => $this->competition->trophyKey(),
                                 'mine' => $this->highlighted($fixture->home?->season_team_id) || $this->highlighted($fixture->away?->season_team_id),
                             ])
-                            @if ($round === \App\Support\EuropeanCup::GROUP_ROUNDS + 1)
-                                <div class="mt-1 px-1 text-[11px] text-ui-muted">
-                                    {{ \App\Support\EuropeanCup::seatLabel((int) $fixture->home_seat) }} – {{ \App\Support\EuropeanCup::seatLabel((int) $fixture->away_seat) }}
-                                </div>
-                            @endif
                         </div>
                     @endforeach
                 </div>
