@@ -3986,7 +3986,7 @@
     ":count player with experience|:count players with experience": ":count zawodnik z doświadczeniem|:count zawodników z doświadczeniem|:count zawodników z doświadczeniem",
     "Will you get hit": "Oberwiesz",
     "with a wet rag?": "mokrą szmatą?",
-    "Losing to a bot is like losing a won match: you get hit with a wet rag. After the matchday everyone sees you in the wet rags gallery. :site": "Przegrać z botem to jak przegrać wygrany mecz: obrywasz mokrą szmatą. Po kolejce wszyscy zobaczą Cię w galerii mokrych szmat. :site",
-    "Lose a won match to a bot and after the matchday you land in the wet rags gallery.": "Przegrasz wygrany mecz z botem? Po kolejce trafisz do galerii mokrych szmat.",
+    "Losing to a bot is like losing a won match: you get hit with a wet rag. After the matchday everyone sees you in the wet rags gallery. :site": "W ligach grają ludzie i boty. Kto przegra z botem, obrywa mokrą szmatą, a po kolejce trafia do galerii mokrych szmat. :site",
+    "Lose a won match to a bot and after the matchday you land in the wet rags gallery.": "Przegrasz z botem? Obrywasz mokrą szmatą, a po kolejce trafiasz do galerii mokrych szmat.",
     "This season players got hit with a wet rag :n time.|This season players got hit with a wet rag :n times.": "W tym sezonie gracze oberwali mokrą szmatą już :n raz.|W tym sezonie gracze oberwali mokrą szmatą już :n razy.|W tym sezonie gracze oberwali mokrą szmatą już :n razy."
 }
