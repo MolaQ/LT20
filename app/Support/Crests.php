@@ -249,7 +249,7 @@ final class Crests
         if (mt_rand(0, 1) === 1) {
             [$primary, $secondary] = [$secondary, $primary];
         }
-        $divisions = array_keys(Crest::DIVISIONS);
+        $divisions = array_values(array_diff(array_keys(Crest::DIVISIONS), ['plain']));
         $plain = mt_rand(1, 8) === 1;
         $division = $plain ? 'plain' : (string) $divisions[array_rand($divisions)];
         if ($plain && in_array($primary, ['white', 'silver'], true)) {
