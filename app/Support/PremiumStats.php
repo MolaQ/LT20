@@ -320,7 +320,7 @@ final class PremiumStats
                 $bestKey = $key;
                 $rival = $home ? $fixture->away : $fixture->home;
                 $best = [
-                    'rival' => (string) ($rival instanceof CompetitionEntry ? $rival->seasonTeam?->name : ''),
+                    'rival' => $rival instanceof CompetitionEntry && $rival->seasonTeam instanceof SeasonTeam ? (string) $rival->seasonTeam->name : '',
                     'score' => $for.':'.$against,
                     'competition' => $fixture->competition instanceof Competition ? (string) ($fixture->competition->name ?: $fixture->competition->type->label()) : '',
                 ];
