@@ -180,6 +180,9 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
     Route::livewire('panel/hall-of-fame', 'pages::dashboard.hall-of-fame')
         ->middleware('permission:season-list')
         ->name('dashboard.hall-of-fame');
+    Route::livewire('panel/crests', 'pages::dashboard.crests')
+        ->middleware('permission:season-list')
+        ->name('dashboard.crests');
     Route::livewire('panel/modules', 'pages::dashboard.modules')
         ->middleware('permission:season-list')
         ->name('dashboard.modules');

@@ -258,6 +258,7 @@ new #[Layout('layouts::public')] class extends Component {
                         <span class="pointer-events-none absolute -right-2 -top-6 text-[7rem] font-black leading-none text-white/10">{{ $row['rank'] }}</span>
                         <div class="relative flex items-center gap-3">
                             <span class="{{ $m['badge'] }} grid size-10 shrink-0 place-items-center rounded-full text-lg font-black shadow">{{ $row['rank'] }}</span>
+                            <x-crest :user-id="$row['bot'] ? null : $row['id']" :bot="$row['bot']" :size="36" />
                             <div class="min-w-0">
                                 <div class="{{ $row['bot'] ? 'italic' : '' }} truncate text-lg font-bold group-hover:underline"><x-supporter-name :user-id="$row['bot'] ? null : $row['id']">{{ $row['name'] }}</x-supporter-name></div>
                                 <div class="text-xs text-white/70">{{ trans_choice(':count season|:count seasons', $row['seasons'], ['count' => $row['seasons']]) }}</div>
@@ -322,6 +323,7 @@ new #[Layout('layouts::public')] class extends Component {
                         class="{{ $mine ? 'bg-amber-50 dark:bg-amber-500/10' : '' }} grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 sm:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)_4rem_7rem]">
                         <span class="{{ $row['rank'] <= 3 ? ($medal[$row['rank']]['badge'] ?? '') : 'bg-ui-raised text-ui-muted' }} grid size-8 place-items-center rounded-full text-xs font-black tabular-nums">{{ $row['rank'] }}</span>
                         <a href="{{ $row['url'] }}" wire:navigate class="{{ $row['bot'] ? 'italic' : '' }} truncate font-semibold hover:text-club hover:underline">
+                            <x-crest :user-id="$row['bot'] ? null : $row['id']" :bot="$row['bot']" :size="18" class="me-1 align-middle" />
                             <x-supporter-name :user-id="$row['bot'] ? null : $row['id']">{{ $row['name'] }}</x-supporter-name>
                             @if ($mine)<span class="ms-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold not-italic text-amber-950">{{ __('You') }}</span>@endif
                         </a>

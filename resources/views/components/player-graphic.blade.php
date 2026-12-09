@@ -23,7 +23,7 @@
             <div class="pg-poster pg-number">{{ $star->number ?? '–' }}</div>
             <div class="pg-pos">{{ $star->position->label() }}</div>
             <div class="pg-poster pg-name">{{ $star->name }}</div>
-            <div class="pg-owner">{{ $best['club'] }}</div>
+            <div class="pg-owner"><x-crest :user-id="$best['user_id'] ?? null" :size="26" class="me-[0.6cqw] align-middle [&>svg]:h-auto [&>svg]:w-[3cqw]" />{{ $best['club'] }}</div>
             <div class="pg-stats">
                 @foreach ($keys as $key)
                     <div class="{{ $key === $by ? 'pg-hot' : '' }}"><b>{{ $fmt($best[$key]) }}</b>{{ $units[$key] }}</div>
@@ -37,6 +37,7 @@
         @foreach (array_slice($rows, 1, \App\Support\PlayerGraphics::OWNERS) as $k => $row)
             <div class="pg-row">
                 <span class="pg-poster pg-rank">{{ $k + 2 }}</span>
+                <x-crest :user-id="$row['user_id'] ?? null" :size="26" class="[&>svg]:h-auto [&>svg]:w-[4cqw]" />
                 <span class="pg-row-text"><b>{{ $row['club'] }}</b></span>
                 <span class="pg-poster pg-value">{{ $fmt($row['value']) }}</span>
             </div>

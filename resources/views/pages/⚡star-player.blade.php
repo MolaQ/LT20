@@ -276,7 +276,7 @@ new #[Layout('layouts::public')] class extends Component {
                             @php $isMine = $me && $team['user_id'] === $me; @endphp
                             <tr wire:key="team-{{ $team['user_id'] }}" class="{{ $isMine ? 'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' : '' }}">
                                 <td class="py-2 ps-4"><span class="{{ $team['rank'] <= 3 ? 'shirt-no' : 'bg-ui-raised text-ui-muted' }} grid size-7 place-items-center rounded-lg text-[12px] font-black tabular-nums">{{ $team['rank'] }}</span></td>
-                                <td class="max-w-0 px-2 py-2"><a href="{{ $team['url'] }}" wire:navigate class="block truncate font-semibold hover:text-club hover:underline">{{ $team['club'] }}</a></td>
+                                <td class="max-w-0 px-2 py-2"><span class="flex min-w-0 items-center gap-1.5"><x-crest :user-id="$team['user_id']" :size="18" /><a href="{{ $team['url'] }}" wire:navigate class="block truncate font-semibold hover:text-club hover:underline">{{ $team['club'] }}</a></span></td>
                                 <td class="{{ $by === 'experience' ? 'font-black text-club' : '' }} px-2 text-right tabular-nums">{{ $fmt($team['experience']) }}</td>
                                 <td class="px-2 text-right tabular-nums" title="{{ __(':won of :games', ['won' => $team['won'], 'games' => $team['games']]) }}">{{ $team['win_pct'] === null ? '—' : $fmt($team['win_pct']) . '%' }}</td>
                                 <td class="{{ $by === 'contribution' ? 'font-black text-club' : '' }} px-2 text-right tabular-nums">{{ $fmt($team['contribution']) }}</td>

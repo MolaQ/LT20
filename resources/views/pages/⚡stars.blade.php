@@ -329,7 +329,7 @@ new #[Layout('layouts::public')] class extends Component {
                         </div>
                         <div class="relative mt-2 text-3xl font-black tabular-nums">{{ $leader['value'] }}@if ($leader['note'])<span class="ml-1.5 align-middle text-[10px] font-semibold uppercase tracking-wider text-white/60">{{ $leader['note'] }}</span>@endif</div>
                         <a href="{{ \App\Support\PlayerGraphics::url($row['player_id'], $row['name']) }}" wire:navigate class="relative mt-1 block truncate font-bold hover:underline">{{ $row['name'] }}</a>
-                        <a href="{{ $row['url'] }}" wire:navigate class="relative block truncate text-xs text-white/70 hover:text-white hover:underline">{{ $row['club'] }}</a>
+                        <span class="relative flex min-w-0 items-center gap-1"><x-crest :user-id="$row['user_id']" :size="14" /><a href="{{ $row['url'] }}" wire:navigate class="block truncate text-xs text-white/70 hover:text-white hover:underline">{{ $row['club'] }}</a></span>
                     </div>
                 @endforeach
             </div>
@@ -448,7 +448,7 @@ new #[Layout('layouts::public')] class extends Component {
                                             <x-ui.icon name="academic-cap" variant="micro" class="shrink-0 text-lech-600 dark:text-lech-300" title="{{ __('Academy') }}" />
                                         @endif
                                     </a>
-                                    <a href="{{ $row['url'] }}" wire:navigate class="block max-w-48 truncate text-xs text-ui-muted hover:text-club hover:underline">{{ $row['club'] }}</a>
+                                    <span class="flex min-w-0 items-center gap-1"><x-crest :user-id="$row['user_id']" :size="14" /><a href="{{ $row['url'] }}" wire:navigate class="block max-w-48 truncate text-xs text-ui-muted hover:text-club hover:underline">{{ $row['club'] }}</a></span>
                                 </td>
                                 @foreach ($cols as $col => $label)
                                     @php

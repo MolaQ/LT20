@@ -259,6 +259,7 @@ new class extends Component
                                         <div class="pg-card {{ $frames[$place] }}">
                                             <div class="pg-card-in">
                                                 <div class="pg-poster pg-rank">{{ $place + 1 }}</div>
+                                                <x-crest :user-id="$row['user_id'] ?? null" :size="44" class="mt-[0.8cqw] [&>svg]:h-auto [&>svg]:w-[5cqw]" />
                                                 @if ($row['position'])
                                                     <div class="pg-no">{{ $row['number'] ? __('No. :n', ['n' => $row['number']]) . ' · ' : '' }}{{ $row['position']->short() }}</div>
                                                 @endif
@@ -274,6 +275,7 @@ new class extends Component
                                 @foreach (array_slice($rows, 3) as $k => $row)
                                     <div class="pg-row">
                                         <span class="pg-poster pg-rank">{{ $k + 4 }}</span>
+                                        <x-crest :user-id="$row['user_id'] ?? null" :size="26" class="[&>svg]:h-auto [&>svg]:w-[4cqw]" />
                                         <span class="pg-row-text"><b>{{ $row['name'] }}</b><span>{{ $row['club'] }}</span></span>
                                         <span class="pg-poster pg-value">{{ $fmt($row['value']) }}</span>
                                     </div>

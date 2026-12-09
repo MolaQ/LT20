@@ -28,7 +28,7 @@ final class CompetitionHistory
     /** Rozgrywki pokazywane w „Ostatnich mistrzach” na stronie głównej (w kolejności ważności). */
     public const HIGHLIGHTS = ['legends', 'league_1', 'cup', 'champions', 'europa', 'conference', 'mvp', 'golden_ball', 'golden_boot', 'golden_gloves'];
 
-    /** @var array<string, array{name: string, url: string|null, bot: bool}> */
+    /** @var array<string, array{name: string, url: string|null, bot: bool, user_id: int|null}> */
     private static array $owners = [];
 
     /** @return array<string, string> klucz => nazwa (rozgrywki w kolejności strony wyników, potem nagrody) */
@@ -69,7 +69,7 @@ final class CompetitionHistory
     /**
      * Triumfatorzy sezon po sezonie (od ostatniego): podium z dorobkiem albo zwycięzca nagrody z wartością.
      *
-     * @return array<int, array{season: Season, podium: array<int, array{place: int, team: array{name: string, url: string|null, bot: bool}, line: string}>, extra: array<int, array{label: string, team: array{name: string, url: string|null, bot: bool}, line: string}>}>
+     * @return array<int, array{season: Season, podium: array<int, array{place: int, team: array{name: string, url: string|null, bot: bool, user_id: int|null}, line: string}>, extra: array<int, array{label: string, team: array{name: string, url: string|null, bot: bool, user_id: int|null}, line: string}>}>
      */
     public static function honours(string $key): array
     {
@@ -80,7 +80,7 @@ final class CompetitionHistory
     /**
      * Liczy honours() bez pamięci.
      *
-     * @return array<int, array{season: Season, podium: array<int, array{place: int, team: array{name: string, url: string|null, bot: bool}, line: string}>, extra: array<int, array{label: string, team: array{name: string, url: string|null, bot: bool}, line: string}>}>
+     * @return array<int, array{season: Season, podium: array<int, array{place: int, team: array{name: string, url: string|null, bot: bool, user_id: int|null}, line: string}>, extra: array<int, array{label: string, team: array{name: string, url: string|null, bot: bool, user_id: int|null}, line: string}>}>
      */
     private static function computeHonours(string $key): array
     {
@@ -139,7 +139,7 @@ final class CompetitionHistory
     /**
      * Rekordy wszech czasów: tytuł => najlepsze 3 zespoły z wartością.
      *
-     * @return array<int, array{title: string, icon: string, rows: array<int, array{team: array{name: string, url: string|null, bot: bool}, value: string, season: string|null}>}>
+     * @return array<int, array{title: string, icon: string, rows: array<int, array{team: array{name: string, url: string|null, bot: bool, user_id: int|null}, value: string, season: string|null}>}>
      */
     public static function records(string $key): array
     {
@@ -150,7 +150,7 @@ final class CompetitionHistory
     /**
      * Liczy records() bez pamięci.
      *
-     * @return array<int, array{title: string, icon: string, rows: array<int, array{team: array{name: string, url: string|null, bot: bool}, value: string, season: string|null}>}>
+     * @return array<int, array{title: string, icon: string, rows: array<int, array{team: array{name: string, url: string|null, bot: bool, user_id: int|null}, value: string, season: string|null}>}>
      */
     private static function computeRecords(string $key): array
     {
@@ -209,7 +209,7 @@ final class CompetitionHistory
     /**
      * Ostatni mistrzowie najważniejszych rozgrywek (strona główna).
      *
-     * @return array{season: Season|null, rows: array<int, array{key: string, label: string, team: array{name: string, url: string|null, bot: bool}, line: string}>}
+     * @return array{season: Season|null, rows: array<int, array{key: string, label: string, team: array{name: string, url: string|null, bot: bool, user_id: int|null}, line: string}>}
      */
     public static function latestChampions(): array
     {
@@ -220,7 +220,7 @@ final class CompetitionHistory
     /**
      * Liczy latestChampions() bez pamięci.
      *
-     * @return array{season: Season|null, rows: array<int, array{key: string, label: string, team: array{name: string, url: string|null, bot: bool}, line: string}>}
+     * @return array{season: Season|null, rows: array<int, array{key: string, label: string, team: array{name: string, url: string|null, bot: bool, user_id: int|null}, line: string}>}
      */
     private static function computeLatestChampions(): array
     {
@@ -337,7 +337,7 @@ final class CompetitionHistory
      * Ranking sumaryczny według właściciela (gracz albo bot), najlepsze 3.
      *
      * @param  Collection<int, mixed>  $rows
-     * @return array{title: string, icon: string, rows: array<int, array{team: array{name: string, url: string|null, bot: bool}, value: string, season: string|null}>}|null
+     * @return array{title: string, icon: string, rows: array<int, array{team: array{name: string, url: string|null, bot: bool, user_id: int|null}, value: string, season: string|null}>}|null
      */
     private static function top(string $title, string $icon, Collection $rows, callable $value): ?array
     {
@@ -364,7 +364,7 @@ final class CompetitionHistory
      *
      * @param  Collection<int, mixed>  $rows
      * @param  Collection<int, Season>  $seasons
-     * @return array{title: string, icon: string, rows: array<int, array{team: array{name: string, url: string|null, bot: bool}, value: string, season: string|null}>}|null
+     * @return array{title: string, icon: string, rows: array<int, array{team: array{name: string, url: string|null, bot: bool, user_id: int|null}, value: string, season: string|null}>}|null
      */
     private static function best(string $title, string $icon, Collection $rows, callable $value, Collection $seasons, ?callable $seasonOf = null): ?array
     {
@@ -393,7 +393,7 @@ final class CompetitionHistory
         ];
     }
 
-    /** @return array{name: string, url: string|null, bot: bool} */
+    /** @return array{name: string, url: string|null, bot: bool, user_id: int|null} */
     private static function owner(?int $userId, ?int $botId): array
     {
         $key = $userId ? 'u'.$userId : 'b'.$botId;
@@ -401,10 +401,10 @@ final class CompetitionHistory
         if (! isset(self::$owners[$key])) {
             if ($userId) {
                 $user = User::find($userId);
-                self::$owners[$key] = ['name' => $user ? ($user->team_name ?: $user->name) : '—', 'url' => $user ? route('team.show', $user) : null, 'bot' => false];
+                self::$owners[$key] = ['name' => $user ? ($user->team_name ?: $user->name) : '—', 'url' => $user ? route('team.show', $user) : null, 'bot' => false, 'user_id' => $user?->id];
             } else {
                 $bot = $botId ? Bot::find($botId) : null;
-                self::$owners[$key] = ['name' => $bot ? $bot->name : '—', 'url' => $bot ? route('bot.show', $bot) : null, 'bot' => true];
+                self::$owners[$key] = ['name' => $bot ? $bot->name : '—', 'url' => $bot ? route('bot.show', $bot) : null, 'bot' => true, 'user_id' => null];
             }
         }
 

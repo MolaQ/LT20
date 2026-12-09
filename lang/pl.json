@@ -4022,5 +4022,20 @@
     "Shield shape": "Kształt tarczy",
     "Division": "Podział pola",
     "Symbol": "Symbol",
-    "Every team gets its own crest (shield shape, field pattern, two colours and a border), never repeated, shown next to the team name in tables, duels and on the team profile. All bots share one grey crest. Premium players can design their own crest in the settings. Turned off: crests disappear everywhere, the assigned ones stay.": "Każda drużyna dostaje własny herb (kształt tarczy, wzór pola, dwa kolory i obwódka), bez powtórzeń, widoczny przy nazwie drużyny w tabelach, pojedynkach i w profilu zespołu. Wszystkie boty mają jeden wspólny, szary herb. Gracze premium mogą zaprojektować własny herb w ustawieniach. Wyłączone: herby znikają wszędzie, przydzielone zostają zapisane."
+    "Every team gets its own crest (shield shape, field pattern, two colours and a border), never repeated, shown next to the team name in tables, duels and on the team profile. All bots share one grey crest. Premium players can design their own crest in the settings. Turned off: crests disappear everywhere, the assigned ones stay.": "Każda drużyna dostaje własny herb (kształt tarczy, wzór pola, dwa kolory i obwódka), bez powtórzeń, widoczny przy nazwie drużyny w tabelach, pojedynkach i w profilu zespołu. Wszystkie boty mają jeden wspólny, szary herb. Gracze premium mogą zaprojektować własny herb w ustawieniach. Wyłączone: herby znikają wszędzie, przydzielone zostają zapisane.",
+    "Most goals scored": "Najwięcej strzelonych goli",
+    "Most offensive bonus points": "Najwięcej punktów z bonusu ofensywnego",
+    "Most defensive bonus points": "Najwięcej punktów z bonusu defensywnego",
+    "Most bonus points in total": "Najwięcej punktów z bonusów łącznie",
+    "Best goal difference": "Najlepszy bilans bramek",
+    "Fewest defeats": "Najmniej porażek",
+    "Most draws": "Najwięcej remisów",
+    "Team crests": "Herby drużyn",
+    "Every team has its own crest. Here you can change any of them and see which ones the players changed themselves.": "Każda drużyna ma własny herb. Tu zmienisz dowolny z nich i zobaczysz, które gracze zmienili sami.",
+    "Changed by the player": "Zmieniony przez gracza",
+    "The crests module is turned off, so players do not see the crests. You can still edit them here. Turn it on in Game settings → Modules.": "Moduł herbów jest wyłączony, więc gracze nie widzą herbów. Możesz je tu edytować. Włączysz go w Ustawieniach gry → Moduły.",
+    "Assigned": "Przydzielony",
+    "Crest": "Herb",
+    "Changed by an administrator.": "Zmienione przez administratora.",
+    "You can view this crest, but changing it needs the season editing permission.": "Możesz obejrzeć ten herb, ale do zmiany potrzebne jest uprawnienie do edycji sezonu."
 }

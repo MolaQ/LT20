@@ -84,6 +84,23 @@ final class Crests
     }
 
     /**
+     * Herb po samym id gracza (zestawienia z tablicami zamiast modeli); bot = wspólny herb botów.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function ofUser(?int $userId, bool $bot = false): ?array
+    {
+        if ($bot) {
+            return self::BOT;
+        }
+        if (! $userId) {
+            return null;
+        }
+
+        return self::map()[$userId] ?? self::of(User::query()->find($userId));
+    }
+
+    /**
      * Wszystkie przydzielone herby graczy: id gracza => herb.
      *
      * @return array<int, array<string, mixed>>
@@ -140,11 +157,12 @@ final class Crests
     }
 
     /**
-     * Zapis herbu wybranego w edytorze (premium). Zwraca false, gdy taki rdzeń ma już inna drużyna.
+     * Zapis herbu wybranego w edytorze (gracz premium albo administrator w panelu Herby drużyn). Zwraca false, gdy taki
+     * rdzeń ma już inna drużyna. Zmiana przez gracza zostawia znacznik crest_by_user_at, przez administratora go czyści.
      *
      * @param  array<string, mixed>  $spec
      */
-    public static function save(User $user, array $spec): bool
+    public static function save(User $user, array $spec, bool $byUser = true): bool
     {
         $spec = self::clean($spec);
         if ($spec === null) {
@@ -155,7 +173,7 @@ final class Crests
             return false;
         }
         try {
-            $user->forceFill(['crest' => $spec, 'crest_core' => $core])->saveQuietly();
+            $user->forceFill(['crest' => $spec, 'crest_core' => $core, 'crest_by_user_at' => $byUser ? now() : null])->saveQuietly();
             self::forget();
         } catch (QueryException) {
             return false;

@@ -167,7 +167,7 @@ new class extends Component {
                                     <div class="text-[10px] uppercase tracking-wider text-lech-200">{{ __('Most goals in the matchday') }}</div>
                                     <div data-fit-list>
                                         @foreach ($scorers as $i => $row)
-                                            <div class="flex justify-between text-xs"><span class="truncate">{{ $i + 1 }}. {{ $row['name'] }}</span><b>{{ $row['goals'] }}</b></div>
+                                            <div class="flex items-center gap-1.5 text-xs"><span class="shrink-0">{{ $i + 1 }}.</span><x-crest :user-id="$row['user_id'] ?? null" :size="14" /><span class="min-w-0 flex-1 truncate">{{ $row['name'] }}</span><b>{{ $row['goals'] }}</b></div>
                                         @endforeach
                                     </div>
                                 </div>
@@ -236,7 +236,7 @@ new class extends Component {
                                 @foreach ($leaders as $leader)
                                     <div class="rounded-lg bg-white/10 px-2 py-1.5 text-xs">
                                         <div class="text-[10px] uppercase tracking-wider text-amber-300">★ {{ $leader['label'] }}</div>
-                                        <div class="flex justify-between gap-2 font-semibold"><span class="truncate">{{ $leader['name'] }}</span><span class="shrink-0 font-normal text-lech-200">{{ $leader['value'] }}</span></div>
+                                        <div class="flex items-center justify-between gap-2 font-semibold"><span class="flex min-w-0 items-center gap-1.5"><x-crest :user-id="$leader['user_id'] ?? null" :bot="$leader['bot'] ?? false" :size="14" /><span class="truncate">{{ $leader['name'] }}</span></span><span class="shrink-0 font-normal text-lech-200">{{ $leader['value'] }}</span></div>
                                     </div>
                                 @endforeach
                             </div>

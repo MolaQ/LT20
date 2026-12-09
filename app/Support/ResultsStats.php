@@ -23,7 +23,7 @@ final class ResultsStats
      * Bloki oglądanego sezonu.
      *
      * @param  Collection<int, array<string, mixed>>  $table  wiersze App\Support\Standings::for (pusta w pucharach)
-     * @return list<array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool}>, me: array{rank: int, name: string, bot: bool, value: string, mine: bool}|null}>
+     * @return list<array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool, crests: list<array<string, mixed>>}>, me: array{rank: int, name: string, bot: bool, value: string, mine: bool, crests: list<array<string, mixed>>}|null}>
      */
     public static function season(Competition $competition, Collection $table, int $maxRound, ?int $myTeamId): array
     {
@@ -32,35 +32,50 @@ final class ResultsStats
                 ->filter(fn (array $row) => $row['team'] instanceof SeasonTeam && $row['played'] > 0)
                 ->map(fn (array $row) => ['team' => $row['team'], 'place' => $row['place'], 'won' => $row['won'], 'for' => $row['for'], 'against' => $row['against'], 'exact' => $row['exact'],
                     'outcome_hits' => $row['outcome_hits'], 'offense_bonus' => $row['offense_bonus'] ?? 0, 'defense_bonus' => $row['defense_bonus'] ?? 0,
-                    'bonus' => $row['bonus'], 'played' => $row['played']])
+                    'bonus' => $row['bonus'], 'played' => $row['played'],
+                    'diff' => $row['for'] - $row['against'], 'drawn' => $row['drawn'] ?? 0, 'lost' => $row['lost'] ?? 0])
                 ->values()
             : self::fromFixtures($competition, $maxRound);
 
         $items = $items->values()->all();
+        // Tytuł mówi, co jest liczone (bez jednostek przy liczbach, 09.12.2026).
         $blocks = [
-            self::block(__('Most wins'), 'check-badge', __('W'), $items, 'won', $myTeamId),
-            self::block(__('Most goals'), 'fire', __('Goals'), $items, 'for', $myTeamId),
+            self::block(__('Most wins'), 'check-badge', $items, 'won', $myTeamId),
+            self::block(__('Most goals scored'), 'fire', $items, 'for', $myTeamId),
+            self::block(__('Most correct outcomes'), 'check-circle', $items, 'outcome_hits', $myTeamId),
+            self::block(__('Most exact tips'), 'sparkles', $items, 'exact', $myTeamId),
+            self::block(__('Most offensive bonus points'), 'arrow-trending-up', $items, 'offense_bonus', $myTeamId),
+            self::block(__('Most defensive bonus points'), 'shield-check', $items, 'defense_bonus', $myTeamId),
+            self::block(__('Most bonus points in total'), 'star', $items, 'bonus', $myTeamId),
+            $table->isEmpty()
+                ? self::block(__('Most wins on penalties'), 'flag', $items, 'penalties', $myTeamId)
+                : self::block(__('Fewest goals conceded'), 'lock-closed', $items, 'against', $myTeamId, false),
+            self::biggestWins($competition, $maxRound),
         ];
-        $blocks[] = self::block(__('Most correct outcomes'), 'check-circle', '', $items, 'outcome_hits', $myTeamId);
-        $blocks[] = self::block(__('Most exact tips'), 'sparkles', __('Ex.'), $items, 'exact', $myTeamId);
-        $blocks[] = self::block(__('Biggest offensive bonus'), 'arrow-trending-up', __('Pts'), $items, 'offense_bonus', $myTeamId);
-        $blocks[] = self::block(__('Biggest defensive bonus'), 'shield-check', __('Pts'), $items, 'defense_bonus', $myTeamId);
-        $blocks[] = self::block(__('Biggest total bonus'), 'star', __('Pts'), $items, 'bonus', $myTeamId);
-        if ($table->isEmpty()) {
-            $blocks[] = self::block(__('Most wins on penalties'), 'flag', '', $items, 'penalties', $myTeamId);
-        }
-        if ($table->isNotEmpty()) {
-            $blocks[] = self::block(__('Fewest goals conceded'), 'lock-closed', __('Goals'), $items, 'against', $myTeamId, false);
-        }
-        $blocks[] = self::biggestWins($competition, $maxRound);
+        $blocks = array_values(array_filter($blocks));
 
-        return array_values(array_filter($blocks));
+        // Pełne rzędy po trzy kafelki: brakujące miejsca dopełniamy kolejnymi zestawieniami.
+        $fillers = [
+            fn () => self::block(__('Best goal difference'), 'scale', $items, 'diff', $myTeamId, true, true),
+            fn () => $table->isEmpty() ? null : self::block(__('Fewest defeats'), 'hand-thumb-up', $items, 'lost', $myTeamId, false),
+            fn () => $table->isEmpty() ? null : self::block(__('Most draws'), 'minus-circle', $items, 'drawn', $myTeamId),
+        ];
+        foreach ($fillers as $filler) {
+            if (count($blocks) % 3 === 0) {
+                break;
+            }
+            if ($block = $filler()) {
+                $blocks[] = $block;
+            }
+        }
+
+        return $blocks;
     }
 
     /**
      * Rekordy wszystkich zakończonych sezonów tych rozgrywek (najlepsza trójka, bez zespołu gracza).
      *
-     * @return list<array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool}>, me: null}>
+     * @return list<array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool, crests: list<array<string, mixed>>}>, me: null}>
      */
     public static function allSeasons(Competition $competition): array
     {
@@ -79,6 +94,7 @@ final class ResultsStats
                 'bot' => (bool) $row['team']['bot'],
                 'value' => $row['value'],
                 'mine' => false,
+                'crests' => [],
             ], $record['rows'], array_keys($record['rows'])),
             'me' => null,
         ], CompetitionHistory::records($key)));
@@ -87,7 +103,7 @@ final class ResultsStats
     /**
      * Puchary: wygrane i gole każdego zespołu z rozegranych meczów do wybranej rundy.
      *
-     * @return Collection<int, array{team: SeasonTeam, won: int, for: int, against: int, exact: int, outcome_hits: int, offense_bonus: int, defense_bonus: int, bonus: int, penalties: int, played: int}>
+     * @return Collection<int, array{team: SeasonTeam, diff: int, won: int, for: int, against: int, exact: int, outcome_hits: int, offense_bonus: int, defense_bonus: int, bonus: int, penalties: int, played: int}>
      */
     private static function fromFixtures(Competition $competition, int $maxRound): Collection
     {
@@ -111,7 +127,7 @@ final class ResultsStats
                 if (! $team instanceof SeasonTeam) {
                     continue;
                 }
-                $rows[$entry] ??= ['team' => $team, 'won' => 0, 'for' => 0, 'against' => 0, 'exact' => 0, 'outcome_hits' => 0, 'offense_bonus' => 0, 'defense_bonus' => 0, 'bonus' => 0, 'penalties' => 0, 'played' => 0];
+                $rows[$entry] ??= ['team' => $team, 'diff' => 0, 'won' => 0, 'for' => 0, 'against' => 0, 'exact' => 0, 'outcome_hits' => 0, 'offense_bonus' => 0, 'defense_bonus' => 0, 'bonus' => 0, 'penalties' => 0, 'played' => 0];
                 if ($score = $scores->get(($matchdayIds[$f->round] ?? 0).'-'.$team->id)) {
                     $rows[$entry]['exact'] += (int) $score->exact_hit;
                     $rows[$entry]['outcome_hits'] += (int) $score->outcome_hit;
@@ -125,6 +141,7 @@ final class ResultsStats
                 $rows[$entry]['penalties'] += (int) ($won && $f->decided_by_time);
                 $rows[$entry]['for'] += (int) $for;
                 $rows[$entry]['against'] += (int) $against;
+                $rows[$entry]['diff'] += (int) $for - (int) $against;
                 $rows[$entry]['played']++;
             }
         }
@@ -136,9 +153,9 @@ final class ResultsStats
      * Najlepsza trójka według liczby (przy remisie mniej meczów, potem nazwa) i zespół gracza, gdy jest niżej.
      *
      * @param  array<int, array<string, mixed>>  $items
-     * @return array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool}>, me: array{rank: int, name: string, bot: bool, value: string, mine: bool}|null}|null
+     * @return array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool, crests: list<array<string, mixed>>}>, me: array{rank: int, name: string, bot: bool, value: string, mine: bool, crests: list<array<string, mixed>>}|null}|null
      */
-    private static function block(string $title, string $icon, string $unit, array $items, string $key, ?int $myTeamId, bool $desc = true): ?array
+    private static function block(string $title, string $icon, array $items, string $key, ?int $myTeamId, bool $desc = true, bool $signed = false): ?array
     {
         $ranked = collect($items)->filter(fn ($row) => ! $desc || $row[$key] > 0)
             // Remis: wyższe miejsce w tabeli (rozgrywki z tabelą), potem mniej meczów i nazwa.
@@ -151,23 +168,25 @@ final class ResultsStats
             return null;
         }
 
+        $crests = Crests::enabled();
         $line = fn (array $row, int $i) => [
             'rank' => $i + 1,
             'name' => (string) $row['team']->name,
             'bot' => $row['team']->user_id === null,
-            'value' => (string) $row[$key],
+            'value' => ($signed && $row[$key] > 0 ? '+' : '').$row[$key],
             'mine' => $myTeamId !== null && $row['team']->id === $myTeamId,
+            'crests' => $crests ? array_filter([Crests::of($row['team'])]) : [],
         ];
         $rows = array_values($ranked->take(3)->map($line)->all());
         $mine = $myTeamId ? $ranked->search(fn ($row) => $row['team']->id === $myTeamId) : false;
 
-        return ['title' => $title, 'icon' => $icon, 'unit' => $unit, 'rows' => $rows, 'me' => $mine !== false && $mine >= 3 ? $line($ranked[$mine], $mine) : null];
+        return ['title' => $title, 'icon' => $icon, 'unit' => '', 'rows' => $rows, 'me' => $mine !== false && $mine >= 3 ? $line($ranked[$mine], $mine) : null];
     }
 
     /**
      * Najwyższe zwycięstwa (różnica bramek, potem więcej strzelonych): trzy mecze.
      *
-     * @return array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool}>, me: null}|null
+     * @return array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool, crests: list<array<string, mixed>>}>, me: null}|null
      */
     private static function biggestWins(Competition $competition, int $maxRound): ?array
     {
@@ -189,6 +208,7 @@ final class ResultsStats
             'rows' => array_values($fixtures->values()->map(function (Fixture $f, int $i): array {
                 $homeWon = $f->home_goals > $f->away_goals;
                 $team = fn (mixed $entry): string => $entry instanceof CompetitionEntry && $entry->seasonTeam instanceof SeasonTeam ? (string) $entry->seasonTeam->name : '';
+                $crest = fn (mixed $entry): ?array => Crests::enabled() && $entry instanceof CompetitionEntry ? Crests::of($entry->seasonTeam) : null;
 
                 return [
                     'rank' => $i + 1,
@@ -196,6 +216,7 @@ final class ResultsStats
                     'bot' => false,
                     'value' => max($f->home_goals, $f->away_goals).':'.min($f->home_goals, $f->away_goals),
                     'mine' => false,
+                    'crests' => array_values(array_filter([$crest($homeWon ? $f->home : $f->away), $crest($homeWon ? $f->away : $f->home)])),
                 ];
             })->all()),
             'me' => null,

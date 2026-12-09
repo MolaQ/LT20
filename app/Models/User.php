@@ -25,6 +25,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $team_name
  * @property array<string, mixed>|null $crest herb drużyny (App\Support\Crests)
  * @property string|null $crest_core
+ * @property Carbon|null $crest_by_user_at kiedy gracz sam zmienił herb (null: przydzielony albo zmieniony przez administratora)
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property string $password
@@ -84,6 +85,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'last_seen_at' => 'datetime',
             'comeback_mail_at' => 'datetime',
             'crest' => 'array',
+            'crest_by_user_at' => 'datetime',
             'verification_code_expires_at' => 'datetime',
             'verification_reminded_at' => 'datetime',
             'push_prefs' => 'array',
