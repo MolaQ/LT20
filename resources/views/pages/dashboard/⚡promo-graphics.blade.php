@@ -142,29 +142,36 @@ new class extends Component
                 </x-promo-frame>
             </x-graphic-card>
 
-            {{-- A5. Przegrasz z botem? --}}
-            <x-graphic-card :title="__('Will you lose to a bot?')" :when="__('Always')"
-                :text="__('People and bots play in the leagues. Lose to a bot and you land in the wet rags gallery. :site', ['site' => $site]) . $hashtag"
+            {{-- A5. Mokre szmaty (09.12.2026): kto przegra z botem, ten po kolejce trafia do galerii mokrych szmat --}}
+            <x-graphic-card :title="__('Wet rags')" :when="__('Always')"
+                :text="__('People and bots play in the leagues. Lose to a bot and after the matchday you hang in the wet rags gallery for everyone to see. Do not be a wet rag! :site', ['site' => $site]) . $hashtag"
                 :badge="__('This season bots beat players :n times.', ['n' => $stats['bot_wins']])">
                 <x-promo-frame :tag="__('Wet rags')">
-                    <x-slot:title>{{ __('Will you lose') }}<br><em>{{ __('to a bot?') }}</em></x-slot:title>
-                    <div class="flex items-center justify-center gap-3">
-                        <div class="flex flex-col items-center gap-1">
-                            <span class="grid size-16 place-items-center rounded-2xl bg-white/15 ring-2 ring-white/40"><x-ui.icon name="user" class="size-9" /></span>
-                            <span class="text-[11px] font-bold uppercase tracking-wider">{{ __('You') }}</span>
-                        </div>
-                        <span class="pg-poster rounded-xl bg-white px-3 py-1 text-4xl leading-none text-[#0b2f74]">?:?</span>
-                        <div class="flex flex-col items-center gap-1">
-                            <span class="grid size-16 place-items-center rounded-2xl bg-amber-400 text-[#0b2f74] ring-2 ring-white/40"><x-ui.icon name="cpu-chip" class="size-9" /></span>
-                            <span class="text-[11px] font-bold uppercase tracking-wider">{{ __('Bot') }}</span>
+                    <x-slot:title>{{ __('Do not be') }}<br><em>{{ __('a wet rag!') }}</em></x-slot:title>
+                    <div class="flex items-center justify-center gap-4">
+                        {{-- Mokra szmata na sznurku: wykręcona ścierka z kroplami --}}
+                        <svg viewBox="0 0 120 120" class="size-28 shrink-0 drop-shadow-lg" aria-hidden="true">
+                            <path d="M4 14 Q60 26 116 14" fill="none" stroke="#e5e7eb" stroke-width="2"/>
+                            <rect x="36" y="12" width="6" height="12" rx="1.5" fill="#fbbf24"/>
+                            <rect x="78" y="12" width="6" height="12" rx="1.5" fill="#fbbf24"/>
+                            <path d="M30 20 Q60 26 90 20 L94 74 Q88 82 80 76 Q74 90 64 80 Q56 92 48 80 Q38 88 34 76 Q26 80 26 72 Z" fill="#9ca3af" stroke="#6b7280" stroke-width="2"/>
+                            <path d="M36 34 Q60 40 84 34 M38 50 Q60 56 86 50 M36 64 Q58 70 86 64" fill="none" stroke="#6b7280" stroke-width="1.5" opacity="0.7"/>
+                            <path d="M42 92 q3 6 0 9 q-3 -3 0 -9 Z M64 96 q3 6 0 9 q-3 -3 0 -9 Z M82 88 q3 6 0 9 q-3 -3 0 -9 Z M54 106 q3 6 0 9 q-3 -3 0 -9 Z" fill="#60a5fa"/>
+                        </svg>
+                        <div class="min-w-0 space-y-1.5">
+                            <div class="flex items-center gap-1.5">
+                                <span class="grid size-9 place-items-center rounded-xl bg-white/15 ring-1 ring-white/40"><x-ui.icon name="user" class="size-5" /></span>
+                                <span class="pg-poster rounded-lg bg-white px-2 text-xl leading-tight text-[#0b2f74]">0:2</span>
+                                <span class="grid size-9 place-items-center rounded-xl bg-amber-400 text-[#0b2f74] ring-1 ring-white/40"><x-ui.icon name="cpu-chip" class="size-5" /></span>
+                            </div>
+                            <p class="text-[12px] font-semibold leading-snug">{{ __('Lose to a bot and after the matchday you hang in the wet rags gallery.') }}</p>
                         </div>
                     </div>
                     @if ($stats['bot_wins'] > 0)
-                        <div class="mt-3 rounded-xl bg-black/25 px-3 py-2 text-center text-[12px] leading-snug">
-                            {{ trans_choice('This season bots have already beaten players :n time.|This season bots have already beaten players :n times.', $stats['bot_wins'], ['n' => $stats['bot_wins']]) }}
+                        <div class="mt-3 rounded-xl bg-black/25 px-3 py-2 text-center text-[12px] leading-snug" data-wide-hide>
+                            {{ trans_choice('This season the gallery already has :n wet rag.|This season the gallery already has :n wet rags.', $stats['bot_wins'], ['n' => $stats['bot_wins']]) }}
                         </div>
                     @endif
-                    <p class="mt-2 text-center text-[12px] leading-snug text-white/85" data-tall-only>{{ __('Lose to a bot and you land in the wet rags gallery.') }}</p>
                 </x-promo-frame>
             </x-graphic-card>
 
