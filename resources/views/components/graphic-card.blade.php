@@ -15,13 +15,14 @@
     {{--
         08.12.2026: grafika ma zawsze 360 px szerokości (story 360 × 640), a na ekranie jest tylko skalowana do szerokości
         karty (graphicScale). Dzięki temu układ i wielkość napisów są takie same na każdym ekranie i na obrazku 1080 px,
-        a treść nie wychodzi poza kadr w wąskiej kolumnie.
+        a treść nie wychodzi poza kadr w wąskiej kolumnie. :style jako obiekt, bo napis zastąpiłby styl z tłem grafiki
+        (09.12.2026: w jasnym motywie grafiki były białe na białym).
     --}}
-    <div x-data="graphicScale" class="relative w-full overflow-hidden rounded-lg" :style="`height: ${height}px`">
+    <div x-data="graphicScale" class="relative w-full overflow-hidden rounded-lg" :style="{ height: `${height}px` }">
         <div data-share-target data-share-size="1080" data-fit-more="{{ __('and :n more') }}"
             class="relative w-[360px] origin-top-left overflow-hidden rounded-lg text-white"
             :class="fmt === 'story' ? 'aspect-[9/16]' : 'aspect-square'"
-            :style="`transform: scale(${scale})`"
+            :style="{ transform: `scale(${scale})` }"
             style="background: {{ $background ?? 'linear-gradient(135deg, #061331 0%, #0b1f4d 45%, #1740b0 100%)' }}">
             {{ $slot }}
             <div class="absolute right-2 bottom-2" data-share-hide>
