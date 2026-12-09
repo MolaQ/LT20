@@ -173,6 +173,17 @@ new #[Layout('layouts::public')] class extends Component {
     }
 
     /** Statystyki sezonu: swoje widzi każdy, cudze tylko premium (null = zablokowane albo brak sezonu). */
+    /**
+     * Sezon w liczbach (PremiumStats::wrap) dla każdego odwiedzającego, jak karta w „Moje statystyki”.
+     *
+     * @return array<string, mixed>|null
+     */
+    #[Computed]
+    public function seasonWrap(): ?array
+    {
+        return $this->currentSeason ? \App\Support\PremiumStats::wrap($this->user, $this->currentSeason) : null;
+    }
+
     #[Computed]
     public function seasonStats(): ?array
     {
@@ -455,6 +466,11 @@ new #[Layout('layouts::public')] class extends Component {
                 {{ __(':won W · :drawn D · :lost L', $this->friendlyRecord) }}
             </span>
         </x-ui.card>
+    @endif
+
+    {{-- Sezon w liczbach (dla każdego, 09.12.2026) --}}
+    @if (($wrap = $this->seasonWrap) && $wrap['played'] > 0)
+        @include('partials.season-wrap', ['wrap' => $wrap, 'team' => $user, 'seasonTitle' => $this->currentSeason?->title, 'title' => __('Season in numbers')])
     @endif
 
     {{-- Rozgrywki w bieżącym sezonie: miejsce albo odpadnięcie, kliknięcie otwiera wyniki z wyróżnionym zespołem --}}

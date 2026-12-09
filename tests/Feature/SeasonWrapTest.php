@@ -51,6 +51,12 @@ test('the season wrap sums the season of a player', function () {
         ->assertSee(__('Your season in numbers'))
         ->assertSee('Rywale z Wronek');
 
+    // Profil drużyny: Sezon w liczbach widzi każdy (tu inny gracz bez premium).
+    Livewire::actingAs($other)->test('pages::team-profile', ['user' => $me])
+        ->set('tab', 'przeglad')
+        ->assertSee(__('Season in numbers'))
+        ->assertSee('Rywale z Wronek');
+
     expect(PremiumStats::wrap(User::factory()->create(), $season))->toBeNull();
 
     // Premium: porównanie z rywalem z najbliższej kolejki ligowej.
