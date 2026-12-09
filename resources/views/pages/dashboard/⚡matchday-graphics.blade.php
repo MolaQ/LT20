@@ -403,7 +403,7 @@ new class extends Component
                         $rowsText = collect($best['rows'] ?? [])->map(fn ($r, $i) => ($i + 1) . '. ' . $r['team'] . ' ' . $r['percent'] . '%')->implode(', ');
                     @endphp
                     <x-graphic-card :title="__('Top tipster') . ' · ' . $scopeLabel" :when="__('Between matchdays')"
-                        :text="$best ? __('Top tipsters (:scope): :list. Most right outcomes, with a tip in at least half of the matchdays. Tip at :site.', ['scope' => $scopeLabel, 'list' => $rowsText, 'site' => $site]) . $hashtag : ''"
+                        :text="$best ? __('Top tipsters (:scope): :list. Most right outcomes, with a tip in at least 3 of 4 matchdays. Tip at :site.', ['scope' => $scopeLabel, 'list' => $rowsText, 'site' => $site]) . $hashtag : ''"
                         :badge="$best ? __('Share of right outcomes; a tie goes to more tips. Only players with a tip in at least :min of :n settled matchdays.', ['min' => $best['min'], 'n' => $best['matchdays']]) : __('No settled matchdays yet.')">
                         <div class="flex h-full flex-col p-4">
                             <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest"><span class="rounded bg-black/40 px-2 py-1">{{ $brand }}</span><span class="rounded bg-black/40 px-2 py-1">{{ $scopeLabel }}</span></div>
