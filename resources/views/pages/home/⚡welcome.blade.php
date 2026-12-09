@@ -183,7 +183,6 @@ new #[Layout('layouts::public')] class extends Component {
             'name' => $row['team']?->name ?? '—',
             'bot' => (bool) $row['team']?->is_bot,
             'goals' => $row['for'] . ':' . $row['against'],
-            'record' => [(int) ($row['played'] ?? 0), (int) ($row['won'] ?? 0), (int) ($row['drawn'] ?? 0), (int) ($row['lost'] ?? 0)],
             'points' => $row['points'],
             'zone' => \App\Support\Standings::zone($competition, $index + 1, $table->count()),
             'move' => $before->has($row['entry_id']) ? (int) $before[$row['entry_id']] - $index : 0,
@@ -647,11 +646,11 @@ new #[Layout('layouts::public')] class extends Component {
                         <span class="w-12 text-right">{{ __('Goals') }}</span>
                         <span class="ms-1 w-11 text-center">{{ __('Pts') }}</span>
                     </div>
-                    {{-- Wiersze jak w rankingach obok (09.12.2026): stałe odstępy, nazwa z bilansem pod spodem, punkty w kafelku --}}
+                    {{-- Wiersze jak w rankingach obok (09.12.2026): ta sama wysokość i stałe odstępy, punkty w kafelku --}}
                     <ol class="flex flex-1 flex-col gap-1 px-3 pb-3">
                         @foreach ($league['rows'] as $row)
                             <li wire:key="league-row-{{ $row['place'] }}" @class([
-                                'relative flex items-center gap-2 rounded-xl py-2 pe-2.5 ps-4 text-sm',
+                                'relative flex min-h-12 items-center gap-2 rounded-xl py-2 pe-2.5 ps-4 text-sm',
                                 'bg-club/10 ring-1 ring-inset ring-club' => $row['me'],
                                 'odd:bg-ui-raised/40' => !$row['me'],
                             ])>
@@ -675,10 +674,7 @@ new #[Layout('layouts::public')] class extends Component {
                                     @endif
                                 </span>
                                 <x-crest :team="$row['team']" :size="18" />
-                                <span class="min-w-0 flex-1">
-                                    <span @class(['block truncate font-semibold', 'italic' => $row['bot']])><x-supporter-name :user-id="$row['team']?->user_id">{{ $row['name'] }}</x-supporter-name></span>
-                                    <span class="block truncate text-[11px] tabular-nums text-ui-muted">{{ $row['record'][0] }} {{ __('M') }} · {{ $row['record'][1] }}{{ __('W') }} {{ $row['record'][2] }}{{ __('D') }} {{ $row['record'][3] }}{{ __('L') }}</span>
-                                </span>
+                                <span @class(['min-w-0 flex-1 truncate font-semibold', 'italic' => $row['bot']])><x-supporter-name :user-id="$row['team']?->user_id">{{ $row['name'] }}</x-supporter-name></span>
                                 @if ($row['team'])
                                     <x-champion-trophies :team="$row['team']" />
                                 @endif
