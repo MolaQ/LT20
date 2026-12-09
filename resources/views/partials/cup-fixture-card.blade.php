@@ -28,6 +28,7 @@
             ])>
             <span class="w-7 shrink-0 rounded bg-black/25 py-0.5 text-center text-[10px] font-semibold tabular-nums opacity-80">{{ $side['seat'] }}</span>
             <span class="flex min-w-0 flex-1 items-center gap-1">
+                <x-crest :team="$side['entry']?->seasonTeam" :size="14" />
                 <span class="truncate {{ $side['entry']?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $side['entry']?->seasonTeam->name ?? __('Seat :number', ['number' => $side['seat']]) }}</span>
                 <x-champion-trophies :team="$side['entry']?->seasonTeam" :size="14" />
             </span>

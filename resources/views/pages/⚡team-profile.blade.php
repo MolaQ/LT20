@@ -346,7 +346,12 @@ new #[Layout('layouts::public')] class extends Component {
         <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_90%_at_100%_0%,rgb(255_255_255/0.12),transparent_60%)]"></div>
         <div class="relative flex flex-col gap-5">
             <div class="flex flex-wrap items-center gap-4">
-                <span class="grid size-16 shrink-0 place-items-center rounded-2xl bg-(--club-accent) font-display text-2xl font-black text-(--club-deep) shadow-lg ring-4 ring-white/15 sm:size-20 sm:text-3xl">{{ $initials ?: '?' }}</span>
+                {{-- Herb drużyny (App\Support\Crests) zamiast inicjałów, gdy moduł herbów jest włączony. --}}
+                @if (\App\Support\Crests::enabled())
+                    <x-crest :team="$user" :size="72" class="drop-shadow-lg" />
+                @else
+                    <span class="grid size-16 shrink-0 place-items-center rounded-2xl bg-(--club-accent) font-display text-2xl font-black text-(--club-deep) shadow-lg ring-4 ring-white/15 sm:size-20 sm:text-3xl">{{ $initials ?: '?' }}</span>
+                @endif
                 <div class="min-w-0 flex-1 space-y-1.5">
                     <a href="{{ route('hall-of-fame') }}" wire:navigate class="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-widest text-lech-200 hover:text-white">
                         <x-ui.icon name="arrow-left" variant="micro" /> {{ __('Hall of Fame') }}

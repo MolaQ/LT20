@@ -175,6 +175,8 @@ final class Rivals
                 'season_team_id' => $team?->id,
                 // Aktualne tytuły (miniatury trofeów w nagłówku okna, App\Support\Champions).
                 'trophies' => Champions::of($team),
+                // Herb drużyny (App\Support\Crests), gdy moduł herbów jest włączony.
+                'crest' => Crests::enabled() ? Crests::of($team) : null,
                 'bot' => (bool) $team?->is_bot,
                 'virtual' => $index === 1 && $fixture->isBye(),
                 'goals' => $goals,

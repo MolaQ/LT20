@@ -5,8 +5,9 @@ namespace App\Support;
 use App\Models\Bot;
 use App\Models\SeasonTeam;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Przydział herbów bez powtórzeń (09.12.2026). Herb dostaje się przy pierwszym wyświetleniu (albo komendą crests:fill)
@@ -17,31 +18,74 @@ use Illuminate\Database\QueryException;
  */
 final class Crests
 {
+    private const CACHE = 'crests.map';
+
+    /** @var array{u: array<int, array<string, mixed>>, b: array<int, array<string, mixed>>}|null */
+    private static ?array $map = null;
+
     public static function enabled(): bool
     {
         return Modules::enabled(Modules::CRESTS);
     }
 
     /**
-     * Herb zespołu z listy sezonu, gracza albo bota (przydzielany przy pierwszym użyciu).
+     * Herb zespołu z listy sezonu, gracza albo bota (przydzielany przy pierwszym użyciu). Czyta z mapy wszystkich herbów
+     * (dwa zapytania, w pamięci podręcznej), więc nie zależy od tego, jakie kolumny zespołu wczytała strona.
      *
      * @return array<string, mixed>|null
      */
     public static function of(mixed $team): ?array
     {
-        if ($team instanceof SeasonTeam) {
-            $team = $team->user_id ? $team->user : $team->bot;
-        }
-        if (! $team instanceof User && ! $team instanceof Bot) {
+        [$kind, $id] = match (true) {
+            $team instanceof SeasonTeam => $team->user_id ? ['u', $team->user_id] : ['b', $team->bot_id],
+            $team instanceof User => ['u', $team->getKey()],
+            $team instanceof Bot => ['b', $team->getKey()],
+            default => [null, null],
+        };
+        if ($kind === null || ! $id) {
             return null;
         }
 
-        $crest = $team->getAttribute('crest');
-        if (is_array($crest) && $crest !== []) {
-            return $crest;
+        $known = self::map()[$kind][(int) $id] ?? null;
+        if ($known !== null) {
+            return $known;
         }
 
-        return self::assign($team);
+        $model = $kind === 'u' ? User::query()->find($id) : Bot::query()->find($id);
+        if (! $model instanceof User && ! $model instanceof Bot) {
+            return null;
+        }
+
+        return is_array($model->crest) && $model->crest !== [] ? $model->crest : self::assign($model);
+    }
+
+    /**
+     * Wszystkie przydzielone herby: 'u' => [id gracza => herb], 'b' => [id bota => herb].
+     *
+     * @return array{u: array<int, array<string, mixed>>, b: array<int, array<string, mixed>>}
+     */
+    public static function map(): array
+    {
+        if (self::$map !== null) {
+            return self::$map;
+        }
+
+        /** @var array{u: array<int, array<string, mixed>>, b: array<int, array<string, mixed>>} $map */
+        $map = Cache::rememberForever(self::CACHE, function () {
+            $read = fn ($query) => $query->whereNotNull('crest')->pluck('crest', 'id')
+                ->map(fn ($json) => is_string($json) ? json_decode($json, true) : $json)
+                ->filter(fn ($crest) => is_array($crest))->all();
+
+            return ['u' => $read(DB::table('users')), 'b' => $read(DB::table('bots'))];
+        });
+
+        return self::$map = $map;
+    }
+
+    private static function forget(): void
+    {
+        self::$map = null;
+        Cache::forget(self::CACHE);
     }
 
     /**
@@ -60,6 +104,7 @@ final class Crests
             }
             try {
                 $team->forceFill(['crest' => $spec, 'crest_core' => $core])->saveQuietly();
+                self::forget();
 
                 return $spec;
             } catch (QueryException) {
@@ -88,6 +133,7 @@ final class Crests
         }
         try {
             $user->forceFill(['crest' => $spec, 'crest_core' => $core])->saveQuietly();
+            self::forget();
         } catch (QueryException) {
             return false;
         }
@@ -110,12 +156,13 @@ final class Crests
     {
         $count = 0;
         foreach ([User::query(), Bot::query()] as $query) {
-            $query->whereNull('crest')->orderBy('id')->each(function (Model $team) use (&$count) {
+            // lazyById, bo zapis zmienia warunek whereNull (zwykłe stronicowanie przeskakiwałoby wiersze).
+            foreach ($query->whereNull('crest')->lazyById(200) as $team) {
                 if ($team instanceof User || $team instanceof Bot) {
                     self::assign($team);
                     $count++;
                 }
-            });
+            }
         }
 
         return $count;
