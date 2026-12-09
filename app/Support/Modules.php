@@ -26,8 +26,14 @@ final class Modules
     /** Podsumowanie kolejki jako news na stronie (App\Support\MatchRecap). */
     public const MATCH_RECAPS = 'match_recaps';
 
+    /** Mail „wróć do gry” do tych, którzy porzucili grę (App\Support\Comeback, 09.12.2026). */
+    public const COMEBACK_MAIL = 'comeback_mail';
+
+    /** Herby drużyn w tabelach, pojedynkach i profilu (App\Support\Crests, 09.12.2026). Na start wyłączone. */
+    public const CRESTS = 'crests';
+
     /** Wartości domyślne: moduł => włączony. */
-    public const DEFAULTS = [self::FRIENDLIES => true, self::RECAP_MAIL => true, self::MATCH_PREVIEWS => true, self::MATCH_RECAPS => true];
+    public const DEFAULTS = [self::FRIENDLIES => true, self::RECAP_MAIL => true, self::MATCH_PREVIEWS => true, self::MATCH_RECAPS => true, self::COMEBACK_MAIL => true, self::CRESTS => false];
 
     private const CACHE = 'modules';
 
@@ -72,6 +78,8 @@ final class Modules
             self::FRIENDLIES => [__('Friendlies'), __('Players challenge each other to friendlies in a free competition type. Turned off: the page, the links, the tiles on the tips page and the notifications disappear and friendlies are not scored. Results and records stay and come back when you turn it on again.')],
             self::MATCH_PREVIEWS => [__('Matchday previews in the news'), __('When tipping opens, the site publishes a news item about the match: date, Lech form, previous meetings, the questions and a link to tip. It helps people find the game on Google. Turned off: no new previews, the published ones stay.')],
             self::MATCH_RECAPS => [__('Matchday summaries in the news'), __('When the matchday is settled and the top league has all its results, the site publishes the matchday summary as a news item: the score, the fans’ tips, the questions, the best teams, the wet rags and the table. Turned off: no new summaries, you can still create a draft in Promotion → Matchday summary.')],
+            self::COMEBACK_MAIL => [__('“Come back to the game” email'), __('Players who have not tipped the last 2 matchdays and have not visited the site for 10 days get an email at 6 PM, up to 3 days before the next match: the fixture, a link to tip and, for Inactive accounts, how to come back. At most once every 14 days, never to those who unsubscribed from reminders. You can also send it by hand in Users (filter “Left the game”). Turned off: only the manual sending stays.')],
+            self::CRESTS => [__('Club crests'), __('Every team gets its own crest (shield shape, field pattern, two colours and a border), never repeated, shown next to the team name in tables, duels and on the team profile. All bots share one grey crest. Premium players can design their own crest in the settings. Turned off: crests disappear everywhere, the assigned ones stay.')],
             self::RECAP_MAIL => [__('Matchday summary by email'), __('The morning after the match players get an email with the score, their results in every competition, the squad players who scored and a reminder about an empty squad. Turned off: nobody gets it and the option disappears from the settings.')],
         ];
     }

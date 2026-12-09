@@ -76,6 +76,8 @@ new class extends Component {
             })
             ->when($this->roleFilter === '__none', fn($q) => $q->doesntHave('roles'))
             ->when($this->roleFilter === '__unverified', fn($q) => $q->whereNull('email_verified_at'))
+            // Porzucili grę (App\Support\Comeback): do ręcznego maila „wróć do gry”.
+            ->when($this->roleFilter === '__away', fn($q) => $q->whereIn('id', \App\Support\Comeback::away()->select('id')))
             ->when($this->roleFilter !== '' && !str_starts_with($this->roleFilter, '__'), fn($q) => $q->whereHas('roles', fn($r) => $r->where('name', $this->roleFilter)));
     }
 
@@ -312,6 +314,20 @@ new class extends Component {
         $this->dispatch('ui-toast', text: __('Deleted accounts: :count. Accounts with a role, a list place, tips or payments are kept.', ['count' => $deleted]), variant: $deleted > 0 ? 'success' : 'warning');
     }
 
+    /** Mail „wróć do gry” do zaznaczonych kont (App\Support\Comeback): pomija wypisanych i tych, którzy dostali go w ciągu 14 dni. */
+    public function sendComeback(): void
+    {
+        $this->authorizeAdmin();
+
+        $users = User::whereIn('id', array_map('intval', $this->checked))->get();
+        $sent = \App\Support\Comeback::send($users);
+
+        $this->checked = [];
+        unset($this->users);
+
+        $this->dispatch('ui-toast', text: __('“Come back” emails sent: :sent of :count. Skipped: unconfirmed, unsubscribed or emailed in the last 14 days.', ['sent' => $sent, 'count' => $users->count()]), variant: $sent > 0 ? 'success' : 'warning');
+    }
+
     /** Potwierdza adres bez kodu. */
     public function confirmEmail(int $id): void
     {
@@ -375,7 +391,7 @@ new class extends Component {
         </div>
 
         <x-ui.filter-pills model="roleFilter" :value="$roleFilter" :label="__('Role')" class="w-full"
-            :options="['' => __('All roles'), '__none' => __('Without a role'), '__unverified' => __('Email not confirmed')] + $this->roles->pluck('name', 'name')->all()" />
+            :options="['' => __('All roles'), '__none' => __('Without a role'), '__unverified' => __('Email not confirmed'), '__away' => __('Left the game')] + $this->roles->pluck('name', 'name')->all()" />
     </div>
 
     {{-- Akcje zbiorcze: zdjęcie bana i statusu Inactive z zaznaczonych kont --}}
@@ -392,6 +408,7 @@ new class extends Component {
             {{-- Js::from zamiast dyrektywy js w atrybucie komponentu: Livewire brał wtedy resztę szablonu za jej wyrażenie i przekraczał limit wyrażeń regularnych --}}
             <x-ui.btn size="sm" icon="lock-open" x-on:click="$dispatch('confirm-action', { message: {{ \Illuminate\Support\Js::from(__('Remove the ban from the selected accounts?')) }}, run: () => $wire.releaseRole({{ \Illuminate\Support\Js::from(\App\Enums\RoleName::Banned->value) }}) })">{{ __('Remove ban') }}</x-ui.btn>
             <x-ui.btn size="sm" icon="arrow-uturn-left" x-on:click="$dispatch('confirm-action', { message: {{ \Illuminate\Support\Js::from(__('Remove Inactive from the selected accounts?')) }}, run: () => $wire.releaseRole({{ \Illuminate\Support\Js::from(\App\Enums\RoleName::Inactive->value) }}) })">{{ __('Remove Inactive') }}</x-ui.btn>
+            <x-ui.btn size="sm" icon="envelope" x-on:click="$dispatch('confirm-action', { message: {{ \Illuminate\Support\Js::from(__('Send the “come back to the game” email to the selected accounts?')) }}, run: () => $wire.sendComeback() })">{{ __('Remind about the game') }}</x-ui.btn>
             {{-- Porzucone rejestracje i złe adresy: kasujemy tylko konta bez potwierdzenia, roli, listy, typów i wpłat --}}
             <x-ui.btn size="sm" variant="danger" icon="trash" x-on:click="$dispatch('confirm-action', { message: {{ \Illuminate\Support\Js::from(__('Delete the selected accounts without a confirmed email? Accounts with a role, a list place, tips or payments are kept. This cannot be undone.')) }}, run: () => $wire.deleteUnverified() })">{{ __('Delete unconfirmed') }}</x-ui.btn>
         @endif

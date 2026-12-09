@@ -2,7 +2,9 @@
 
 use App\Enums\Permission;
 use App\Support\Audit;
+use App\Support\Crests;
 use App\Support\Modules;
+use App\Support\PageCache;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
@@ -27,6 +29,13 @@ new class extends Component {
 
         $before = Modules::enabled($module);
         Modules::set($module, (bool) $value);
+        if ($module === Modules::CRESTS) {
+            // Herby od razu dla wszystkich, żeby pierwsze wyświetlenie tabeli nie losowało ich setkami naraz.
+            if ($value) {
+                Crests::fill();
+            }
+            PageCache::flush();
+        }
         Audit::log('modules.toggled', null, [$module => $before], [$module => (bool) $value], __('Modules'));
         $this->enabled = Modules::all();
         $this->dispatch('ui-toast', variant: 'success', text: __('Settings saved.'));

@@ -1148,6 +1148,7 @@ new #[Layout('layouts::public')] class extends Component {
                                             </span>
                                         </td>
                                         <td class="max-w-56 truncate px-2 py-1.5">
+                                            <x-crest :team="$row['team']" :size="18" class="me-1 align-middle" />
                                             <button type="button" wire:click="showTeam({{ $row['team']->id }})" class="truncate hover:text-club hover:underline {{ $row['team']->is_bot ? 'italic' : '' }}"><x-supporter-name :user-id="$row['team']->user_id">{{ $row['team']->name }}</x-supporter-name></button>
                                             <x-champion-trophies :team="$row['team']" class="ms-1" />
                                         </td>

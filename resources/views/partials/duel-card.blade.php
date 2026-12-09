@@ -39,6 +39,9 @@
                 <div class="text-center font-display text-2xl font-bold tabular-nums">{{ $card['score'] ?? '–' }}</div>
             @else
                 <div class="min-w-0 space-y-1 {{ $loop->first ? 'text-right' : '' }}">
+                    @if ($side['crest'] ?? null)
+                        <div class="flex px-2.5 {{ $loop->first ? 'justify-end' : '' }}"><x-crest :spec="$side['crest']" :size="44" /></div>
+                    @endif
                     @if ($side['profile'] ?? null)
                         <a href="{{ $side['profile'] }}" wire:navigate
                             class="inline-flex max-w-full truncate rounded-md bg-white/15 px-2.5 py-1 font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/25 {{ $side['bot'] ? 'italic' : '' }}">{{ $side['name'] }}</a>

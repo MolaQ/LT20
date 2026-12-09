@@ -179,6 +179,19 @@ final class Graphic
         return $this;
     }
 
+    /**
+     * Herb drużyny (App\Support\CrestRaster) w lewym górnym rogu x, y, szerokości $size.
+     *
+     * @param  array<string, mixed>  $spec
+     */
+    public function crest(array $spec, int $x, int $y, int $size): self
+    {
+        $crest = CrestRaster::render($spec, $size * self::SCALE, $size >= 28);
+        imagecopy($this->image, $crest, $x * self::SCALE, $y * self::SCALE, 0, 0, imagesx($crest), imagesy($crest));
+
+        return $this;
+    }
+
     /** Gotowy PNG w docelowym rozmiarze. */
     public function png(): string
     {

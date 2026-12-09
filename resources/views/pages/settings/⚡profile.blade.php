@@ -97,6 +97,12 @@ new class extends Component {
         @if ($tab === 'team')
             {{-- Zakładka: Drużyna (osobny komponent z własnym formularzem) --}}
             <livewire:pages::settings.team />
+
+            {{-- Herb drużyny (App\Support\Crests): tylko przy włączonym module herbów, zmiana dla premium. --}}
+            @if (\App\Support\Crests::enabled())
+                <x-ui.separator class="my-6" />
+                <livewire:pages::settings.crest-editor />
+            @endif
         @else
             {{-- Zakładka: Konto --}}
             <form wire:submit="updateProfileInformation" class="w-full space-y-5">
