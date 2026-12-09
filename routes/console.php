@@ -2,6 +2,7 @@
 
 use App\Support\Automats;
 use App\Support\Comeback;
+use App\Support\Crests;
 use App\Support\EveMail;
 use App\Support\LiveFeed;
 use App\Support\MatchPreview;
@@ -65,6 +66,11 @@ Artisan::command('mail:comeback', function () {
 })->purpose('Email players who left the game before the next matchday');
 
 Schedule::command('mail:comeback')->dailyAt('18:00')->withoutOverlapping();
+
+// Herby drużyn (App\Support\Crests): przydział wszystkim naraz (zwykle herb dostaje się przy pierwszym wyświetleniu).
+Artisan::command('crests:fill', function () {
+    $this->info('New crests: '.Crests::fill());
+})->purpose('Assign crests to players and bots that do not have one yet');
 
 // Strona gry na Facebooku (App\Support\SocialAutoPost): wpis „typowanie otwarte” i tabela po kolejce, każdy raz na kolejkę,
 // oraz zaplanowane wpisy z panelu i podglądu grafiki (App\Support\SocialSchedules).

@@ -1,0 +1,145 @@
+<?php
+
+namespace App\Support;
+
+/**
+ * Herby drużyn (09.12.2026): herb to 7 elementów (kształt tarczy, podział pola, kolor pierwszy i drugi, obramowanie,
+ * symbol i jego kolor), rysowany jako SVG w polu 100 × 120. Same dane i rysowanie, bez bazy: przydział bez powtórzeń
+ * jest w App\Support\Crests. Herb bota ma stały wzór (zaokrąglony kwadrat z czipem) w kolorach z tej samej palety.
+ * W małym rozmiarze (detail = false) bez symbolu, żeby w tabeli został czytelny kształt z barwami.
+ */
+final class Crest
+{
+    /** Kolory pola, obramowania i symbolu: klucz => [nazwa, hex]. */
+    public const COLORS = [
+        'navy' => ['Granat', '#0b2f74'],
+        'blue' => ['Niebieski', '#1d4ed8'],
+        'sky' => ['Błękit', '#38bdf8'],
+        'red' => ['Czerwony', '#dc2626'],
+        'maroon' => ['Bordo', '#7f1d1d'],
+        'green' => ['Zieleń', '#15803d'],
+        'lime' => ['Seledyn', '#84cc16'],
+        'yellow' => ['Żółty', '#facc15'],
+        'orange' => ['Pomarańcz', '#f97316'],
+        'purple' => ['Fiolet', '#6d28d9'],
+        'pink' => ['Róż', '#ec4899'],
+        'white' => ['Biel', '#ffffff'],
+        'black' => ['Czerń', '#111827'],
+        'gold' => ['Złoto', '#c9a227'],
+        'silver' => ['Srebro', '#9ca3af'],
+        'teal' => ['Morski', '#0f766e'],
+    ];
+
+    /** Kształty tarczy (ścieżka w polu 100 × 120). */
+    public const SHAPES = [
+        'classic' => ['Klasyczna', 'M8 6H92V58C92 90 72 106 50 116C28 106 8 90 8 58Z'],
+        'round' => ['Okrągła', 'M50 12A48 48 0 1 1 49.99 12Z'],
+        'oval' => ['Owalna', 'M50 4C78 4 94 30 94 60C94 90 78 116 50 116C22 116 6 90 6 60C6 30 22 4 50 4Z'],
+        'crown' => ['Z koroną', 'M6 16L28 6L50 16L72 6L94 16V60C94 92 72 106 50 116C28 106 6 92 6 60Z'],
+        'diamond' => ['Romb', 'M50 2L98 60L50 118L2 60Z'],
+        'square' => ['Kwadratowa', 'M20 10H80Q90 10 90 20V100Q90 110 80 110H20Q10 110 10 100V20Q10 10 20 10Z'],
+        'hexagon' => ['Sześciokąt', 'M50 4L94 28V92L50 116L6 92V28Z'],
+        'arched' => ['Półokrągła', 'M8 6H92V66A42 42 0 0 1 8 66Z'],
+        'pennant' => ['Proporzec', 'M6 6H94L50 118Z'],
+        'octagon' => ['Ośmiokąt', 'M32 4H68L96 32V88L68 116H32L4 88V32Z'],
+    ];
+
+    /** Podziały pola: fragmenty SVG w kolorze drugim ({c}), przycinane do kształtu tarczy. */
+    public const DIVISIONS = [
+        'plain' => ['Jednolite', ''],
+        'pale' => ['Pionowo na pół', '<rect x="50" y="0" width="50" height="120" fill="{c}"/>'],
+        'fess' => ['Poziomo na pół', '<rect x="0" y="60" width="100" height="60" fill="{c}"/>'],
+        'bend' => ['Skos', '<polygon points="0,0 100,120 0,120" fill="{c}"/>'],
+        'bend-sinister' => ['Skos odwrotny', '<polygon points="100,0 100,120 0,120" fill="{c}"/>'],
+        'quarterly' => ['Ćwiartki', '<rect x="50" y="0" width="50" height="60" fill="{c}"/><rect x="0" y="60" width="50" height="60" fill="{c}"/>'],
+        'cross' => ['Krzyż', '<rect x="40" y="0" width="20" height="120" fill="{c}"/><rect x="0" y="50" width="100" height="20" fill="{c}"/>'],
+        'saltire' => ['Krzyż ukośny', '<polygon points="0,0 14,0 100,106 100,120 86,120 0,14" fill="{c}"/><polygon points="100,0 100,14 14,120 0,120 0,106 86,0" fill="{c}"/>'],
+        'chevron' => ['Szewron', '<polygon points="0,78 50,40 100,78 100,100 50,62 0,100" fill="{c}"/>'],
+        'stripes' => ['Pasy pionowe', '<rect x="20" y="0" width="20" height="120" fill="{c}"/><rect x="60" y="0" width="20" height="120" fill="{c}"/>'],
+        'hoops' => ['Pasy poziome', '<rect x="0" y="24" width="100" height="24" fill="{c}"/><rect x="0" y="72" width="100" height="24" fill="{c}"/>'],
+        'band' => ['Pas pionowy', '<rect x="34" y="0" width="32" height="120" fill="{c}"/>'],
+        'belt' => ['Pas poziomy', '<rect x="0" y="44" width="100" height="32" fill="{c}"/>'],
+        'chief' => ['Głowica', '<rect x="0" y="0" width="100" height="34" fill="{c}"/>'],
+        'sash' => ['Szarfa', '<polygon points="0,18 18,0 100,82 100,100 82,120 0,38" fill="{c}"/>'],
+        'checky' => ['Szachownica', '<path d="M0 0h25v30H0zM50 0h25v30H50zM25 30h25v30H25zM75 30h25v30H75zM0 60h25v30H0zM50 60h25v30H50zM25 90h25v30H25zM75 90h25v30H75z" fill="{c}"/>'],
+    ];
+
+    /** Symbole w polu 24 × 24 (fill-rule evenodd: dziury przebijają symbol do pola). */
+    public const SYMBOLS = [
+        'ball' => ['Piłka', 'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20zM12 7.2l-4.6 3.3 1.8 5.4h5.6l1.8-5.4z'],
+        'star' => ['Gwiazda', 'M12 1.5l3.1 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.3l-6.4 3.6 1.5-7.1L1.7 8.9l7.2-.8z'],
+        'stars' => ['Trzy gwiazdy', 'M4.5 9l1 2.2 2.4.3-1.8 1.6.5 2.4-2.1-1.2-2.1 1.2.5-2.4L1.1 11.5l2.4-.3zM12 5l1.3 2.8 3 .3-2.3 2.1.7 3L12 11.7l-2.7 1.5.7-3-2.3-2.1 3-.3zM19.5 9l1 2.2 2.4.3-1.8 1.6.5 2.4-2.1-1.2-2.1 1.2.5-2.4-1.8-1.6 2.4-.3z'],
+        'crown' => ['Korona', 'M2 7l5 4 5-7 5 7 5-4-2 11H4zM4 19.5h16V22H4z'],
+        'bolt' => ['Błyskawica', 'M14 1L3 14h7l-2 9 11-14h-7z'],
+        'anchor' => ['Kotwica', 'M12 1.5a3 3 0 1 1 0 6a3 3 0 1 1 0-6zM12 3.5a1 1 0 1 0 0 2a1 1 0 1 0 0-2zM11 7.5h2v12.3c3-.4 5.4-2.6 6-5.3h-2l3.5-4 3 4h-2.4c-.8 4.4-4.6 7.5-9.1 7.5S3.7 18.9 2.9 14.5H.5l3-4 3.5 4H5c.6 2.7 3 4.9 6 5.3z'],
+        'castle' => ['Zamek', 'M2 4h4v3h2V4h3v3h2V4h3v3h2V4h4v18h-8v-6a2 2 0 0 0-4 0v6H2z'],
+        'tower' => ['Wieża', 'M6 2h3v3h2V2h2v3h2V2h3v6l-2 2v12H8V10L6 8zM11 13v4h2v-4z'],
+        'tree' => ['Świerk', 'M12 1l6 7h-3l5 6h-3l4 5H3l4-5H4l5-6H6zM10.5 19h3v4h-3z'],
+        'wheat' => ['Kłos', 'M11.2 4h1.6v19h-1.6zM12 1c1.6 1.5 1.6 3.5 0 5c-1.6-1.5-1.6-3.5 0-5zM12 7c3 0 4.5 1.5 4.5 3.5c-2.6 0-4.5-1-4.5-3.5zM12 7c-3 0-4.5 1.5-4.5 3.5c2.6 0 4.5-1 4.5-3.5zM12 12c3 0 4.5 1.5 4.5 3.5c-2.6 0-4.5-1-4.5-3.5zM12 12c-3 0-4.5 1.5-4.5 3.5c2.6 0 4.5-1 4.5-3.5z'],
+        'hammer' => ['Młot', 'M3 3h11l3 3v4h-4V8H8v4H3zM9 9h3v14H9z'],
+        'key' => ['Klucz', 'M7 2a5 5 0 1 1 0 10a5 5 0 1 1 0-10zM7 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4zM11 7.5h12v3h-2v3h-3v-3h-2v2h-3v-2h-2z'],
+        'sword' => ['Miecz', 'M11 1h2l1 3v11h-4V4zM6 15h12v2.5H6zM10.8 17.5h2.4V21h-2.4zM10 21h4v2h-4z'],
+        'swords' => ['Skrzyżowane miecze', 'M3 2l11 11-1.5 1.5L1.5 3.5V2zM21 2v1.5L10 14.5 8.5 13 19.5 2zM5 14l5 5-1.5 1.5-1.5-1.5-3 3-1.5-1.5 3-3L4 17zM19 14l1.5 1.5-1.5 1.5 3 3-1.5 1.5-3-3-1.5 1.5L14 19z'],
+        'horseshoe' => ['Podkowa', 'M4 3h4v8a4 4 0 0 0 8 0V3h4v8a8 8 0 0 1-16 0zM4 3v3h4V3zM16 3v3h4V3z'],
+        'moon' => ['Półksiężyc', 'M15 2a10 10 0 1 0 7 17A8 8 0 1 1 15 2z'],
+        'sun' => ['Słońce', 'M12 7a5 5 0 1 1 0 10a5 5 0 1 1 0-10zM11 0h2v4h-2zM11 20h2v4h-2zM0 11h4v2H0zM20 11h4v2h-4zM3.5 4.9l1.4-1.4 2.8 2.8-1.4 1.4zM16.3 17.7l1.4-1.4 2.8 2.8-1.4 1.4zM3.5 19.1l2.8-2.8 1.4 1.4-2.8 2.8zM16.3 6.3l2.8-2.8 1.4 1.4-2.8 2.8z'],
+        'flame' => ['Płomień', 'M12 1c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.5-4.5 3-6c0 2 1 3 2 3c0-3-1-5 1-9z'],
+        'heart' => ['Serce', 'M12 21L3.5 12.5A5 5 0 0 1 12 5.5a5 5 0 0 1 8.5 7z'],
+        'diamond' => ['Romb', 'M12 1l9 11-9 11-9-11z'],
+        'arrow' => ['Strzała', 'M12 1l9 10h-6v12H9V11H3z'],
+        'mountain' => ['Góry', 'M8 5l7 12 2-3 6 9H1z'],
+        'wave' => ['Fale', 'M1 8c3-3 5-3 7.3 0s4.4 3 7.3 0 5-3 7.4 0v4c-2.4-3-4.5-3-7.4 0s-4.9 3-7.3 0S4 9 1 12zM1 15c3-3 5-3 7.3 0s4.4 3 7.3 0 5-3 7.4 0v4c-2.4-3-4.5-3-7.4 0s-4.9 3-7.3 0S4 16 1 19z'],
+        'gear' => ['Koło zębate', 'M10 1h4l.6 3 2.4 1 2.6-1.7 2.8 2.8L20.7 8.7l1 2.4 3 .6v4l-3 .6-1 2.4 1.7 2.6-2.8 2.8-2.6-1.7-2.4 1-.6 3h-4l-.6-3-2.4-1-2.6 1.7-2.8-2.8 1.7-2.6-1-2.4-3-.6v-4l3-.6 1-2.4L1.5 6.1l2.8-2.8L6.9 5l2.4-1zM12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z'],
+        'drop' => ['Kropla', 'M12 1c4 6 7 9.5 7 14a7 7 0 0 1-14 0c0-4.5 3-8 7-14z'],
+        'leaf' => ['Liść', 'M21 2C9 2 3 8 3 16c0 2 .5 3.5 1.5 5l1.5-1.5C9 13 13 9 18 7c-4 3-8 7-10 13 1 .5 2 .7 3 .7 8 0 11-9 10-18.7z'],
+        'shield' => ['Tarczka', 'M12 1l9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V4z'],
+        'cross' => ['Krzyż kawalerski', 'M9 1h6l-1 6.5 6.5-1v6.5l-6.5-1 1 8H9l1-8-6.5 1V6.5l6.5 1z'],
+        'wings' => ['Skrzydła', 'M11 8C8 3 3 3 1 4c2 1 3 2 3 3-1 0-2 0-3 1 2 1 3 1.5 3 2.5-1 .5-2 1-2.5 2 3 1 6 0 8-2zM13 8c3-5 8-5 10-4-2 1-3 2-3 3 1 0 2 0 3 1-2 1-3 1.5-3 2.5 1 .5 2 1 2.5 2-3 1-6 0-8-2zM10 11h4l-1 8h-2z'],
+        'fish' => ['Ryba', 'M2 12c3-5 8-7 13-5l7-4-2 9 2 9-7-4c-5 2-10 0-13-5zM8 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z'],
+    ];
+
+    /** Symbol herbu bota (czip). */
+    public const BOT_SYMBOL = 'M7 7h10v10H7zM9 9v6h6V9zM9 2h1.6v4H9zM13.4 2H15v4h-1.6zM9 18h1.6v4H9zM13.4 18H15v4h-1.6zM2 9h4v1.6H2zM2 13.4h4V15H2zM18 9h4v1.6h-4zM18 13.4h4V15h-4z';
+
+    /** Elementy herbu (do porównań i zapisu). */
+    public const PARTS = ['shape', 'division', 'primary', 'secondary', 'border', 'symbol', 'ink'];
+
+    /**
+     * SVG herbu. $spec: shape, division, primary, secondary, border, symbol, ink (klucze stałych powyżej) albo bot = true
+     * z primary (tło), border i ink (czip). $detail = false: bez symbolu (małe rozmiary).
+     *
+     * @param  array<string, mixed>  $spec
+     */
+    public static function svg(array $spec, int $size = 48, bool $detail = true, string $title = ''): string
+    {
+        $color = fn (string $part, string $fallback) => self::COLORS[(string) ($spec[$part] ?? '')][1] ?? $fallback;
+        $id = 'c'.substr(md5(json_encode($spec).$size.($detail ? 1 : 0)), 0, 10);
+        $label = $title !== '' ? '<title>'.htmlspecialchars($title, ENT_QUOTES).'</title>' : '';
+        $height = (int) round($size * 1.2);
+        $open = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width="'.$size.'" height="'.$height.'" role="img" class="crest">'.$label;
+
+        if (! empty($spec['bot'])) {
+            $shape = self::SHAPES['square'][1];
+
+            return $open
+                .'<path d="'.$shape.'" fill="'.$color('primary', '#facc15').'" stroke="'.$color('border', '#0b2f74').'" stroke-width="6"/>'
+                .'<g transform="translate(20 30) scale(2.5)"><path d="'.self::BOT_SYMBOL.'" fill="'.$color('ink', '#0b2f74').'" fill-rule="evenodd"/></g>'
+                .'</svg>';
+        }
+
+        $shape = self::SHAPES[(string) ($spec['shape'] ?? '')][1] ?? self::SHAPES['classic'][1];
+        $division = str_replace('{c}', $color('secondary', '#ffffff'), self::DIVISIONS[(string) ($spec['division'] ?? '')][1] ?? '');
+        $symbol = $detail ? (self::SYMBOLS[(string) ($spec['symbol'] ?? '')][1] ?? null) : null;
+        $border = $color('border', '#ffffff');
+
+        $svg = $open
+            .'<defs><clipPath id="'.$id.'"><path d="'.$shape.'"/></clipPath></defs>'
+            .'<g clip-path="url(#'.$id.')"><rect width="100" height="120" fill="'.$color('primary', '#0b2f74').'"/>'.$division.'</g>';
+        if ($symbol !== null) {
+            // Symbol na środku z obwódką w kolorze obramowania, żeby był czytelny na każdym podziale.
+            $svg .= '<g transform="translate(18.8 28.8) scale(2.6)"><path d="'.$symbol.'" fill="'.$color('ink', '#ffffff').'" fill-rule="evenodd" stroke="'.$border.'" stroke-width="0.9" paint-order="stroke"/></g>';
+        }
+
+        return $svg.'<path d="'.$shape.'" fill="none" stroke="'.$border.'" stroke-width="6" stroke-linejoin="round"/></svg>';
+    }
+}
