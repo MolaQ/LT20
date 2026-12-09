@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Bot;
 use App\Models\SeasonTeam;
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -72,7 +73,7 @@ final class Crests
 
         /** @var array{u: array<int, array<string, mixed>>, b: array<int, array<string, mixed>>} $map */
         $map = Cache::rememberForever(self::CACHE, function () {
-            $read = fn ($query) => $query->whereNotNull('crest')->pluck('crest', 'id')
+            $read = fn (Builder $query) => $query->whereNotNull('crest')->pluck('crest', 'id')
                 ->map(fn ($json) => is_string($json) ? json_decode($json, true) : $json)
                 ->filter(fn ($crest) => is_array($crest))->all();
 
@@ -158,10 +159,8 @@ final class Crests
         foreach ([User::query(), Bot::query()] as $query) {
             // lazyById, bo zapis zmienia warunek whereNull (zwykłe stronicowanie przeskakiwałoby wiersze).
             foreach ($query->whereNull('crest')->lazyById(200) as $team) {
-                if ($team instanceof User || $team instanceof Bot) {
-                    self::assign($team);
-                    $count++;
-                }
+                self::assign($team);
+                $count++;
             }
         }
 

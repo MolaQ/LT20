@@ -79,7 +79,12 @@ final class OgImage
             }
             $base = $top + 32;
             $g->text($x + 46, $base, ($i + 1).'.', 22, '#94a3b8', 'SemiBold', 'right');
-            $g->text($x + 66, $base, (string) $row['team']->name, 22, '#ffffff', 'Bold', maxWidth: 320);
+            // Herb drużyny przed nazwą (App\Support\Crests), gdy moduł herbów jest włączony.
+            $crest = Crests::enabled() ? Crests::of($row['team']) : null;
+            if ($crest !== null) {
+                $g->crest($crest, $x + 62, $top + intdiv($rowH - 26, 2), 22);
+            }
+            $g->text($x + ($crest !== null ? 92 : 66), $base, (string) $row['team']->name, 22, '#ffffff', 'Bold', maxWidth: $crest !== null ? 294 : 320);
             $g->text($x + 432, $base, (string) $row['played'], 22, '#e2e8f0', 'SemiBold', 'center');
             $g->text($x + 512, $base, $row['for'].':'.$row['against'], 22, '#e2e8f0', 'SemiBold', 'center');
             $g->text($x + $w - 30, $base, (string) $row['points'], 24, self::GOLD, 'Black', 'right');
@@ -105,6 +110,9 @@ final class OgImage
 
         $g = self::canvas(self::WIDTH, self::HEIGHT, 700);
         self::brand($g, 56, 52, '#ffffff');
+        if (Crests::enabled() && ($crest = Crests::of($user)) !== null) {
+            $g->crest($crest, 1004, 40, 140);
+        }
         $g->text(56, 214, mb_strtoupper(__('Team in #LechTYPER')), 20, '#bfdbfe', 'Bold');
         $size = $g->fitSize($name, 76, 'Black', 1088, 36);
         $g->text(56, 214 + 22 + $size, $name, $size, '#ffffff', 'Black', maxWidth: 1088);
