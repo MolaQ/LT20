@@ -316,6 +316,53 @@ new class extends Component {
                     </div>
                 </x-graphic-card>
 
+                {{--
+                    Puchary europejskie po fazie grupowej (09.12.2026): pary 1/8 finału i kto odpadł, w barwach rozgrywek.
+                    Pojawiają się po przeliczeniu ostatniej kolejki grupowej (drabinka EuropeanCup::drawKnockout).
+                --}}
+                @foreach (MatchdayGraphics::europeanKnockout($md) as $cup)
+                    @php
+                        $cc = \App\Support\CompetitionColors::for($cup['key']);
+                        $cupBg = 'linear-gradient(135deg, ' . $cc['bg1'] . ' 0%, ' . $cc['bg2'] . ' 100%)';
+                    @endphp
+                    <x-graphic-card :title="__('Round of 16') . ': ' . $cup['name']" :when="__('After the group stage')" :background="$cupBg"
+                        :text="__(':competition, round of 16: :pairs. Who goes through?', ['competition' => $cup['name'], 'pairs' => collect($cup['pairs'])->map(fn ($p) => $p[0] . ' – ' . $p[2])->implode(', ')]) . $hashtag">
+                        <div class="flex h-full flex-col p-4" style="color: {{ $cc['ink'] }}">
+                            {!! $top !!}
+                            <div class="mt-3 text-lg font-black leading-tight">{{ __('Round of 16') }}<br><span class="text-sm font-bold" style="color: {{ $cc['accent'] }}">{{ $cup['name'] }}</span></div>
+                            <div class="my-auto space-y-1" data-fit-list>
+                                @foreach ($cup['pairs'] as [$homeName, $homeAt, $awayName, $awayAt])
+                                    <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 rounded-lg bg-black/25 px-2 py-1 text-[11px] font-semibold">
+                                        <span class="truncate text-right">{{ $homeName }} <span class="text-[9px] font-bold opacity-70">{{ $homeAt }}</span></span>
+                                        <span class="text-[9px] font-black" style="color: {{ $cc['accent'] }}">VS</span>
+                                        <span class="truncate"><span class="text-[9px] font-bold opacity-70">{{ $awayAt }}</span> {{ $awayName }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="text-center text-[10px] opacity-70">{{ __('A1 = winner of group A. A draw goes to the more experienced line-up, then to the earlier tip.') }}</div>
+                        </div>
+                    </x-graphic-card>
+
+                    @if ($cup['out'] !== [])
+                        <x-graphic-card :title="__('Out of :competition', ['competition' => $cup['name']])" :when="__('After the group stage')" :background="$cupBg"
+                            :text="__('The adventure in :competition is over for: :names. Thanks for the fight!', ['competition' => $cup['name'], 'names' => collect($cup['out'])->map(fn ($o) => $o[0])->implode(', ')]) . $hashtag">
+                            <div class="flex h-full flex-col p-4" style="color: {{ $cc['ink'] }}">
+                                {!! $top !!}
+                                <div class="mt-3 text-lg font-black leading-tight">{{ __('They say goodbye') }}<br><span class="text-sm font-bold" style="color: {{ $cc['accent'] }}">{{ $cup['name'] }}</span></div>
+                                <div class="text-xs opacity-80">{{ __('5th and 6th places in the groups') }}</div>
+                                <div class="my-auto grid grid-cols-2 gap-1.5" data-fit-list>
+                                    @foreach ($cup['out'] as [$outName, $outAt])
+                                        <div class="flex min-w-0 items-center gap-1.5 rounded-lg bg-black/25 px-2 py-1.5 text-xs font-semibold">
+                                            <span class="shrink-0 rounded px-1 text-[9px] font-black" style="background: {{ $cc['accent'] }}; color: {{ $cc['bg1'] }}">{{ $outAt }}</span>
+                                            <span class="truncate">{{ $outName }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </x-graphic-card>
+                    @endif
+                @endforeach
+
                 {{-- Odpadli z Ligi Legend --}}
                 @php $out = MatchdaySummary::legendsOut($md); @endphp
                 @if ($out !== [])

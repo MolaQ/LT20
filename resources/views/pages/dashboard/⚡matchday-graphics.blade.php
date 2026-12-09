@@ -435,6 +435,42 @@ new class extends Component
             </div>
         </section>
 
+        {{-- Najbardziej doświadczone kadry (09.12.2026): suma doświadczenia zawodników Lecha w klubach graczy --}}
+        @php $experienced = MatchdayGraphics::experiencedTeams(); @endphp
+        <section class="space-y-3">
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                <x-graphic-card :title="__('Most experienced squads')" :when="__('Between matchdays')"
+                    :text="$experienced === [] ? '' : __('The most experienced squads in #LechTYPER: :list. Experience decides drawn cup ties! Play at :site.', ['list' => collect($experienced)->take(5)->map(fn ($t, $i) => ($i + 1) . '. ' . $t['team'] . ' ' . \App\Support\PlayerGraphics::format($t['total']))->implode(', '), 'site' => $site]) . $hashtag"
+                    :badge="$experienced === [] ? __('No experience collected yet.') : __('Sum of the experience of Lech players in the club, all seasons. Players only, without bots.')">
+                    <div class="flex h-full flex-col p-4">
+                        <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest"><span class="rounded bg-black/40 px-2 py-1">{{ $brand }}</span><span class="rounded bg-black/40 px-2 py-1">{{ __('All seasons') }}</span></div>
+                        <div class="mt-3 text-lg font-black leading-tight">{{ __('Most experienced squads') }}</div>
+                        <div class="text-xs text-lech-200">{{ __('sum of the experience of Lech players in the club') }}</div>
+                        @if ($leader = $experienced[0] ?? null)
+                            <div class="mt-3 rounded-xl bg-amber-400 px-3 py-2 text-lech-950">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="truncate text-base font-black">🎖️ {{ $leader['team'] }}</span>
+                                    <span class="text-2xl font-black tabular-nums">{{ \App\Support\PlayerGraphics::format($leader['total']) }}</span>
+                                </div>
+                                <div class="text-[11px] font-semibold">{{ trans_choice(':count player in the squad|:count players in the squad', $leader['players'], ['count' => $leader['players']]) }}</div>
+                            </div>
+                        @endif
+                        <div class="my-auto space-y-1.5" data-fit-list>
+                            @foreach (array_slice($experienced, 1) as $i => $row)
+                                <div class="flex items-center gap-2 rounded-lg bg-white/10 px-2 py-1.5 text-xs">
+                                    <span class="grid size-5 shrink-0 place-items-center rounded-full bg-white/20 text-[10px] font-bold">{{ $i + 2 }}</span>
+                                    <span class="min-w-0 flex-1 truncate font-semibold">{{ $row['team'] }}</span>
+                                    <span class="shrink-0 text-[10px] text-lech-200">{{ trans_choice(':count Lech player|:count Lech players', $row['players'], ['count' => $row['players']]) }}</span>
+                                    <b class="w-12 shrink-0 text-right tabular-nums">{{ \App\Support\PlayerGraphics::format($row['total']) }}</b>
+                                </div>
+                            @endforeach
+                        </div>
+                        {!! $cta !!}
+                    </div>
+                </x-graphic-card>
+            </div>
+        </section>
+
         <x-ui.callout icon="newspaper">
             {{ __('Images after the match (result, against the tide, badges, award race) are on the matchday summary page.') }}
             <a href="{{ route('dashboard.matchday-summary', ['matchday' => $md->id]) }}" wire:navigate class="font-bold text-club hover:underline">{{ __('Matchday summary') }}</a>
