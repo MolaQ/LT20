@@ -246,11 +246,11 @@ final class Crests
     public static function random(): array
     {
         [$primary, $secondary] = self::PAIRS[array_rand(self::PAIRS)];
-        if (mt_rand(0, 1) === 1) {
+        if (self::chance(2)) {
             [$primary, $secondary] = [$secondary, $primary];
         }
         $divisions = array_values(array_diff(array_keys(Crest::DIVISIONS), ['plain']));
-        $plain = mt_rand(1, 8) === 1;
+        $plain = self::chance(8);
         $division = $plain ? 'plain' : (string) $divisions[array_rand($divisions)];
         if ($plain && in_array($primary, ['white', 'silver'], true)) {
             [$primary, $secondary] = [$secondary, $primary];
@@ -274,6 +274,12 @@ final class Crests
             'symbol' => (string) array_rand(Crest::SYMBOLS),
             'ink' => $ink,
         ];
+    }
+
+    /** Szansa 1 na $n. */
+    private static function chance(int $n): bool
+    {
+        return mt_rand(1, max(1, $n)) === 1;
     }
 
     /** @param list<string> $options */
