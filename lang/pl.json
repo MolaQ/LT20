@@ -3967,5 +3967,10 @@
     "race for the awards, wet rags, badges of the matchday.": "wyścig o nagrody, mokre szmaty, odznaki kolejki.",
     "to Ekstraklasa": "do Ekstraklasy",
     "to a bot?": "z botem?",
-    "wins": "wygrane"
+    "wins": "wygrane",
+    "One tip. Five matches.": "Jeden typ. Pięć meczów.",
+    "Five matches.": "Pięć meczów.",
+    ":n match|:n matches": ":n mecz|:n mecze|:n meczów",
+    "You tip the score of Lech's match and that one tip plays your five matches in four competitions at once: the league, Puchar Polski, the European cups and Liga Legend. Free at :site.": "Typujesz wynik meczu Lecha, a ten jeden typ rozgrywa naraz Twoje pięć meczów w czterech rozgrywkach: w lidze, Pucharze Polski, pucharach europejskich i Lidze Legend. Za darmo na :site.",
+    "One score of Lech's match plays your five matches in four competitions at once.": "Jeden wynik meczu Lecha rozgrywa naraz pięć Twoich meczów w czterech rozgrywkach."
 }

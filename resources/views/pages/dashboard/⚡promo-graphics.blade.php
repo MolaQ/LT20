@@ -70,21 +70,25 @@ new class extends Component
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
 
             {{-- A1. Jeden typ, cztery rozgrywki --}}
-            <x-graphic-card :title="__('One tip. Four competitions.')" :when="__('Always')"
-                :text="__('You tip the score of Lech\'s match and that one tip plays your games in the league, Puchar Polski, the European cups and Liga Legend at once. Free at :site.', ['site' => $site]) . $hashtag">
+            <x-graphic-card :title="__('One tip. Five matches.')" :when="__('Always')"
+                :text="__('You tip the score of Lech\'s match and that one tip plays your five matches in four competitions at once: the league, Puchar Polski, the European cups and Liga Legend. Free at :site.', ['site' => $site]) . $hashtag">
                 <x-promo-frame :tag="__('How it works')">
-                    <x-slot:title>{{ __('One tip.') }}<br><em>{{ __('Four competitions.') }}</em></x-slot:title>
+                    <x-slot:title>{{ __('One tip.') }}<br><em>{{ __('Five matches.') }}</em></x-slot:title>
                     <div class="flex flex-col items-center gap-2.5">
                         <div class="flex items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-[#0b2f74] shadow-lg" data-wide-hide>
                             <span class="text-[9px] font-bold uppercase leading-tight tracking-wider">{{ __('Your tip') }}<br>{{ __('on Lech') }}</span>
                             <span class="pg-poster text-3xl leading-none">2 : 1</span>
                         </div>
                         <div class="grid w-full grid-cols-2 gap-1.5">
-                            @foreach (['league_1' => __('League'), 'cup' => 'Puchar Polski', 'champions' => __('European cups'), 'legends' => 'Liga Legend'] as $key => $label)
-                                <div class="rounded-lg px-2 py-2 text-center text-[13px] font-extrabold leading-tight" style="{{ $tile($key) }}">{{ $label }}</div>
+                            {{-- 09.12.2026: w kolejce gracz ma 5 meczów: liga, Puchar Polski, puchar europejski i 2 w Lidze Legend --}}
+                            @foreach (['league_1' => [__('League'), 1], 'cup' => ['Puchar Polski', 1], 'champions' => [__('European cups'), 1], 'legends' => ['Liga Legend', 2]] as $key => [$label, $matches])
+                                <div class="rounded-lg px-2 py-1.5 text-center leading-tight" style="{{ $tile($key) }}">
+                                    <div class="text-[13px] font-extrabold">{{ $label }}</div>
+                                    <div class="text-[10px] font-bold uppercase tracking-wider opacity-80">{{ trans_choice(':n match|:n matches', $matches, ['n' => $matches]) }}</div>
+                                </div>
                             @endforeach
                         </div>
-                        <p class="text-center text-[12px] leading-snug text-white/85" data-tall-only>{{ __('One score of Lech\'s match plays all your games at once.') }}</p>
+                        <p class="text-center text-[12px] leading-snug text-white/85" data-tall-only>{{ __('One score of Lech\'s match plays your five matches in four competitions at once.') }}</p>
                     </div>
                 </x-promo-frame>
             </x-graphic-card>
