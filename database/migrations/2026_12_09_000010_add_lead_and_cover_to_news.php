@@ -27,7 +27,7 @@ return new class extends Migration
             $cover = null;
             try {
                 $matchday = $row->kind && $row->matchday_id ? Matchday::find($row->matchday_id) : null;
-                $cover = $matchday ? NewsCover::forMatchday($matchday, (string) $row->kind) : null;
+                $cover = $matchday instanceof Matchday ? NewsCover::forMatchday($matchday, (string) $row->kind) : null;
                 if ($cover === null && $split['image'] !== null) {
                     $path = ltrim((string) parse_url($split['image'], PHP_URL_PATH), '/');
                     $cover = NewsCover::fromStored((string) preg_replace('#^storage/#', '', $path));
