@@ -60,8 +60,8 @@
     <x-matches-graphic id="my-matches-graphic" :title="$competitionName ?? $title" :team="$teamName ?? ''" :status="$status"
         :color-key="$colorKey ?? 'league_1'" :rounds="$graphicRounds" :per-round="$perRound" />
     @endif
-    {{-- Telefon: pasek przesuwany w bok, wybrana kolejka przewinięta na środek --}}
-    <div class="relative overflow-x-auto p-4" data-no-swipe wire:key="path-scroll-{{ $current ?? 0 }}"
+    {{-- Pasek przesuwany w bok bez suwaka (palcem albo strzałkami), wybrana kolejka przewinięta na środek --}}
+    <x-ui.scroller class="relative p-4" wire:key="path-scroll-{{ $current ?? 0 }}"
         x-init="const c = $el.querySelector('[data-current]'); if (c && $el.scrollWidth > $el.clientWidth) $el.scrollLeft = c.offsetLeft - ($el.clientWidth - c.clientWidth) / 2">
         <ol class="grid gap-2" style="grid-template-columns: repeat({{ $rounds }}, minmax(6.5rem, 1fr));">
             @foreach (range(1, $rounds) as $stage)
@@ -129,5 +129,5 @@
                 </li>
             @endforeach
         </ol>
-    </div>
+    </x-ui.scroller>
 </section>

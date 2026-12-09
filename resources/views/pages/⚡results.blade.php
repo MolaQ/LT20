@@ -1308,7 +1308,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 </h3>
                                 <span class="text-sm font-semibold text-lech-200">{{ $pathStatus }}</span>
                             </header>
-                            <div class="overflow-x-auto p-4">
+                            <x-ui.scroller class="p-4">
                                 <ol class="grid gap-2" style="grid-template-columns: repeat({{ $rounds }}, minmax(4.5rem, 1fr));">
                                     @foreach (range(1, $rounds) as $stage)
                                         @php
@@ -1342,7 +1342,7 @@ new #[Layout('layouts::public')] class extends Component {
                                         </li>
                                     @endforeach
                                 </ol>
-                            </div>
+                            </x-ui.scroller>
                         </section>
                     @endif
                     <x-ui.card data-share-target class="space-y-3">
