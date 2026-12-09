@@ -322,9 +322,9 @@ new class extends Component
                                 <div class="{{ $loop->last && count($hits) % 2 === 1 ? 'col-span-2' : '' }} min-w-0 rounded-lg px-2 py-1"
                                     style="background: linear-gradient(120deg, {{ $c['bg1'] }}, {{ $c['bg2'] }}); color: {{ $c['ink'] }}; box-shadow: inset 0 0 0 1.5px {{ $c['accent'] }};">
                                     <div class="truncate text-[8px] font-bold uppercase tracking-wider" style="color: {{ $c['accent'] }}">{{ $hit['competition'] }}</div>
-                                    @foreach ([[$hit['home'], $hit['home_note']], [$hit['away'], $hit['away_note']]] as $j => [$name, $note])
-                                        <div class="flex items-baseline justify-between gap-1 text-[10px] font-bold leading-tight">
-                                            <span class="truncate">@if ($j === 1)<span class="font-normal opacity-70">vs </span>@endif{{ $name }}</span>
+                                    @foreach ([[$hit['home'], $hit['home_note'], $hit['home_user'] ?? null, $hit['home_bot'] ?? false], [$hit['away'], $hit['away_note'], $hit['away_user'] ?? null, $hit['away_bot'] ?? false]] as $j => [$name, $note, $crestUser, $crestBot])
+                                        <div class="flex items-center justify-between gap-1 text-[10px] font-bold leading-tight">
+                                            <span class="flex min-w-0 items-center gap-1"><x-crest :user-id="$crestUser" :bot="$crestBot" :size="11" /><span class="truncate">@if ($j === 1)<span class="font-normal opacity-70">vs </span>@endif{{ $name }}</span></span>
                                             @if ($note !== '')<span class="shrink-0 text-[8px] font-semibold opacity-80">{{ $note }}</span>@endif
                                         </div>
                                     @endforeach

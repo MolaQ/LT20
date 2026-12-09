@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Competition;
 use App\Models\Matchday;
 use App\Models\User;
+use App\Support\CrestRaster;
+use App\Support\Crests;
 use App\Support\Graphic;
 use App\Support\OgImage;
 use App\Support\Seo;
@@ -32,6 +34,35 @@ class OgImageController extends Controller
     public function team(User $user): Response|RedirectResponse
     {
         return $this->png('team-'.$user->id, fn () => OgImage::team($user));
+    }
+
+    /**
+     * Herb drużyny jako kwadratowy PNG 192 × 192 (ikona powiadomień push, 09.12.2026). Nazwa pliku w pamięci zawiera
+     * skrót herbu, więc zmiana herbu od razu daje nowy obrazek. Bez modułu herbów: logo gry.
+     */
+    public function crest(User $user): Response|RedirectResponse
+    {
+        $spec = Crests::enabled() ? Crests::of($user) : null;
+        if ($spec === null) {
+            return redirect(asset('images/lechtyper-logo.png'));
+        }
+
+        return $this->png('crest-'.$user->id.'-'.substr(md5((string) json_encode($spec)), 0, 8), function () use ($spec): string {
+            $square = imagecreatetruecolor(192, 192);
+            if ($square === false) {
+                return '';
+            }
+            imagealphablending($square, false);
+            imagesavealpha($square, true);
+            imagefill($square, 0, 0, (int) imagecolorallocatealpha($square, 0, 0, 0, 127));
+            imagealphablending($square, true);
+            // Herb 150 × 180 na środku kwadratu.
+            imagecopy($square, CrestRaster::render($spec, 150, false), 21, 6, 0, 0, 150, 180);
+            ob_start();
+            imagepng($square);
+
+            return (string) ob_get_clean();
+        });
     }
 
     /** Grafika „przed meczem” do pobrania (panel kolejek): post albo relacja. */

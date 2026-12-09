@@ -73,6 +73,7 @@ Route::get('media/ig/{name}', [FacebookController::class, 'instagramImage'])->wh
 // Obrazki podglądu linków (og:image) rysowane na serwerze: tabela po kolejce i profil drużyny.
 Route::get('og/tabela/{competition}/{round}.png', [OgImageController::class, 'table'])->whereNumber('round')->name('og.table');
 Route::get('og/druzyna/{user}.png', [OgImageController::class, 'team'])->name('og.team');
+Route::get('og/herb/{user}.png', [OgImageController::class, 'crest'])->name('og.crest');
 Route::view('offline', 'offline')->name('offline');
 
 // Wypisanie z maili przypominających o kolejce (podpisany link z maila, bez logowania).

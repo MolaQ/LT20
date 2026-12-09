@@ -5,6 +5,7 @@ use App\Models\Bot;
 use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\User;
+use App\Notifications\PushMessage;
 use App\Support\Crest;
 use App\Support\Crests;
 use App\Support\Modules;
@@ -150,4 +151,21 @@ test('the admin page lists crests and an administrator edits a team crest', func
     $stranger = User::factory()->create();
     $editor = Livewire::actingAs($stranger)->test('pages::settings.crest-editor', ['userId' => $player->id]);
     expect($editor->get('userId'))->toBeNull();
+});
+
+test('the crest is served as a square push icon and push messages use it', function () {
+    $user = User::factory()->create();
+
+    // Bez modułu: logo gry.
+    Modules::set(Modules::CRESTS, false);
+    $this->get(route('og.crest', $user))->assertRedirect();
+    expect((new PushMessage('t', 'b', '/', 'tag'))->toWebPush($user, new PushMessage('t', 'b', '/', 'tag'))->toArray()['icon'])
+        ->toBe('/images/lechtyper-logo.png');
+
+    Modules::set(Modules::CRESTS, true);
+    $response = $this->get(route('og.crest', $user))->assertOk()->assertHeader('Content-Type', 'image/png');
+    expect(getimagesizefromstring((string) $response->getContent())[0])->toBe(192);
+
+    $message = new PushMessage('t', 'b', '/', 'tag', [], [], 42);
+    expect($message->toWebPush($user, $message)->toArray()['icon'])->toBe(route('og.crest', ['user' => 42], false));
 });

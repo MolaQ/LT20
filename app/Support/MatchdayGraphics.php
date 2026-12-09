@@ -179,7 +179,7 @@ final class MatchdayGraphics
      *  - sparing: przyjęty sparing graczy z najwyższych miejsc na liście (gdy moduł sparingów jest włączony).
      * Tabele i miejsca są sprzed tej kolejki; w 1. kolejce miejsc nie pokazujemy.
      *
-     * @return list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string}>
+     * @return list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool}>
      */
     public static function hits(Matchday $matchday): array
     {
@@ -237,8 +237,8 @@ final class MatchdayGraphics
      *
      * @param  Collection<int, Competition>  $leagues  od najwyższej
      * @param  Closure(Competition): Collection<int, Fixture>  $of
-     * @param  list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string}>  $hits
-     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string}|null
+     * @param  list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool}>  $hits
+     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool}|null
      */
     private static function extraLeagueHit(Collection $leagues, Closure $of, Matchday $matchday, array $hits): ?array
     {
@@ -261,7 +261,7 @@ final class MatchdayGraphics
      *
      * @param  Collection<int, Competition>  $leagues  od najwyższej
      * @param  Closure(Competition): Collection<int, Fixture>  $of
-     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string}|null
+     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool}|null
      */
     private static function leagueHit(Collection $leagues, Closure $of, Matchday $matchday): ?array
     {
@@ -298,7 +298,7 @@ final class MatchdayGraphics
      *
      * @param  Collection<int, Competition>  $cups
      * @param  Closure(Competition): Collection<int, Fixture>  $of
-     * @return list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string}>
+     * @return list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool}>
      */
     private static function europeanHits(Collection $cups, Closure $of, Matchday $matchday): array
     {
@@ -361,7 +361,7 @@ final class MatchdayGraphics
     /**
      * Sparing kolejki: przyjęty, dwóch graczy, z najmniejszą sumą miejsc na liście zespołów sezonu.
      *
-     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string}|null
+     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool}|null
      */
     private static function friendlyHit(Matchday $matchday): ?array
     {
@@ -391,6 +391,8 @@ final class MatchdayGraphics
             'away' => Friendlies::teamName($best->opponent),
             'home_note' => $note($best->challenger_id),
             'away_note' => $note($best->opponent_id),
+            'home_user' => $best->challenger_id,
+            'away_user' => $best->opponent_id,
         ];
     }
 
@@ -456,7 +458,7 @@ final class MatchdayGraphics
         return $team instanceof SeasonTeam ? $team : null;
     }
 
-    /** @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string} */
+    /** @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool} */
     private static function row(Competition $competition, Fixture $fixture, string $homeNote, string $awayNote, string $stage = ''): array
     {
         return [
@@ -466,6 +468,11 @@ final class MatchdayGraphics
             'away' => (string) self::team($fixture->away)?->name,
             'home_note' => $homeNote,
             'away_note' => $awayNote,
+            // Herby na grafice (09.12.2026): gracz po id, bot wspólnym herbem botów.
+            'home_user' => self::team($fixture->home)?->user_id,
+            'away_user' => self::team($fixture->away)?->user_id,
+            'home_bot' => self::team($fixture->home)?->user_id === null,
+            'away_bot' => self::team($fixture->away)?->user_id === null,
         ];
     }
 
