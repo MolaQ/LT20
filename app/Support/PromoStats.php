@@ -5,9 +5,11 @@ namespace App\Support;
 use App\Enums\MatchdayStatus;
 use App\Models\Bot;
 use App\Models\Competition;
+use App\Models\CompetitionEntry;
 use App\Models\Fixture;
 use App\Models\Matchday;
 use App\Models\Season;
+use App\Models\SeasonTeam;
 use App\Models\Tip;
 use Illuminate\Support\Facades\Cache;
 
@@ -66,8 +68,8 @@ final class PromoStats
                     ->take(5);
                 foreach ($fixtures as $fixture) {
                     $sample[] = [
-                        'home' => (string) ($fixture->home?->seasonTeam?->name ?? ''),
-                        'away' => (string) ($fixture->away?->seasonTeam?->name ?? ''),
+                        'home' => self::teamName($fixture->home),
+                        'away' => self::teamName($fixture->away),
                         'score' => $fixture->home_goals.':'.$fixture->away_goals,
                         'competition' => $fixture->competition instanceof Competition ? CompetitionColors::keyOf($fixture->competition) : 'league_1',
                     ];
@@ -85,7 +87,7 @@ final class PromoStats
                 'duels' => $duels,
                 'bot_wins' => $botWins,
                 'last_rag' => $lastRag,
-                'popular' => $popular && $last instanceof Matchday ? $last->orderScore((int) $popular->lech_goals, (int) $popular->opponent_goals) : null,
+                'popular' => $popular && $last ? $last->orderScore((int) $popular->lech_goals, (int) $popular->opponent_goals) : null,
                 'sample' => $sample,
                 'last_id' => $last?->id,
             ];
@@ -100,5 +102,11 @@ final class PromoStats
         unset($numbers['last_id']);
 
         return $numbers;
+    }
+
+    /** Nazwa zespołu uczestnika pojedynku (gracza albo bota). */
+    private static function teamName(mixed $entry): string
+    {
+        return $entry instanceof CompetitionEntry && $entry->seasonTeam instanceof SeasonTeam ? $entry->seasonTeam->name : '';
     }
 }
