@@ -59,5 +59,7 @@ test('the season wrap sums the season of a player', function () {
     Fixture::create(['competition_id' => $league->id, 'round' => 3, 'home_entry_id' => $theirEntry->id, 'away_entry_id' => $myEntry->id]);
 
     Livewire::actingAs($me)->test('pages::my-stats')
-        ->assertSee(__('You vs your rival'));
+        ->assertSee(__('You vs your rival'))
+        ->assertSee(__('Your seasons'))
+        ->assertSee(__('Your history appears here after your first finished season.'));
 });

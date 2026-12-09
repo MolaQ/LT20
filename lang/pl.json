@@ -4057,5 +4057,8 @@
     "favourite tip": "ulubiony typ",
     ":count time|:count times": "{1} :count raz|[2,*] :count razy",
     "biggest win": "najwyższe zwycięstwo",
-    "You vs your rival": "Ty kontra rywal"
+    "You vs your rival": "Ty kontra rywal",
+    "Your seasons": "Twoje sezony",
+    "Your history appears here after your first finished season.": "Historia pojawi się tu po Twoim pierwszym zakończonym sezonie.",
+    "HoF pts": "pkt HoF"
 }

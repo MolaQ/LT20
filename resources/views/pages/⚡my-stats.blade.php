@@ -79,6 +79,18 @@ new #[Layout('layouts::shell')] class extends Component {
         return $user instanceof \App\Models\User ? ['name' => (string) $team->name, 'user_id' => (int) $user->id, 'rows' => PremiumStats::rows($user, $this->season)] : null;
     }
 
+    /** Historia zakończonych sezonów gracza (App\Support\TeamHistory) od najstarszego, premium. */
+    #[Computed]
+    public function seasonsHistory(): array
+    {
+        if (!$this->premium) {
+            return [];
+        }
+        $awards = \App\Models\HallOfFameAward::where('user_id', auth()->id())->get();
+
+        return array_reverse(\App\Support\TeamHistory::for(auth()->id(), null, $awards));
+    }
+
     /** Twój sezon w liczbach: dla każdego gracza z listy sezonu, także bez premium. */
     #[Computed]
     public function wrap(): ?array
@@ -345,6 +357,43 @@ new #[Layout('layouts::shell')] class extends Component {
                 </div>
             </x-ui.card>
         @endif
+
+        {{--
+            Historia sezonów (premium, 09.12.2026): kolumna na zakończony sezon, od najstarszego, z wynikami we wszystkich
+            rozgrywkach w ich barwach (zwycięstwo z pucharem) i punktami Hall of Fame. Przewijanie jak w ścieżkach meczów.
+        --}}
+        <x-ui.section-title>{{ __('Your seasons') }}</x-ui.section-title>
+        <x-ui.card>
+            @if ($this->seasonsHistory === [])
+                <p class="text-sm text-ui-muted">{{ __('Your history appears here after your first finished season.') }}</p>
+            @else
+                <x-ui.scroller class="relative">
+                    <ol class="flex gap-2.5">
+                        @foreach ($this->seasonsHistory as $past)
+                            <li class="flex w-44 shrink-0 flex-col gap-1.5 rounded-xl border border-ui-line p-2" wire:key="hist-{{ $past['season']->id }}">
+                                <div class="flex items-baseline justify-between gap-2 px-1">
+                                    <span class="truncate font-display text-sm font-bold">{{ $past['season']->title }}</span>
+                                    @if ($past['points'] > 0)
+                                        <span class="shrink-0 text-[11px] font-semibold text-gold">{{ $past['points'] }} {{ __('HoF pts') }}</span>
+                                    @endif
+                                </div>
+                                @foreach ($past['rows'] as $row)
+                                    @php $c = \App\Support\CompetitionColors::for($row['key']); @endphp
+                                    <div class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs"
+                                        style="background: linear-gradient(120deg, {{ $c['bg1'] }}, {{ $c['bg2'] }}); color: {{ $c['ink'] }};">
+                                        <span class="min-w-0 truncate opacity-90">{{ $row['name'] }}</span>
+                                        <span class="flex shrink-0 items-center gap-1 font-bold">
+                                            @if ($row['winner'])<x-ui.icon name="trophy" variant="micro" style="color: {{ $c['accent'] }}" />@endif
+                                            {{ $row['result'] }}
+                                        </span>
+                                    </div>
+                                @endforeach
+                            </li>
+                        @endforeach
+                    </ol>
+                </x-ui.scroller>
+            @endif
+        </x-ui.card>
 
         {{-- Odznaki są na profilu drużyny (zakładka „Odznaki”), tu tylko skrót, żeby nie dublować --}}
         <a href="{{ route('team.show', ['user' => auth()->id(), 'widok' => 'odznaki']) }}" wire:navigate
