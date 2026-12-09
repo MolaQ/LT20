@@ -1,10 +1,13 @@
 <?php
 
+use App\Enums\Permission;
+use App\Models\User;
 use App\Support\Audit;
 use App\Support\Crest;
 use App\Support\Crests;
 use App\Support\Premium;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -16,16 +19,38 @@ new class extends Component {
     /** @var array<string, string> */
     public array $spec = [];
 
-    public function mount(): void
+    /** Panel admina (Herby drużyn): herb tego gracza zamiast własnego, bez wymogu premium. */
+    #[Locked]
+    public ?int $userId = null;
+
+    public function mount(?int $userId = null): void
     {
-        $current = Crests::of(auth()->user()) ?? Crests::random();
+        $this->userId = $userId && auth()->user()?->can(Permission::SeasonList->value) ? $userId : null;
+        $current = Crests::of($this->target()) ?? Crests::random();
         $this->spec = array_map('strval', array_intersect_key($current, array_flip(Crest::PARTS))) + Crests::random();
+    }
+
+    private function target(): User
+    {
+        abort_if($this->userId && ! auth()->user()?->can(Permission::SeasonList->value), 403);
+        $user = $this->userId ? User::find($this->userId) : auth()->user();
+        abort_unless($user instanceof User, 404);
+
+        return $user;
+    }
+
+    #[Computed]
+    public function admin(): bool
+    {
+        return $this->userId !== null;
     }
 
     #[Computed]
     public function premium(): bool
     {
-        return Premium::isActive(auth()->user());
+        return $this->admin
+            ? (bool) auth()->user()?->can(Permission::SeasonEdit->value)
+            : Premium::isActive(auth()->user());
     }
 
     public function pick(string $part, string $value): void
@@ -52,15 +77,17 @@ new class extends Component {
             return;
         }
 
-        $before = auth()->user()->crest;
-        if (! Crests::save(auth()->user(), $this->spec)) {
+        $user = $this->target();
+        $before = $user->crest;
+        if (! Crests::save($user, $this->spec, ! $this->admin)) {
             $this->addError('crest', __('Another team already has this shield shape, division and field colours. Change one of them.'));
 
             return;
         }
 
-        Audit::log('crest.changed', auth()->user(), ['crest' => $before], ['crest' => $this->spec], __('Changed by the user.'));
+        Audit::log('crest.changed', $user, ['crest' => $before], ['crest' => $this->spec], $this->admin ? __('Changed by an administrator.') : __('Changed by the user.'));
         $this->dispatch('ui-toast', text: __('Crest saved.'), variant: 'success');
+        $this->dispatch('crest-saved');
     }
 
     /** Komunikat pod podglądem: kontrast i czy taki herb jest wolny. */
@@ -71,7 +98,7 @@ new class extends Component {
             return __('The colours are too similar. Pick ones that stand out from the field.');
         }
 
-        return Crests::available($this->spec, auth()->user()) ? null : __('Another team already has this shield shape, division and field colours. Change one of them.');
+        return Crests::available($this->spec, $this->target()) ? null : __('Another team already has this shield shape, division and field colours. Change one of them.');
     }
 }; ?>
 
@@ -91,8 +118,10 @@ new class extends Component {
             {!! Crest::svg($spec, 18, false) !!}
         </div>
         <div class="min-w-0 flex-1 space-y-2">
-            <x-ui.heading>{{ __('Your crest') }}</x-ui.heading>
-            <x-ui.text size="sm">{{ __('Shown next to your team name in tables, duels and on your team profile. No two teams have the same crest.') }}</x-ui.text>
+            @unless ($this->admin)
+                <x-ui.heading>{{ __('Your crest') }}</x-ui.heading>
+                <x-ui.text size="sm">{{ __('Shown next to your team name in tables, duels and on your team profile. No two teams have the same crest.') }}</x-ui.text>
+            @endunless
             @if ($premium)
                 <div class="flex flex-wrap gap-2">
                     <x-ui.btn size="sm" variant="ghost" icon="arrow-path" wire:click="shuffle">{{ __('Random') }}</x-ui.btn>
@@ -106,7 +135,9 @@ new class extends Component {
         </div>
     </div>
 
-    @if (! $premium)
+    @if (! $premium && $this->admin)
+        <x-ui.text size="sm">{{ __('You can view this crest, but changing it needs the season editing permission.') }}</x-ui.text>
+    @elseif (! $premium)
         <x-premium-lock :title="__('Design your crest')" :text="__('With premium you choose the shield shape, the division, the colours, the border and the symbol of your crest.')" />
     @else
         <div class="space-y-2">

@@ -4029,5 +4029,13 @@
     "Most bonus points in total": "Najwięcej punktów z bonusów łącznie",
     "Best goal difference": "Najlepszy bilans bramek",
     "Fewest defeats": "Najmniej porażek",
-    "Most draws": "Najwięcej remisów"
+    "Most draws": "Najwięcej remisów",
+    "Team crests": "Herby drużyn",
+    "Every team has its own crest. Here you can change any of them and see which ones the players changed themselves.": "Każda drużyna ma własny herb. Tu zmienisz dowolny z nich i zobaczysz, które gracze zmienili sami.",
+    "Changed by the player": "Zmieniony przez gracza",
+    "The crests module is turned off, so players do not see the crests. You can still edit them here. Turn it on in Game settings → Modules.": "Moduł herbów jest wyłączony, więc gracze nie widzą herbów. Możesz je tu edytować. Włączysz go w Ustawieniach gry → Moduły.",
+    "Assigned": "Przydzielony",
+    "Crest": "Herb",
+    "Changed by an administrator.": "Zmienione przez administratora.",
+    "You can view this crest, but changing it needs the season editing permission.": "Możesz obejrzeć ten herb, ale do zmiany potrzebne jest uprawnienie do edycji sezonu."
 }
