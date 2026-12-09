@@ -183,6 +183,7 @@ new #[Layout('layouts::public')] class extends Component {
             'name' => $row['team']?->name ?? '—',
             'bot' => (bool) $row['team']?->is_bot,
             'goals' => $row['for'] . ':' . $row['against'],
+            'record' => [(int) ($row['played'] ?? 0), (int) ($row['won'] ?? 0), (int) ($row['drawn'] ?? 0), (int) ($row['lost'] ?? 0)],
             'points' => $row['points'],
             'zone' => \App\Support\Standings::zone($competition, $index + 1, $table->count()),
             'move' => $before->has($row['entry_id']) ? (int) $before[$row['entry_id']] - $index : 0,
@@ -636,7 +637,7 @@ new #[Layout('layouts::public')] class extends Component {
                     </div>
 
                     {{-- Nagłówki kolumn: forma tylko od pierwszej kolejki z wynikiem i na szerszym ekranie --}}
-                    <div class="mx-3 flex items-center gap-2 pb-1 pe-3 ps-4 pt-3 text-[10px] font-bold uppercase tracking-wider text-ui-muted">
+                    <div class="mx-3 flex items-center gap-2 pb-1 pe-2.5 ps-4 pt-3 text-[10px] font-bold uppercase tracking-wider text-ui-muted">
                         <span class="w-7 shrink-0 text-center">#</span>
                         <span class="w-6 shrink-0"></span>
                         <span class="flex-1">{{ __('Team') }}</span>
@@ -644,12 +645,13 @@ new #[Layout('layouts::public')] class extends Component {
                             <span class="hidden w-[7.5rem] sm:block">{{ __('Form') }}</span>
                         @endif
                         <span class="w-12 text-right">{{ __('Goals') }}</span>
-                        <span class="w-9 text-right">{{ __('Pts') }}</span>
+                        <span class="ms-1 w-11 text-center">{{ __('Pts') }}</span>
                     </div>
-                    <ol class="flex flex-1 flex-col justify-evenly gap-1 px-3 pb-3">
+                    {{-- Wiersze jak w rankingach obok (09.12.2026): stałe odstępy, nazwa z bilansem pod spodem, punkty w kafelku --}}
+                    <ol class="flex flex-1 flex-col gap-1 px-3 pb-3">
                         @foreach ($league['rows'] as $row)
                             <li wire:key="league-row-{{ $row['place'] }}" @class([
-                                'relative flex items-center gap-2 rounded-xl py-2 pe-3 ps-4 text-sm',
+                                'relative flex items-center gap-2 rounded-xl py-2 pe-2.5 ps-4 text-sm',
                                 'bg-club/10 ring-1 ring-inset ring-club' => $row['me'],
                                 'odd:bg-ui-raised/40' => !$row['me'],
                             ])>
@@ -673,7 +675,10 @@ new #[Layout('layouts::public')] class extends Component {
                                     @endif
                                 </span>
                                 <x-crest :team="$row['team']" :size="18" />
-                                <span @class(['min-w-0 flex-1 truncate font-semibold', 'italic' => $row['bot']])><x-supporter-name :user-id="$row['team']?->user_id">{{ $row['name'] }}</x-supporter-name></span>
+                                <span class="min-w-0 flex-1">
+                                    <span @class(['block truncate font-semibold', 'italic' => $row['bot']])><x-supporter-name :user-id="$row['team']?->user_id">{{ $row['name'] }}</x-supporter-name></span>
+                                    <span class="block truncate text-[11px] tabular-nums text-ui-muted">{{ $row['record'][0] }} {{ __('M') }} · {{ $row['record'][1] }}{{ __('W') }} {{ $row['record'][2] }}{{ __('D') }} {{ $row['record'][3] }}{{ __('L') }}</span>
+                                </span>
                                 @if ($row['team'])
                                     <x-champion-trophies :team="$row['team']" />
                                 @endif
@@ -691,7 +696,8 @@ new #[Layout('layouts::public')] class extends Component {
                                     </span>
                                 @endif
                                 <span class="w-12 shrink-0 text-right text-xs tabular-nums text-ui-muted">{{ $row['goals'] }}</span>
-                                <span class="w-9 shrink-0 text-right font-display text-base font-bold tabular-nums">{{ $row['points'] }}</span>
+                                <span @class(['ms-1 min-w-11 shrink-0 rounded-lg px-2 py-1 text-center font-display text-base font-bold tabular-nums',
+                                    'bg-club text-club-ink' => $row['me'], 'bg-club/10 text-club' => !$row['me']])>{{ $row['points'] }}</span>
                             </li>
                         @endforeach
                     </ol>
