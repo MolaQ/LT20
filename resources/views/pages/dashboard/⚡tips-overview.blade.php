@@ -38,6 +38,85 @@ new class extends Component {
     #[Url(as: 'show', except: 'all')]
     public string $show = 'all';
 
+    /** Sortowanie tabeli (09.12.2026): position | team | tip | saved | zestaw pytań (score_set, liczba odpowiedzi). */
+    #[Url(as: 'sort', except: 'position')]
+    public string $sort = 'position';
+
+    #[Url(as: 'dir', except: 'asc')]
+    public string $dir = 'asc';
+
+    /** Gracz (user_id) w oknie z pytaniami, odpowiedziami i składami. */
+    public int $peek = 0;
+
+    /** Klik w nagłówek: ta sama kolumna odwraca kierunek, nowa zaczyna od rosnąco (liczby i daty od największych). */
+    public function sortBy(string $column): void
+    {
+        if (! in_array($column, array_merge(['position', 'team', 'tip', 'saved'], Questions::sets()), true)) {
+            return;
+        }
+        if ($this->sort === $column) {
+            $this->dir = $this->dir === 'asc' ? 'desc' : 'asc';
+        } else {
+            $this->sort = $column;
+            $this->dir = in_array($column, ['position', 'team'], true) ? 'asc' : 'desc';
+        }
+        $this->resetPage();
+    }
+
+    /** Okno z pytaniami i odpowiedziami gracza w tej kolejce. */
+    public function openPeek(int $userId): void
+    {
+        $this->peek = $userId;
+        unset($this->peekData);
+        $this->dispatch('ui-sheet', name: 'tip-peek');
+    }
+
+    /**
+     * Pytania kolejki z odpowiedziami gracza i wystawieni zawodnicy, w każdym zestawie (rozgrywkach).
+     *
+     * @return array{team: string, tip: ?string, sets: array<string, array{label: string, questions: list<array{text: string, side: ?string, answer: ?bool, correct: ?bool, voided: bool}>, players: list<string>}>}|null
+     */
+    #[Computed]
+    public function peekData(): ?array
+    {
+        $md = $this->matchday;
+        if (! $md || $this->peek <= 0) {
+            return null;
+        }
+        $team = SeasonTeam::where('season_id', $md->season_id)->where('user_id', $this->peek)->first();
+        $tip = Tip::where('matchday_id', $md->id)->where('user_id', $this->peek)->first();
+        $answers = QuestionAnswer::whereIn('matchday_question_id', MatchdayQuestion::where('matchday_id', $md->id)->select('id'))
+            ->where('user_id', $this->peek)->get()->keyBy('matchday_question_id');
+        $picks = DesignatedPlayer::with('player:id,name,number')->where('matchday_id', $md->id)->where('user_id', $this->peek)->get();
+
+        $sets = [];
+        foreach (Questions::sets() as $set) {
+            $questions = [];
+            foreach (Questions::for($md, $set) as $question) {
+                $answer = $answers->get($question->id);
+                $questions[] = [
+                    'text' => $question->text,
+                    'side' => $answer?->side,
+                    'answer' => $answer?->answer,
+                    'correct' => $question->correct,
+                    'voided' => (bool) $question->voided,
+                ];
+            }
+            $players = $picks->filter(fn (DesignatedPlayer $p) => $p->score_set->value === $set)
+                ->map(fn (DesignatedPlayer $p) => trim(($p->player?->number ? $p->player->number.'. ' : '').($p->player->name ?? '')))
+                ->values()->all();
+            if ($questions !== [] || $players !== []) {
+                $sets[$set] = ['label' => Questions::setLabel($set), 'questions' => $questions, 'players' => array_values($players)];
+            }
+        }
+
+        return [
+            'team' => $team instanceof SeasonTeam ? $team->name : '',
+            'tip' => $tip instanceof Tip ? $tip->score($md->is_home) : null,
+            'sets' => $sets,
+        ];
+    }
+
     public function mount(): void
     {
         if (!Season::whereKey($this->seasonId)->exists()) {
@@ -132,7 +211,20 @@ new class extends Component {
     #[Computed]
     public function players()
     {
-        $query = $this->playersQuery()->with('user:id,name,team_name')->orderBy('position');
+        $query = $this->playersQuery()->with('user:id,name,team_name');
+        $dir = $this->dir === 'desc' ? 'desc' : 'asc';
+        $mdId = $this->matchday?->id ?? 0;
+        $tip = fn (string $column) => Tip::select($column)->where('matchday_id', $mdId)->whereColumn('tips.user_id', 'season_teams.user_id')->limit(1);
+        match (true) {
+            $this->sort === 'team' => $query->orderBy(\App\Models\User::select('team_name')->whereColumn('users.id', 'season_teams.user_id')->limit(1), $dir),
+            $this->sort === 'tip' => $query->orderBy($tip('lech_goals'), $dir)->orderBy($tip('opponent_goals'), $dir === 'asc' ? 'desc' : 'asc'),
+            $this->sort === 'saved' => $query->orderBy($tip('saved_at'), $dir),
+            in_array($this->sort, Questions::sets(), true) => $query->orderBy(QuestionAnswer::selectRaw('count(*)')
+                ->whereColumn('question_answers.user_id', 'season_teams.user_id')->where('score_set', $this->sort)
+                ->whereIn('matchday_question_id', MatchdayQuestion::where('matchday_id', $mdId)->select('id')), $dir),
+            default => $query->orderBy('position', $dir),
+        };
+        $query->orderBy('position');
 
         if ($this->matchday) {
             $tipped = Tip::where('matchday_id', $this->matchday->id)->select('user_id');
@@ -252,6 +344,7 @@ new class extends Component {
     $md = $this->matchday;
     [$total, $done] = $this->totals;
     $percent = $total > 0 ? (int) round($done * 100 / $total) : 0;
+    $arrow = fn (string $column) => $sort === $column ? '<span class="ms-0.5 text-club">' . ($dir === 'asc' ? '▲' : '▼') . '</span>' : '';
 @endphp
 
 <div class="flex w-full flex-col gap-6">
@@ -304,15 +397,17 @@ new class extends Component {
                 <table class="w-full min-w-[960px] text-sm">
                     <thead>
                         <tr class="border-b border-ui-line text-left text-[11px] font-bold uppercase tracking-wider text-ui-muted">
-                            <th class="px-4 py-3">#</th>
-                            <th class="px-4 py-3">{{ __('Team') }}</th>
-                            <th class="px-4 py-3 text-center">{{ __('Tip') }}</th>
-                            @foreach ($sets as $set)
+                            <th class="px-4 py-3"><button type="button" wire:click="sortBy('position')" class="uppercase hover:text-ui-ink">#{!! $arrow('position') !!}</button></th>
+                            <th class="px-4 py-3"><button type="button" wire:click="sortBy('team')" class="uppercase hover:text-ui-ink">{{ __('Team') }}{!! $arrow('team') !!}</button></th>
+                            <th class="px-4 py-3 text-center"><button type="button" wire:click="sortBy('tip')" class="uppercase hover:text-ui-ink">{{ __('Tip') }}{!! $arrow('tip') !!}</button></th>
+                            @foreach ($sets as $key => $set)
                                 <th class="px-2 py-2">
-                                    <span class="comp-chip inline-flex max-w-full items-center truncate rounded-lg px-2 py-1 text-[10px] normal-case tracking-normal" style="{{ $set['style'] }}" title="{{ $set['label'] }}">{{ $set['label'] }}</span>
+                                    <button type="button" wire:click="sortBy('{{ $key }}')" class="inline-flex max-w-full items-center gap-1" title="{{ __('Sort by answered questions') }}">
+                                        <span class="comp-chip inline-flex max-w-full items-center truncate rounded-lg px-2 py-1 text-[10px] normal-case tracking-normal" style="{{ $set['style'] }}">{{ $set['label'] }}</span>{!! $arrow($key) !!}
+                                    </button>
                                 </th>
                             @endforeach
-                            <th class="px-4 py-3">{{ __('Saved') }}</th>
+                            <th class="px-4 py-3"><button type="button" wire:click="sortBy('saved')" class="uppercase hover:text-ui-ink">{{ __('Saved') }}{!! $arrow('saved') !!}</button></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-ui-line">
@@ -321,7 +416,7 @@ new class extends Component {
                             <tr wire:key="tips-row-{{ $team->id }}" @class(['transition hover:bg-ui-raised/50', 'bg-amber-50/40 dark:bg-amber-500/5' => !$detail['tip']])>
                                 <td class="px-4 py-3 tabular-nums text-ui-muted">{{ $team->position }}</td>
                                 <td class="px-4 py-3">
-                                    <div class="font-semibold">{{ $team->name }}</div>
+                                    <button type="button" wire:click="openPeek({{ $team->user_id }})" class="text-start font-semibold hover:text-club hover:underline">{{ $team->name }}</button>
                                     <div class="text-xs text-ui-muted">{{ $team->league->label() }}</div>
                                 </td>
                                 <td class="px-4 py-3 text-center">
@@ -337,7 +432,8 @@ new class extends Component {
                                         @if ($cell === null)
                                             <span class="text-ui-muted/50">—</span>
                                         @else
-                                            <div class="flex flex-col gap-1">
+                                            <button type="button" wire:click="openPeek({{ $team->user_id }})" title="{{ __('Show questions and answers') }}"
+                                                class="flex flex-col gap-1 rounded-lg p-1 text-start transition hover:bg-ui-raised">
                                                 <div class="flex items-center gap-1">
                                                     @foreach (['attack' => ['swords', 'var(--q-attack)', __('Attack')], 'defense' => ['shield', 'var(--q-defense)', __('Defence')]] as $side => [$icon, $color, $title])
                                                         <span @class(['inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold', 'text-white' => $cell[$side] > 0, 'bg-ui-raised text-ui-muted' => $cell[$side] === 0])
@@ -352,7 +448,7 @@ new class extends Component {
                                                         <span title="{{ __('Questions') }}">{{ __(':done/:all q.', ['done' => $cell['answered'], 'all' => $set['questions']]) }}</span>
                                                     @endif
                                                 </div>
-                                            </div>
+                                            </button>
                                         @endif
                                     </td>
                                 @endforeach
@@ -370,5 +466,54 @@ new class extends Component {
                 <div class="border-t border-ui-line px-4 py-3">{{ $this->players->links() }}</div>
             @endif
         </section>
+
+        {{-- Okno: pytania z odpowiedziami gracza i wystawieni zawodnicy (09.12.2026) --}}
+        <x-ui.modal name="tip-peek" class="w-full md:w-[40rem]">
+            @php $peekData = $this->peekData; @endphp
+            @if ($peekData)
+                <div class="flex items-baseline justify-between gap-3">
+                    <x-ui.heading size="lg">{{ $peekData['team'] }}</x-ui.heading>
+                    <span class="text-sm text-ui-muted">{{ __('Tip') }}: <b class="font-display text-base text-ui-ink">{{ $peekData['tip'] ?? '—' }}</b></span>
+                </div>
+                @forelse ($peekData['sets'] as $key => $peekSet)
+                    <div class="space-y-2">
+                        <span class="comp-chip inline-flex rounded-lg px-2 py-1 text-[11px] font-bold" style="{{ $sets[$key]['style'] ?? '' }}">{{ $peekSet['label'] }}</span>
+                        @if ($peekSet['questions'] !== [])
+                            <ul class="divide-y divide-ui-line rounded-xl border border-ui-line">
+                                @foreach ($peekSet['questions'] as $q)
+                                    <li class="flex items-start gap-2 px-3 py-2 text-sm">
+                                        @if ($q['side'])
+                                            <span class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-white" style="background: {{ $q['side'] === 'defense' ? 'var(--q-defense)' : 'var(--q-attack)' }}" title="{{ $q['side'] === 'defense' ? __('Defence') : __('Attack') }}">
+                                                <x-ui.icon :name="$q['side'] === 'defense' ? 'shield' : 'swords'" variant="micro" class="size-3" />
+                                            </span>
+                                        @else
+                                            <span class="mt-0.5 size-5 shrink-0 rounded-full bg-ui-raised"></span>
+                                        @endif
+                                        <span @class(['min-w-0 flex-1 leading-snug', 'line-through text-ui-muted' => $q['voided']])>{{ $q['text'] }}</span>
+                                        @if ($q['answer'] === null)
+                                            <span class="shrink-0 text-xs text-ui-muted">{{ __('no answer') }}</span>
+                                        @else
+                                            @php
+                                                $hit = $q['correct'] === null || $q['voided'] ? null : $q['answer'] === $q['correct'];
+                                            @endphp
+                                            <span @class(['shrink-0 rounded-md px-2 py-0.5 text-xs font-bold',
+                                                'bg-good/15 text-good' => $hit === true, 'bg-bad-soft text-bad' => $hit === false, 'bg-ui-raised' => $hit === null])>
+                                                {{ $q['answer'] ? __('YES') : __('NO') }}@if ($hit !== null) {{ $hit ? '✓' : '✗' }}@endif
+                                            </span>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                        <div class="text-xs text-ui-muted">
+                            <x-ui.icon name="user-group" variant="micro" class="inline size-3.5" />
+                            {{ $peekSet['players'] === [] ? __('No players fielded.') : implode(', ', $peekSet['players']) }}
+                        </div>
+                    </div>
+                @empty
+                    <x-ui.text>{{ __('No questions or players in this matchday.') }}</x-ui.text>
+                @endforelse
+            @endif
+        </x-ui.modal>
     @endif
 </div>
