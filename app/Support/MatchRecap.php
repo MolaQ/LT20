@@ -7,13 +7,12 @@ use App\Models\News;
 use App\Models\Season;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\App;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Podsumowanie kolejki jako news (03.12.2026, moduł „Podsumowania kolejek”): gdy kolejka jest rozliczona i najwyższa
  * liga ma komplet wyników (jak wpis „po kolejce” na Facebooku, SocialAutoPost::resultsCandidate), strona sama publikuje
  * artykuł z MatchdaySummary::article (wynik, typy kibiców, pytania, najlepsi, mokre szmaty, wyścig o nagrody)
- * z grafiką tabeli na górze. Raz na kolejkę (news.matchday_id + kind). Szkic z panelu (Promocja → Podsumowanie
+ * z okładką z wynikiem (NewsCover). Raz na kolejkę (news.matchday_id + kind). Szkic z panelu (Promocja → Podsumowanie
  * kolejki) dalej działa niezależnie, bo nie ma rodzaju.
  */
 final class MatchRecap
@@ -106,31 +105,17 @@ final class MatchRecap
     public static function publish(Matchday $matchday): News
     {
         $article = MatchdaySummary::article($matchday);
-        $image = self::image($matchday);
-        $body = $image
-            ? NewsHtml::clean('<p><img src="'.e($image).'" alt="'.e($article['title']).'" data-width="100" data-align="center"></p>'."\n".$article['body'])
-            : $article['body'];
+        // Pierwszy akapit (wynik i trafienia) jest leadem; okładka z wynikiem rysowana na serwerze (NewsCover).
+        $split = NewsHtml::splitLead($article['body']);
 
         return News::create([
             'matchday_id' => $matchday->id,
             'kind' => News::RECAP,
             'title' => $article['title'],
-            'body' => $body,
+            'lead' => $split['lead'],
+            'cover' => NewsCover::forMatchday($matchday, News::RECAP),
+            'body' => $split['body'],
             'published_at' => now(),
         ]);
-    }
-
-    /** Tabela najwyższej ligi po kolejce (OgImage::table) jako obrazek newsa i podgląd linku. Bez GD bez obrazka. */
-    private static function image(Matchday $matchday): ?string
-    {
-        $league = SocialAutoPost::topLeague(Season::find($matchday->season_id));
-        if (! $league || ! Graphic::available()) {
-            return null;
-        }
-
-        $path = 'news/podsumowanie-kolejka-'.$matchday->id.'.png';
-        Storage::disk('public')->put($path, OgImage::table($league, $matchday->number));
-
-        return asset('storage/'.$path);
     }
 }

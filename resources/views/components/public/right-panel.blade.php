@@ -13,7 +13,7 @@
     {{-- 3 najnowsze newsy: miniatura (pierwszy obrazek z treści albo data), tytuł, kiedy i początek treści. --}}
     @php
         $latestNews = \Illuminate\Support\Facades\Schema::hasTable('news')
-            ? \App\Models\News::published()->latest('published_at')->limit(3)->get(['id', 'title', 'body', 'published_at'])
+            ? \App\Models\News::published()->latest('published_at')->limit(3)->get(['id', 'title', 'body', 'cover', 'published_at'])
             : collect();
     @endphp
     <section class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface">
@@ -23,7 +23,7 @@
         </header>
         @forelse ($latestNews as $item)
             @php
-                $thumb = \App\Support\NewsHtml::firstImage($item->body);
+                $thumb = $item->thumbUrl() ?? \App\Support\NewsHtml::firstImage($item->body);
             @endphp
             <a href="{{ route('news.show', $item) }}" wire:navigate
                 class="group flex gap-3 border-t border-ui-line px-4 py-3 transition hover:bg-ui-raised/60">

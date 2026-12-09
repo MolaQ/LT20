@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\NewsCover;
+use App\Support\NewsHtml;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -15,14 +17,16 @@ use Illuminate\Support\Str;
  * @property int|null $matchday_id kolejka, której dotyczy news pisany automatycznie
  * @property string|null $kind rodzaj newsa pisanego automatycznie (self::PREVIEW, self::RECAP) albo null
  * @property string $title
- * @property string $body
+ * @property string|null $lead krótki wstęp (do NewsHtml::LEAD_MAX znaków): karta, góra artykułu, udostępnienia
+ * @property string|null $cover okładka na dysku public (App\Support\NewsCover), obok miniatura z -thumb
+ * @property string $body rozwinięcie (może być puste, gdy wystarczy lead)
  * @property CarbonInterface|null $published_at
  */
 class News extends Model
 {
     protected $table = 'news';
 
-    protected $fillable = ['user_id', 'matchday_id', 'kind', 'title', 'body', 'published_at'];
+    protected $fillable = ['user_id', 'matchday_id', 'kind', 'title', 'lead', 'cover', 'body', 'published_at'];
 
     /** Rodzaj newsa pisanego automatycznie: zapowiedź kolejki (App\Support\MatchPreview). */
     public const PREVIEW = 'preview';
@@ -33,6 +37,22 @@ class News extends Model
     protected function casts(): array
     {
         return ['published_at' => 'datetime'];
+    }
+
+    /** Lead do wyświetlenia: zapisany albo (stary news bez leadu) skrót początku treści. */
+    public function leadText(): string
+    {
+        return filled($this->lead) ? (string) $this->lead : NewsHtml::splitLead($this->body)['lead'];
+    }
+
+    public function coverUrl(): ?string
+    {
+        return NewsCover::url($this->cover);
+    }
+
+    public function thumbUrl(): ?string
+    {
+        return NewsCover::thumbUrl($this->cover);
     }
 
     /** Przyjazny adres newsa: /news/5-tytul-wiadomosci (id + tytuł). */

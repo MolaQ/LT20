@@ -3839,5 +3839,17 @@
     "Belief in :club": "Typy na zwycięstwo (:club)",
     "Belief of the fans over time": "Wiara kibiców w czasie",
     "Belief of the fans": "Wiara kibiców",
-    "Belief of the fans in :club: :from% at the start, :to% now (:count tips). Add yours at :site.": "Wiara kibiców w zwycięstwo (:club): na starcie :from%, teraz :to% (typów: :count). Dodaj swój typ na :site."
+    "Belief of the fans in :club: :from% at the start, :to% now (:count tips). Add yours at :site.": "Wiara kibiców w zwycięstwo (:club): na starcie :from%, teraz :to% (typów: :count). Dodaj swój typ na :site.",
+    "Lead": "Lead",
+    "Cover": "Okładka",
+    "Change the cover": "Zmień okładkę",
+    "Add a cover": "Dodaj okładkę",
+    "crop to 1200 × 630, max 8 MB": "przycięcie do 1200 × 630, maks. 8 MB",
+    "Take it from the first paragraph": "Weź z pierwszego akapitu",
+    "1–2 sentences shown on the card, at the top of the article and when sharing. Leave it empty to take the first paragraph.": "1–2 zdania na karcie, na górze artykułu i w udostępnieniach. Puste: lead powstanie z pierwszego akapitu.",
+    "Content (continuation)": "Rozwinięcie",
+    "Copy the lead and link": "Kopiuj lead i link",
+    "Summary of matchday :number": "Podsumowanie kolejki :number",
+    "Preview of matchday :number": "Zapowiedź kolejki :number",
+    ":fixture:competition, :date. Tipping is open until kick-off.": ":fixture:competition, :date. Typowanie trwa do pierwszego gwizdka."
 }

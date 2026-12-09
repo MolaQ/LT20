@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Competition;
 use App\Models\HallOfFameAward;
 use App\Models\Matchday;
+use App\Models\News;
 use App\Models\Rival;
 use App\Models\SeasonTeam;
 use App\Models\TeamLike;
@@ -173,6 +174,55 @@ final class OgImage
         return $g->png();
     }
 
+    /**
+     * Okładka newsa o kolejce (09.12.2026, App\Support\NewsCover): 1200×630, czyli od razu podgląd linku. Na górze marka,
+     * rodzaj („Zapowiedź” / „Podsumowanie”) z numerem kolejki i rozgrywkami, w środku drużyny z paskami barw, a między
+     * nimi wynik (podsumowanie) albo „VS” z datą meczu (zapowiedź). Na dole przycisk lechtyper.pl i hashtag.
+     */
+    public static function newsCover(Matchday $matchday, string $kind): string
+    {
+        [$w, $h] = [self::WIDTH, self::HEIGHT];
+        $g = self::canvas($w, $h, 760);
+        $recap = $kind === News::RECAP && $matchday->lech_goals !== null && $matchday->opponent_goals !== null;
+        $lech = (string) config('club.name', 'Lech Poznań');
+        $rival = (string) ($matchday->opponent ?: __('Rival'));
+        $sides = $matchday->is_home ? [[$lech, Rival::LECH_COLORS], [$rival, Rival::colorsFor($rival)]] : [[$rival, Rival::colorsFor($rival)], [$lech, Rival::LECH_COLORS]];
+
+        self::brand($g, 56, 44, '#ffffff', 64);
+        $eyebrow = mb_strtoupper($recap ? __('Summary of matchday :number', ['number' => $matchday->number]) : __('Preview of matchday :number', ['number' => $matchday->number]));
+        $g->text($w - 56, 86, $eyebrow, 26, self::GOLD, 'Black', 'right');
+        if ($label = $matchday->competitionLabel()) {
+            $g->text($w - 56, 120, mb_strtoupper($label), 20, '#bfdbfe', 'Bold', 'right', 560);
+        }
+
+        // Drużyny po bokach, w środku wynik albo VS.
+        $y = 330;
+        foreach ($sides as $i => [$team, $colors]) {
+            $name = mb_strtoupper($team);
+            $size = $g->fitSize($name, 64, 'Black', 400, 30);
+            $cx = $i === 0 ? 300 : 900;
+            $g->text($cx, $y, $name, $size, '#ffffff', 'Black', 'center');
+            self::colorBar($g, $cx, $y + 26, 160, $colors);
+        }
+        if ($recap) {
+            $home = $matchday->is_home ? (int) $matchday->lech_goals : (int) $matchday->opponent_goals;
+            $away = $matchday->is_home ? (int) $matchday->opponent_goals : (int) $matchday->lech_goals;
+            $g->rect(600 - 110, $y - 92, 220, 128, 22, '#0b1020', 0.75);
+            $g->text(600, $y + 8, $home.':'.$away, 96, '#ffffff', 'Black', 'center');
+        } else {
+            $g->ellipse(600, $y - 24, 54, 54, '#0b1020', 0.75);
+            $g->text(600, $y - 6, 'VS', 44, self::SKY, 'Black', 'center');
+            if ($when = $matchday->kickoff_at?->translatedFormat('l, d.m · H:i')) {
+                $g->text(600, $y + 110, $when, 30, '#ffffff', 'SemiBold', 'center', 900);
+            }
+        }
+
+        self::cta($g, 56, $h - 140, 0.8);
+        $g->text($w - 56, $h - 70, '#LECHTYPER', 30, self::GOLD, 'Black', 'right');
+
+        return $g->png();
+    }
+
     /** Tło kampanii: gradient, pasy od $stripesFrom i poświaty. */
     public static function canvas(int $w, int $h, int $stripesFrom): Graphic
     {
@@ -207,7 +257,7 @@ final class OgImage
      *
      * @param  array<int, string>  $colors
      */
-    private static function colorBar(Graphic $g, int $cx, int $y, int $width, array $colors): void
+    public static function colorBar(Graphic $g, int $cx, int $y, int $width, array $colors): void
     {
         $colors = array_values($colors) ?: ['#94a3b8'];
         $part = intdiv($width, count($colors));
