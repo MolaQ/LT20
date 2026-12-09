@@ -258,8 +258,7 @@ final class Crests
         $used = $plain ? [$primary] : [$primary, $secondary];
         $borders = [];
         foreach (array_merge(self::BORDERS, in_array('white', $used, true) ? ['white'] : []) as $c) {
-            // Jednolite pole: obwódka inna niż pole. Dwa kolory: obwódka spoza pola (biała może powtarzać biel z pola).
-            if (($plain && $c !== $primary) || (! $plain && ($c === 'white' || ! in_array($c, $used, true)))) {
+            if (self::borderFits($c, $used)) {
                 $borders[] = $c;
             }
         }
@@ -274,6 +273,16 @@ final class Crests
             'symbol' => (string) array_rand(Crest::SYMBOLS),
             'ink' => $ink,
         ];
+    }
+
+    /**
+     * Czy kolor pasuje na obwódkę: inny niż kolory pola, tylko biała może powtarzać biel z pola.
+     *
+     * @param  list<string>  $field
+     */
+    private static function borderFits(string $color, array $field): bool
+    {
+        return ! in_array($color, $field, true) || ($color === 'white' && count($field) > 1);
     }
 
     /** Szansa 1 na $n. */
