@@ -179,7 +179,11 @@ final class Graphic
         return $this;
     }
 
-    /** Herb drużyny (App\Support\CrestRaster) w lewym górnym rogu x, y, szerokości $size. @param array<string, mixed> $spec */
+    /**
+     * Herb drużyny (App\Support\CrestRaster) w lewym górnym rogu x, y, szerokości $size.
+     *
+     * @param  array<string, mixed>  $spec
+     */
     public function crest(array $spec, int $x, int $y, int $size): self
     {
         $crest = CrestRaster::render($spec, $size * self::SCALE, $size >= 28);

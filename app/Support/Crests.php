@@ -143,7 +143,11 @@ final class Crests
         return true;
     }
 
-    /** Czy rdzeń herbu jest wolny (podgląd w edytorze). @param array<string, mixed> $spec */
+    /**
+     * Czy rdzeń herbu jest wolny (podgląd w edytorze).
+     *
+     * @param  array<string, mixed>  $spec
+     */
     public static function available(array $spec, ?User $except = null): bool
     {
         $spec = self::clean($spec);

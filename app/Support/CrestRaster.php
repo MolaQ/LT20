@@ -14,7 +14,11 @@ final class CrestRaster
 {
     private const OVERSAMPLE = 3;
 
-    /** Przezroczysty obrazek herbu o szerokości $size (wysokość 1,2 × $size). @param array<string, mixed> $spec */
+    /**
+     * Przezroczysty obrazek herbu o szerokości $size (wysokość 1,2 × $size).
+     *
+     * @param  array<string, mixed>  $spec
+     */
     public static function render(array $spec, int $size, bool $detail = true): GdImage
     {
         $size = max(8, $size);
