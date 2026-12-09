@@ -169,3 +169,12 @@ test('the crest is served as a square push icon and push messages use it', funct
     $message = new PushMessage('t', 'b', '/', 'tag', [], [], 42);
     expect($message->toWebPush($user, $message)->toArray()['icon'])->toBe(route('og.crest', ['user' => 42], false));
 });
+
+test('every field pattern uses only shapes the png renderer understands', function () {
+    foreach (Crest::DIVISIONS as $key => [, $svg]) {
+        $stripped = preg_replace('/<(rect|polygon|path)\b[^>]*\/>/', '', $svg);
+        expect($stripped)->toBe('', "division {$key}")
+            ->and(str_contains($svg, '{p}'))->toBeFalse();
+    }
+    expect(Crest::DIVISIONS)->toHaveCount(107);
+});
