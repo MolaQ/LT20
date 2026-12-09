@@ -175,7 +175,7 @@ final class ResultsStats
             'bot' => $row['team']->user_id === null,
             'value' => ($signed && $row[$key] > 0 ? '+' : '').$row[$key],
             'mine' => $myTeamId !== null && $row['team']->id === $myTeamId,
-            'crests' => $crests ? array_values(array_filter([Crests::of($row['team'])])) : [],
+            'crests' => $crests ? array_filter([Crests::of($row['team'])]) : [],
         ];
         $rows = array_values($ranked->take(3)->map($line)->all());
         $mine = $myTeamId ? $ranked->search(fn ($row) => $row['team']->id === $myTeamId) : false;
