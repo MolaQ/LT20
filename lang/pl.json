@@ -3992,5 +3992,7 @@
     "Show questions and answers": "Pokaż pytania i odpowiedzi",
     "no answer": "brak odpowiedzi",
     "No players fielded.": "Bez wystawionych zawodników.",
-    "No questions or players in this matchday.": "W tej kolejce nie ma pytań ani zawodników."
+    "No questions or players in this matchday.": "W tej kolejce nie ma pytań ani zawodników.",
+    "Matchday :n: :count team got hit with a wet rag by a bot.|Matchday :n: :count teams got hit with a wet rag by a bot.": "Mokre szmaty :n. kolejki: :count drużyna oberwała od bota.|Mokre szmaty :n. kolejki: :count drużyny oberwały od botów.|Mokre szmaty :n. kolejki: :count drużyn oberwało od botów.",
+    "team got hit with a wet rag|teams got hit with a wet rag": "drużyna oberwała mokrą szmatą|drużyny oberwały mokrą szmatą|drużyn oberwało mokrą szmatą"
 }

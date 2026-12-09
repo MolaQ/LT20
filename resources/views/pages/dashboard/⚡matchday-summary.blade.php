@@ -294,25 +294,30 @@ new class extends Component {
                     </x-graphic-card>
                 @endforeach
 
-                {{-- Mokre szmaty: gracze przegrani z botem --}}
-                @php $rags = MatchdaySummary::wetRags($md); @endphp
+                {{-- Mokre szmaty: ile drużyn przegrało z botem (09.12.2026: sama liczba i podział na rozgrywki, bez nazw drużyn) --}}
+                @php
+                    $rags = MatchdaySummary::wetRags($md);
+                    $ragsBy = collect($rags)->countBy('competition')->sortDesc();
+                @endphp
                 <x-graphic-card :title="__('Wet rags')" :when="__('After the match')" background="linear-gradient(135deg, #1f2937 0%, #374151 50%, #0b1f4d 100%)"
-                    :text="($rags === [] ? __('Nobody lost to a bot this time. The bots go home empty-handed!') : __('Wet rags of matchday :n: :list. Beaten by a bot!', ['n' => $md->number, 'list' => collect($rags)->pluck('team')->implode(', ')])) . $hashtag"
-                    :badge="count($rags) > 6 ? __('The image shows 6 of :n teams.', ['n' => count($rags)]) : ''">
+                    :text="($rags === [] ? __('Nobody lost to a bot this time. The bots go home empty-handed!') : trans_choice('Matchday :n: :count team got hit with a wet rag by a bot.|Matchday :n: :count teams got hit with a wet rag by a bot.', count($rags), ['n' => $md->number, 'count' => count($rags)])) . $hashtag">
                     <div class="flex h-full flex-col p-4">
                         {!! $top !!}
                         <div class="mt-3 text-lg font-black leading-tight">🧽 {{ __('Wet rags') }}</div>
                         <div class="text-xs text-white/70">{{ __('Lost to a bot') }}</div>
-                        <div class="my-auto space-y-1.5" data-fit-list>
-                            @forelse (array_slice($rags, 0, 6) as $rag)
-                                <div class="rounded-lg bg-white/10 px-2 py-1 text-xs">
-                                    <div class="flex justify-between gap-2 font-semibold"><span class="truncate">{{ $rag['team'] }}</span><span class="shrink-0">{{ $rag['score'] }}</span></div>
-                                    <div class="truncate text-[10px] text-white/60" data-fit-detail>{{ __('vs :bot', ['bot' => $rag['bot']]) }} · {{ $rag['competition'] }}</div>
+                        @if ($rags === [])
+                            <div class="my-auto text-center text-sm font-bold">{{ __('Nobody lost to a bot this time. The bots go home empty-handed!') }}</div>
+                        @else
+                            <div class="my-auto text-center">
+                                <div class="text-6xl font-black leading-none tabular-nums text-amber-300">{{ count($rags) }}</div>
+                                <div class="mt-1 text-sm font-bold">{{ trans_choice('team got hit with a wet rag|teams got hit with a wet rag', count($rags)) }}</div>
+                                <div class="mt-3 space-y-1 text-left" data-fit-list>
+                                    @foreach ($ragsBy as $competition => $n)
+                                        <div class="flex justify-between gap-2 rounded-lg bg-white/10 px-2 py-1 text-xs"><span class="truncate">{{ $competition }}</span><b class="shrink-0 tabular-nums">{{ $n }}</b></div>
+                                    @endforeach
                                 </div>
-                            @empty
-                                <div class="text-center text-sm font-bold">{{ __('Nobody lost to a bot this time. The bots go home empty-handed!') }}</div>
-                            @endforelse
-                        </div>
+                            </div>
+                        @endif
                     </div>
                 </x-graphic-card>
 
