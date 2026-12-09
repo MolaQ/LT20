@@ -1147,10 +1147,13 @@ new #[Layout('layouts::public')] class extends Component {
                                                 @endif
                                             </span>
                                         </td>
-                                        <td class="max-w-56 truncate px-2 py-1.5">
-                                            <x-crest :team="$row['team']" :size="18" class="me-1 align-middle" />
-                                            <button type="button" wire:click="showTeam({{ $row['team']->id }})" class="truncate hover:text-club hover:underline {{ $row['team']->is_bot ? 'italic' : '' }}"><x-supporter-name :user-id="$row['team']->user_id">{{ $row['team']->name }}</x-supporter-name></button>
-                                            <x-champion-trophies :team="$row['team']" class="ms-1" />
+                                        <td class="max-w-56 px-2 py-1.5">
+                                            {{-- Herb, nazwa (ucinana dopiero, gdy brakuje miejsca) i trofea w jednej linii --}}
+                                            <span class="flex min-w-0 items-center gap-1.5">
+                                                <x-crest :team="$row['team']" :size="18" />
+                                                <button type="button" wire:click="showTeam({{ $row['team']->id }})" class="min-w-0 truncate text-left hover:text-club hover:underline {{ $row['team']->is_bot ? 'italic' : '' }}"><x-supporter-name :user-id="$row['team']->user_id">{{ $row['team']->name }}</x-supporter-name></button>
+                                                <x-champion-trophies :team="$row['team']" />
+                                            </span>
                                         </td>
                                         <td class="px-1.5 py-1.5 text-right tabular-nums">{{ $row['played'] }}</td>
                                         <td class="px-1.5 py-1.5 text-right tabular-nums">{{ $row['won'] }}</td>

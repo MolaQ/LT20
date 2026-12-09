@@ -49,11 +49,25 @@
                                     <li class="{{ $row['mine'] ? 'bg-amber-50 dark:bg-amber-500/10' : '' }} flex items-center gap-3 px-3 py-2">
                                         <span class="pg-poster w-5 shrink-0 text-center text-xl leading-none"
                                             style="color: {{ $rankColors[$row['rank'] - 1] ?? 'inherit' }}; -webkit-text-stroke: 0.6px rgb(0 0 0 / 0.35);">{{ $row['rank'] }}</span>
-                                        {{-- Herby drużyn (App\Support\Crests), przy najwyższych zwycięstwach obu --}}
-                                        @foreach ($row['crests'] ?? [] as $crestSpec)
-                                            <x-crest :spec="$crestSpec" :size="20" class="-me-1.5" />
-                                        @endforeach
-                                        <span class="{{ $row['bot'] ? 'italic' : '' }} {{ $row['rank'] === 1 ? 'font-bold' : '' }} min-w-0 flex-1 truncate text-sm">{{ $row['name'] }}</span>
+                                        @if (isset($row['pair']))
+                                            {{-- Najwyższe zwycięstwa: zwycięzca nad pokonanym, każdy w swojej linii z herbem --}}
+                                            <span class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+                                                @foreach ($row['pair'] as $side)
+                                                    <span class="{{ $loop->first ? 'font-semibold' : 'text-ui-muted' }} flex min-w-0 items-center gap-2">
+                                                        @if ($side['crest'])
+                                                            <x-crest :spec="$side['crest']" :size="18" />
+                                                        @endif
+                                                        <span class="{{ $side['bot'] ? 'italic' : '' }} truncate">{{ $side['name'] }}</span>
+                                                    </span>
+                                                @endforeach
+                                            </span>
+                                        @else
+                                            {{-- Herb drużyny (App\Support\Crests) --}}
+                                            @foreach ($row['crests'] ?? [] as $crestSpec)
+                                                <x-crest :spec="$crestSpec" :size="20" class="-me-1.5" />
+                                            @endforeach
+                                            <span class="{{ $row['bot'] ? 'italic' : '' }} {{ $row['rank'] === 1 ? 'font-bold' : '' }} min-w-0 flex-1 truncate text-sm">{{ $row['name'] }}</span>
+                                        @endif
                                         <span class="pg-poster shrink-0 text-lg tabular-nums">{{ $row['value'] }}</span>
                                     </li>
                                 @endforeach

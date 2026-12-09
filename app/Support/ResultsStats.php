@@ -23,7 +23,7 @@ final class ResultsStats
      * Bloki oglądanego sezonu.
      *
      * @param  Collection<int, array<string, mixed>>  $table  wiersze App\Support\Standings::for (pusta w pucharach)
-     * @return list<array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool, crests: list<array<string, mixed>>}>, me: array{rank: int, name: string, bot: bool, value: string, mine: bool, crests: list<array<string, mixed>>}|null}>
+     * @return list<array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool, crests: list<array<string, mixed>>, pair?: list<array{name: string, bot: bool, crest: array<string, mixed>|null}>}>, me: array{rank: int, name: string, bot: bool, value: string, mine: bool, crests: list<array<string, mixed>>}|null}>
      */
     public static function season(Competition $competition, Collection $table, int $maxRound, ?int $myTeamId): array
     {
@@ -186,7 +186,7 @@ final class ResultsStats
     /**
      * Najwyższe zwycięstwa (różnica bramek, potem więcej strzelonych): trzy mecze.
      *
-     * @return array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool, crests: list<array<string, mixed>>}>, me: null}|null
+     * @return array{title: string, icon: string, unit: string, rows: list<array{rank: int, name: string, bot: bool, value: string, mine: bool, crests: list<array<string, mixed>>, pair?: list<array{name: string, bot: bool, crest: array<string, mixed>|null}>}>, me: null}|null
      */
     private static function biggestWins(Competition $competition, int $maxRound): ?array
     {
@@ -217,9 +217,19 @@ final class ResultsStats
                     'value' => max($f->home_goals, $f->away_goals).':'.min($f->home_goals, $f->away_goals),
                     'mine' => false,
                     'crests' => array_values(array_filter([$crest($homeWon ? $f->home : $f->away), $crest($homeWon ? $f->away : $f->home)])),
+                    // Dwie linie w karcie: zwycięzca (pogrubiony) nad pokonanym, każdy ze swoim herbem.
+                    'pair' => [
+                        ['name' => $team($homeWon ? $f->home : $f->away), 'bot' => self::isBot($homeWon ? $f->home : $f->away), 'crest' => $crest($homeWon ? $f->home : $f->away)],
+                        ['name' => $team($homeWon ? $f->away : $f->home), 'bot' => self::isBot($homeWon ? $f->away : $f->home), 'crest' => $crest($homeWon ? $f->away : $f->home)],
+                    ],
                 ];
             })->all()),
             'me' => null,
         ];
+    }
+
+    private static function isBot(mixed $entry): bool
+    {
+        return $entry instanceof CompetitionEntry && $entry->seasonTeam instanceof SeasonTeam && (bool) $entry->seasonTeam->is_bot;
     }
 }

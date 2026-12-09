@@ -93,9 +93,13 @@
                                 <tr wire:key="group-{{ $group }}-{{ $row['entry_id'] }}"
                                     class="{{ $zoneClass }} border-b border-zinc-100 last:border-b-0 dark:border-zinc-700/50 {{ $this->highlighted($row['team']->id) ? 'bg-amber-50 font-semibold dark:bg-amber-900/20' : '' }}">
                                     <td class="{{ $zoneBar }} px-3 py-1.5 text-right tabular-nums text-ui-muted">{{ $index + 1 }}.</td>
-                                    <td class="max-w-44 truncate px-2 py-1.5">
-                                        <x-crest :team="$row['team']" :size="16" class="me-1 align-[-3px]" /><button type="button" wire:click="showTeam({{ $row['team']->id }})" class="truncate hover:text-club hover:underline {{ $row['team']->is_bot ? 'italic' : '' }}">{{ $row['team']->name }}</button>
-                                        <x-champion-trophies :team="$row['team']" class="ms-1" />
+                                    <td class="max-w-48 px-2 py-1.5">
+                                        {{-- Herb, nazwa (ucinana dopiero, gdy brakuje miejsca) i trofea w jednej linii --}}
+                                        <span class="flex min-w-0 items-center gap-1.5">
+                                            <x-crest :team="$row['team']" :size="16" />
+                                            <button type="button" wire:click="showTeam({{ $row['team']->id }})" class="min-w-0 truncate text-left hover:text-club hover:underline {{ $row['team']->is_bot ? 'italic' : '' }}">{{ $row['team']->name }}</button>
+                                            <x-champion-trophies :team="$row['team']" />
+                                        </span>
                                     </td>
                                     <td class="px-1.5 py-1.5 text-right tabular-nums">{{ $row['played'] }}</td>
                                     <td class="px-1.5 py-1.5 text-right tabular-nums">{{ $row['won'] }}</td>
