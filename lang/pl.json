@@ -4039,5 +4039,10 @@
     "Changed by an administrator.": "Zmienione przez administratora.",
     "You can view this crest, but changing it needs the season editing permission.": "Możesz obejrzeć ten herb, ale do zmiany potrzebne jest uprawnienie do edycji sezonu.",
     "Scroll left": "Przewiń w lewo",
-    "Scroll right": "Przewiń w prawo"
+    "Scroll right": "Przewiń w prawo",
+    "Last matchdays": "Ostatnie kolejki",
+    "Missed": "Pudło",
+    "MD :number": "K:number",
+    "bonus points": "punkty bonusowe",
+    "average per matchday": "średnio na kolejkę"
 }
