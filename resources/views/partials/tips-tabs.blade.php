@@ -40,7 +40,7 @@
                 style="{{ \App\Support\CompetitionColors::style($row['trophy']) }} background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); box-shadow: inset 0 -2px 0 var(--c-accent);">
                 <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-ui-surface shadow-xs">
                     @if (isset($trophyIcons[$row['trophy']]))
-                        <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['trophy']] }}" alt="" class="size-7 object-contain" title="{{ __('Trophy to win') }}">
+                        <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['trophy']] }}" alt="{{ __('Trophy to win') }}" class="size-7 object-contain" title="{{ __('Trophy to win') }}">
                     @else
                         <x-ui.icon name="trophy" class="text-amber-500" />
                     @endif
@@ -204,7 +204,7 @@
                     @forelse ($extras['competitions'] as $row)
                         <div class="flex items-center gap-2 text-sm" wire:key="cfav-{{ $loop->index }}">
                             @if (isset($trophyIcons[$row['trophy']]))
-                                <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['trophy']] }}" alt="" class="size-5 object-contain">
+                                <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['trophy']] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="size-5 object-contain">
                             @else
                                 <x-ui.icon name="trophy" variant="micro" class="text-amber-500" />
                             @endif

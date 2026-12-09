@@ -31,6 +31,17 @@ return [
     // Konto na X (np. @LechTYPER): podpis w kartach X przy linkach do strony i w postach z przycisku „Opublikuj na X”.
     'x_handle' => env('CLUB_X_HANDLE'),
 
+    // Profile w serwisach społecznościowych (SEO 09.12.2026): linki w stopce i „sameAs” w danych strukturalnych,
+    // po których Google i audyty łączą profile ze stroną. Puste = nie pokazujemy. X bierze się z x_handle, gdy brak adresu.
+    'socials' => [
+        'facebook' => env('CLUB_FACEBOOK_URL'),
+        'instagram' => env('CLUB_INSTAGRAM_URL'),
+        'x' => env('CLUB_X_URL'),
+        'youtube' => env('CLUB_YOUTUBE_URL'),
+        'tiktok' => env('CLUB_TIKTOK_URL'),
+        'linkedin' => env('CLUB_LINKEDIN_URL'),
+    ],
+
     // Hashtag gry w postach na X.
     'hashtag' => env('CLUB_HASHTAG', 'LechTYPER'),
 

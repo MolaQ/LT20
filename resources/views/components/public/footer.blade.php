@@ -24,10 +24,18 @@
     <div class="px-4 pb-28 pt-10 lg:px-10 lg:pb-8">
         <div class="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
             <div class="flex items-center gap-4">
-                <img src="{{ asset(config('club.logo')) }}" alt="" width="56" height="56" loading="lazy" class="size-14 object-contain">
+                <img src="{{ asset(config('club.logo')) }}" alt="{{ \App\Support\Seo::brand() }}" title="{{ \App\Support\Seo::brand() }}" width="56" height="56" loading="lazy" class="size-14 object-contain">
                 <div>
                     <p class="text-2xl font-semibold text-white">{{ $brand }}</p>
                     <p class="text-sm">{{ __('An unofficial tipping game for Lech Poznań fans.') }}</p>
+                    {{-- Profile w mediach społecznościowych (Seo::socials, .env CLUB_*_URL) --}}
+                    @if ($socials = \App\Support\Seo::socials())
+                        <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold">
+                            @foreach ($socials as $network => $url)
+                                <li><a href="{{ $url }}" target="_blank" rel="noopener me" class="text-white/80 underline-offset-2 hover:text-white hover:underline">{{ ['facebook' => 'Facebook', 'instagram' => 'Instagram', 'x' => 'X', 'youtube' => 'YouTube', 'tiktok' => 'TikTok', 'linkedin' => 'LinkedIn'][$network] ?? ucfirst($network) }}</a></li>
+                            @endforeach
+                        </ul>
+                    @endif
                 </div>
             </div>
 

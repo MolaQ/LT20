@@ -41,7 +41,7 @@
                     class="mx-auto block max-h-[38vh] w-full object-contain">
             </a>
         @else
-            <img src="{{ $news->thumbUrl() }}" alt="" width="600" height="315" loading="lazy"
+            <img src="{{ $news->thumbUrl() }}" alt="{{ $news->title }}" title="{{ $news->title }}" width="600" height="315" loading="lazy"
                 class="aspect-[1200/630] w-full object-cover transition duration-300 motion-safe:group-hover:scale-[1.02]">
         @endif
     @endif

@@ -279,7 +279,7 @@ new #[Layout('layouts::public')] class extends Component {
         @endphp
 
         {{-- Baner sezonu (wzór dla banerów innych stron: x-page-banner) --}}
-        <x-page-banner :title="$season->title" :subtitle="filled($season->slogan) ? $season->slogan : null" :image="$season->sponsor_banner_url" :slides="\App\Models\BannerCampaign::forSlot(\App\Enums\BannerSlot::Season)">
+        <x-page-banner :heading="__('Lech Poznań match predictor')" :title="$season->title" :subtitle="filled($season->slogan) ? $season->slogan : null" :image="$season->sponsor_banner_url" :slides="\App\Models\BannerCampaign::forSlot(\App\Enums\BannerSlot::Season)">
             <x-slot:aside>
                 @if ($season->sponsor_logo_url || filled($season->sponsor_name))
                     @php
@@ -900,6 +900,27 @@ new #[Layout('layouts::public')] class extends Component {
 
         {{-- Kawka (18.11.2026): dobrowolne wsparcie projektu, pod tabelą ligi i ciekawostkami --}}
         <x-coffee-button variant="banner" />
+
+        {{--
+            O grze dla gości (SEO, 09.12.2026): stały tekst z opisem typera dla wyszukiwarek i nowych osób,
+            z linkami do poradnika, regulaminu i FAQ. Zalogowani gracze go nie widzą.
+        --}}
+        @guest
+            <section class="rounded-2xl border border-ui-line bg-ui-surface p-5 sm:p-6">
+                <h2 class="font-display text-xl font-semibold">{{ __('What is :name?', ['name' => \App\Support\Seo::brand()]) }}</h2>
+                <div class="mt-3 grid gap-4 text-sm leading-relaxed text-ui-muted md:grid-cols-3">
+                    <p>{{ __('A free match predictor for Lech Poznań fans. Before every Lech match in Ekstraklasa, the Polish Cup and European cups you tip the score, and that one tip counts in all your competitions.') }}</p>
+                    <p>{{ __('Your team plays in a league with promotion and relegation, in the Polish Cup and in European cups against other fans. You also pick Lech players: their goals, assists and clean sheets add bonus points.') }}</p>
+                    <p>{{ __('Season after season you collect trophies and Hall of Fame points, compare statistics with your rivals and share the results with friends. A matchday takes just a few minutes.') }}</p>
+                </div>
+                <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
+                    <a href="{{ route('howto') }}" wire:navigate class="text-club hover:underline">{{ __('How to play') }}</a>
+                    <a href="{{ route('rules') }}" wire:navigate class="text-club hover:underline">{{ __('Rules') }}</a>
+                    <a href="{{ route('faq') }}" wire:navigate class="text-club hover:underline">{{ __('FAQ') }}</a>
+                    <a href="{{ route('hall-of-fame') }}" wire:navigate class="text-club hover:underline">{{ __('Hall of Fame') }}</a>
+                </div>
+            </section>
+        @endguest
     @else
         {{-- Bez aktywnego sezonu: duży baner zapraszający do gry (z zapowiedzią sezonu w przygotowaniu) --}}
         <section class="lech-banner relative overflow-hidden rounded-2xl px-6 py-10 sm:px-10 sm:py-12">
@@ -975,7 +996,7 @@ new #[Layout('layouts::public')] class extends Component {
                         class="comp-banner group flex items-center gap-4 rounded-2xl px-4 py-4 transition hover:brightness-110" style="{{ \App\Support\CompetitionColors::style($ck) }}">
                         <span class="comp-badge relative z-10 grid size-12 shrink-0 place-items-center rounded-full">
                             @if (isset($trophyIcons[$row['key']]))
-                                <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['key']] }}" alt="" width="40" height="40" class="size-10 object-contain">
+                                <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['key']] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" width="40" height="40" class="size-10 object-contain">
                             @else
                                 <x-ui.icon name="trophy" class="size-7" />
                             @endif

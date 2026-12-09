@@ -499,7 +499,7 @@ new #[Layout('layouts::public')] class extends Component {
                             'border-lech-200 bg-lech-50/60 hover:border-lech-400 dark:border-lech-800 dark:bg-lech-950/40' => ! $row['out'],
                         ])>
                         @if (isset($this->icons[$row['trophy']]))
-                            <img loading="lazy" decoding="async" src="{{ $this->icons[$row['trophy']] }}" alt="" class="{{ $row['out'] ? 'opacity-40 grayscale' : '' }} size-10 shrink-0 object-contain">
+                            <img loading="lazy" decoding="async" src="{{ $this->icons[$row['trophy']] }}" alt="{{ $row['name'] }}" title="{{ $row['name'] }}" class="{{ $row['out'] ? 'opacity-40 grayscale' : '' }} size-10 shrink-0 object-contain">
                         @else
                             <x-ui.icon name="trophy" class="size-10 shrink-0 text-amber-500" />
                         @endif

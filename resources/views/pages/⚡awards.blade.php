@@ -364,7 +364,7 @@ new #[Layout('layouts::public')] class extends Component {
                             <span class="mt-1 block text-[11px] text-lech-200">{{ $meta[$key]['short'] }}</span>
                         </span>
                         @if (isset($this->icons[$key]))
-                            <img loading="lazy" decoding="async" src="{{ $this->icons[$key] }}" alt="" class="pointer-events-none -mt-1 size-14 shrink-0 object-contain drop-shadow-lg">
+                            <img loading="lazy" decoding="async" src="{{ $this->icons[$key] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="pointer-events-none -mt-1 size-14 shrink-0 object-contain drop-shadow-lg">
                         @else
                             <x-ui.icon name="trophy" class="pointer-events-none -mt-1 size-12 shrink-0 text-white/25" />
                         @endif

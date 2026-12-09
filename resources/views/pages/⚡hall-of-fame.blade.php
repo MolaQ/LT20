@@ -269,7 +269,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 @foreach (array_slice($row['trophies'], 0, 4, true) as $key => $count)
                                     <span class="inline-flex items-center" title="{{ $trophyNames[$key] ?? $key }}">
                                         @if (isset($this->icons[$key]))
-                                            <img loading="lazy" decoding="async" src="{{ $this->icons[$key] }}" alt="" class="size-7 object-contain drop-shadow">
+                                            <img loading="lazy" decoding="async" src="{{ $this->icons[$key] }}" alt="{{ $trophyNames[$key] ?? $key }}" class="size-7 object-contain drop-shadow">
                                         @else
                                             <x-ui.icon name="trophy" variant="mini" class="text-amber-300" />
                                         @endif

@@ -96,7 +96,7 @@ new #[Layout('layouts::shell')] class extends Component {
 
         <x-ui.card class="space-y-3 self-start">
             <x-ui.heading>{{ __('Your banner') }}</x-ui.heading>
-            <img src="{{ $campaign->imageUrl() }}" alt="" class="w-full rounded-lg border border-ui-line object-cover">
+            <img src="{{ $campaign->imageUrl() }}" alt="{{ __('Banner') }}" class="w-full rounded-lg border border-ui-line object-cover">
             <div class="text-sm">{{ $campaign->slot->label() }}</div>
             @if (filled($campaign->title))
                 <div class="text-sm font-medium">{{ $campaign->title }}</div>

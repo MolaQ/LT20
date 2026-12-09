@@ -82,7 +82,7 @@ new #[Layout('layouts::public')] class extends Component {
         <div class="relative z-10 flex items-center gap-4">
             <div class="comp-badge {{ $dashed }} flex size-20 shrink-0 items-center justify-center rounded-full shadow-lg">
                 @if (isset($icons[$this->key]))
-                    <img src="{{ $icons[$this->key] }}" alt="" class="size-14 object-contain">
+                    <img src="{{ $icons[$this->key] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="size-14 object-contain">
                 @else
                     <x-ui.icon name="trophy" class="size-9" />
                 @endif
