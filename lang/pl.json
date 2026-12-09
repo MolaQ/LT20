@@ -3972,5 +3972,15 @@
     "Five matches.": "Pięć meczów.",
     ":n match|:n matches": ":n mecz|:n mecze|:n meczów",
     "You tip the score of Lech's match and that one tip plays your five matches in four competitions at once: the league, Puchar Polski, the European cups and Liga Legend. Free at :site.": "Typujesz wynik meczu Lecha, a ten jeden typ rozgrywa naraz Twoje pięć meczów w czterech rozgrywkach: w lidze, Pucharze Polski, pucharach europejskich i Lidze Legend. Za darmo na :site.",
-    "One score of Lech's match plays your five matches in four competitions at once.": "Jeden wynik meczu Lecha rozgrywa naraz pięć Twoich meczów w czterech rozgrywkach."
+    "One score of Lech's match plays your five matches in four competitions at once.": "Jeden wynik meczu Lecha rozgrywa naraz pięć Twoich meczów w czterech rozgrywkach.",
+    "up to 3 for the result, difference and exact score": "do 3 za rozstrzygnięcie, różnicę i dokładny wynik",
+    "goals and assists of up to :n player|goals and assists of up to :n players": "gole i asysty maks. :n piłkarza|gole i asysty maks. :n piłkarzy|gole i asysty maks. :n piłkarzy",
+    "yes or no about the match": "tak albo nie o meczu",
+    "clean sheets of his players and defence questions": "czyste konta jego piłkarzy i pytania obrony",
+    "Where do the goals come from?": "Skąd biorą się gole?",
+    "In LechTYPER your team scores with your tip, the goals and assists of your Lech players and the attack questions. The rival defends with clean sheets and defence questions. Check it at :site.": "W LechTYPERZE Twoja drużyna strzela gole Twoim typem, golami i asystami Twoich piłkarzy Lecha oraz pytaniami ataku. Rywal broni się czystymi kontami i pytaniami obrony. Sprawdź na :site.",
+    "Where do": "Skąd biorą się",
+    "the goals come from?": "gole?",
+    "Goals of your team": "Gole Twojej drużyny",
+    "Every match of your team ends with a real score. Example numbers.": "Każdy mecz Twojej drużyny kończy się prawdziwym wynikiem. Liczby przykładowe."
 }
