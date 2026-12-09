@@ -190,8 +190,11 @@ new #[Layout('layouts::public')] class extends Component {
         ]);
 
         $mine = $rows->search(fn($row) => $row['me']);
-        $start = $mine === false ? 0 : max(0, min($mine - 2, $rows->count() - 5));
-        $shown = $rows->slice($start, 5)->values()->map(function (array $row) use ($played): array {
+        // Siedem wierszy z drużyną gracza w środku (3 wyżej, 3 niżej); przy górze lub dole tabeli okno się przesuwa,
+        // np. trzecia od końca: cztery wyżej i dwie niżej (09.12.2026).
+        $size = 7;
+        $start = $mine === false ? 0 : max(0, min($mine - intdiv($size, 2), $rows->count() - $size));
+        $shown = $rows->slice($start, $size)->values()->map(function (array $row) use ($played): array {
             // Forma: pięć ostatnich meczów od najstarszego, W/D/L.
             $row['form'] = $played->filter(fn($f) => (int) $f->home_entry_id === $row['entry'] || (int) $f->away_entry_id === $row['entry'])
                 ->take(5)->reverse()->map(function ($f) use ($row): string {
