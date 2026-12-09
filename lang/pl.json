@@ -3994,5 +3994,16 @@
     "No players fielded.": "Bez wystawionych zawodników.",
     "No questions or players in this matchday.": "W tej kolejce nie ma pytań ani zawodników.",
     "Matchday :n: :count team got hit with a wet rag by a bot.|Matchday :n: :count teams got hit with a wet rag by a bot.": "Mokre szmaty :n. kolejki: :count drużyna oberwała od bota.|Mokre szmaty :n. kolejki: :count drużyny oberwały od botów.|Mokre szmaty :n. kolejki: :count drużyn oberwało od botów.",
-    "team got hit with a wet rag|teams got hit with a wet rag": "drużyna oberwała mokrą szmatą|drużyny oberwały mokrą szmatą|drużyn oberwało mokrą szmatą"
+    "team got hit with a wet rag|teams got hit with a wet rag": "drużyna oberwała mokrą szmatą|drużyny oberwały mokrą szmatą|drużyn oberwało mokrą szmatą",
+    ":team is waiting for you in LechTYPER": ":team czeka na Ciebie w LechTYPERZE",
+    "We have not seen you for a while. Without your tip your team plays without a chance: the rivals tip, you do not.": "Dawno Cię nie było. Bez Twojego typu Twoja drużyna gra bez szans: rywale typują, Ty nie.",
+    "Next match: :fixture, :date. Tipping is open until kick-off.": "Najbliższy mecz: :fixture, :date. Typujesz do pierwszego gwizdka.",
+    "After several matchdays without a tip a bot took over your team. Log in and ask to come back: the administrator will return you to the game.": "Po kilku kolejkach bez typu Twoją drużynę przejął bot. Zaloguj się i poproś o powrót, a administrator przywróci Cię do gry.",
+    "Remember: 5 matchdays in a row without a tip and from the next season a bot takes over your team.": "Pamiętaj: 5 kolejek z rzędu bez typu i od nowego sezonu Twoją drużynę przejmie bot.",
+    "“Come back to the game” email": "Mail „Wróć do gry”",
+    "Players who have not tipped the last 2 matchdays and have not visited the site for 10 days get an email at 6 PM, up to 3 days before the next match: the fixture, a link to tip and, for Inactive accounts, how to come back. At most once every 14 days, never to those who unsubscribed from reminders. You can also send it by hand in Users (filter “Left the game”). Turned off: only the manual sending stays.": "Gracze bez typu w 2 ostatnich kolejkach, którzy od 10 dni nie zaglądali na stronę, dostają o 18:00, najwcześniej 3 dni przed meczem, mail z najbliższym meczem i linkiem do typowania, a konta Inactive także informację, jak wrócić. Najwyżej raz na 14 dni i nigdy do wypisanych z przypomnień. Możesz go też wysłać ręcznie w Użytkownikach (filtr „Porzucili grę”). Wyłączony: zostaje tylko wysyłka ręczna.",
+    "Left the game": "Porzucili grę",
+    "“Come back” emails sent: :sent of :count. Skipped: unconfirmed, unsubscribed or emailed in the last 14 days.": "Wysłane maile „Wróć do gry”: :sent z :count. Pominięte: niepotwierdzone, wypisane albo z takim mailem w ostatnich 14 dniach.",
+    "Send the “come back to the game” email to the selected accounts?": "Wysłać mail „Wróć do gry” do zaznaczonych kont?",
+    "Remind about the game": "Przypomnij o grze"
 }

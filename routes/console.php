@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\Automats;
+use App\Support\Comeback;
 use App\Support\EveMail;
 use App\Support\LiveFeed;
 use App\Support\MatchPreview;
@@ -57,6 +58,13 @@ Artisan::command('mail:recaps', function () {
 })->purpose('Email players the summary of the last settled matchday');
 
 Schedule::command('mail:recaps')->everyFiveMinutes()->withoutOverlapping();
+
+// Mail „wróć do gry” dla tych, którzy porzucili grę (App\Support\Comeback): raz dziennie o 18:00, przed najbliższą kolejką.
+Artisan::command('mail:comeback', function () {
+    $this->info('Comeback emails sent: '.Comeback::tick());
+})->purpose('Email players who left the game before the next matchday');
+
+Schedule::command('mail:comeback')->dailyAt('18:00')->withoutOverlapping();
 
 // Strona gry na Facebooku (App\Support\SocialAutoPost): wpis „typowanie otwarte” i tabela po kolejce, każdy raz na kolejkę,
 // oraz zaplanowane wpisy z panelu i podglądu grafiki (App\Support\SocialSchedules).
