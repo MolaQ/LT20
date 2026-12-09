@@ -256,10 +256,13 @@ final class Crests
             [$primary, $secondary] = [$secondary, $primary];
         }
         $used = $plain ? [$primary] : [$primary, $secondary];
-        $borders = array_values(array_filter(
-            array_merge(self::BORDERS, in_array('white', $used, true) ? ['white'] : []),
-            fn (string $c) => $plain ? $c !== $primary : ($c === 'white' || ! in_array($c, $used, true)),
-        ));
+        $borders = [];
+        foreach (array_merge(self::BORDERS, in_array('white', $used, true) ? ['white'] : []) as $c) {
+            // Jednolite pole: obwódka inna niż pole. Dwa kolory: obwódka spoza pola (biała może powtarzać biel z pola).
+            if (($plain && $c !== $primary) || (! $plain && ($c === 'white' || ! in_array($c, $used, true)))) {
+                $borders[] = $c;
+            }
+        }
         $ink = self::pick(array_values(array_filter(array_keys(Crest::COLORS), fn ($c) => self::contrasts($primary, $c))), 'white');
 
         return [
