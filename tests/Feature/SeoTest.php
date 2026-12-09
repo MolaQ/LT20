@@ -91,3 +91,16 @@ test('the predictor landing page is public and in the sitemap', function () {
     $this->get(route('typer'))->assertOk()->assertSee('<link rel="canonical"', false);
     $this->get('/sitemap.xml')->assertSee(route('typer'), false);
 });
+
+test('page titles stay between 30 and 60 characters and descriptions differ per page', function () {
+    expect(Seo::brand())->toBe(ltrim((string) config('app.name'), '#'))
+        ->and(mb_strlen(Seo::title('FAQ')))->toBeGreaterThanOrEqual(30)
+        ->and(Seo::title('FAQ'))->toStartWith('FAQ - ')
+        ->and(mb_strlen(Seo::title(str_repeat('Bardzo długi tytuł newsa ', 6))))->toBeLessThanOrEqual(60)
+        ->and(Seo::title(null))->toContain(Seo::brand())
+        ->and(Seo::title('Wyniki i tabele sezonu'))->toBe('Wyniki i tabele sezonu - '.Seo::brand());
+
+    expect(Seo::describe('Zasady'))->not->toBe(Seo::describe('FAQ'))
+        ->and(Seo::describe(null))->toBe(Seo::defaultDescription())
+        ->and(mb_strlen(Seo::describe(str_repeat('Długi tytuł ', 20))))->toBeLessThanOrEqual(160);
+});

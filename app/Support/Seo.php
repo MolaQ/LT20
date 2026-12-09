@@ -76,6 +76,68 @@ final class Seo
         ];
     }
 
+    /** Nazwa serwisu do tytułów i danych dla wyszukiwarek: bez znaku „#” (np. „LechTYPER” zamiast „#LechTYPER”), SEO 09.12.2026. */
+    public static function brand(): string
+    {
+        return ltrim((string) config('app.name'), '#');
+    }
+
+    /**
+     * Tytuł strony dla wyszukiwarek (SEO 09.12.2026, audyt: tytuły za krótkie i za długie): docelowo 30–60 znaków.
+     * Krótki tytuł dostaje opis serwisu („FAQ - Typer meczów Lecha Poznań | LechTYPER”), długi traci nazwę serwisu
+     * i w razie potrzeby jest skracany.
+     */
+    public static function title(?string $title): string
+    {
+        $brand = self::brand();
+        $title = trim((string) $title);
+        if ($title === '' || ltrim($title, '#') === $brand) {
+            return $brand.' - '.__('Lech Poznań match predictor');
+        }
+
+        $full = $title.' - '.$brand;
+        if (mb_strlen($full) < 30) {
+            return $title.' - '.__('Lech Poznań match predictor').' | '.$brand;
+        }
+        if (mb_strlen($full) > 60) {
+            return mb_strlen($title) <= 60 ? $title : self::clip($title, 60);
+        }
+
+        return $full;
+    }
+
+    /**
+     * Opis strony: własny (Seo::description) albo ogólny poprzedzony tytułem strony, żeby każda podstrona
+     * miała inny opis (SEO 09.12.2026, audyt: nieunikalne opisy).
+     */
+    public static function describe(?string $title): string
+    {
+        if (self::$description !== null) {
+            return self::$description;
+        }
+        $title = trim((string) $title);
+
+        return $title === '' || ltrim($title, '#') === self::brand()
+            ? self::defaultDescription()
+            : self::clip($title.' – '.self::defaultDescription());
+    }
+
+    /**
+     * Adresy profili serwisu w mediach społecznościowych (config club.socials, X także z club.x_handle).
+     *
+     * @return array<string, string> klucz serwisu => adres
+     */
+    public static function socials(): array
+    {
+        $socials = array_filter(array_map(fn ($url) => is_string($url) ? trim($url) : '', (array) config('club.socials', [])));
+        $handle = ltrim(trim((string) config('club.x_handle')), '@');
+        if (! isset($socials['x']) && $handle !== '') {
+            $socials['x'] = 'https://x.com/'.$handle;
+        }
+
+        return $socials;
+    }
+
     public static function defaultDescription(): string
     {
         return __('Tip the score of every Lech Poznań match, build your squad and play in leagues and cups with other fans. Free, a few minutes per matchday.');
@@ -93,7 +155,7 @@ final class Seo
                 '@type' => 'WebSite',
                 '@id' => $home.'#website',
                 'url' => $home,
-                'name' => (string) config('app.name'),
+                'name' => self::brand(),
                 'description' => self::defaultDescription(),
                 'inLanguage' => str_replace('_', '-', app()->getLocale()),
                 'publisher' => ['@id' => $home.'#organization'],
@@ -101,10 +163,10 @@ final class Seo
             [
                 '@type' => 'Organization',
                 '@id' => $home.'#organization',
-                'name' => (string) config('app.name'),
+                'name' => self::brand(),
                 'url' => $home,
                 'logo' => asset((string) config('club.logo')),
-            ],
+            ] + (self::socials() === [] ? [] : ['sameAs' => array_values(self::socials())]),
             ...self::$schema,
         ];
 

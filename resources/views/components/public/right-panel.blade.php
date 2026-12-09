@@ -28,7 +28,7 @@
             <a href="{{ route('news.show', $item) }}" wire:navigate
                 class="group flex gap-3 border-t border-ui-line px-4 py-3 transition hover:bg-ui-raised/60">
                 @if ($thumb)
-                    <img src="{{ $thumb }}" alt="" loading="lazy" class="size-12 shrink-0 rounded-lg object-cover">
+                    <img src="{{ $thumb }}" alt="{{ $item->title }}" title="{{ $item->title }}" loading="lazy" class="size-12 shrink-0 rounded-lg object-cover">
                 @else
                     <span class="flex size-12 shrink-0 flex-col items-center justify-center rounded-lg bg-lech-50 text-club dark:bg-lech-950/60">
                         <span class="text-base font-semibold leading-none tabular-nums">{{ $item->published_at->format('d') }}</span>

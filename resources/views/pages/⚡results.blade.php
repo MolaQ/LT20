@@ -866,7 +866,7 @@ new #[Layout('layouts::public')] class extends Component {
                 <div class="flex min-w-0 items-center gap-4">
                     <div class="comp-badge {{ $dashed }} flex size-20 shrink-0 items-center justify-center rounded-full shadow-lg" title="{{ __('Trophy to win') }}">
                         @if (isset($bannerIcons[$colorKey]))
-                            <img src="{{ $bannerIcons[$colorKey] }}" alt="" class="size-14 object-contain">
+                            <img src="{{ $bannerIcons[$colorKey] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="size-14 object-contain">
                         @else
                             <x-ui.icon name="trophy" class="size-9" />
                         @endif
@@ -1055,7 +1055,7 @@ new #[Layout('layouts::public')] class extends Component {
                         <x-share-image :title="__('Table').' · '.($this->competition->name ?: $this->competition->type->label()).' · '.$this->season->title.' · '.__('After matchday :number', ['number' => max(1, $round)])" class="ms-auto" />
                         <span class="comp-badge {{ $dashed }} flex size-9 shrink-0 items-center justify-center rounded-full shadow">
                             @if (isset($bannerIcons[$colorKey]))
-                                <img loading="lazy" decoding="async" src="{{ $bannerIcons[$colorKey] }}" alt="" class="size-6 object-contain">
+                                <img loading="lazy" decoding="async" src="{{ $bannerIcons[$colorKey] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="size-6 object-contain">
                             @else
                                 <x-ui.icon name="trophy" variant="micro" />
                             @endif

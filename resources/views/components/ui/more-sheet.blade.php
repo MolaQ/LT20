@@ -83,7 +83,7 @@
         Android bez okna instalacji przez menu przeglądarki, a w przeglądarce Messengera/Facebooka najpierw „Otwórz w Chrome”.
     --}}
     <div x-data="uiInstall" x-show="canInstall || ios || noPrompt" x-cloak class="flex items-center gap-3 rounded-xl bg-ui-raised/70 px-3 py-2.5">
-        <img src="{{ asset('images/icon-192.png') }}" alt="" class="size-9 rounded-lg">
+        <img src="{{ asset('images/icon-192.png') }}" alt="{{ \App\Support\Seo::brand() }}" title="{{ \App\Support\Seo::brand() }}" class="size-9 rounded-lg">
         <div class="min-w-0 flex-1 text-xs">
             <span class="block text-sm font-semibold">{{ __('Install the app') }}</span>
             <span x-show="ios" class="text-ui-muted">{{ __('Tap Share, then “Add to Home Screen”.') }}</span>

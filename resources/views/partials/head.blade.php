@@ -1,18 +1,18 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-<title>
-    {{ filled($title ?? null) && $title !== config('app.name') ? $title.' - '.config('app.name', 'Laravel') : config('app.name', 'Laravel') }}
-</title>
+{{-- Tytuł 30–60 znaków z nazwą serwisu bez „#” (Seo::title, SEO 09.12.2026) --}}
+<title>{{ \App\Support\Seo::title($title ?? null) }}</title>
 
 {{-- Wyszukiwarki i podgląd linków (X, Facebook, WhatsApp): opis i obrazek z App\Support\Seo. --}}
 @php
     $seo = \App\Support\Seo::current();
-    $seoTitle = filled($title ?? null) && $title !== config('app.name') ? $title.' - '.config('app.name') : config('app.name');
+    $seoTitle = \App\Support\Seo::title($title ?? null);
+    $seoDescription = \App\Support\Seo::describe($title ?? null);
     $noindex = $seo['noindex'] || request()->is('panel', 'panel/*', 'settings', 'settings/*', 'login', 'register', 'forgot-password', 'reset-password/*', 'email/*', 'user/*', 'partner/*',
         'tips', 'tips/*', 'my-stats', 'sparingi', 'sparing/*', 'wiadomosci', 'offline');
 @endphp
-<meta name="description" content="{{ $seo['description'] }}">
+<meta name="description" content="{{ $seoDescription }}">
 {{-- Weryfikacja w Google Search Console i Bing (kody z .env, config/services.php). --}}
 @if (request()->routeIs('home'))
     @if (filled(config('services.search_verification.google')))
@@ -28,10 +28,10 @@
     <link rel="canonical" href="{{ url()->current() }}">
 @endif
 <meta property="og:type" content="{{ $seo['type'] }}">
-<meta property="og:site_name" content="{{ config('app.name') }}">
+<meta property="og:site_name" content="{{ \App\Support\Seo::brand() }}">
 <meta property="og:locale" content="{{ app()->getLocale() === 'pl' ? 'pl_PL' : 'en_GB' }}">
 <meta property="og:title" content="{{ $seoTitle }}">
-<meta property="og:description" content="{{ $seo['description'] }}">
+<meta property="og:description" content="{{ $seoDescription }}">
 <meta property="og:url" content="{{ url()->current() }}">
 <meta property="og:image" content="{{ $seo['image'] }}">
 <meta property="og:image:alt" content="{{ $seoTitle }}">
@@ -51,7 +51,7 @@
     <meta name="twitter:site" content="{{ config('club.x_handle') }}">
 @endif
 <meta name="twitter:title" content="{{ $seoTitle }}">
-<meta name="twitter:description" content="{{ $seo['description'] }}">
+<meta name="twitter:description" content="{{ $seoDescription }}">
 <meta name="twitter:image" content="{{ $seo['image'] }}">
 
 @unless ($noindex)
