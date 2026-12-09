@@ -39,23 +39,30 @@
                     class="grid gap-2 p-1 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($blocks as $block)
                         <div class="overflow-hidden rounded-xl bg-ui-surface text-ui-ink shadow-sm" wire:key="stat-{{ $view }}-{{ $loop->index }}">
-                            <div class="flex items-center gap-2 px-3 py-2 text-xs font-bold uppercase tracking-wider"
+                            <div class="flex min-h-12 items-center gap-2 px-3 py-2 text-xs font-bold uppercase tracking-wider"
                                 style="background: linear-gradient(90deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); box-shadow: inset 0 -2px 0 var(--c-accent);">
                                 <x-ui.icon :name="$block['icon']" variant="micro" />
-                                <span class="truncate">{{ $block['title'] }}</span>
+                                <span class="leading-snug">{{ $block['title'] }}</span>
                             </div>
                             <ol class="divide-y divide-ui-line">
                                 @foreach ($block['rows'] as $row)
                                     <li class="{{ $row['mine'] ? 'bg-amber-50 dark:bg-amber-500/10' : '' }} flex items-center gap-3 px-3 py-2">
                                         <span class="pg-poster w-5 shrink-0 text-center text-xl leading-none"
                                             style="color: {{ $rankColors[$row['rank'] - 1] ?? 'inherit' }}; -webkit-text-stroke: 0.6px rgb(0 0 0 / 0.35);">{{ $row['rank'] }}</span>
+                                        {{-- Herby drużyn (App\Support\Crests), przy najwyższych zwycięstwach obu --}}
+                                        @foreach ($row['crests'] ?? [] as $crestSpec)
+                                            <x-crest :spec="$crestSpec" :size="20" class="-me-1.5" />
+                                        @endforeach
                                         <span class="{{ $row['bot'] ? 'italic' : '' }} {{ $row['rank'] === 1 ? 'font-bold' : '' }} min-w-0 flex-1 truncate text-sm">{{ $row['name'] }}</span>
-                                        <span class="pg-poster shrink-0 text-lg tabular-nums">{{ $row['value'] }}@if ($block['unit'] !== '')<span class="ml-1 font-sans text-[10px] font-bold uppercase text-ui-muted">{{ $block['unit'] }}</span>@endif</span>
+                                        <span class="pg-poster shrink-0 text-lg tabular-nums">{{ $row['value'] }}</span>
                                     </li>
                                 @endforeach
                                 @if ($block['me'])
                                     <li class="flex items-center gap-3 bg-amber-50 px-3 py-2 dark:bg-amber-500/10">
                                         <span class="w-5 shrink-0 text-center text-xs font-bold tabular-nums text-ui-muted">{{ $block['me']['rank'] }}.</span>
+                                        @foreach ($block['me']['crests'] ?? [] as $crestSpec)
+                                            <x-crest :spec="$crestSpec" :size="20" class="-me-1.5" />
+                                        @endforeach
                                         <span class="min-w-0 flex-1 truncate text-sm font-semibold">{{ __('You') }} · {{ $block['me']['name'] }}</span>
                                         <span class="pg-poster shrink-0 text-lg tabular-nums">{{ $block['me']['value'] }}</span>
                                     </li>
