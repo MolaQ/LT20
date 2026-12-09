@@ -27,7 +27,7 @@ test('the season wrap sums the season of a player', function () {
     $myEntry = CompetitionEntry::create(['competition_id' => $league->id, 'season_team_id' => $mine->id, 'seed' => 1]);
     $theirEntry = CompetitionEntry::create(['competition_id' => $league->id, 'season_team_id' => $theirs->id, 'seed' => 2]);
 
-    foreach ([1 => [2, 1, 3, 2], 2 => [2, 1, 1, 4]] as $number => [$lech, $opponent, $points, $bonus]) {
+    foreach ([1 => [2, 1, 3, 2], 2 => [2, 1, 1, 5]] as $number => [$lech, $opponent, $points, $bonus]) {
         $matchday = Matchday::create(['season_id' => $season->id, 'number' => $number, 'opponent' => 'Rywal '.$number, 'is_home' => true,
             'kickoff_at' => now()->subWeeks(3 - $number), 'status' => MatchdayStatus::Played->value, 'lech_goals' => 2, 'opponent_goals' => 1]);
         Tip::create(['matchday_id' => $matchday->id, 'user_id' => $me->id, 'lech_goals' => $lech, 'opponent_goals' => $opponent, 'saved_at' => now()->subWeeks(3 - $number)]);
@@ -39,8 +39,8 @@ test('the season wrap sums the season of a player', function () {
     $wrap = PremiumStats::wrap($me, $season);
 
     expect($wrap['played'])->toBe(2)
-        ->and($wrap['points'])->toBe(10)
-        ->and($wrap['best'])->toBe(['number' => 2, 'points' => 5])
+        ->and($wrap['points'])->toBe(11)
+        ->and($wrap['best'])->toBe(['number' => 2, 'points' => 6])
         ->and($wrap['exact'])->toBe(1)
         ->and($wrap['outcome'])->toBe(100)
         ->and($wrap['favourite'])->toBe([2, 1, 2])
