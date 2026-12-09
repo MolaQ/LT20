@@ -52,6 +52,18 @@ new #[Layout('layouts::public')] class extends Component {
             ?? $matchdays->last(fn($m) => $m->status === MatchdayStatus::Played);
     }
 
+    /** Pojedynek kolejki (App\Support\MatchdayGraphics::duel), w pamięci 10 minut. */
+    #[Computed]
+    public function duel(): ?array
+    {
+        $matchday = $this->matchday;
+        if (!$matchday) {
+            return null;
+        }
+
+        return \Illuminate\Support\Facades\Cache::remember('home.duel.' . $matchday->id . '.' . $matchday->status->value, 600, fn() => \App\Support\MatchdayGraphics::duel($matchday));
+    }
+
     /**
      * Pasek meczów nad tablicą: wszystkie kolejki sezonu (1–9) w równych kafelkach, do przewijania w bok.
      * Kolejka bez wpisanego meczu (brak rywala albo godziny, albo szkic) ma wartość null i wychodzi jako wyszarzony kafelek.
@@ -605,6 +617,39 @@ new #[Layout('layouts::public')] class extends Component {
                     @endif
                 </section>
             @endif
+        @endif
+
+        {{-- Pojedynek kolejki (09.12.2026): hit ligowy kolejki z herbami, miejscami i wynikiem; klik otwiera okno pojedynku --}}
+        @if ($duel = $this->duel)
+            @php $duelPlayed = $duel['home_goals'] !== null && $duel['away_goals'] !== null; @endphp
+            <button type="button" wire:click="$dispatch('show-duel', { id: {{ $duel['fixture_id'] }} })" title="{{ __('Match details') }}"
+                class="comp-banner group block w-full overflow-hidden rounded-2xl px-4 py-4 text-left shadow-md transition hover:-translate-y-px hover:shadow-lg sm:px-6"
+                style="{{ \App\Support\CompetitionColors::style($duel['key']) }}">
+                <div class="relative mb-3 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-widest">
+                    <span class="flex items-center gap-1.5"><x-ui.icon name="bolt" variant="micro" class="comp-accent" />{{ __('Duel of the matchday') }}</span>
+                    <span class="truncate opacity-80">{{ $duel['competition'] }} &middot; {{ __('Matchday :number', ['number' => $this->matchday->number]) }}</span>
+                </div>
+                <div class="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-6">
+                    @foreach ([['home', 'items-end text-right'], ['away', 'items-start text-left']] as [$side, $align])
+                        @if ($side === 'away')
+                            <div class="text-center">
+                                @if ($duelPlayed)
+                                    <span class="comp-badge inline-block min-w-20 rounded-xl px-3 py-1 font-display text-3xl font-black tabular-nums shadow">{{ $duel['home_goals'] }}:{{ $duel['away_goals'] }}</span>
+                                @else
+                                    <span class="font-display text-2xl font-black opacity-80">VS</span>
+                                @endif
+                            </div>
+                        @endif
+                        <div class="flex min-w-0 flex-col gap-1.5 {{ $align }}">
+                            <x-crest :user-id="$duel[$side . '_user']" :bot="$duel[$side . '_bot']" :size="44" class="drop-shadow" />
+                            <span class="w-full truncate font-display text-base font-bold sm:text-xl {{ $duel[$side . '_bot'] ? 'italic' : '' }}">{{ $duel[$side] }}</span>
+                            @if ($duel[$side . '_note'] !== '')
+                                <span class="text-[11px] font-semibold opacity-80">{{ $duel[$side . '_note'] }} {{ __('place') }}</span>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </button>
         @endif
 
         {{-- Liga gracza (gość: czołówka Ekstraklasy) obok ciekawostek sezonu albo skrótu zasad przed pierwszą kolejką --}}
