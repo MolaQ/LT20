@@ -52,4 +52,12 @@ test('the season wrap sums the season of a player', function () {
         ->assertSee('Rywale z Wronek');
 
     expect(PremiumStats::wrap(User::factory()->create(), $season))->toBeNull();
+
+    // Premium: porównanie z rywalem z najbliższej kolejki ligowej.
+    config(['premium.free' => true]);
+    Matchday::create(['season_id' => $season->id, 'number' => 3, 'opponent' => 'Rywal 3', 'is_home' => true, 'kickoff_at' => now()->addDays(2), 'status' => MatchdayStatus::Planned->value]);
+    Fixture::create(['competition_id' => $league->id, 'round' => 3, 'home_entry_id' => $theirEntry->id, 'away_entry_id' => $myEntry->id]);
+
+    Livewire::actingAs($me)->test('pages::my-stats')
+        ->assertSee(__('You vs your rival'));
 });

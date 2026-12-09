@@ -62,6 +62,23 @@ new #[Layout('layouts::shell')] class extends Component {
         return $this->focus ? PremiumStats::rival(auth()->user(), $this->focus) : null;
     }
 
+    /**
+     * Porównanie z rywalem w lidze (premium, 09.12.2026): rywal z najbliższej kolejki (gracz, nie bot) i jego kolejki.
+     *
+     * @return array{name: string, user_id: int, rows: list<array<string, mixed>>}|null
+     */
+    #[Computed]
+    public function rivalCompare(): ?array
+    {
+        if (!$this->premium || !$this->season || !$this->focus) {
+            return null;
+        }
+        $team = \App\Support\LeagueRival::team(auth()->user(), $this->focus);
+        $user = $team?->user;
+
+        return $user instanceof \App\Models\User ? ['name' => (string) $team->name, 'user_id' => (int) $user->id, 'rows' => PremiumStats::rows($user, $this->season)] : null;
+    }
+
     /** Twój sezon w liczbach: dla każdego gracza z listy sezonu, także bez premium. */
     #[Computed]
     public function wrap(): ?array
@@ -271,6 +288,63 @@ new #[Layout('layouts::shell')] class extends Component {
                 </div>
             @endif
         </x-ui.card>
+
+        {{--
+            Ty kontra rywal (09.12.2026): rywal w lidze z najbliższej kolejki. Cztery wskaźniki z paskami obok siebie
+            i punkty w kolejkach parami słupków (Ty w barwie klubu, rywal szary).
+        --}}
+        @if (($cmp = $this->rivalCompare) && $rows !== [])
+            @php
+                $theirs = $cmp['rows'];
+                $theirStreaks = \App\Support\PremiumStats::streaks($theirs);
+                $theirPlayed = max(1, $theirStreaks['played']);
+                $sum = fn (array $list) => array_sum(array_column($list, 'points')) + array_sum(array_column($list, 'bonus'));
+                $metrics = [
+                    [__('points'), $sum($rows), $sum($theirs), false],
+                    [__('form (last 5)'), \App\Support\PremiumStats::form($rows), \App\Support\PremiumStats::form($theirs), true],
+                    [__('correct outcomes'), (int) round($streaks['outcome'] / $played * 100), (int) round($theirStreaks['outcome'] / $theirPlayed * 100), true],
+                    [__('exact scores'), $streaks['exact'], $theirStreaks['exact'], false],
+                ];
+                $byNumber = collect($theirs)->keyBy('number');
+                $pairPeak = max(1, ...array_map(fn ($r) => $r['points'] + $r['bonus'], array_merge($rows, $theirs)));
+            @endphp
+            <x-ui.section-title>{{ __('You vs your rival') }}</x-ui.section-title>
+            <x-ui.card class="space-y-4">
+                <div class="flex items-center justify-between gap-3 text-sm font-semibold">
+                    <span class="flex min-w-0 items-center gap-2"><x-crest :team="auth()->user()" :size="22" /><span class="truncate text-club">{{ __('You') }}</span></span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-ui-muted">vs</span>
+                    <span class="flex min-w-0 items-center justify-end gap-2"><span class="truncate">{{ $cmp['name'] }}</span><x-crest :user-id="$cmp['user_id']" :size="22" /></span>
+                </div>
+                <div class="space-y-3">
+                    @foreach ($metrics as [$label, $me, $them, $percent])
+                        @php $top = max(1, $me, $them); @endphp
+                        <div>
+                            <div class="mb-1 flex items-baseline justify-between text-sm">
+                                <b class="ui-num {{ $me >= $them ? 'text-club' : '' }}">{{ $me }}{{ $percent ? '%' : '' }}</b>
+                                <span class="text-xs text-ui-muted">{{ $label }}</span>
+                                <b class="ui-num {{ $them > $me ? 'text-ui-ink' : 'text-ui-muted' }}">{{ $them }}{{ $percent ? '%' : '' }}</b>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1">
+                                <div class="flex h-2 justify-end overflow-hidden rounded-s-full bg-ui-raised"><div class="h-full rounded-s-full bg-club" style="width: {{ round($me / $top * 100) }}%"></div></div>
+                                <div class="flex h-2 overflow-hidden rounded-e-full bg-ui-raised"><div class="h-full rounded-e-full bg-zinc-400 dark:bg-zinc-500" style="width: {{ round($them / $top * 100) }}%"></div></div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+                <div class="flex h-28 items-end justify-center gap-2 sm:gap-3">
+                    @foreach ($rows as $row)
+                        @php $their = $byNumber->get($row['number']); @endphp
+                        <div class="flex h-full w-full max-w-14 flex-col items-center justify-end gap-1" wire:key="cmp-{{ $row['number'] }}">
+                            <div class="flex h-full w-full items-end justify-center gap-0.5">
+                                <div class="w-1/2 rounded-t bg-club" style="height: {{ round(($row['points'] + $row['bonus']) / $pairPeak * 100) }}%" title="{{ __('You') }}: {{ $row['points'] + $row['bonus'] }}"></div>
+                                <div class="w-1/2 rounded-t bg-zinc-400 dark:bg-zinc-500" style="height: {{ $their ? round(($their['points'] + $their['bonus']) / $pairPeak * 100) : 0 }}%" title="{{ $cmp['name'] }}: {{ $their ? $their['points'] + $their['bonus'] : '–' }}"></div>
+                            </div>
+                            <span class="text-[11px] text-ui-muted">{{ $row['number'] }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            </x-ui.card>
+        @endif
 
         {{-- Odznaki są na profilu drużyny (zakładka „Odznaki”), tu tylko skrót, żeby nie dublować --}}
         <a href="{{ route('team.show', ['user' => auth()->id(), 'widok' => 'odznaki']) }}" wire:navigate
