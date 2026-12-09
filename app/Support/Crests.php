@@ -188,7 +188,7 @@ final class Crests
             $out[$part] = $value;
         }
 
-        if (! self::contrasts($out['primary'], $out['border']) || ! self::contrasts($out['primary'], $out['ink'])
+        if (! self::contrasts($out['primary'], $out['border']) || (Crest::symbols() && ! self::contrasts($out['primary'], $out['ink']))
             || ($out['division'] !== 'plain' && $out['primary'] === $out['secondary'])) {
             return null;
         }

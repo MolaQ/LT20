@@ -78,7 +78,7 @@ new class extends Component {
 <section class="w-full space-y-5">
     @php
         $premium = $this->premium;
-        $colorParts = ['primary' => __('Main colour'), 'secondary' => __('Second colour'), 'border' => __('Border'), 'ink' => __('Symbol colour')];
+        $colorParts = ['primary' => __('Main colour'), 'secondary' => __('Second colour'), 'border' => __('Border')] + (Crest::symbols() ? ['ink' => __('Symbol colour')] : []);
         $tile = 'flex items-center justify-center rounded-xl p-1.5 ring-1 transition';
         $on = 'bg-club/10 ring-2 ring-club';
         $off = 'ring-ui-line hover:bg-ui-raised';
@@ -111,7 +111,7 @@ new class extends Component {
     @else
         <div class="space-y-2">
             <x-ui.label>{{ __('Shield shape') }}</x-ui.label>
-            <div class="grid grid-cols-5 gap-2 sm:grid-cols-10">
+            <div class="grid grid-cols-6 gap-2 sm:grid-cols-12">
                 @foreach (Crest::SHAPES as $key => [$label])
                     <button type="button" wire:click="pick('shape', '{{ $key }}')" title="{{ $label }}" class="{{ $tile }} {{ $spec['shape'] === $key ? $on : $off }}">{!! Crest::svg(['shape' => $key] + $spec, 32, false) !!}</button>
                 @endforeach
@@ -120,7 +120,7 @@ new class extends Component {
 
         <div class="space-y-2">
             <x-ui.label>{{ __('Division') }}</x-ui.label>
-            <div class="grid grid-cols-8 gap-2">
+            <div class="grid grid-cols-6 gap-2 sm:grid-cols-9">
                 @foreach (Crest::DIVISIONS as $key => [$label])
                     <button type="button" wire:click="pick('division', '{{ $key }}')" title="{{ $label }}" class="{{ $tile }} {{ $spec['division'] === $key ? $on : $off }}">{!! Crest::svg(['division' => $key] + $spec, 32, false) !!}</button>
                 @endforeach
@@ -140,6 +140,7 @@ new class extends Component {
             </div>
         @endforeach
 
+        @if (Crest::symbols())
         <div class="space-y-2">
             <x-ui.label>{{ __('Symbol') }}</x-ui.label>
             <div class="grid grid-cols-6 gap-2 sm:grid-cols-10">
@@ -148,5 +149,6 @@ new class extends Component {
                 @endforeach
             </div>
         </div>
+        @endif
     @endif
 </section>

@@ -30,39 +30,52 @@ final class Crest
         'teal' => ['Morski', '#0f766e'],
     ];
 
-    /** Kształty tarczy (ścieżka w polu 100 × 120). */
+    /** Kształty tarczy (ścieżka w polu 100 × 120): tarcze herbowe z różnym wykończeniem góry i dołu. */
     public const SHAPES = [
-        'classic' => ['Klasyczna', 'M8 6H92V58C92 90 72 106 50 116C28 106 8 90 8 58Z'],
-        'round' => ['Okrągła', 'M50 12A48 48 0 1 1 49.99 12Z'],
-        'oval' => ['Owalna', 'M50 4C78 4 94 30 94 60C94 90 78 116 50 116C22 116 6 90 6 60C6 30 22 4 50 4Z'],
-        'crown' => ['Z koroną', 'M6 16L28 6L50 16L72 6L94 16V60C94 92 72 106 50 116C28 106 6 92 6 60Z'],
-        'diamond' => ['Romb', 'M50 2L98 60L50 118L2 60Z'],
-        'square' => ['Kwadratowa', 'M20 10H80Q90 10 90 20V100Q90 110 80 110H20Q10 110 10 100V20Q10 10 20 10Z'],
-        'hexagon' => ['Sześciokąt', 'M50 4L94 28V92L50 116L6 92V28Z'],
-        'arched' => ['Półokrągła', 'M8 6H92V66A42 42 0 0 1 8 66Z'],
-        'pennant' => ['Proporzec', 'M6 6H94L50 118Z'],
-        'octagon' => ['Ośmiokąt', 'M32 4H68L96 32V88L68 116H32L4 88V32Z'],
+        'heater' => ['Klasyczna', 'M10 8H90V52C90 84 72 104 50 116C28 104 10 84 10 52Z'],
+        'dipped' => ['Wcięta u góry', 'M8 6Q50 20 92 6V54C92 86 72 104 50 116C28 104 8 86 8 54Z'],
+        'arched' => ['Łukowa u góry', 'M8 16Q50 -4 92 16V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'notched' => ['Z wcięciami w rogach', 'M20 6H80Q80 18 92 18V56C92 86 72 104 50 116C28 104 8 86 8 56V18Q20 18 20 6Z'],
+        'peaked' => ['Ze szczytem', 'M8 16L50 4L92 16V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'eared' => ['Z uszami', 'M6 4Q30 16 50 10Q70 16 94 4V56C94 86 72 104 50 116C28 104 6 86 6 56Z'],
+        'stepped' => ['Schodkowa', 'M8 20H22V6H78V20H92V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'wavy' => ['Falista u góry', 'M8 12Q19 2 29 11Q39 20 50 9Q61 20 71 11Q81 2 92 12V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'rounded' => ['Zaokrąglona', 'M10 8H90V66C90 96 72 114 50 114C28 114 10 96 10 66Z'],
+        'spade' => ['Wysmukła', 'M10 6H90C90 44 84 84 50 116C16 84 10 44 10 6Z'],
+        'bulged' => ['Wypukła', 'M14 8H86C97 32 96 62 86 84C77 100 64 110 50 116C36 110 23 100 14 84C4 62 3 32 14 8Z'],
+        'french' => ['Francuska', 'M10 8H90V90Q90 104 76 104H62Q52 104 50 116Q48 104 38 104H24Q10 104 10 90Z'],
     ];
+
+    /** Kształt herbu bota: zaokrąglony kwadrat. */
+    public const BOT_SHAPE = 'M20 10H80Q90 10 90 20V100Q90 110 80 110H20Q10 110 10 100V20Q10 10 20 10Z';
 
     /** Podziały pola: fragmenty SVG w kolorze drugim ({c}), przycinane do kształtu tarczy. */
     public const DIVISIONS = [
         'plain' => ['Jednolite', ''],
-        'pale' => ['Pionowo na pół', '<rect x="50" y="0" width="50" height="120" fill="{c}"/>'],
-        'fess' => ['Poziomo na pół', '<rect x="0" y="60" width="100" height="60" fill="{c}"/>'],
-        'bend' => ['Skos', '<polygon points="0,0 100,120 0,120" fill="{c}"/>'],
-        'bend-sinister' => ['Skos odwrotny', '<polygon points="100,0 100,120 0,120" fill="{c}"/>'],
+        'pale' => ['Pół na pół pionowo', '<rect x="50" y="0" width="50" height="120" fill="{c}"/>'],
+        'fess' => ['Pół na pół poziomo', '<rect x="0" y="60" width="100" height="60" fill="{c}"/>'],
+        'bend' => ['Pół na pół skośnie', '<polygon points="0,0 100,120 0,120" fill="{c}"/>'],
         'quarterly' => ['Ćwiartki', '<rect x="50" y="0" width="50" height="60" fill="{c}"/><rect x="0" y="60" width="50" height="60" fill="{c}"/>'],
-        'cross' => ['Krzyż', '<rect x="40" y="0" width="20" height="120" fill="{c}"/><rect x="0" y="50" width="100" height="20" fill="{c}"/>'],
-        'saltire' => ['Krzyż ukośny', '<polygon points="0,0 14,0 100,106 100,120 86,120 0,14" fill="{c}"/><polygon points="100,0 100,14 14,120 0,120 0,106 86,0" fill="{c}"/>'],
-        'chevron' => ['Szewron', '<polygon points="0,78 50,40 100,78 100,100 50,62 0,100" fill="{c}"/>'],
-        'stripes' => ['Pasy pionowe', '<rect x="20" y="0" width="20" height="120" fill="{c}"/><rect x="60" y="0" width="20" height="120" fill="{c}"/>'],
-        'hoops' => ['Pasy poziome', '<rect x="0" y="24" width="100" height="24" fill="{c}"/><rect x="0" y="72" width="100" height="24" fill="{c}"/>'],
-        'band' => ['Pas pionowy', '<rect x="34" y="0" width="32" height="120" fill="{c}"/>'],
-        'belt' => ['Pas poziomy', '<rect x="0" y="44" width="100" height="32" fill="{c}"/>'],
-        'chief' => ['Głowica', '<rect x="0" y="0" width="100" height="34" fill="{c}"/>'],
-        'sash' => ['Szarfa', '<polygon points="0,18 18,0 100,82 100,100 82,120 0,38" fill="{c}"/>'],
-        'checky' => ['Szachownica', '<path d="M0 0h25v30H0zM50 0h25v30H50zM25 30h25v30H25zM75 30h25v30H75zM0 60h25v30H0zM50 60h25v30H50zM25 90h25v30H25zM75 90h25v30H75z" fill="{c}"/>'],
+        'stripes' => ['Pasy pionowe', '<rect x="20.0" y="0" width="20.0" height="120" fill="{c}"/><rect x="60.0" y="0" width="20.0" height="120" fill="{c}"/>'],
+        'stripes-thin' => ['Wąskie pasy pionowe', '<rect x="11.11" y="0" width="11.11" height="120" fill="{c}"/><rect x="33.33" y="0" width="11.11" height="120" fill="{c}"/><rect x="55.56" y="0" width="11.11" height="120" fill="{c}"/><rect x="77.78" y="0" width="11.11" height="120" fill="{c}"/>'],
+        'hoops' => ['Pasy poziome', '<rect x="0" y="24.0" width="100" height="24.0" fill="{c}"/><rect x="0" y="72.0" width="100" height="24.0" fill="{c}"/>'],
+        'hoops-thin' => ['Wąskie pasy poziome', '<rect x="0" y="13.33" width="100" height="13.33" fill="{c}"/><rect x="0" y="40.0" width="100" height="13.33" fill="{c}"/><rect x="0" y="66.67" width="100" height="13.33" fill="{c}"/><rect x="0" y="93.33" width="100" height="13.33" fill="{c}"/>'],
+        'diagonal' => ['Pasy skośne', '<polygon points="-120,0 -107,0 13,120 0,120" fill="{c}"/><polygon points="-94,0 -81,0 39,120 26,120" fill="{c}"/><polygon points="-68,0 -55,0 65,120 52,120" fill="{c}"/><polygon points="-42,0 -29,0 91,120 78,120" fill="{c}"/><polygon points="-16,0 -3,0 117,120 104,120" fill="{c}"/><polygon points="10,0 23,0 143,120 130,120" fill="{c}"/><polygon points="36,0 49,0 169,120 156,120" fill="{c}"/><polygon points="62,0 75,0 195,120 182,120" fill="{c}"/><polygon points="88,0 101,0 221,120 208,120" fill="{c}"/>'],
+        'band' => ['Jeden pas pionowy', '<rect x="36" y="0" width="28" height="120" fill="{c}"/>'],
+        'belt' => ['Jeden pas poziomy', '<rect x="0" y="46" width="100" height="28" fill="{c}"/>'],
+        'sash' => ['Jeden pas skośny', '<polygon points="-10,10 10,-10 110,110 90,130" fill="{c}"/>'],
+        'chief' => ['Głowica', '<rect x="0" y="0" width="100" height="36" fill="{c}"/>'],
+        'checky' => ['Krata', '<path d="M0.0 24.0h25.0v24.0h-25.0zM0.0 72.0h25.0v24.0h-25.0zM25.0 0.0h25.0v24.0h-25.0zM25.0 48.0h25.0v24.0h-25.0zM25.0 96.0h25.0v24.0h-25.0zM50.0 24.0h25.0v24.0h-25.0zM50.0 72.0h25.0v24.0h-25.0zM75.0 0.0h25.0v24.0h-25.0zM75.0 48.0h25.0v24.0h-25.0zM75.0 96.0h25.0v24.0h-25.0z" fill="{c}"/>'],
+        'checky-small' => ['Drobna krata', '<path d="M0.0 12.0h12.5v12.0h-12.5zM0.0 36.0h12.5v12.0h-12.5zM0.0 60.0h12.5v12.0h-12.5zM0.0 84.0h12.5v12.0h-12.5zM0.0 108.0h12.5v12.0h-12.5zM12.5 0.0h12.5v12.0h-12.5zM12.5 24.0h12.5v12.0h-12.5zM12.5 48.0h12.5v12.0h-12.5zM12.5 72.0h12.5v12.0h-12.5zM12.5 96.0h12.5v12.0h-12.5zM25.0 12.0h12.5v12.0h-12.5zM25.0 36.0h12.5v12.0h-12.5zM25.0 60.0h12.5v12.0h-12.5zM25.0 84.0h12.5v12.0h-12.5zM25.0 108.0h12.5v12.0h-12.5zM37.5 0.0h12.5v12.0h-12.5zM37.5 24.0h12.5v12.0h-12.5zM37.5 48.0h12.5v12.0h-12.5zM37.5 72.0h12.5v12.0h-12.5zM37.5 96.0h12.5v12.0h-12.5zM50.0 12.0h12.5v12.0h-12.5zM50.0 36.0h12.5v12.0h-12.5zM50.0 60.0h12.5v12.0h-12.5zM50.0 84.0h12.5v12.0h-12.5zM50.0 108.0h12.5v12.0h-12.5zM62.5 0.0h12.5v12.0h-12.5zM62.5 24.0h12.5v12.0h-12.5zM62.5 48.0h12.5v12.0h-12.5zM62.5 72.0h12.5v12.0h-12.5zM62.5 96.0h12.5v12.0h-12.5zM75.0 12.0h12.5v12.0h-12.5zM75.0 36.0h12.5v12.0h-12.5zM75.0 60.0h12.5v12.0h-12.5zM75.0 84.0h12.5v12.0h-12.5zM75.0 108.0h12.5v12.0h-12.5zM87.5 0.0h12.5v12.0h-12.5zM87.5 24.0h12.5v12.0h-12.5zM87.5 48.0h12.5v12.0h-12.5zM87.5 72.0h12.5v12.0h-12.5zM87.5 96.0h12.5v12.0h-12.5z" fill="{c}"/>'],
+        'cross' => ['Krzyż', '<rect x="40" y="0" width="20" height="120" fill="{c}"/><rect x="0" y="44" width="100" height="20" fill="{c}"/>'],
+        'chevron' => ['Szewron', '<polygon points="0,80 50,44 100,80 100,102 50,66 0,102" fill="{c}"/>'],
     ];
+
+    /** Czy rysować symbole w środku herbu: na razie nie (09.12.2026, decyzja, czy w ogóle będą). Dane zostają. */
+    public static function symbols(): bool
+    {
+        return false;
+    }
 
     /** Symbole w polu 24 × 24 (fill-rule evenodd: dziury przebijają symbol do pola). */
     public const SYMBOLS = [
@@ -119,7 +132,7 @@ final class Crest
         $open = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width="'.$size.'" height="'.$height.'" role="img" class="crest">'.$label;
 
         if (! empty($spec['bot'])) {
-            $shape = self::SHAPES['square'][1];
+            $shape = self::BOT_SHAPE;
 
             return $open
                 .'<path d="'.$shape.'" fill="'.$color('primary', '#facc15').'" stroke="'.$color('border', '#0b2f74').'" stroke-width="6"/>'
@@ -127,9 +140,9 @@ final class Crest
                 .'</svg>';
         }
 
-        $shape = self::SHAPES[(string) ($spec['shape'] ?? '')][1] ?? self::SHAPES['classic'][1];
+        $shape = self::SHAPES[(string) ($spec['shape'] ?? '')][1] ?? self::SHAPES['heater'][1];
         $division = str_replace('{c}', $color('secondary', '#ffffff'), self::DIVISIONS[(string) ($spec['division'] ?? '')][1] ?? '');
-        $symbol = $detail ? (self::SYMBOLS[(string) ($spec['symbol'] ?? '')][1] ?? null) : null;
+        $symbol = $detail && self::symbols() ? (self::SYMBOLS[(string) ($spec['symbol'] ?? '')][1] ?? null) : null;
         $border = $color('border', '#ffffff');
 
         $svg = $open

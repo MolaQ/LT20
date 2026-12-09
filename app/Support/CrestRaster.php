@@ -34,7 +34,7 @@ final class CrestRaster
         };
 
         if (! empty($spec['bot'])) {
-            $shape = self::path(Crest::SHAPES['square'][1], $scale);
+            $shape = self::path(Crest::BOT_SHAPE, $scale);
             self::fill($big, $shape, $paint($color('primary', '#facc15')));
             self::outline($big, $shape, $paint($color('border', '#0b2f74')), 6 * $scale);
             self::fill($big, self::path(Crest::BOT_SYMBOL, $scale * 2.5, 20 * $scale, 30 * $scale), $paint($color('ink', '#0b2f74')), $shape);
@@ -42,7 +42,7 @@ final class CrestRaster
             return self::shrink($big, $size);
         }
 
-        $shapeKey = array_key_exists((string) ($spec['shape'] ?? ''), Crest::SHAPES) ? (string) $spec['shape'] : 'classic';
+        $shapeKey = array_key_exists((string) ($spec['shape'] ?? ''), Crest::SHAPES) ? (string) $spec['shape'] : 'heater';
         $shape = self::path(Crest::SHAPES[$shapeKey][1], $scale);
         $border = $color('border', '#ffffff');
 
@@ -52,7 +52,7 @@ final class CrestRaster
             self::fill($big, self::fragment($division, $scale), $paint($color('secondary', '#ffffff')), $shape);
         }
 
-        $symbol = $detail ? (Crest::SYMBOLS[(string) ($spec['symbol'] ?? '')][1] ?? null) : null;
+        $symbol = $detail && Crest::symbols() ? (Crest::SYMBOLS[(string) ($spec['symbol'] ?? '')][1] ?? null) : null;
         if ($symbol !== null) {
             $polys = self::path($symbol, $scale * 2.6, 18.8 * $scale, 28.8 * $scale);
             self::outline($big, $polys, $paint($border), 1.6 * $scale);
