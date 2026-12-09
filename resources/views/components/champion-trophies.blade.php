@@ -5,24 +5,28 @@
     obwódką bg1, żeby był widoczny na jasnym i ciemnym tle). Pełny tytuł w podpowiedzi.
     Parametry: team (SeasonTeam) albo keys (lista kluczy trofeów), size (px), framed (kafelek pod trofeum, np. na ciemnym banerze).
     Bot-legenda (z trofeum Hall of Fame, Bot::legendIds) dostaje przed trofeami subtelną gwiazdkę.
+    Na telefonie (poniżej sm) w wierszach tabel (bez framed) najwyżej 2 trofea i znak „+N”, żeby nie ucinać nazwy
+    drużyny (09.12.2026, decyzja z podglądu pucharów obok nazwy); na komputerze i w kafelkach (framed) wszystkie.
 --}}
 @php
     $trophyKeys = $keys ?? \App\Support\Champions::of($team);
     $trophyNames = $trophyKeys === [] ? [] : \App\Support\HallOfFame::trophies();
     $isLegend = $team?->bot_id && isset(\App\Models\Bot::legendIds()[(int) $team->bot_id]);
+    $mobileLimit = $framed ? null : 2;
+    $hiddenOnMobile = $mobileLimit === null ? 0 : max(0, count($trophyKeys) - $mobileLimit);
 @endphp
 @if ($trophyKeys !== [] || $isLegend)
     <span {{ $attributes->class('inline-flex shrink-0 items-center gap-0.5 align-middle') }}>
         @if ($isLegend)
             <x-legend-mark />
         @endif
-        @foreach ($trophyKeys as $trophyKey)
+        @foreach (array_values($trophyKeys) as $trophyIndex => $trophyKey)
             @php
                 $c = \App\Support\CompetitionColors::for($trophyKey);
                 $gradientId = 'trophy-' . $trophyKey . '-' . \Illuminate\Support\Str::random(6);
                 $title = __('Current holder: :title', ['title' => $trophyNames[$trophyKey] ?? $trophyKey]);
             @endphp
-            <span title="{{ $title }}" class="{{ $framed ? 'rounded-md bg-white/15 p-1 ring-1 ring-white/20' : '' }} inline-flex">
+            <span title="{{ $title }}" class="{{ $framed ? 'rounded-md bg-white/15 p-1 ring-1 ring-white/20' : '' }} {{ $mobileLimit !== null && $trophyIndex >= $mobileLimit ? 'hidden sm:inline-flex' : 'inline-flex' }}">
                 <svg width="{{ $size }}" height="{{ $size }}" viewBox="0 0 24 24" role="img" aria-label="{{ $title }}">
                     <defs>
                         <linearGradient id="{{ $gradientId }}" x1="0" y1="0" x2="1" y2="1">
@@ -44,5 +48,8 @@
                 </svg>
             </span>
         @endforeach
+        @if ($hiddenOnMobile > 0)
+            <span class="text-[10px] leading-none font-bold tabular-nums opacity-70 sm:hidden" title="{{ implode(', ', array_map(fn ($k) => $trophyNames[$k] ?? $k, array_slice(array_values($trophyKeys), $mobileLimit))) }}">+{{ $hiddenOnMobile }}</span>
+        @endif
     </span>
 @endif
