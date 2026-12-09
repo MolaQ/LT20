@@ -28,22 +28,23 @@ function tipFor(User $user, Matchday $matchday, int $lech, int $opponent): void
     Tip::create(['matchday_id' => $matchday->id, 'user_id' => $user->id, 'lech_goals' => $lech, 'opponent_goals' => $opponent, 'saved_at' => now()]);
 }
 
-test('the top tipster needs tips in half of the matchdays and ties go to more tips', function () {
+test('the top tipster needs tips in 3 of 4 matchdays and ties go to more tips', function () {
     [$season, $mds] = tipsterSeason(1, 4);
     [$sure, $busy, $rare] = [User::factory()->create(['team_name' => 'Pewniak']), User::factory()->create(['team_name' => 'Pracuś']), User::factory()->create(['team_name' => 'Gość'])];
 
-    // Pewniak: 2 z 2 (100%), Pracuś: 4 z 4 (100%, więcej typów), Gość: 1 z 1, ale poniżej progu 2 kolejek.
-    foreach ([0, 1] as $i) {
+    // Pewniak: 3 z 3 (100%), Pracuś: 4 z 4 (100%, więcej typów), Gość: 2 z 2, ale poniżej progu 3 kolejek (3/4 z 4).
+    foreach ([0, 1, 2] as $i) {
         tipFor($sure, $mds[$i], 2, 0);
     }
     foreach ($mds as $md) {
         tipFor($busy, $md, 1, 0);
     }
     tipFor($rare, $mds[0], 3, 1);
+    tipFor($rare, $mds[1], 3, 1);
 
     $best = HomeStats::accuracy($season);
 
-    expect($best['min'])->toBe(2)
+    expect($best['min'])->toBe(3)
         ->and(array_column($best['rows'], 'team'))->toBe(['Pracuś', 'Pewniak'])
         ->and($best['rows'][0]['percent'])->toBe(100);
 });
@@ -55,13 +56,15 @@ test('the all-time ranking counts every season', function () {
     tipFor($user, $old[0], 1, 0);
     tipFor($user, $old[1], 0, 1);
     tipFor($user, $new[0], 2, 1);
+    tipFor($user, $new[1], 1, 0);
 
     $all = HomeStats::accuracy(null);
 
     expect($all['matchdays'])->toBe(4)
-        ->and($all['rows'][0]['tips'])->toBe(3)
-        ->and($all['rows'][0]['percent'])->toBe(67)
-        ->and(HomeStats::accuracy($second)['rows'][0]['tips'])->toBe(1);
+        ->and($all['min'])->toBe(3)
+        ->and($all['rows'][0]['tips'])->toBe(4)
+        ->and($all['rows'][0]['percent'])->toBe(75)
+        ->and(HomeStats::accuracy($second)['rows'][0]['tips'])->toBe(2);
 });
 
 test('the season boards rank exact scores and the longest run of right outcomes', function () {
