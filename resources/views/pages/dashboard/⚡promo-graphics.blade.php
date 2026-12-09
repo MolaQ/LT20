@@ -70,21 +70,25 @@ new class extends Component
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
 
             {{-- A1. Jeden typ, cztery rozgrywki --}}
-            <x-graphic-card :title="__('One tip. Four competitions.')" :when="__('Always')"
-                :text="__('You tip the score of Lech\'s match and that one tip plays your games in the league, Puchar Polski, the European cups and Liga Legend at once. Free at :site.', ['site' => $site]) . $hashtag">
+            <x-graphic-card :title="__('One tip. Five matches.')" :when="__('Always')"
+                :text="__('You tip the score of Lech\'s match and that one tip plays your five matches in four competitions at once: the league, Puchar Polski, the European cups and Liga Legend. Free at :site.', ['site' => $site]) . $hashtag">
                 <x-promo-frame :tag="__('How it works')">
-                    <x-slot:title>{{ __('One tip.') }}<br><em>{{ __('Four competitions.') }}</em></x-slot:title>
+                    <x-slot:title>{{ __('One tip.') }}<br><em>{{ __('Five matches.') }}</em></x-slot:title>
                     <div class="flex flex-col items-center gap-2.5">
                         <div class="flex items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-[#0b2f74] shadow-lg" data-wide-hide>
                             <span class="text-[9px] font-bold uppercase leading-tight tracking-wider">{{ __('Your tip') }}<br>{{ __('on Lech') }}</span>
                             <span class="pg-poster text-3xl leading-none">2 : 1</span>
                         </div>
                         <div class="grid w-full grid-cols-2 gap-1.5">
-                            @foreach (['league_1' => __('League'), 'cup' => 'Puchar Polski', 'champions' => __('European cups'), 'legends' => 'Liga Legend'] as $key => $label)
-                                <div class="rounded-lg px-2 py-2 text-center text-[13px] font-extrabold leading-tight" style="{{ $tile($key) }}">{{ $label }}</div>
+                            {{-- 09.12.2026: w kolejce gracz ma 5 meczów: liga, Puchar Polski, puchar europejski i 2 w Lidze Legend --}}
+                            @foreach (['league_1' => [__('League'), 1], 'cup' => ['Puchar Polski', 1], 'champions' => [__('European cups'), 1], 'legends' => ['Liga Legend', 2]] as $key => [$label, $matches])
+                                <div class="rounded-lg px-2 py-1.5 text-center leading-tight" style="{{ $tile($key) }}">
+                                    <div class="text-[13px] font-extrabold">{{ $label }}</div>
+                                    <div class="text-[10px] font-bold uppercase tracking-wider opacity-80">{{ trans_choice(':n match|:n matches', $matches, ['n' => $matches]) }}</div>
+                                </div>
                             @endforeach
                         </div>
-                        <p class="text-center text-[12px] leading-snug text-white/85" data-tall-only>{{ __('One score of Lech\'s match plays all your games at once.') }}</p>
+                        <p class="text-center text-[12px] leading-snug text-white/85" data-tall-only>{{ __('One score of Lech\'s match plays your five matches in four competitions at once.') }}</p>
                     </div>
                 </x-promo-frame>
             </x-graphic-card>
@@ -103,52 +107,70 @@ new class extends Component
                 </x-promo-frame>
             </x-graphic-card>
 
-            {{-- A3. Wybierz zawodników: boisko 4-3-3 z koszulkami (bez nazwisk i zdjęć) --}}
-            <x-graphic-card :title="__('Pick your players')" :when="__('Always')"
-                :text="__('Goals, assists and clean sheets of the Lech players you pick give your team goals. Tip like a coach at :site.', ['site' => $site]) . $hashtag">
-                <x-promo-frame :tag="__('Line-up')">
-                    <x-slot:title>{{ __('Tip like') }} <em>{{ __('a coach') }}</em></x-slot:title>
-                    <div class="promo-pitch relative mx-auto w-full overflow-hidden rounded-xl ring-2 ring-white/40"
-                        style="background: repeating-linear-gradient(0deg, #15803d 0 12.5%, #16a34a 12.5% 25%)">
-                        <div class="absolute inset-x-0 top-1/2 h-px bg-white/50"></div>
-                        <div class="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/50"></div>
-                        <div class="absolute bottom-0 left-1/2 h-[16%] w-[44%] -translate-x-1/2 border border-b-0 border-white/50"></div>
-                        @foreach ([[50, 88, 1], [14, 66, 2], [38, 70, 4], [62, 70, 5], [86, 66, 3], [26, 44, 8], [50, 48, 6], [74, 44, 10], [18, 20, 11], [50, 16, 9], [82, 20, 7]] as [$x, $y, $no])
-                            <div class="absolute -translate-x-1/2 -translate-y-1/2" style="left: {{ $x }}%; top: {{ $y }}%">
-                                <svg viewBox="0 0 24 22" class="size-7 drop-shadow" aria-hidden="true"><path d="M8 1 L3 3 L0 9 L4 11 L5 9 L5 21 L19 21 L19 9 L20 11 L24 9 L21 3 L16 1 Q12 4 8 1 Z" fill="{{ $no === 9 ? '#fbbf24' : '#ffffff' }}" stroke="#0b2f74" stroke-width="0.8"/><text x="12" y="16" text-anchor="middle" font-size="8" font-weight="800" fill="#0b2f74">{{ $no }}</text></svg>
-                                @if ($no === 9)
-                                    <span class="absolute -top-2 left-6 rounded-full bg-amber-400 px-1.5 text-[9px] font-black whitespace-nowrap text-[#0b2f74]">+1 {{ __('goal') }}</span>
-                                @endif
+            {{-- A3. Skąd biorą się gole (09.12.2026, zamiast boiska): atak (typ + piłkarze + pytania ataku) minus obrona rywala --}}
+            @php
+                $maxPlayers = \App\Support\Designation::value('max_players');
+                $goalRows = [
+                    ['+', __('Your tip'), __('up to 3 for the result, difference and exact score'), '2', 'bg-emerald-500'],
+                    ['+', __('Your Lech players'), trans_choice('goals and assists of up to :n player|goals and assists of up to :n players', $maxPlayers, ['n' => $maxPlayers]), '1', 'bg-emerald-500'],
+                    ['+', __('Attack questions'), __('yes or no about the match'), '1', 'bg-emerald-500'],
+                    ['−', __('Rival\'s defence'), __('clean sheets of his players and defence questions'), '2', 'bg-red-500'],
+                ];
+            @endphp
+            <x-graphic-card :title="__('Where do the goals come from?')" :when="__('Always')"
+                :text="__('In LechTYPER your team scores with your tip, the goals and assists of your Lech players and the attack questions. The rival defends with clean sheets and defence questions. Check it at :site.', ['site' => $site]) . $hashtag">
+                <x-promo-frame :tag="__('Rules')">
+                    <x-slot:title>{{ __('Where do') }} <em>{{ __('the goals come from?') }}</em></x-slot:title>
+                    <div class="space-y-1.5">
+                        @foreach ($goalRows as [$sign, $label, $hint, $value, $color])
+                            <div class="flex items-center gap-2 rounded-xl bg-white/10 px-2 py-1.5 ring-1 ring-white/15">
+                                <span class="grid size-6 shrink-0 place-items-center rounded-full text-base font-black {{ $color }}">{{ $sign }}</span>
+                                <span class="min-w-0 flex-1 leading-tight">
+                                    <span class="block text-[13px] font-extrabold">{{ $label }}</span>
+                                    <span class="block truncate text-[10px] text-white/70" data-wide-hide>{{ $hint }}</span>
+                                </span>
+                                <span class="pg-poster shrink-0 text-2xl leading-none">{{ $value }}</span>
                             </div>
                         @endforeach
+                        <div class="flex items-center gap-2 rounded-xl bg-amber-400 px-2 py-1.5 text-[#0b2f74]">
+                            <span class="grid size-6 shrink-0 place-items-center rounded-full bg-[#0b2f74] text-base font-black text-amber-400">=</span>
+                            <span class="flex-1 text-[13px] font-black uppercase">{{ __('Goals of your team') }}</span>
+                            <span class="pg-poster shrink-0 text-2xl leading-none">2</span>
+                        </div>
                     </div>
-                    <p class="mt-2 text-center text-[12px] leading-snug text-white/85" data-tall-only>{{ __('Who scores? Who keeps a clean sheet? Pick Lech players and collect goals for your team.') }}</p>
+                    <p class="mt-2 text-center text-[12px] leading-snug text-white/85" data-tall-only>{{ __('Every match of your team ends with a real score. Example numbers.') }}</p>
                 </x-promo-frame>
             </x-graphic-card>
 
-            {{-- A5. Przegrasz z botem? --}}
-            <x-graphic-card :title="__('Will you lose to a bot?')" :when="__('Always')"
-                :text="__('People and bots play in the leagues. Lose to a bot and you land in the wet rags gallery. :site', ['site' => $site]) . $hashtag"
+            {{-- A5. Mokre szmaty (09.12.2026): kibicowskie „oberwać mokrą szmatą” = przegrać wygrany mecz; tu: przegrać z botem --}}
+            <x-graphic-card :title="__('Wet rags')" :when="__('Always')"
+                :text="__('Losing to a bot is like losing a won match: you get hit with a wet rag. After the matchday everyone sees you in the wet rags gallery. :site', ['site' => $site]) . $hashtag"
                 :badge="__('This season bots beat players :n times.', ['n' => $stats['bot_wins']])">
                 <x-promo-frame :tag="__('Wet rags')">
-                    <x-slot:title>{{ __('Will you lose') }}<br><em>{{ __('to a bot?') }}</em></x-slot:title>
-                    <div class="flex items-center justify-center gap-3">
-                        <div class="flex flex-col items-center gap-1">
-                            <span class="grid size-16 place-items-center rounded-2xl bg-white/15 ring-2 ring-white/40"><x-ui.icon name="user" class="size-9" /></span>
-                            <span class="text-[11px] font-bold uppercase tracking-wider">{{ __('You') }}</span>
-                        </div>
-                        <span class="pg-poster rounded-xl bg-white px-3 py-1 text-4xl leading-none text-[#0b2f74]">?:?</span>
-                        <div class="flex flex-col items-center gap-1">
-                            <span class="grid size-16 place-items-center rounded-2xl bg-amber-400 text-[#0b2f74] ring-2 ring-white/40"><x-ui.icon name="cpu-chip" class="size-9" /></span>
-                            <span class="text-[11px] font-bold uppercase tracking-wider">{{ __('Bot') }}</span>
+                    <x-slot:title>{{ __('Will you get hit') }}<br><em>{{ __('with a wet rag?') }}</em></x-slot:title>
+                    <div class="flex items-center justify-center gap-4">
+                        {{-- Lecąca mokra szmata: ścierka z kroplami, linie ruchu i „PLASK!” --}}
+                        <svg viewBox="0 0 120 120" class="size-28 shrink-0 -rotate-12 drop-shadow-lg" aria-hidden="true">
+                            <path d="M2 40 H22 M0 54 H20 M4 68 H22" stroke="#e5e7eb" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+                            <text x="70" y="14" text-anchor="middle" font-size="15" font-weight="900" fill="#fbbf24" font-style="italic">PLASK!</text>
+                            <path d="M30 20 Q60 26 90 20 L94 74 Q88 82 80 76 Q74 90 64 80 Q56 92 48 80 Q38 88 34 76 Q26 80 26 72 Z" fill="#9ca3af" stroke="#6b7280" stroke-width="2"/>
+                            <path d="M36 34 Q60 40 84 34 M38 50 Q60 56 86 50 M36 64 Q58 70 86 64" fill="none" stroke="#6b7280" stroke-width="1.5" opacity="0.7"/>
+                            <path d="M42 92 q3 6 0 9 q-3 -3 0 -9 Z M64 96 q3 6 0 9 q-3 -3 0 -9 Z M82 88 q3 6 0 9 q-3 -3 0 -9 Z M54 106 q3 6 0 9 q-3 -3 0 -9 Z" fill="#60a5fa"/>
+                        </svg>
+                        <div class="min-w-0 space-y-1.5">
+                            <div class="flex items-center gap-1.5">
+                                <span class="grid size-9 place-items-center rounded-xl bg-white/15 ring-1 ring-white/40"><x-ui.icon name="user" class="size-5" /></span>
+                                <span class="pg-poster rounded-lg bg-white px-2 text-xl leading-tight text-[#0b2f74]">0:2</span>
+                                <span class="grid size-9 place-items-center rounded-xl bg-amber-400 text-[#0b2f74] ring-1 ring-white/40"><x-ui.icon name="cpu-chip" class="size-5" /></span>
+                            </div>
+                            <p class="text-[12px] font-semibold leading-snug">{{ __('Lose a won match to a bot and after the matchday you land in the wet rags gallery.') }}</p>
                         </div>
                     </div>
                     @if ($stats['bot_wins'] > 0)
-                        <div class="mt-3 rounded-xl bg-black/25 px-3 py-2 text-center text-[12px] leading-snug">
-                            {{ trans_choice('This season bots have already beaten players :n time.|This season bots have already beaten players :n times.', $stats['bot_wins'], ['n' => $stats['bot_wins']]) }}
+                        <div class="mt-3 rounded-xl bg-black/25 px-3 py-2 text-center text-[12px] leading-snug" data-wide-hide>
+                            {{ trans_choice('This season players got hit with a wet rag :n time.|This season players got hit with a wet rag :n times.', $stats['bot_wins'], ['n' => $stats['bot_wins']]) }}
                         </div>
                     @endif
-                    <p class="mt-2 text-center text-[12px] leading-snug text-white/85" data-tall-only>{{ __('Lose to a bot and you land in the wet rags gallery.') }}</p>
                 </x-promo-frame>
             </x-graphic-card>
 

@@ -615,7 +615,7 @@ final class MatchdayGraphics
             ->join('users', 'users.id', '=', 'designated_players.user_id')
             ->whereNotNull('designated_players.user_id')
             ->groupBy('designated_players.user_id', 'users.team_name', 'users.name')
-            ->selectRaw('users.team_name, users.name, SUM(designated_players.experience * designated_players.matches) as total, COUNT(DISTINCT designated_players.lech_player_id) as players')
+            ->selectRaw('users.team_name, users.name, SUM(designated_players.experience * designated_players.matches) as total, COUNT(DISTINCT CASE WHEN designated_players.experience * designated_players.matches > 0 THEN designated_players.lech_player_id END) as players')
             ->havingRaw('SUM(designated_players.experience * designated_players.matches) > 0')
             ->orderByDesc('total')
             ->limit($limit)

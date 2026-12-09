@@ -176,7 +176,9 @@ final class HomeStats
             return null;
         }
 
-        $min = (int) ceil($played->count() / 2);
+        // Próg (09.12.2026): typ w co najmniej 3/4 rozegranych kolejek (wcześniej połowa: po 4 kolejkach 2 z 2 trafień
+        // dawały 100% i pierwsze miejsce przed tymi, którzy typowali każdą kolejkę).
+        $min = max(1, (int) ceil($played->count() * 3 / 4));
         $top = $rows->groupBy('user_id')
             ->map(fn ($tips, $userId) => [
                 'user_id' => (int) $userId,

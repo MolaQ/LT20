@@ -403,7 +403,7 @@ new class extends Component
                         $rowsText = collect($best['rows'] ?? [])->map(fn ($r, $i) => ($i + 1) . '. ' . $r['team'] . ' ' . $r['percent'] . '%')->implode(', ');
                     @endphp
                     <x-graphic-card :title="__('Top tipster') . ' · ' . $scopeLabel" :when="__('Between matchdays')"
-                        :text="$best ? __('Top tipsters (:scope): :list. Most right outcomes, with a tip in at least half of the matchdays. Tip at :site.', ['scope' => $scopeLabel, 'list' => $rowsText, 'site' => $site]) . $hashtag : ''"
+                        :text="$best ? __('Top tipsters (:scope): :list. Most right outcomes, with a tip in at least 3 of 4 matchdays. Tip at :site.', ['scope' => $scopeLabel, 'list' => $rowsText, 'site' => $site]) . $hashtag : ''"
                         :badge="$best ? __('Share of right outcomes; a tie goes to more tips. Only players with a tip in at least :min of :n settled matchdays.', ['min' => $best['min'], 'n' => $best['matchdays']]) : __('No settled matchdays yet.')">
                         <div class="flex h-full flex-col p-4">
                             <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest"><span class="rounded bg-black/40 px-2 py-1">{{ $brand }}</span><span class="rounded bg-black/40 px-2 py-1">{{ $scopeLabel }}</span></div>
@@ -452,7 +452,7 @@ new class extends Component
                                     <span class="truncate text-base font-black">🎖️ {{ $leader['team'] }}</span>
                                     <span class="text-2xl font-black tabular-nums">{{ \App\Support\PlayerGraphics::format($leader['total']) }}</span>
                                 </div>
-                                <div class="text-[11px] font-semibold">{{ trans_choice(':count player in the squad|:count players in the squad', $leader['players'], ['count' => $leader['players']]) }}</div>
+                                <div class="text-[11px] font-semibold">{{ trans_choice(':count player with experience|:count players with experience', $leader['players'], ['count' => $leader['players']]) }}</div>
                             </div>
                         @endif
                         <div class="my-auto space-y-1.5" data-fit-list>
@@ -460,7 +460,7 @@ new class extends Component
                                 <div class="flex items-center gap-2 rounded-lg bg-white/10 px-2 py-1.5 text-xs">
                                     <span class="grid size-5 shrink-0 place-items-center rounded-full bg-white/20 text-[10px] font-bold">{{ $i + 2 }}</span>
                                     <span class="min-w-0 flex-1 truncate font-semibold">{{ $row['team'] }}</span>
-                                    <span class="shrink-0 text-[10px] text-lech-200">{{ trans_choice(':count Lech player|:count Lech players', $row['players'], ['count' => $row['players']]) }}</span>
+                                    <span class="shrink-0 text-[10px] text-lech-200">{{ trans_choice(':count player with experience|:count players with experience', $row['players'], ['count' => $row['players']]) }}</span>
                                     <b class="w-12 shrink-0 text-right tabular-nums">{{ \App\Support\PlayerGraphics::format($row['total']) }}</b>
                                 </div>
                             @endforeach
