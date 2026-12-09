@@ -51,10 +51,12 @@ final class PromoStats
             }
 
             $last = $played->last();
-            $popular = $last instanceof Matchday
-                ? Tip::where('matchday_id', $last->id)->selectRaw('lech_goals, opponent_goals, count(*) as n')
-                    ->groupBy('lech_goals', 'opponent_goals')->orderByDesc('n')->first()
-                : null;
+            $popular = null;
+            if ($last instanceof Matchday) {
+                $top = Tip::where('matchday_id', $last->id)->selectRaw('lech_goals, opponent_goals, count(*) as n')
+                    ->groupBy('lech_goals', 'opponent_goals')->orderByDesc('n')->first();
+                $popular = $top ? $last->orderScore((int) $top->lech_goals, (int) $top->opponent_goals) : null;
+            }
 
             // Kilka rozegranych pojedynków ostatniej kolejki do grafiki studia (najwyższe rozgrywki najpierw).
             $sample = [];
@@ -87,7 +89,7 @@ final class PromoStats
                 'duels' => $duels,
                 'bot_wins' => $botWins,
                 'last_rag' => $lastRag,
-                'popular' => $popular && $last ? $last->orderScore((int) $popular->lech_goals, (int) $popular->opponent_goals) : null,
+                'popular' => $popular,
                 'sample' => $sample,
                 'last_id' => $last?->id,
             ];
