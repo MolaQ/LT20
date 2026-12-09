@@ -625,16 +625,16 @@ new #[Layout('layouts::public')] class extends Component {
             <button type="button" wire:click="$dispatch('show-duel', { id: {{ $duel['fixture_id'] }} })" title="{{ __('Match details') }}"
                 class="comp-banner group block w-full overflow-hidden rounded-2xl px-4 py-4 text-left shadow-md transition hover:-translate-y-px hover:shadow-lg sm:px-6"
                 style="{{ \App\Support\CompetitionColors::style($duel['key']) }}">
-                <div class="relative mb-3 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-widest">
+                <div class="relative mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] font-bold uppercase tracking-widest">
                     <span class="flex items-center gap-1.5"><x-ui.icon name="bolt" variant="micro" class="comp-accent" />{{ __('Duel of the matchday') }}</span>
                     <span class="truncate opacity-80">{{ $duel['competition'] }} &middot; {{ __('Matchday :number', ['number' => $this->matchday->number]) }}</span>
                 </div>
-                <div class="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-6">
+                <div class="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-6">
                     @foreach ([['home', 'items-end text-right'], ['away', 'items-start text-left']] as [$side, $align])
                         @if ($side === 'away')
                             <div class="text-center">
                                 @if ($duelPlayed)
-                                    <span class="comp-badge inline-block min-w-20 rounded-xl px-3 py-1 font-display text-3xl font-black tabular-nums shadow">{{ $duel['home_goals'] }}:{{ $duel['away_goals'] }}</span>
+                                    <span class="comp-badge inline-block min-w-14 rounded-xl px-2 py-1 font-display text-2xl font-black tabular-nums shadow sm:min-w-20 sm:px-3 sm:text-3xl">{{ $duel['home_goals'] }}:{{ $duel['away_goals'] }}</span>
                                 @else
                                     <span class="font-display text-2xl font-black opacity-80">VS</span>
                                 @endif
@@ -642,7 +642,7 @@ new #[Layout('layouts::public')] class extends Component {
                         @endif
                         <div class="flex min-w-0 flex-col gap-1.5 {{ $align }}">
                             <x-crest :user-id="$duel[$side . '_user']" :bot="$duel[$side . '_bot']" :size="44" class="drop-shadow" />
-                            <span class="w-full truncate font-display text-base font-bold sm:text-xl {{ $duel[$side . '_bot'] ? 'italic' : '' }}">{{ $duel[$side] }}</span>
+                            <span class="line-clamp-2 w-full break-words font-display text-sm font-bold leading-tight sm:text-xl {{ $duel[$side . '_bot'] ? 'italic' : '' }}">{{ $duel[$side] }}</span>
                             @if ($duel[$side . '_note'] !== '')
                                 <span class="text-[11px] font-semibold opacity-80">{{ $duel[$side . '_note'] }} {{ __('place') }}</span>
                             @endif
