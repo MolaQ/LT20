@@ -14,6 +14,7 @@ use App\Models\SeasonTeam;
 use App\Models\Tip;
 use App\Models\User;
 use App\Support\HomeStats;
+use App\Support\MatchdayGraphics;
 use App\Support\MySquads;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -148,4 +149,23 @@ test('the tips page shows the competition tiles with squad, experience, form and
         ->assertSee(__('Form'))
         ->assertSee(__('Exp.'))
         ->assertSee('GKS Katowice');
+});
+
+test('the home page shows the duel of the matchday from the top league', function () {
+    [$season, $me] = homeLeague();
+    $entries = CompetitionEntry::orderBy('seed')->get()->values();
+    $league = Competition::firstOrFail();
+    $matchday = Matchday::create(['season_id' => $season->id, 'number' => 1, 'opponent' => 'GKS Katowice', 'is_home' => true, 'kickoff_at' => now()->addDay(), 'status' => MatchdayStatus::Planned->value]);
+    $fixture = Fixture::create(['competition_id' => $league->id, 'round' => 1, 'home_entry_id' => $entries[0]->id, 'away_entry_id' => $entries[1]->id]);
+    Fixture::create(['competition_id' => $league->id, 'round' => 1, 'home_entry_id' => $entries[8]->id, 'away_entry_id' => $entries[9]->id]);
+
+    $duel = MatchdayGraphics::duel($matchday);
+
+    expect($duel)->not->toBeNull()
+        ->and($duel['competition'])->toBe('Ekstraklasa')
+        ->and($duel['home_goals'])->toBeNull();
+
+    Livewire::actingAs($me)->test('pages::home.welcome')
+        ->assertSee(__('Duel of the matchday'))
+        ->assertSee("show-duel', { id: ".$duel['fixture_id'], false);
 });

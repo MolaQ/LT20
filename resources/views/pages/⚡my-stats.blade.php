@@ -62,6 +62,42 @@ new #[Layout('layouts::shell')] class extends Component {
         return $this->focus ? PremiumStats::rival(auth()->user(), $this->focus) : null;
     }
 
+    /**
+     * Porównanie z rywalem w lidze (premium, 09.12.2026): rywal z najbliższej kolejki (gracz, nie bot) i jego kolejki.
+     *
+     * @return array{name: string, user_id: int, rows: list<array<string, mixed>>}|null
+     */
+    #[Computed]
+    public function rivalCompare(): ?array
+    {
+        if (!$this->premium || !$this->season || !$this->focus) {
+            return null;
+        }
+        $team = \App\Support\LeagueRival::team(auth()->user(), $this->focus);
+        $user = $team?->user;
+
+        return $user instanceof \App\Models\User ? ['name' => (string) $team->name, 'user_id' => (int) $user->id, 'rows' => PremiumStats::rows($user, $this->season)] : null;
+    }
+
+    /** Historia zakończonych sezonów gracza (App\Support\TeamHistory) od najstarszego, premium. */
+    #[Computed]
+    public function seasonsHistory(): array
+    {
+        if (!$this->premium) {
+            return [];
+        }
+        $awards = \App\Models\HallOfFameAward::where('user_id', auth()->id())->get();
+
+        return array_reverse(\App\Support\TeamHistory::for(auth()->id(), null, $awards));
+    }
+
+    /** Twój sezon w liczbach: dla każdego gracza z listy sezonu, także bez premium. */
+    #[Computed]
+    public function wrap(): ?array
+    {
+        return $this->season && auth()->user() ? PremiumStats::wrap(auth()->user(), $this->season) : null;
+    }
+
     /** Mapa typów dopiero po pierwszym gwizdku (wcześniej zdradzałaby typy). */
     #[Computed]
     public function tipMap(): ?array
@@ -98,6 +134,45 @@ new #[Layout('layouts::shell')] class extends Component {
             </x-slot:aside>
         @endif
     </x-page-banner>
+
+    {{--
+        Twój sezon w liczbach (09.12.2026): dla każdego gracza, z przyciskiem udostępnienia grafiki. Kafelki: punkty,
+        najlepsza kolejka, celność, dokładne wyniki, ulubiony typ, miejsce w lidze i najwyższe zwycięstwo.
+    --}}
+    @if (($wrap = $this->wrap) && $wrap['played'] > 0)
+        @php
+            $wrapTiles = array_values(array_filter([
+                [__('points in the season'), $wrap['points'], __(':tip for tips, :bonus bonus', ['tip' => $wrap['tip_points'], 'bonus' => $wrap['bonus']])],
+                $wrap['league'] ? [__('place in the league'), $wrap['league']['place'] . '.', $wrap['league']['name'] . ' · ' . __('of :count teams', ['count' => $wrap['league']['of']])] : null,
+                $wrap['best'] ? [__('best matchday'), $wrap['best']['points'], __('Matchday :number', ['number' => $wrap['best']['number']])] : null,
+                [__('correct outcomes'), $wrap['outcome'] . '%', trans_choice(':count matchday played|:count matchdays played', $wrap['played'], ['count' => $wrap['played']])],
+                [__('exact scores'), $wrap['exact'], __('bullseyes in the season')],
+                $wrap['favourite'] ? [__('favourite tip'), config('club.short_name') . ' ' . $wrap['favourite'][0] . ':' . $wrap['favourite'][1], trans_choice(':count time|:count times', $wrap['favourite'][2], ['count' => $wrap['favourite'][2]])] : null,
+                $wrap['win'] ? [__('biggest win'), $wrap['win']['score'], $wrap['win']['rival'] . ' · ' . $wrap['win']['competition']] : null,
+            ]));
+        @endphp
+        <section data-share-target class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface">
+            <div class="comp-banner flex items-center justify-between gap-3 !rounded-none !border-x-0 !border-t-0 px-5 py-4 !shadow-none" style="{{ \App\Support\CompetitionColors::style('league_1') }}">
+                <div class="relative flex min-w-0 items-center gap-3">
+                    <x-crest :team="auth()->user()" :size="36" class="drop-shadow" />
+                    <div class="min-w-0">
+                        <p class="text-[11px] font-bold uppercase tracking-widest opacity-80">{{ $this->season?->title }}</p>
+                        <h2 class="truncate font-display text-xl font-bold">{{ __('Your season in numbers') }}</h2>
+                    </div>
+                </div>
+                <div class="relative"><x-share-image free :title="__('Your season in numbers')" /></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-4">
+                @foreach ($wrapTiles as [$label, $value, $note])
+                    <div class="{{ $loop->first ? 'bg-club text-club-ink' : 'bg-ui-raised' }} flex min-w-0 flex-col rounded-xl px-3 py-2.5">
+                        <span class="truncate text-[11px] font-semibold uppercase tracking-wide {{ $loop->first ? 'opacity-80' : 'text-ui-muted' }}">{{ $label }}</span>
+                        <b class="ui-num truncate font-display text-2xl leading-tight">{{ $value }}</b>
+                        <span class="truncate text-[11px] {{ $loop->first ? 'opacity-80' : 'text-ui-muted' }}">{{ $note }}</span>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
 
     @if (!$this->premium)
         {{-- Bez premium: rozmyty podgląd i zachęta. --}}
@@ -223,6 +298,100 @@ new #[Layout('layouts::shell')] class extends Component {
                         <span class="w-full max-w-12 text-center text-[11px] text-ui-muted">{{ $row['number'] }}</span>
                     @endforeach
                 </div>
+            @endif
+        </x-ui.card>
+
+        {{--
+            Ty kontra rywal (09.12.2026): rywal w lidze z najbliższej kolejki. Cztery wskaźniki z paskami obok siebie
+            i punkty w kolejkach parami słupków (Ty w barwie klubu, rywal szary).
+        --}}
+        @if (($cmp = $this->rivalCompare) && $rows !== [])
+            @php
+                $theirs = $cmp['rows'];
+                $theirStreaks = \App\Support\PremiumStats::streaks($theirs);
+                $theirPlayed = max(1, $theirStreaks['played']);
+                $sum = fn (array $list) => array_sum(array_column($list, 'points')) + array_sum(array_column($list, 'bonus'));
+                $metrics = [
+                    [__('points'), $sum($rows), $sum($theirs), false],
+                    [__('form (last 5)'), \App\Support\PremiumStats::form($rows), \App\Support\PremiumStats::form($theirs), true],
+                    [__('correct outcomes'), (int) round($streaks['outcome'] / $played * 100), (int) round($theirStreaks['outcome'] / $theirPlayed * 100), true],
+                    [__('exact scores'), $streaks['exact'], $theirStreaks['exact'], false],
+                ];
+                $byNumber = collect($theirs)->keyBy('number');
+                $pairPeak = max(1, ...array_map(fn ($r) => $r['points'] + $r['bonus'], array_merge($rows, $theirs)));
+            @endphp
+            <x-ui.section-title>{{ __('You vs your rival') }}</x-ui.section-title>
+            <x-ui.card class="space-y-4">
+                <div class="flex items-center justify-between gap-3 text-sm font-semibold">
+                    <span class="flex min-w-0 items-center gap-2"><x-crest :team="auth()->user()" :size="22" /><span class="truncate text-club">{{ __('You') }}</span></span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-ui-muted">vs</span>
+                    <span class="flex min-w-0 items-center justify-end gap-2"><span class="truncate">{{ $cmp['name'] }}</span><x-crest :user-id="$cmp['user_id']" :size="22" /></span>
+                </div>
+                <div class="space-y-3">
+                    @foreach ($metrics as [$label, $me, $them, $percent])
+                        @php $top = max(1, $me, $them); @endphp
+                        <div>
+                            <div class="mb-1 flex items-baseline justify-between text-sm">
+                                <b class="ui-num {{ $me >= $them ? 'text-club' : '' }}">{{ $me }}{{ $percent ? '%' : '' }}</b>
+                                <span class="text-xs text-ui-muted">{{ $label }}</span>
+                                <b class="ui-num {{ $them > $me ? 'text-ui-ink' : 'text-ui-muted' }}">{{ $them }}{{ $percent ? '%' : '' }}</b>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1">
+                                <div class="flex h-2 justify-end overflow-hidden rounded-s-full bg-ui-raised"><div class="h-full rounded-s-full bg-club" style="width: {{ round($me / $top * 100) }}%"></div></div>
+                                <div class="flex h-2 overflow-hidden rounded-e-full bg-ui-raised"><div class="h-full rounded-e-full bg-zinc-400 dark:bg-zinc-500" style="width: {{ round($them / $top * 100) }}%"></div></div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+                <div class="flex h-28 items-end justify-center gap-2 sm:gap-3">
+                    @foreach ($rows as $row)
+                        @php $their = $byNumber->get($row['number']); @endphp
+                        <div class="flex h-full w-full max-w-14 flex-col items-center justify-end gap-1" wire:key="cmp-{{ $row['number'] }}">
+                            <div class="flex h-full w-full items-end justify-center gap-0.5">
+                                <div class="w-1/2 rounded-t bg-club" style="height: {{ round(($row['points'] + $row['bonus']) / $pairPeak * 100) }}%" title="{{ __('You') }}: {{ $row['points'] + $row['bonus'] }}"></div>
+                                <div class="w-1/2 rounded-t bg-zinc-400 dark:bg-zinc-500" style="height: {{ $their ? round(($their['points'] + $their['bonus']) / $pairPeak * 100) : 0 }}%" title="{{ $cmp['name'] }}: {{ $their ? $their['points'] + $their['bonus'] : '–' }}"></div>
+                            </div>
+                            <span class="text-[11px] text-ui-muted">{{ $row['number'] }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            </x-ui.card>
+        @endif
+
+        {{--
+            Historia sezonów (premium, 09.12.2026): kolumna na zakończony sezon, od najstarszego, z wynikami we wszystkich
+            rozgrywkach w ich barwach (zwycięstwo z pucharem) i punktami Hall of Fame. Przewijanie jak w ścieżkach meczów.
+        --}}
+        <x-ui.section-title>{{ __('Your seasons') }}</x-ui.section-title>
+        <x-ui.card>
+            @if ($this->seasonsHistory === [])
+                <p class="text-sm text-ui-muted">{{ __('Your history appears here after your first finished season.') }}</p>
+            @else
+                <x-ui.scroller class="relative">
+                    <ol class="flex gap-2.5">
+                        @foreach ($this->seasonsHistory as $past)
+                            <li class="flex w-44 shrink-0 flex-col gap-1.5 rounded-xl border border-ui-line p-2" wire:key="hist-{{ $past['season']->id }}">
+                                <div class="flex items-baseline justify-between gap-2 px-1">
+                                    <span class="truncate font-display text-sm font-bold">{{ $past['season']->title }}</span>
+                                    @if ($past['points'] > 0)
+                                        <span class="shrink-0 text-[11px] font-semibold text-gold">{{ $past['points'] }} {{ __('HoF pts') }}</span>
+                                    @endif
+                                </div>
+                                @foreach ($past['rows'] as $row)
+                                    @php $c = \App\Support\CompetitionColors::for($row['key']); @endphp
+                                    <div class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs"
+                                        style="background: linear-gradient(120deg, {{ $c['bg1'] }}, {{ $c['bg2'] }}); color: {{ $c['ink'] }};">
+                                        <span class="min-w-0 truncate opacity-90">{{ $row['name'] }}</span>
+                                        <span class="flex shrink-0 items-center gap-1 font-bold">
+                                            @if ($row['winner'])<x-ui.icon name="trophy" variant="micro" style="color: {{ $c['accent'] }}" />@endif
+                                            {{ $row['result'] }}
+                                        </span>
+                                    </div>
+                                @endforeach
+                            </li>
+                        @endforeach
+                    </ol>
+                </x-ui.scroller>
             @endif
         </x-ui.card>
 

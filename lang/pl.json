@@ -4044,5 +4044,21 @@
     "Missed": "Pudło",
     "MD :number": "K:number",
     "bonus points": "punkty bonusowe",
-    "average per matchday": "średnio na kolejkę"
+    "average per matchday": "średnio na kolejkę",
+    "Duel of the matchday": "Pojedynek kolejki",
+    "Your season in numbers": "Twój sezon w liczbach",
+    "points in the season": "punkty w sezonie",
+    ":tip for tips, :bonus bonus": ":tip za typy, :bonus bonusów",
+    "place in the league": "miejsce w lidze",
+    "of :count teams": "na :count drużyn",
+    "best matchday": "najlepsza kolejka",
+    ":count matchday played|:count matchdays played": "{1} :count rozegrana kolejka|[2,4] :count rozegrane kolejki|[5,*] :count rozegranych kolejek",
+    "bullseyes in the season": "strzałów w dziesiątkę w sezonie",
+    "favourite tip": "ulubiony typ",
+    ":count time|:count times": "{1} :count raz|[2,*] :count razy",
+    "biggest win": "najwyższe zwycięstwo",
+    "You vs your rival": "Ty kontra rywal",
+    "Your seasons": "Twoje sezony",
+    "Your history appears here after your first finished season.": "Historia pojawi się tu po Twoim pierwszym zakończonym sezonie.",
+    "HoF pts": "pkt HoF"
 }

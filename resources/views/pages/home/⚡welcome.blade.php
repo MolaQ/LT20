@@ -52,6 +52,18 @@ new #[Layout('layouts::public')] class extends Component {
             ?? $matchdays->last(fn($m) => $m->status === MatchdayStatus::Played);
     }
 
+    /** Pojedynek kolejki (App\Support\MatchdayGraphics::duel), w pamięci 10 minut. */
+    #[Computed]
+    public function duel(): ?array
+    {
+        $matchday = $this->matchday;
+        if (!$matchday) {
+            return null;
+        }
+
+        return \Illuminate\Support\Facades\Cache::remember('home.duel.' . $matchday->id . '.' . $matchday->status->value, 600, fn() => \App\Support\MatchdayGraphics::duel($matchday));
+    }
+
     /**
      * Pasek meczów nad tablicą: wszystkie kolejki sezonu (1–9) w równych kafelkach, do przewijania w bok.
      * Kolejka bez wpisanego meczu (brak rywala albo godziny, albo szkic) ma wartość null i wychodzi jako wyszarzony kafelek.
@@ -169,42 +181,46 @@ new #[Layout('layouts::public')] class extends Component {
             return null;
         }
 
-        // Rozegrane mecze ligi od najnowszych: ostatnia kolejka z wynikiem, forma i zmiana miejsc.
-        $played = \App\Models\Fixture::where('competition_id', $competition->id)->whereNotNull('home_goals')
-            ->orderByDesc('round')->toBase()->get(['round', 'home_entry_id', 'away_entry_id', 'home_goals', 'away_goals']);
-        $round = (int) ($played->first()->round ?? 0);
-        $table = \App\Support\Standings::for($competition)->values();
-        $before = $round >= 2 ? \App\Support\Standings::for($competition, null, $round - 1)->pluck('entry_id')->flip() : collect();
+        // Tabela ligi z formą i zmianą miejsc jest wspólna dla wszystkich graczy i zmienia się dopiero po rozliczeniu
+        // kolejki, więc liczymy ją raz (PageCache, 09.12.2026: szybkość strony głównej); „me” dokładamy osobno.
+        $league = \App\Support\PageCache::remember('home:league:' . $competition->id, function () use ($competition): array {
+            // Rozegrane mecze ligi od najnowszych: ostatnia kolejka z wynikiem, forma i zmiana miejsc.
+            $played = \App\Models\Fixture::where('competition_id', $competition->id)->whereNotNull('home_goals')
+                ->orderByDesc('round')->toBase()->get(['round', 'home_entry_id', 'away_entry_id', 'home_goals', 'away_goals']);
+            $round = (int) ($played->first()->round ?? 0);
+            $table = \App\Support\Standings::for($competition)->values();
+            $before = $round >= 2 ? \App\Support\Standings::for($competition, null, $round - 1)->pluck('entry_id')->flip() : collect();
 
-        $rows = $table->map(fn($row, $index) => [
-            'place' => $index + 1,
-            'entry' => $row['entry_id'],
-            'team' => $row['team'],
-            'name' => $row['team']?->name ?? '—',
-            'bot' => (bool) $row['team']?->is_bot,
-            'goals' => $row['for'] . ':' . $row['against'],
-            'points' => $row['points'],
-            'zone' => \App\Support\Standings::zone($competition, $index + 1, $table->count()),
-            'move' => $before->has($row['entry_id']) ? (int) $before[$row['entry_id']] - $index : 0,
-            'me' => $entry !== null && $row['entry_id'] === $entry->id,
-        ]);
+            $rows = $table->map(fn($row, $index) => [
+                'place' => $index + 1,
+                'entry' => $row['entry_id'],
+                'team' => $row['team'],
+                'name' => $row['team']?->name ?? '—',
+                'bot' => (bool) $row['team']?->is_bot,
+                'goals' => $row['for'] . ':' . $row['against'],
+                'points' => $row['points'],
+                'zone' => \App\Support\Standings::zone($competition, $index + 1, $table->count()),
+                'move' => $before->has($row['entry_id']) ? (int) $before[$row['entry_id']] - $index : 0,
+                // Forma: pięć ostatnich meczów od najstarszego, W/D/L.
+                'form' => $played->filter(fn($f) => (int) $f->home_entry_id === $row['entry_id'] || (int) $f->away_entry_id === $row['entry_id'])
+                    ->take(5)->reverse()->map(function ($f) use ($row): string {
+                        [$for, $against] = (int) $f->home_entry_id === $row['entry_id'] ? [$f->home_goals, $f->away_goals] : [$f->away_goals, $f->home_goals];
+
+                        return $for > $against ? 'W' : ($for == $against ? 'D' : 'L');
+                    })->values()->all(),
+            ])->all();
+
+            return ['round' => $round, 'rows' => $rows];
+        });
+        $round = $league['round'];
+        $rows = collect($league['rows'])->map(fn(array $row) => $row + ['me' => $entry !== null && $row['entry'] === $entry->id]);
 
         $mine = $rows->search(fn($row) => $row['me']);
         // Siedem wierszy z drużyną gracza w środku (3 wyżej, 3 niżej); przy górze lub dole tabeli okno się przesuwa,
         // np. trzecia od końca: cztery wyżej i dwie niżej (09.12.2026).
         $size = 7;
         $start = $mine === false ? 0 : max(0, min($mine - intdiv($size, 2), $rows->count() - $size));
-        $shown = $rows->slice($start, $size)->values()->map(function (array $row) use ($played): array {
-            // Forma: pięć ostatnich meczów od najstarszego, W/D/L.
-            $row['form'] = $played->filter(fn($f) => (int) $f->home_entry_id === $row['entry'] || (int) $f->away_entry_id === $row['entry'])
-                ->take(5)->reverse()->map(function ($f) use ($row): string {
-                    [$for, $against] = (int) $f->home_entry_id === $row['entry'] ? [$f->home_goals, $f->away_goals] : [$f->away_goals, $f->home_goals];
-
-                    return $for > $against ? 'W' : ($for == $against ? 'D' : 'L');
-                })->values()->all();
-
-            return $row;
-        });
+        $shown = $rows->slice($start, $size)->values();
 
         // Rywal gracza w najbliższej kolejce bez wyniku.
         $rival = null;
@@ -605,6 +621,39 @@ new #[Layout('layouts::public')] class extends Component {
                     @endif
                 </section>
             @endif
+        @endif
+
+        {{-- Pojedynek kolejki (09.12.2026): hit ligowy kolejki z herbami, miejscami i wynikiem; klik otwiera okno pojedynku --}}
+        @if ($duel = $this->duel)
+            @php $duelPlayed = $duel['home_goals'] !== null && $duel['away_goals'] !== null; @endphp
+            <button type="button" wire:click="$dispatch('show-duel', { id: {{ $duel['fixture_id'] }} })" title="{{ __('Match details') }}"
+                class="comp-banner group block w-full overflow-hidden rounded-2xl px-4 py-4 text-left shadow-md transition hover:-translate-y-px hover:shadow-lg sm:px-6"
+                style="{{ \App\Support\CompetitionColors::style($duel['key']) }}">
+                <div class="relative mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] font-bold uppercase tracking-widest">
+                    <span class="flex items-center gap-1.5"><x-ui.icon name="bolt" variant="micro" class="comp-accent" />{{ __('Duel of the matchday') }}</span>
+                    <span class="truncate opacity-80">{{ $duel['competition'] }} &middot; {{ __('Matchday :number', ['number' => $this->matchday->number]) }}</span>
+                </div>
+                <div class="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-6">
+                    @foreach ([['home', 'items-end text-right'], ['away', 'items-start text-left']] as [$side, $align])
+                        @if ($side === 'away')
+                            <div class="text-center">
+                                @if ($duelPlayed)
+                                    <span class="comp-badge inline-block min-w-14 rounded-xl px-2 py-1 font-display text-2xl font-black tabular-nums shadow sm:min-w-20 sm:px-3 sm:text-3xl">{{ $duel['home_goals'] }}:{{ $duel['away_goals'] }}</span>
+                                @else
+                                    <span class="font-display text-2xl font-black opacity-80">VS</span>
+                                @endif
+                            </div>
+                        @endif
+                        <div class="flex min-w-0 flex-col gap-1.5 {{ $align }}">
+                            <x-crest :user-id="$duel[$side . '_user']" :bot="$duel[$side . '_bot']" :size="44" class="drop-shadow" />
+                            <span class="line-clamp-2 w-full break-words font-display text-sm font-bold leading-tight sm:text-xl {{ $duel[$side . '_bot'] ? 'italic' : '' }}">{{ $duel[$side] }}</span>
+                            @if ($duel[$side . '_note'] !== '')
+                                <span class="text-[11px] font-semibold opacity-80">{{ $duel[$side . '_note'] }} {{ __('place') }}</span>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </button>
         @endif
 
         {{-- Liga gracza (gość: czołówka Ekstraklasy) obok ciekawostek sezonu albo skrótu zasad przed pierwszą kolejką --}}

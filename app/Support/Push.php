@@ -255,6 +255,7 @@ final class Push
             'rival-'.$matchday->id,
             [],
             ['team' => $user->team_name ?: $user->name, 'number' => $matchday->number],
+            $user->id,
         ));
     }
 
