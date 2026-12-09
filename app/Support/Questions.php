@@ -137,6 +137,50 @@ final class Questions
     }
 
     /**
+     * Trafność pytań z banku we wcześniejszych kolejkach (09.12.2026, panel pytań): id szablonu => odsetek poprawnych
+     * odpowiedzi graczy (null bez odpowiedzi), liczba odpowiedzi i w ilu rozstrzygniętych pytaniach szablon był
+     * (każdy zestaw osobno). Liczą się tylko pytania rozstrzygnięte Tak / Nie (bez unieważnionych). 10 minut w pamięci.
+     *
+     * @return array<int, array{right: ?int, answers: int, used: int}>
+     */
+    public static function templateAccuracy(): array
+    {
+        return cache()->remember('questions.template-accuracy', 600, function (): array {
+            $answers = QuestionAnswer::query()
+                ->join('matchday_questions as mq', 'mq.id', '=', 'question_answers.matchday_question_id')
+                ->whereNotNull('mq.question_template_id')
+                ->whereNotNull('mq.correct')
+                ->where('mq.voided', false)
+                ->selectRaw('mq.question_template_id as template, COUNT(*) as total, SUM(CASE WHEN question_answers.answer = mq.correct THEN 1 ELSE 0 END) as hits')
+                ->groupBy('mq.question_template_id')
+                ->toBase()
+                ->get()
+                ->keyBy('template');
+            $used = MatchdayQuestion::query()
+                ->whereNotNull('question_template_id')
+                ->whereNotNull('correct')
+                ->where('voided', false)
+                ->selectRaw('question_template_id as template, COUNT(*) as used')
+                ->groupBy('question_template_id')
+                ->toBase()
+                ->get();
+
+            $out = [];
+            foreach ($used as $row) {
+                $hit = $answers->get($row->template);
+                $total = (int) ($hit->total ?? 0);
+                $out[(int) $row->template] = [
+                    'right' => $total > 0 ? (int) round((int) $hit->hits * 100 / $total) : null,
+                    'answers' => $total,
+                    'used' => (int) $row->used,
+                ];
+            }
+
+            return $out;
+        });
+    }
+
+    /**
      * Jak odpowiadali kibice: id pytania => odsetek odpowiedzi TAK (null, gdy nikt nie odpowiedział) i liczba odpowiedzi.
      *
      * @param  iterable<int, int>  $questionIds
@@ -221,6 +265,7 @@ final class Questions
     public static function settle(MatchdayQuestion $question, string $value): void
     {
         $old = ['correct' => $question->correct, 'voided' => $question->voided];
+        cache()->forget('questions.template-accuracy');
         $question->update([
             'correct' => match ($value) {
                 'yes' => true,
