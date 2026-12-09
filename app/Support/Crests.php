@@ -257,7 +257,7 @@ final class Crests
         }
         $used = $plain ? [$primary] : [$primary, $secondary];
         $borders = [];
-        foreach (array_merge(self::BORDERS, in_array('white', $used, true) ? ['white'] : []) as $c) {
+        foreach (array_merge(self::BORDERS, in_array('white', $used, true) && $primary !== 'white' ? ['white'] : []) as $c) {
             if (self::borderFits($c, $used)) {
                 $borders[] = $c;
             }
