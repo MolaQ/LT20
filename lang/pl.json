@@ -3987,5 +3987,10 @@
     "Losing to a bot is like losing a won match: you get hit with a wet rag. After the matchday everyone sees you in the wet rags gallery. :site": "W ligach grają ludzie i boty. Kto przegra z botem, obrywa mokrą szmatą, a w podsumowaniu kolejki zobaczy to cała liga. :site",
     "Lose a won match to a bot and after the matchday you land in the wet rags gallery.": "Przegrasz z botem? Obrywasz mokrą szmatą, a w podsumowaniu kolejki zobaczy to cała liga.",
     "This season players got hit with a wet rag :n time.|This season players got hit with a wet rag :n times.": "W tym sezonie gracze oberwali mokrą szmatą już :n raz.|W tym sezonie gracze oberwali mokrą szmatą już :n razy.|W tym sezonie gracze oberwali mokrą szmatą już :n razy.",
-    "Top tipsters (:scope): :list. Most right outcomes, with a tip in at least 3 of 4 matchdays. Tip at :site.": "Najskuteczniejsi typerzy (:scope): :list. Najwięcej trafionych rozstrzygnięć przy typie w co najmniej 3 na 4 kolejki. Typuj na :site."
+    "Top tipsters (:scope): :list. Most right outcomes, with a tip in at least 3 of 4 matchdays. Tip at :site.": "Najskuteczniejsi typerzy (:scope): :list. Najwięcej trafionych rozstrzygnięć przy typie w co najmniej 3 na 4 kolejki. Typuj na :site.",
+    "Sort by answered questions": "Sortuj według odpowiedzi na pytania",
+    "Show questions and answers": "Pokaż pytania i odpowiedzi",
+    "no answer": "brak odpowiedzi",
+    "No players fielded.": "Bez wystawionych zawodników.",
+    "No questions or players in this matchday.": "W tej kolejce nie ma pytań ani zawodników."
 }
