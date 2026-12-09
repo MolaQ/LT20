@@ -142,18 +142,17 @@ new class extends Component
                 </x-promo-frame>
             </x-graphic-card>
 
-            {{-- A5. Mokre szmaty (09.12.2026): kto przegra z botem, ten po kolejce trafia do galerii mokrych szmat --}}
+            {{-- A5. Mokre szmaty (09.12.2026): kibicowskie „oberwać mokrą szmatą” = przegrać wygrany mecz; tu: przegrać z botem --}}
             <x-graphic-card :title="__('Wet rags')" :when="__('Always')"
-                :text="__('People and bots play in the leagues. Lose to a bot and after the matchday you hang in the wet rags gallery for everyone to see. Do not be a wet rag! :site', ['site' => $site]) . $hashtag"
+                :text="__('Losing to a bot is like losing a won match: you get hit with a wet rag. After the matchday everyone sees you in the wet rags gallery. :site', ['site' => $site]) . $hashtag"
                 :badge="__('This season bots beat players :n times.', ['n' => $stats['bot_wins']])">
                 <x-promo-frame :tag="__('Wet rags')">
-                    <x-slot:title>{{ __('Do not be') }}<br><em>{{ __('a wet rag!') }}</em></x-slot:title>
+                    <x-slot:title>{{ __('Will you get hit') }}<br><em>{{ __('with a wet rag?') }}</em></x-slot:title>
                     <div class="flex items-center justify-center gap-4">
-                        {{-- Mokra szmata na sznurku: wykręcona ścierka z kroplami --}}
-                        <svg viewBox="0 0 120 120" class="size-28 shrink-0 drop-shadow-lg" aria-hidden="true">
-                            <path d="M4 14 Q60 26 116 14" fill="none" stroke="#e5e7eb" stroke-width="2"/>
-                            <rect x="36" y="12" width="6" height="12" rx="1.5" fill="#fbbf24"/>
-                            <rect x="78" y="12" width="6" height="12" rx="1.5" fill="#fbbf24"/>
+                        {{-- Lecąca mokra szmata: ścierka z kroplami, linie ruchu i „PLASK!” --}}
+                        <svg viewBox="0 0 120 120" class="size-28 shrink-0 -rotate-12 drop-shadow-lg" aria-hidden="true">
+                            <path d="M2 40 H22 M0 54 H20 M4 68 H22" stroke="#e5e7eb" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+                            <text x="70" y="14" text-anchor="middle" font-size="15" font-weight="900" fill="#fbbf24" font-style="italic">PLASK!</text>
                             <path d="M30 20 Q60 26 90 20 L94 74 Q88 82 80 76 Q74 90 64 80 Q56 92 48 80 Q38 88 34 76 Q26 80 26 72 Z" fill="#9ca3af" stroke="#6b7280" stroke-width="2"/>
                             <path d="M36 34 Q60 40 84 34 M38 50 Q60 56 86 50 M36 64 Q58 70 86 64" fill="none" stroke="#6b7280" stroke-width="1.5" opacity="0.7"/>
                             <path d="M42 92 q3 6 0 9 q-3 -3 0 -9 Z M64 96 q3 6 0 9 q-3 -3 0 -9 Z M82 88 q3 6 0 9 q-3 -3 0 -9 Z M54 106 q3 6 0 9 q-3 -3 0 -9 Z" fill="#60a5fa"/>
@@ -164,12 +163,12 @@ new class extends Component
                                 <span class="pg-poster rounded-lg bg-white px-2 text-xl leading-tight text-[#0b2f74]">0:2</span>
                                 <span class="grid size-9 place-items-center rounded-xl bg-amber-400 text-[#0b2f74] ring-1 ring-white/40"><x-ui.icon name="cpu-chip" class="size-5" /></span>
                             </div>
-                            <p class="text-[12px] font-semibold leading-snug">{{ __('Lose to a bot and after the matchday you hang in the wet rags gallery.') }}</p>
+                            <p class="text-[12px] font-semibold leading-snug">{{ __('Lose a won match to a bot and after the matchday you land in the wet rags gallery.') }}</p>
                         </div>
                     </div>
                     @if ($stats['bot_wins'] > 0)
                         <div class="mt-3 rounded-xl bg-black/25 px-3 py-2 text-center text-[12px] leading-snug" data-wide-hide>
-                            {{ trans_choice('This season the gallery already has :n wet rag.|This season the gallery already has :n wet rags.', $stats['bot_wins'], ['n' => $stats['bot_wins']]) }}
+                            {{ trans_choice('This season players got hit with a wet rag :n time.|This season players got hit with a wet rag :n times.', $stats['bot_wins'], ['n' => $stats['bot_wins']]) }}
                         </div>
                     @endif
                 </x-promo-frame>

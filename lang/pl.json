@@ -3983,10 +3983,10 @@
     "the goals come from?": "gole?",
     "Goals of your team": "Gole Twojej drużyny",
     "Every match of your team ends with a real score. Example numbers.": "Każdy mecz Twojej drużyny kończy się prawdziwym wynikiem. Liczby przykładowe.",
-    "People and bots play in the leagues. Lose to a bot and after the matchday you hang in the wet rags gallery for everyone to see. Do not be a wet rag! :site": "W ligach grają ludzie i boty. Przegrasz z botem, a po kolejce zawiśniesz w galerii mokrych szmat na oczach wszystkich. Nie bądź mokrą szmatą! :site",
-    "Do not be": "Nie bądź",
-    "a wet rag!": "mokrą szmatą!",
-    "Lose to a bot and after the matchday you hang in the wet rags gallery.": "Przegrasz z botem? Po kolejce zawiśniesz w galerii mokrych szmat.",
-    "This season the gallery already has :n wet rag.|This season the gallery already has :n wet rags.": "W tym sezonie w galerii wisi już :n mokra szmata.|W tym sezonie w galerii wiszą już :n mokre szmaty.|W tym sezonie w galerii wisi już :n mokrych szmat.",
-    ":count player with experience|:count players with experience": ":count zawodnik z doświadczeniem|:count zawodników z doświadczeniem|:count zawodników z doświadczeniem"
+    ":count player with experience|:count players with experience": ":count zawodnik z doświadczeniem|:count zawodników z doświadczeniem|:count zawodników z doświadczeniem",
+    "Will you get hit": "Oberwiesz",
+    "with a wet rag?": "mokrą szmatą?",
+    "Losing to a bot is like losing a won match: you get hit with a wet rag. After the matchday everyone sees you in the wet rags gallery. :site": "Przegrać z botem to jak przegrać wygrany mecz: obrywasz mokrą szmatą. Po kolejce wszyscy zobaczą Cię w galerii mokrych szmat. :site",
+    "Lose a won match to a bot and after the matchday you land in the wet rags gallery.": "Przegrasz wygrany mecz z botem? Po kolejce trafisz do galerii mokrych szmat.",
+    "This season players got hit with a wet rag :n time.|This season players got hit with a wet rag :n times.": "W tym sezonie gracze oberwali mokrą szmatą już :n raz.|W tym sezonie gracze oberwali mokrą szmatą już :n razy.|W tym sezonie gracze oberwali mokrą szmatą już :n razy."
 }
