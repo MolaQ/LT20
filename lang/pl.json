@@ -4007,7 +4007,6 @@
     "Send the “come back to the game” email to the selected accounts?": "Wysłać mail „Wróć do gry” do zaznaczonych kont?",
     "Remind about the game": "Przypomnij o grze",
     "Club crests": "Herby klubów",
-    "Every team gets its own crest (shield shape, field division, two colours, border and a symbol), never repeated, shown next to the team name in tables, duels and on the team profile. Bots get a crest with a chip. Premium players can design their own crest in the settings. Turned off: crests disappear everywhere, the assigned ones stay.": "Każda drużyna dostaje własny herb (kształt tarczy, podział pola, dwa kolory, obramowanie i symbol), bez powtórzeń, widoczny przy nazwie drużyny w tabelach, pojedynkach i w profilu zespołu. Boty mają herb z czipem. Gracze premium mogą zaprojektować własny herb w ustawieniach. Wyłączone: herby znikają wszędzie, przydzielone zostają zapisane.",
     "The colours are too similar. Pick ones that stand out from the field.": "Kolory za mało się różnią. Wybierz takie, które odcinają się od pola.",
     "Another team already has this shield shape, division and field colours. Change one of them.": "Inna drużyna ma już taki kształt tarczy, podział i kolory pola. Zmień któryś z nich.",
     "Crest saved.": "Herb zapisany.",
@@ -4022,5 +4021,6 @@
     "With premium you choose the shield shape, the division, the colours, the border and the symbol of your crest.": "Z premium wybierasz kształt tarczy, podział pola, kolory, obramowanie i symbol swojego herbu.",
     "Shield shape": "Kształt tarczy",
     "Division": "Podział pola",
-    "Symbol": "Symbol"
+    "Symbol": "Symbol",
+    "Every team gets its own crest (shield shape, field pattern, two colours and a border), never repeated, shown next to the team name in tables, duels and on the team profile. All bots share one grey crest. Premium players can design their own crest in the settings. Turned off: crests disappear everywhere, the assigned ones stay.": "Każda drużyna dostaje własny herb (kształt tarczy, wzór pola, dwa kolory i obwódka), bez powtórzeń, widoczny przy nazwie drużyny w tabelach, pojedynkach i w profilu zespołu. Wszystkie boty mają jeden wspólny, szary herb. Gracze premium mogą zaprojektować własny herb w ustawieniach. Wyłączone: herby znikają wszędzie, przydzielone zostają zapisane."
 }

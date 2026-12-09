@@ -16,8 +16,6 @@ use Illuminate\Support\Str;
  * @property int $sort_order
  * @property string $name
  * @property bool $is_active
- * @property array<string, mixed>|null $crest herb bota (App\Support\Crests)
- * @property string|null $crest_core
  * @property Carbon|null $waiting_since od kiedy pauzuje (kolejka oczekujących)
  */
 class Bot extends Model
@@ -40,7 +38,6 @@ class Bot extends Model
             'sort_order' => 'integer',
             'is_active' => 'boolean',
             'waiting_since' => 'datetime',
-            'crest' => 'array',
         ];
     }
 

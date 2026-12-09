@@ -37,12 +37,12 @@ final class CrestRaster
             $shape = self::path(Crest::BOT_SHAPE, $scale);
             self::fill($big, $shape, $paint($color('primary', '#facc15')));
             self::outline($big, $shape, $paint($color('border', '#0b2f74')), 6 * $scale);
-            self::fill($big, self::path(Crest::BOT_SYMBOL, $scale * 2.5, 20 * $scale, 30 * $scale), $paint($color('ink', '#0b2f74')), $shape);
+            self::fill($big, self::path(Crest::BOT_SYMBOL, $scale * 1.85, 28 * $scale, 30 * $scale), $paint($color('ink', '#0b2f74')), $shape);
 
             return self::shrink($big, $size);
         }
 
-        $shapeKey = array_key_exists((string) ($spec['shape'] ?? ''), Crest::SHAPES) ? (string) $spec['shape'] : 'heater';
+        $shapeKey = array_key_exists((string) ($spec['shape'] ?? ''), Crest::SHAPES) ? (string) $spec['shape'] : 'flat-heater';
         $shape = self::path(Crest::SHAPES[$shapeKey][1], $scale);
         $border = $color('border', '#ffffff');
 

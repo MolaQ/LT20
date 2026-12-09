@@ -27,27 +27,75 @@ final class Crest
         'black' => ['Czerń', '#111827'],
         'gold' => ['Złoto', '#c9a227'],
         'silver' => ['Srebro', '#9ca3af'],
+        'grey' => ['Szary', '#6b7280'],
+        'graphite' => ['Grafit', '#374151'],
         'teal' => ['Morski', '#0f766e'],
     ];
 
     /** Kształty tarczy (ścieżka w polu 100 × 120): tarcze herbowe z różnym wykończeniem góry i dołu. */
     public const SHAPES = [
-        'heater' => ['Klasyczna', 'M10 8H90V52C90 84 72 104 50 116C28 104 10 84 10 52Z'],
-        'dipped' => ['Wcięta u góry', 'M8 6Q50 20 92 6V54C92 86 72 104 50 116C28 104 8 86 8 54Z'],
-        'arched' => ['Łukowa u góry', 'M8 16Q50 -4 92 16V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
-        'notched' => ['Z wcięciami w rogach', 'M20 6H80Q80 18 92 18V56C92 86 72 104 50 116C28 104 8 86 8 56V18Q20 18 20 6Z'],
-        'peaked' => ['Ze szczytem', 'M8 16L50 4L92 16V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
-        'eared' => ['Z uszami', 'M6 4Q30 16 50 10Q70 16 94 4V56C94 86 72 104 50 116C28 104 6 86 6 56Z'],
-        'stepped' => ['Schodkowa', 'M8 20H22V6H78V20H92V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
-        'wavy' => ['Falista u góry', 'M8 12Q19 2 29 11Q39 20 50 9Q61 20 71 11Q81 2 92 12V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
-        'rounded' => ['Zaokrąglona', 'M10 8H90V66C90 96 72 114 50 114C28 114 10 96 10 66Z'],
-        'spade' => ['Wysmukła', 'M10 6H90C90 44 84 84 50 116C16 84 10 44 10 6Z'],
+        'flat-heater' => ['Prosta, klasyczny dół', 'M8 8H92V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'flat-rounded' => ['Prosta, okrągły dół', 'M8 8H92V70C92 96 72 114 50 114C28 114 8 96 8 70Z'],
+        'flat-point' => ['Prosta, ostry dół', 'M8 8H92V66L50 116L8 66Z'],
+        'flat-ogee' => ['Prosta, wcięty dół', 'M8 8H92V58C92 84 60 94 50 116C40 94 8 84 8 58Z'],
+        'dipped-heater' => ['Wcięta, klasyczny dół', 'M8 6Q50 20 92 6V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'dipped-rounded' => ['Wcięta, okrągły dół', 'M8 6Q50 20 92 6V70C92 96 72 114 50 114C28 114 8 96 8 70Z'],
+        'dipped-point' => ['Wcięta, ostry dół', 'M8 6Q50 20 92 6V66L50 116L8 66Z'],
+        'dipped-ogee' => ['Wcięta, wcięty dół', 'M8 6Q50 20 92 6V58C92 84 60 94 50 116C40 94 8 84 8 58Z'],
+        'arched-heater' => ['Łukowa, klasyczny dół', 'M8 16Q50 -4 92 16V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'arched-rounded' => ['Łukowa, okrągły dół', 'M8 16Q50 -4 92 16V70C92 96 72 114 50 114C28 114 8 96 8 70Z'],
+        'arched-point' => ['Łukowa, ostry dół', 'M8 16Q50 -4 92 16V66L50 116L8 66Z'],
+        'arched-ogee' => ['Łukowa, wcięty dół', 'M8 16Q50 -4 92 16V58C92 84 60 94 50 116C40 94 8 84 8 58Z'],
+        'notched-heater' => ['Z wcięciami, klasyczny dół', 'M8 18Q20 18 20 6H80Q80 18 92 18V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'notched-rounded' => ['Z wcięciami, okrągły dół', 'M8 18Q20 18 20 6H80Q80 18 92 18V70C92 96 72 114 50 114C28 114 8 96 8 70Z'],
+        'notched-point' => ['Z wcięciami, ostry dół', 'M8 18Q20 18 20 6H80Q80 18 92 18V66L50 116L8 66Z'],
+        'notched-ogee' => ['Z wcięciami, wcięty dół', 'M8 18Q20 18 20 6H80Q80 18 92 18V58C92 84 60 94 50 116C40 94 8 84 8 58Z'],
+        'peaked-heater' => ['Ze szczytem, klasyczny dół', 'M8 16L50 4L92 16V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'peaked-rounded' => ['Ze szczytem, okrągły dół', 'M8 16L50 4L92 16V70C92 96 72 114 50 114C28 114 8 96 8 70Z'],
+        'peaked-point' => ['Ze szczytem, ostry dół', 'M8 16L50 4L92 16V66L50 116L8 66Z'],
+        'peaked-ogee' => ['Ze szczytem, wcięty dół', 'M8 16L50 4L92 16V58C92 84 60 94 50 116C40 94 8 84 8 58Z'],
+        'eared-heater' => ['Z uszami, klasyczny dół', 'M8 4Q30 16 50 10Q70 16 92 4V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'eared-rounded' => ['Z uszami, okrągły dół', 'M8 4Q30 16 50 10Q70 16 92 4V70C92 96 72 114 50 114C28 114 8 96 8 70Z'],
+        'eared-point' => ['Z uszami, ostry dół', 'M8 4Q30 16 50 10Q70 16 92 4V66L50 116L8 66Z'],
+        'eared-ogee' => ['Z uszami, wcięty dół', 'M8 4Q30 16 50 10Q70 16 92 4V58C92 84 60 94 50 116C40 94 8 84 8 58Z'],
+        'stepped-heater' => ['Schodkowa, klasyczny dół', 'M8 20H22V6H78V20H92V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'stepped-rounded' => ['Schodkowa, okrągły dół', 'M8 20H22V6H78V20H92V70C92 96 72 114 50 114C28 114 8 96 8 70Z'],
+        'stepped-point' => ['Schodkowa, ostry dół', 'M8 20H22V6H78V20H92V66L50 116L8 66Z'],
+        'stepped-ogee' => ['Schodkowa, wcięty dół', 'M8 20H22V6H78V20H92V58C92 84 60 94 50 116C40 94 8 84 8 58Z'],
+        'wavy-heater' => ['Falista, klasyczny dół', 'M8 12Q19 2 29 11Q39 20 50 9Q61 20 71 11Q81 2 92 12V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'wavy-rounded' => ['Falista, okrągły dół', 'M8 12Q19 2 29 11Q39 20 50 9Q61 20 71 11Q81 2 92 12V70C92 96 72 114 50 114C28 114 8 96 8 70Z'],
+        'wavy-point' => ['Falista, ostry dół', 'M8 12Q19 2 29 11Q39 20 50 9Q61 20 71 11Q81 2 92 12V66L50 116L8 66Z'],
+        'wavy-ogee' => ['Falista, wcięty dół', 'M8 12Q19 2 29 11Q39 20 50 9Q61 20 71 11Q81 2 92 12V58C92 84 60 94 50 116C40 94 8 84 8 58Z'],
+        'chamfer-heater' => ['Ścięta, klasyczny dół', 'M8 18L18 6H82L92 18V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'chamfer-rounded' => ['Ścięta, okrągły dół', 'M8 18L18 6H82L92 18V70C92 96 72 114 50 114C28 114 8 96 8 70Z'],
+        'chamfer-point' => ['Ścięta, ostry dół', 'M8 18L18 6H82L92 18V66L50 116L8 66Z'],
+        'chamfer-ogee' => ['Ścięta, wcięty dół', 'M8 18L18 6H82L92 18V58C92 84 60 94 50 116C40 94 8 84 8 58Z'],
+        'round-heater' => ['Zaokrąglona, klasyczny dół', 'M8 20Q8 6 22 6H78Q92 6 92 20V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'round-rounded' => ['Zaokrąglona, okrągły dół', 'M8 20Q8 6 22 6H78Q92 6 92 20V70C92 96 72 114 50 114C28 114 8 96 8 70Z'],
+        'round-point' => ['Zaokrąglona, ostry dół', 'M8 20Q8 6 22 6H78Q92 6 92 20V66L50 116L8 66Z'],
+        'round-ogee' => ['Zaokrąglona, wcięty dół', 'M8 20Q8 6 22 6H78Q92 6 92 20V58C92 84 60 94 50 116C40 94 8 84 8 58Z'],
+        'vnotch-heater' => ['Z klinem, klasyczny dół', 'M8 8H40L50 18L60 8H92V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'vnotch-rounded' => ['Z klinem, okrągły dół', 'M8 8H40L50 18L60 8H92V70C92 96 72 114 50 114C28 114 8 96 8 70Z'],
+        'vnotch-point' => ['Z klinem, ostry dół', 'M8 8H40L50 18L60 8H92V66L50 116L8 66Z'],
+        'vnotch-ogee' => ['Z klinem, wcięty dół', 'M8 8H40L50 18L60 8H92V58C92 84 60 94 50 116C40 94 8 84 8 58Z'],
+        'tab-heater' => ['Z występem, klasyczny dół', 'M8 14H32V4H68V14H92V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'tab-rounded' => ['Z występem, okrągły dół', 'M8 14H32V4H68V14H92V70C92 96 72 114 50 114C28 114 8 96 8 70Z'],
+        'tab-point' => ['Z występem, ostry dół', 'M8 14H32V4H68V14H92V66L50 116L8 66Z'],
+        'tab-ogee' => ['Z występem, wcięty dół', 'M8 14H32V4H68V14H92V58C92 84 60 94 50 116C40 94 8 84 8 58Z'],
+        'scallop-heater' => ['Z łukami w rogach, klasyczny dół', 'M8 22A14 14 0 0 0 22 8H78A14 14 0 0 0 92 22V56C92 86 72 104 50 116C28 104 8 86 8 56Z'],
+        'scallop-rounded' => ['Z łukami w rogach, okrągły dół', 'M8 22A14 14 0 0 0 22 8H78A14 14 0 0 0 92 22V70C92 96 72 114 50 114C28 114 8 96 8 70Z'],
+        'scallop-point' => ['Z łukami w rogach, ostry dół', 'M8 22A14 14 0 0 0 22 8H78A14 14 0 0 0 92 22V66L50 116L8 66Z'],
+        'scallop-ogee' => ['Z łukami w rogach, wcięty dół', 'M8 22A14 14 0 0 0 22 8H78A14 14 0 0 0 92 22V58C92 84 60 94 50 116C40 94 8 84 8 58Z'],
+        'french' => ['Francuska', 'M8 8H92V90Q92 104 78 104H62Q52 104 50 116Q48 104 38 104H22Q8 104 8 90Z'],
+        'badge' => ['Prostokątna', 'M8 8H92V98Q92 110 80 110H20Q8 110 8 98Z'],
+        'spade' => ['Wysmukła', 'M8 6H92C92 44 84 84 50 116C16 84 8 44 8 6Z'],
         'bulged' => ['Wypukła', 'M14 8H86C97 32 96 62 86 84C77 100 64 110 50 116C36 110 23 100 14 84C4 62 3 32 14 8Z'],
-        'french' => ['Francuska', 'M10 8H90V90Q90 104 76 104H62Q52 104 50 116Q48 104 38 104H24Q10 104 10 90Z'],
+        'circle' => ['Koło', 'M50 12A48 48 0 1 1 49.99 12Z'],
+        'oval' => ['Owal', 'M50 4C78 4 94 30 94 60C94 90 78 116 50 116C22 116 6 90 6 60C6 30 22 4 50 4Z'],
     ];
 
-    /** Kształt herbu bota: zaokrąglony kwadrat. */
-    public const BOT_SHAPE = 'M20 10H80Q90 10 90 20V100Q90 110 80 110H20Q10 110 10 100V20Q10 10 20 10Z';
+    /** Kształt herbu bota: klasyczna tarcza (wszystkie boty mają ten sam, szary herb). */
+    public const BOT_SHAPE = 'M8 8H92V56C92 86 72 104 50 116C28 104 8 86 8 56Z';
 
     /** Podziały pola: fragmenty SVG w kolorze drugim ({c}), przycinane do kształtu tarczy. */
     public const DIVISIONS = [
@@ -136,11 +184,11 @@ final class Crest
 
             return $open
                 .'<path d="'.$shape.'" fill="'.$color('primary', '#facc15').'" stroke="'.$color('border', '#0b2f74').'" stroke-width="6"/>'
-                .'<g transform="translate(20 30) scale(2.5)"><path d="'.self::BOT_SYMBOL.'" fill="'.$color('ink', '#0b2f74').'" fill-rule="evenodd"/></g>'
+                .'<g transform="translate(28 30) scale(1.85)"><path d="'.self::BOT_SYMBOL.'" fill="'.$color('ink', '#0b2f74').'" fill-rule="evenodd"/></g>'
                 .'</svg>';
         }
 
-        $shape = self::SHAPES[(string) ($spec['shape'] ?? '')][1] ?? self::SHAPES['heater'][1];
+        $shape = self::SHAPES[(string) ($spec['shape'] ?? '')][1] ?? self::SHAPES['flat-heater'][1];
         $division = str_replace('{c}', $color('secondary', '#ffffff'), self::DIVISIONS[(string) ($spec['division'] ?? '')][1] ?? '');
         $symbol = $detail && self::symbols() ? (self::SYMBOLS[(string) ($spec['symbol'] ?? '')][1] ?? null) : null;
         $border = $color('border', '#ffffff');
