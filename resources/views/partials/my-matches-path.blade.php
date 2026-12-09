@@ -60,8 +60,8 @@
     <x-matches-graphic id="my-matches-graphic" :title="$competitionName ?? $title" :team="$teamName ?? ''" :status="$status"
         :color-key="$colorKey ?? 'league_1'" :rounds="$graphicRounds" :per-round="$perRound" />
     @endif
-    {{-- Telefon: pasek przesuwany w bok, wybrana kolejka przewinięta na środek --}}
-    <div class="relative overflow-x-auto p-4" data-no-swipe wire:key="path-scroll-{{ $current ?? 0 }}"
+    {{-- Pasek przesuwany w bok bez suwaka (palcem albo strzałkami), wybrana kolejka przewinięta na środek --}}
+    <x-ui.scroller class="relative p-4" wire:key="path-scroll-{{ $current ?? 0 }}"
         x-init="const c = $el.querySelector('[data-current]'); if (c && $el.scrollWidth > $el.clientWidth) $el.scrollLeft = c.offsetLeft - ($el.clientWidth - c.clientWidth) / 2">
         <ol class="grid gap-2" style="grid-template-columns: repeat({{ $rounds }}, minmax(6.5rem, 1fr));">
             @foreach (range(1, $rounds) as $stage)
@@ -106,9 +106,13 @@
                         @endphp
                         @if ($fx)
                             <button type="button" wire:click="$dispatch('show-duel', { id: {{ $fx->id }} })" title="{{ __('Match details') }}"
-                                class="{{ $stage === $current ? 'ring-2 ring-lech-600 dark:ring-lech-400' : '' }} flex flex-1 flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-surface text-center transition hover:shadow-md">
-                                <span class="{{ $strip }} block h-1.5 w-full"></span>
-                                <span class="flex w-full flex-1 flex-col items-center gap-0.5 px-2 py-2">
+                                class="{{ $stage === $current ? 'ring-2 ring-lech-600 dark:ring-lech-400' : '' }} relative flex flex-1 flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-surface text-center transition hover:shadow-md">
+                                <span class="{{ $strip }} relative block h-1.5 w-full"></span>
+                                @if ($opponent?->seasonTeam && !$fx->isBye())
+                                    {{-- Herb rywala jako przygaszony znak wodny w rogu kafelka (wariant C, 09.12.2026) --}}
+                                    <x-crest :team="$opponent->seasonTeam" :size="80" class="pointer-events-none absolute -bottom-4 -right-3.5 opacity-20" />
+                                @endif
+                                <span class="relative flex w-full flex-1 flex-col items-center gap-0.5 px-2 py-2">
                                     <span class="text-2xl font-black tabular-nums text-lech-900 dark:text-white">
                                         {{ $fx->isPlayed() ? $myGoals . ':' . $theirGoals : '–' }}
                                     </span>
@@ -129,5 +133,5 @@
                 </li>
             @endforeach
         </ol>
-    </div>
+    </x-ui.scroller>
 </section>

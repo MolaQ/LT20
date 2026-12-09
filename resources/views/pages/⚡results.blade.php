@@ -1308,7 +1308,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 </h3>
                                 <span class="text-sm font-semibold text-lech-200">{{ $pathStatus }}</span>
                             </header>
-                            <div class="overflow-x-auto p-4">
+                            <x-ui.scroller class="p-4">
                                 <ol class="grid gap-2" style="grid-template-columns: repeat({{ $rounds }}, minmax(4.5rem, 1fr));">
                                     @foreach (range(1, $rounds) as $stage)
                                         @php
@@ -1328,9 +1328,13 @@ new #[Layout('layouts::public')] class extends Component {
                                         <li>
                                             <a @if ($fx) href="{{ $this->pageUrl($stage) }}" wire:navigate @endif
                                                 title="{{ \App\Support\CupBracket::roundName($stage) }}"
-                                                class="{{ $stage === $round ? 'ring-2 ring-lech-600 dark:ring-lech-400' : '' }} {{ $fx ? 'hover:shadow-md' : 'opacity-60' }} flex h-full flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-surface transition">
-                                                <span class="{{ $strip }} block h-1.5"></span>
-                                                <span class="flex flex-1 flex-col items-center gap-0.5 px-2 py-2 text-center">
+                                                class="{{ $stage === $round ? 'ring-2 ring-lech-600 dark:ring-lech-400' : '' }} {{ $fx ? 'hover:shadow-md' : 'opacity-60' }} relative flex h-full flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-surface transition">
+                                                <span class="{{ $strip }} relative block h-1.5"></span>
+                                                @if ($opponent?->seasonTeam)
+                                                    {{-- Herb rywala jako przygaszony znak wodny w rogu kafelka (wariant C, 09.12.2026) --}}
+                                                    <x-crest :team="$opponent->seasonTeam" :size="80" class="pointer-events-none absolute -bottom-4 -right-3.5 opacity-20" />
+                                                @endif
+                                                <span class="relative flex flex-1 flex-col items-center gap-0.5 px-2 py-2 text-center">
                                                     <span class="text-xs font-semibold uppercase tracking-wide text-ui-muted">{{ $pathLabel($stage) }}</span>
                                                     <span class="text-2xl font-black tabular-nums text-lech-900 dark:text-white">
                                                         {{ $fx && $fx->isPlayed() ? $myGoals . ':' . $theirGoals : '–' }}
@@ -1342,7 +1346,7 @@ new #[Layout('layouts::public')] class extends Component {
                                         </li>
                                     @endforeach
                                 </ol>
-                            </div>
+                            </x-ui.scroller>
                         </section>
                     @endif
                     <x-ui.card data-share-target class="space-y-3">
