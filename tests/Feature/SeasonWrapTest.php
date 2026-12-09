@@ -53,6 +53,7 @@ test('the season wrap sums the season of a player', function () {
 
     // Profil drużyny: Sezon w liczbach widzi każdy (tu inny gracz bez premium).
     Livewire::actingAs($other)->test('pages::team-profile', ['user' => $me])
+        ->set('tab', 'przeglad')
         ->assertSee(__('Season in numbers'))
         ->assertSee('Rywale z Wronek');
 
