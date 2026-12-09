@@ -107,6 +107,16 @@ new #[Layout('layouts::shell')] class extends Component {
                 <x-ui.card>{{ $played ? __('Your team has no game in this matchday.') : __('Your games show up here from kick-off.') }}</x-ui.card>
             @else
                 @include('partials.live-board', ['data' => $data, 'lech' => [$lech, $opponent], 'live' => $data['live'], 'ended' => !$data['live'] || ($data['snapshot']['phase'] ?? '') === 'full_time'])
+                {{-- Moja kolejka (09.12.2026): grafika do udostępnienia po przeliczeniu kolejki --}}
+                @if (!$data['live'] && $played)
+                    <x-ui.card class="space-y-3">
+                        <div class="text-center">
+                            <x-ui.heading size="lg">{{ __('Share your matchday') }}</x-ui.heading>
+                            <x-ui.text class="text-sm">{{ __('An image for a story with all your results. Every share invites your friends to the game.') }}</x-ui.text>
+                        </div>
+                        <x-my-matchday-story :matchday="$data['matchday']" :team="$data['team']" :panels="$data['panels']" />
+                    </x-ui.card>
+                @endif
             @endif
         @else
             <x-page-banner :eyebrow="($data['live'] ? '● '.__('LIVE').' · '.\App\Support\LiveScore::phaseLabel($data['snapshot']['phase']) : __('Matchday :n', ['n' => $data['matchday']->number])).($data['eyebrow'] ? ' · '.$data['eyebrow'] : '')"

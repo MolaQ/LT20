@@ -24,6 +24,8 @@ final class SocialGallery
             // Grafiki zawodników (App\Support\PlayerGraphics): zestawy z jednego wczytania strony, własne parametry na stronie grafik.
             ['group' => __('Footballers'), 'label' => __('Stars of the matchday'), 'url' => route('dashboard.player-graphics', ['pack' => 'matchday'])],
             ['group' => __('Footballers'), 'label' => __('Season rankings'), 'url' => route('dashboard.player-graphics', ['pack' => 'season'])],
+            // Grafiki promocyjne gry (09.12.2026) w formacie posta 4:5; inne formaty na stronie grafik.
+            ['group' => __('Game promotion'), 'label' => __('Promo graphics'), 'url' => route('dashboard.promo-graphics')],
         ];
 
         $season = Season::current();

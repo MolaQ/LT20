@@ -54,6 +54,8 @@
             $item('megaphone', 'dashboard.social', __('Graphics and posts'), show: $canRoles),
             $item('photo', 'dashboard.matchday-graphics', __('Matchday graphics'), show: $canSeasons && ! $canRoles),
             $item('star', 'dashboard.player-graphics', __('Player graphics'), show: $canSeasons && ! $canRoles),
+            // Grafiki promocyjne (09.12.2026) dla wszystkich z sezonami: format (4:5, 1:1, 9:16, 1.91:1) wybiera się na stronie.
+            $item('sparkles', 'dashboard.promo-graphics', __('Promo graphics'), show: $canSeasons),
             $item('document-text', 'dashboard.matchday-summary', __('Matchday summary'), show: $canSeasons),
             $item('megaphone', 'dashboard.sponsors', __('Sponsors'), show: $canSeasons),
             $item('photo', 'dashboard.banners', __('Partner banners'), show: $canSeasons),

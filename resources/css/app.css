@@ -1553,3 +1553,127 @@
     color: #e8edf6;
     padding: 16px 16px 4px;
 }
+
+/* ==========================================================================
+   Grafiki promocyjne (Promocja → Grafiki promocyjne, x-promo-frame, 09.12.2026): granat → niebieski Lecha w pasy,
+   nagłówek plakatowym krojem, biała stopka z adresem. Format z Alpine `fmt` jako klasa promo-square, promo-post,
+   promo-story albo promo-wide (1.91:1: nagłówek po lewej, treść po prawej, mniejsze napisy).
+   ========================================================================== */
+.promo {
+    background:
+        repeating-linear-gradient(-60deg, rgb(255 255 255 / 0.045) 0 14px, transparent 14px 28px),
+        radial-gradient(70% 45% at 85% 0%, rgb(96 165 250 / 0.35), transparent 70%),
+        linear-gradient(160deg, #061331 0%, #0b2f74 50%, #1740b0 100%);
+}
+.promo-tag {
+    background: #fff;
+    color: #0b2f74;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 7px;
+    transform: skewX(-10deg);
+}
+.promo-title {
+    font-size: 34px;
+    line-height: 0.98;
+    text-wrap: balance;
+}
+.promo-title em {
+    font-style: normal;
+    color: #fbbf24;
+}
+.promo-cta {
+    background: #fff;
+    color: #0b2f74;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.promo-square .promo-title {
+    font-size: 28px;
+}
+.promo-square .promo-body {
+    gap: 0.75rem;
+}
+.promo-story .promo-title {
+    font-size: 40px;
+}
+.promo-story .promo-body {
+    gap: 1.75rem;
+}
+.promo-wide {
+    padding: 0.75rem 1rem;
+}
+.promo-wide .promo-body {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+}
+.promo-wide .promo-title {
+    width: 46%;
+    flex-shrink: 0;
+    font-size: 22px;
+}
+.promo-wide .promo-visual {
+    flex: 1;
+    min-width: 0;
+    font-size: 11px;
+}
+.promo-wide [data-wide-hide],
+.promo-square [data-tall-only],
+.promo-wide [data-tall-only] {
+    display: none !important;
+}
+.promo-rung {
+    height: 19px;
+    margin-top: 2px;
+    font-size: 10px;
+    padding: 0 4px;
+}
+.promo-square .promo-rung {
+    height: 15px;
+    font-size: 9px;
+}
+.promo-story .promo-rung {
+    height: 28px;
+    margin-top: 3px;
+    font-size: 12px;
+}
+.promo-wide .promo-rung {
+    height: 9px;
+    margin-top: 1.5px;
+    font-size: 0;
+}
+.promo-pitch {
+    height: 200px;
+}
+.promo-square .promo-pitch {
+    height: 150px;
+}
+.promo-story .promo-pitch {
+    height: 300px;
+}
+.promo-wide .promo-pitch {
+    height: 125px;
+}
+.promo-phone {
+    width: 150px;
+    height: 210px;
+}
+.promo-square .promo-phone {
+    width: 130px;
+    height: 165px;
+}
+.promo-story .promo-phone {
+    width: 200px;
+    height: 320px;
+}
+.promo-wide .promo-phone {
+    width: 120px;
+    height: 125px;
+}
