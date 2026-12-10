@@ -4084,5 +4084,12 @@
     "The game name is the prefix and the suffix, e.g. #Lech + TYPER.": "Nazwa gry to przedrostek i przyrostek, np. #Lech + TYPER.",
     "Links in the footer and in the data for Google. Leave empty what you do not use.": "Linki w stopce i w danych dla Google. Zostaw puste te, których nie używasz.",
     "Club name, game brand, logo and social profiles. An empty field means the default value. Colours are in Site colours.": "Nazwa klubu, marka gry, logo i profile społecznościowe. Puste pole oznacza wartość domyślną. Kolory są w „Kolorach strony”.",
-    "Restore the default logo?": "Przywrócić domyślne logo?"
+    "Restore the default logo?": "Przywrócić domyślne logo?",
+    "App icon": "Ikona aplikacji",
+    "Link preview image": "Obrazek do udostępniania",
+    "Square, transparent background works best.": "Kwadrat, najlepiej z przezroczystym tłem.",
+    "Browser tab and phone home screen. Square 512×512, keep the sign away from the edges.": "Karta przeglądarki i ekran telefonu. Kwadrat 512×512, znak z dala od krawędzi.",
+    "Shown when a link is shared on Facebook, X or WhatsApp. 1200×630.": "Widoczny przy udostępnianiu linku na Facebooku, X i WhatsAppie. 1200×630.",
+    "Restore the default image?": "Przywrócić domyślny obrazek?",
+    "Club name, game brand, logo, icon, link preview image and social profiles. An empty field means the default value. Colours are in Site colours.": "Nazwa klubu, marka gry, logo, ikona, obrazek do udostępniania i profile społecznościowe. Puste pole oznacza wartość domyślną. Kolory są w „Kolorach strony”."
 }

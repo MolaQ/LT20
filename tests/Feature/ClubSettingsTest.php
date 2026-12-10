@@ -78,7 +78,7 @@ test('an admin uploads the game logo and can restore the default', function () {
     $path = ClubSettings::saved()['logo'];
     Storage::disk('public')->assertExists($path);
 
-    Livewire::actingAs($admin)->test('pages::dashboard.club-settings')->call('restoreLogo');
+    Livewire::actingAs($admin)->test('pages::dashboard.club-settings')->call('restoreImage', 'logo');
     expect(ClubSettings::saved())->not->toHaveKey('logo');
     Storage::disk('public')->assertMissing($path);
 });
@@ -87,4 +87,30 @@ test('only an admin opens the club settings', function () {
     // Bez uprawnień do panelu: przekierowanie (strefa panelu), nigdy strona ustawień.
     expect($this->actingAs(User::factory()->create())->get(route('dashboard.club-settings'))->status())->toBeIn([302, 403]);
     $this->actingAs(clubAdmin())->get(route('dashboard.club-settings'))->assertOk()->assertSee(__('Club and brand'));
+});
+
+test('an uploaded app icon and link preview image replace the defaults on the site', function () {
+    Storage::fake('public');
+    $admin = clubAdmin();
+
+    Livewire::actingAs($admin)->test('pages::dashboard.club-settings')
+        ->set('icon', UploadedFile::fake()->image('icon.png', 512, 512))
+        ->set('og_image', UploadedFile::fake()->image('share.jpg', 1200, 630))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $saved = ClubSettings::saved();
+    Storage::disk('public')->assertExists($saved['icon']);
+    Storage::disk('public')->assertExists($saved['og_image']);
+
+    ClubSettings::apply();
+    expect(Seo::defaultImage())->toBe('storage/'.$saved['og_image']);
+    $this->get(route('manifest'))->assertJsonPath('icons.0.src', '/storage/'.$saved['icon']);
+    $this->get(route('home'))
+        ->assertSee(asset('storage/'.$saved['icon']), false)
+        ->assertSee(asset('storage/'.$saved['og_image']), false);
+
+    // Zapis samych pól tekstowych nie kasuje obrazków.
+    Livewire::actingAs($admin)->test('pages::dashboard.club-settings')->set('values.slogan', 'Nowe hasło')->call('save');
+    expect(ClubSettings::saved())->toHaveKeys(['icon', 'og_image']);
 });

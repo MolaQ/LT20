@@ -17,6 +17,14 @@ final class Seo
 
     private static ?string $description = null;
 
+    /** Obrazek domyślny do udostępniania: z panelu „Klub i marka” albo public/images/og-default.jpg. */
+    public static function defaultImage(): string
+    {
+        $image = config('club.og_image');
+
+        return is_string($image) && $image !== '' ? $image : self::DEFAULT_IMAGE;
+    }
+
     private static ?string $image = null;
 
     private static bool $noindex = false;
@@ -67,7 +75,7 @@ final class Seo
     {
         return [
             'description' => self::$description ?? self::defaultDescription(),
-            'image' => self::$image ?? asset(self::DEFAULT_IMAGE),
+            'image' => self::$image ?? asset(self::defaultImage()),
             'image_default' => self::$image === null,
             'noindex' => self::$noindex,
             'type' => self::$type,
