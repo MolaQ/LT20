@@ -24,7 +24,8 @@ test('no Polish translation has the club name written in', function () {
     $texts = json_decode((string) file_get_contents(lang_path('pl.json')), true);
     $allowed = ['The game name is the prefix and the suffix, e.g. #Lech + TYPER.'];
 
-    $left = collect($texts)->except($allowed)->filter(fn ($text) => preg_match('/lech|kolejorz/i', (string) $text));
+    // Znaczniki typu :lech (liczby z kodu) nie są nazwą klubu.
+    $left = collect($texts)->except($allowed)->filter(fn ($text) => preg_match('/lech|kolejorz/i', (string) preg_replace('/:\w+/', '', (string) $text)));
 
     expect($left->keys()->all())->toBe([]);
 });
