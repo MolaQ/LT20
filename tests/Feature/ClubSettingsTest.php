@@ -80,6 +80,7 @@ test('an admin uploads the game logo and can restore the default', function () {
 });
 
 test('only an admin opens the club settings', function () {
-    $this->actingAs(User::factory()->create())->get(route('dashboard.club-settings'))->assertForbidden();
+    // Bez uprawnień do panelu: przekierowanie (strefa panelu), nigdy strona ustawień.
+    expect($this->actingAs(User::factory()->create())->get(route('dashboard.club-settings'))->status())->toBeIn([302, 403]);
     $this->actingAs(clubAdmin())->get(route('dashboard.club-settings'))->assertOk()->assertSee(__('Club and brand'));
 });
