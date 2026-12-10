@@ -4120,5 +4120,7 @@
     "Dark background": "Ciemne tło",
     "The genitive forms make the sentences read well, e.g. “Tip the score of the :club_gen match”.": "Formy w dopełniaczu sprawiają, że zdania brzmią poprawnie, np. „Wytypuj wynik meczu :club_gen”.",
     "Optional, if you also want to play": "Opcjonalnie, jeśli chcesz też grać",
-    "Finish installation": "Zakończ instalację"
+    "Finish installation": "Zakończ instalację",
+    "Site address": "Adres strony",
+    "The address of the game with https, used in emails, notifications and shared links.": "Adres gry z https, używany w mailach, powiadomieniach i udostępnianych linkach."
 }

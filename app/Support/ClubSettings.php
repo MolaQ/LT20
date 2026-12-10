@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Throwable;
 
 /**
@@ -28,6 +29,7 @@ final class ClubSettings
         'brand_suffix' => ['brand', 'text', 20, 'brand.suffix'],
         'slogan' => ['brand', 'text', 120, 'slogan'],
         'hashtag' => ['brand', 'text', 30, 'hashtag'],
+        'site_url' => ['brand', 'url', 255, 'site_url'],
         'logo' => ['brand', 'image', 0, 'logo'],
         'icon' => ['brand', 'image', 0, 'icon'],
         'og_image' => ['brand', 'image', 0, 'og_image'],
@@ -61,6 +63,7 @@ final class ClubSettings
             'brand_suffix' => __('Game name: suffix'),
             'slogan' => __('Slogan'),
             'hashtag' => __('Hashtag'),
+            'site_url' => __('Site address'),
             'logo' => __('Game logo'),
             'icon' => __('App icon'),
             'og_image' => __('Link preview image'),
@@ -121,6 +124,14 @@ final class ClubSettings
         self::defaults();
         foreach ($saved as $key => $value) {
             config(['club.'.self::FIELDS[$key][3] => self::FIELDS[$key][1] === 'image' ? 'storage/'.$value : $value]);
+        }
+        // Adres strony z kreatora albo panelu zamiast APP_URL: linki w mailach, powiadomieniach i zadaniach z crona.
+        if (isset($saved['site_url'])) {
+            $url = rtrim($saved['site_url'], '/');
+            config(['app.url' => $url]);
+            if (app()->runningInConsole()) {
+                URL::forceRootUrl($url);
+            }
         }
         // Nazwa gry (tytuły stron, maile) idzie za marką z panelu.
         if (isset($saved['brand_prefix']) || isset($saved['brand_suffix'])) {

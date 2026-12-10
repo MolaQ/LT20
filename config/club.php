@@ -28,6 +28,10 @@ return [
         'suffix' => env('CLUB_BRAND_SUFFIX', 'TYPER'),
     ],
 
+    // Adres strony (10.12.2026): podawany w kreatorze /instalacja i w panelu „Klub i marka”, nadpisuje APP_URL
+    // (linki w mailach, powiadomieniach, mapie strony i grafikach). Bez wpisu w panelu zostaje APP_URL.
+    'site_url' => env('APP_URL', ''),
+
     // Logo gry (ścieżka w public).
     'logo' => env('CLUB_LOGO', 'images/lechtyper-logo.png'),
 
