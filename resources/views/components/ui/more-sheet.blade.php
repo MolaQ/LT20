@@ -18,6 +18,7 @@
         [route('faq'), 'question-mark-circle', __('FAQ')],
         [route('messages'), 'envelope', __('Messages')],
     ];
+    $links = \App\Support\Modules::links($links);
     if (\App\Support\Friendlies::on()) {
         array_splice($links, 2, 0, [[route('friendlies'), 'hand-raised', __('Friendlies')]]);
     }

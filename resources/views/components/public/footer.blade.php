@@ -17,6 +17,7 @@
         [route('stars'), __('Stars')],
         [route('system'), __('System information')],
     ];
+    $links = \App\Support\Modules::links($links);
 @endphp
 
 <footer class="relative mt-10 overflow-hidden text-sm text-white/70"

@@ -917,7 +917,9 @@ new #[Layout('layouts::public')] class extends Component {
                     <a href="{{ route('howto') }}" wire:navigate class="text-club hover:underline">{{ __('How to play') }}</a>
                     <a href="{{ route('rules') }}" wire:navigate class="text-club hover:underline">{{ __('Rules') }}</a>
                     <a href="{{ route('faq') }}" wire:navigate class="text-club hover:underline">{{ __('FAQ') }}</a>
-                    <a href="{{ route('hall-of-fame') }}" wire:navigate class="text-club hover:underline">{{ __('Hall of Fame') }}</a>
+                    @if (\App\Support\Modules::enabled(\App\Support\Modules::HALL_OF_FAME))
+                        <a href="{{ route('hall-of-fame') }}" wire:navigate class="text-club hover:underline">{{ __('Hall of Fame') }}</a>
+                    @endif
                 </div>
             </section>
         @endguest

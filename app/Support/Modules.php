@@ -32,8 +32,21 @@ final class Modules
     /** Herby drużyn w tabelach, pojedynkach i profilu (App\Support\Crests, 09.12.2026). Na start wyłączone. */
     public const CRESTS = 'crests';
 
+    /** Wyścig o nagrody indywidualne: strona /nagrody i zakładka na stronie drużyny (etap 4, 10.12.2026). */
+    public const AWARDS = 'awards';
+
+    /** Hall of Fame: strona z klasyfikacją wszech czasów (etap 4, 10.12.2026). Punkty liczą się dalej. */
+    public const HALL_OF_FAME = 'hall_of_fame';
+
+    /** Studio na żywo w trakcie meczu (etap 4, 10.12.2026). */
+    public const LIVE_STUDIO = 'live_studio';
+
     /** Wartości domyślne: moduł => włączony. */
-    public const DEFAULTS = [self::FRIENDLIES => true, self::RECAP_MAIL => true, self::MATCH_PREVIEWS => true, self::MATCH_RECAPS => true, self::COMEBACK_MAIL => true, self::CRESTS => false];
+    public const DEFAULTS = [self::FRIENDLIES => true, self::RECAP_MAIL => true, self::MATCH_PREVIEWS => true, self::MATCH_RECAPS => true, self::COMEBACK_MAIL => true, self::CRESTS => false,
+        self::AWARDS => true, self::HALL_OF_FAME => true, self::LIVE_STUDIO => true];
+
+    /** Moduły ze stroną: moduł => nazwa trasy. Wyłączony moduł = 404 i brak linków w menu, stopce i wyszukiwarce. */
+    public const PAGES = [self::AWARDS => 'awards', self::HALL_OF_FAME => 'hall-of-fame', self::LIVE_STUDIO => 'live-studio'];
 
     private const CACHE = 'modules';
 
@@ -57,6 +70,33 @@ final class Modules
         return array_intersect_key($stored, self::DEFAULTS) + self::DEFAULTS;
     }
 
+    /**
+     * Linki bez stron wyłączonych modułów (menu „Więcej”, stopka, wyszukiwarka). $at = pozycja adresu w linku.
+     *
+     * @param  array<int, array<int, mixed>>  $links
+     * @return list<array<int, mixed>>
+     */
+    public static function links(array $links, int $at = 0): array
+    {
+        $off = [];
+        foreach (self::PAGES as $module => $route) {
+            if (! self::enabled($module)) {
+                $off[] = route($route);
+            }
+        }
+
+        return array_values(array_filter($links, function (array $link) use ($off, $at): bool {
+            $url = is_string($link[$at] ?? null) ? $link[$at] : '';
+            foreach ($off as $prefix) {
+                if ($url === $prefix || str_starts_with($url, $prefix.'/') || str_starts_with($url, $prefix.'?') || str_starts_with($url, $prefix.'#')) {
+                    return false;
+                }
+            }
+
+            return true;
+        }));
+    }
+
     public static function set(string $module, bool $enabled): void
     {
         if (! array_key_exists($module, self::DEFAULTS)) {
@@ -65,6 +105,7 @@ final class Modules
 
         DB::table('modules')->upsert([['key' => $module, 'enabled' => $enabled, 'created_at' => now(), 'updated_at' => now()]], ['key'], ['enabled', 'updated_at']);
         Cache::forget(self::CACHE);
+        Cache::forget('sitemap.xml');
     }
 
     /**
@@ -80,6 +121,9 @@ final class Modules
             self::MATCH_RECAPS => [__('Matchday summaries in the news'), __('When the matchday is settled and the top league has all its results, the site publishes the matchday summary as a news item: the score, the fans’ tips, the questions, the best teams, the wet rags and the table. Turned off: no new summaries, you can still create a draft in Promotion → Matchday summary.')],
             self::COMEBACK_MAIL => [__('“Come back to the game” email'), __('Players who have not tipped the last 2 matchdays and have not visited the site for 10 days get an email at 6 PM, up to 3 days before the next match: the fixture, a link to tip and, for Inactive accounts, how to come back. At most once every 14 days, never to those who unsubscribed from reminders. You can also send it by hand in Users (filter “Left the game”). Turned off: only the manual sending stays.')],
             self::CRESTS => [__('Club crests'), __('Every team gets its own crest (shield shape, field pattern, two colours and a border), never repeated, shown next to the team name in tables, duels and on the team profile. All bots share one grey crest. Premium players can design their own crest in the settings. Turned off: crests disappear everywhere, the assigned ones stay.')],
+            self::AWARDS => [__('Race for the awards'), __('The live race for the individual awards of the season (MVP, Golden Ball, Golden Boot, Golden Gloves and top scorers): the page, the Awards tab on the team page and the links. Turned off: they disappear, the awards at the end of the season are still given.')],
+            self::HALL_OF_FAME => [__('Hall of Fame'), __('The all-time table of teams by trophies and points. Turned off: the page and the links disappear, the points are still counted and come back when you turn it on again.')],
+            self::LIVE_STUDIO => [__('Live studio'), __('A full-screen view of the match and all duels changing live, with links from the live bar and notifications. Turned off: the page and its links disappear, live scores on the other pages stay.')],
             self::RECAP_MAIL => [__('Matchday summary by email'), __('The morning after the match players get an email with the score, their results in every competition, the squad players who scored and a reminder about an empty squad. Turned off: nobody gets it and the option disappears from the settings.')],
         ];
     }

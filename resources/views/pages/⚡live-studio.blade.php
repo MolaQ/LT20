@@ -15,6 +15,11 @@ use Livewire\Component;
  * (App\Support\LiveFeed), więc oglądający nie obciążają serwera. Dla wszystkich, także niezalogowanych.
  */
 new #[Layout('layouts::shell')] class extends Component {
+    public function mount(): void
+    {
+        abort_unless(\App\Support\Modules::enabled(\App\Support\Modules::LIVE_STUDIO), 404);
+    }
+
     public function render(): View
     {
         return $this->view()->title(__('Live studio'));

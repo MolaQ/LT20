@@ -42,6 +42,7 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function mount(): void
     {
+        abort_unless(\App\Support\Modules::enabled(\App\Support\Modules::HALL_OF_FAME), 404);
         if (request()->query(self::PAGE) === null) {
             $this->jumpToMe();
         }
@@ -234,7 +235,9 @@ new #[Layout('layouts::public')] class extends Component {
         </div>
         <div class="flex flex-wrap items-center gap-2">
             {{-- Wyścig o nagrody indywidualne bieżącego sezonu --}}
+        @if (\App\Support\Modules::enabled(\App\Support\Modules::AWARDS))
             <x-ui.btn size="sm" icon="sparkles" :href="route('awards')" wire:navigate>{{ __('Race for the awards') }}</x-ui.btn>
+        @endif
             @auth
                 @if ($kind === 'users' && $this->ranking->contains('id', $me))
                     <x-ui.btn size="sm" icon="map-pin" wire:click="jumpToMe">{{ __('My place') }}</x-ui.btn>

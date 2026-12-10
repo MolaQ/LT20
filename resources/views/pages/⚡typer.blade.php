@@ -129,7 +129,9 @@ new #[Layout('layouts::public')] class extends Component {
         </dl>
         <p class="text-sm">
             <a href="{{ route('results') }}" wire:navigate class="font-semibold text-club hover:underline">{{ __('Results and tables') }}</a> ·
-            <a href="{{ route('hall-of-fame') }}" wire:navigate class="font-semibold text-club hover:underline">{{ __('Hall of Fame') }}</a> ·
+            @if (\App\Support\Modules::enabled(\App\Support\Modules::HALL_OF_FAME))
+                <a href="{{ route('hall-of-fame') }}" wire:navigate class="font-semibold text-club hover:underline">{{ __('Hall of Fame') }}</a> ·
+            @endif
             <a href="{{ route('history') }}" wire:navigate class="font-semibold text-club hover:underline">{{ __('History and records') }}</a>
         </p>
     </section>

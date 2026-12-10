@@ -98,7 +98,7 @@ new #[Layout('layouts::shell')] class extends Component {
             <div class="flex flex-wrap items-baseline justify-between gap-x-3">
                 <h1 class="font-display text-xl font-bold">{{ $data['title'] }}</h1>
                 <p class="text-xs text-ui-muted">{{ __('Matchday :n', ['n' => $data['matchday']->number]) }} · {{ $data['matchday']->fixture }}
-                    @if ($data['live'])
+                    @if ($data['live'] && \App\Support\Modules::enabled(\App\Support\Modules::LIVE_STUDIO))
                         · <a href="{{ route('live-studio') }}" wire:navigate class="font-semibold text-club hover:underline">{{ __('Open the live studio') }} →</a>
                     @endif
                 </p>

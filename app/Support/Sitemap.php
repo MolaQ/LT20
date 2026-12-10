@@ -50,6 +50,11 @@ final class Sitemap
             $urls = [];
             foreach (['home' => 'daily', 'typer' => 'weekly', 'results' => 'daily', 'awards' => 'daily', 'hall-of-fame' => 'weekly', 'history' => 'weekly', 'stars' => 'weekly',
                 'howto' => 'monthly', 'rules' => 'monthly', 'faq' => 'monthly', 'support' => 'monthly', 'system' => 'daily'] as $route => $freq) {
+                // Strona wyłączonego modułu (Modules::PAGES) zwraca 404, więc nie trafia do mapy.
+                $module = array_search($route, Modules::PAGES, true);
+                if ($module !== false && ! Modules::enabled($module)) {
+                    continue;
+                }
                 $urls[] = [route($route), null, $freq];
             }
             // Historia każdych rozgrywek i nagrody ma własny adres (/history/{slug}); Ekstraklasa jest też pod samym /history.

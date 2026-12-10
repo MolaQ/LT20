@@ -46,6 +46,7 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function mount(?string $award_slug = null): void
     {
+        abort_unless(\App\Support\Modules::enabled(\App\Support\Modules::AWARDS), 404);
         // Przyjazny adres /nagrody/golden-boot (myślniki zamiast podkreśleń); stare ?nagroda= działa dalej.
         if ($award_slug !== null) {
             $this->award = str_replace('-', '_', $award_slug);
