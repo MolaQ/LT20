@@ -39,7 +39,7 @@ Tak samo jak na lechtyper.pl: nowa paczka z tego repozytorium, wgrana w **Panel 
 (`narzedzia/README.md`, sekcja „Aktualizacja z panelu”). Ustawienia klubu są w bazie, więc aktualizacja ich nie zmienia.
 
 ## Czego nie zmienia klub
-Karta twórcy gry w stopce (`App\Support\Engine`) jest częścią kodu, a nie ustawień, i jest taka sama we wszystkich instalacjach.
+Karta twórcy gry i linijka „Napędzane przez FanTyper” w stopce (`App\Support\Engine`) są częścią kodu, a nie ustawień, i są takie same we wszystkich instalacjach.
 
 ## Znane ograniczenia
 - Nazwy botów są kibicowskie, z poznańskim klimatem (`App\Support\BotNames`). Dla innego klubu warto je podmienić w kodzie.

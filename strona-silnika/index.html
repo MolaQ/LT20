@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FanTyper – gra typerska dla kibiców Twojego klubu</title>
+<meta name="description" content="FanTyper to gotowa gra w typowanie wyników dla kibiców jednego klubu: własna nazwa, barwy i domena, ligi znajomych, nagrody sezonu i aplikacja na telefon.">
+<meta property="og:title" content="FanTyper – gra typerska dla kibiców Twojego klubu">
+<meta property="og:description" content="Własna nazwa, barwy i domena. Kibice typują mecze swojego klubu, rywalizują w ligach znajomych i walczą o nagrody sezonu.">
+<meta property="og:url" content="https://fantyper.pl/">
+<meta name="theme-color" content="#0f1e3a">
+<link rel="canonical" href="https://fantyper.pl/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f5b301'/%3E%3Ctext x='32' y='46' font-family='Arial,sans-serif' font-weight='900' font-size='40' text-anchor='middle' fill='%230f1e3a'%3EF%3C/text%3E%3C/svg%3E">
+<style>
+:root{--navy:#0f1e3a;--navy2:#16294d;--ink:#e9eef8;--muted:#9fb0cf;--gold:#f5b301;--green:#1fae6b;--card:#132548;--line:rgba(255,255,255,.08)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--navy);color:var(--ink);line-height:1.55}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{position:sticky;top:0;z-index:10;background:rgba(15,30,58,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;text-decoration:none;letter-spacing:-.02em}
+.logo i{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--gold);color:var(--navy);font-style:normal}
+.logo b{color:var(--gold)}
+nav a{margin-left:22px;text-decoration:none;color:var(--muted);font-weight:600;font-size:15px}
+nav a:hover{color:#fff}
+.btn{display:inline-block;padding:13px 22px;border-radius:12px;font-weight:800;text-decoration:none;font-size:16px}
+.btn-gold{background:var(--gold);color:var(--navy)}
+.btn-gold:hover{filter:brightness(1.08)}
+.btn-line{border:2px solid var(--line);color:#fff}
+.btn-line:hover{border-color:var(--muted)}
+.hero{padding:84px 0 70px}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
+.tag{display:inline-block;padding:5px 12px;border-radius:99px;background:rgba(245,179,1,.12);color:var(--gold);font-weight:700;font-size:13px;margin-bottom:18px}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.08;margin:0 0 18px;letter-spacing:-.03em;font-weight:900}
+h1 em{font-style:normal;color:var(--gold)}
+.lead{font-size:19px;color:var(--muted);margin:0 0 30px;max-width:34em}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.phone{background:var(--navy2);border:1px solid var(--line);border-radius:28px;padding:18px;max-width:340px;margin-left:auto}
+.phone .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-weight:900}
+.phone .bar span{color:var(--gold)}
+.match{background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px}
+.match small{color:var(--muted);font-size:12px;display:block;margin-bottom:8px}
+.teams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;font-weight:800;font-size:15px}
+.teams .r{text-align:right}
+.score{display:flex;gap:6px}
+.score b{display:grid;place-items:center;width:34px;height:38px;border-radius:9px;background:var(--navy);font-size:18px}
+.score b.on{background:var(--gold);color:var(--navy)}
+.rank{display:flex;justify-content:space-between;padding:9px 4px;border-top:1px solid var(--line);font-size:14px}
+.rank b{color:var(--gold)}
+section{padding:72px 0}
+section.alt{background:var(--navy2)}
+h2{font-size:clamp(26px,3.4vw,36px);margin:0 0 12px;letter-spacing:-.02em;font-weight:900}
+.sub{color:var(--muted);margin:0 0 40px;font-size:17px;max-width:40em}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.card .ic{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:rgba(245,179,1,.12);color:var(--gold);margin-bottom:14px}
+.card h3{margin:0 0 6px;font-size:18px}
+.card p{margin:0;color:var(--muted);font-size:15px}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.step{position:relative;padding:22px 22px 22px 22px;border-radius:18px;border:1px solid var(--line)}
+.step:before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--gold);color:var(--navy);font-weight:900;margin-bottom:14px}
+.step h3{margin:0 0 6px;font-size:18px}
+.step p{margin:0;color:var(--muted);font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.list{list-style:none;padding:0;margin:0}
+.list li{padding:9px 0 9px 30px;position:relative;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.list li:before{content:"";position:absolute;left:4px;top:15px;width:12px;height:12px;border-radius:50%;background:var(--green)}
+.examples{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.examples span{padding:8px 14px;border-radius:10px;background:var(--navy);border:1px solid var(--line);font-weight:800}
+.examples span b{color:var(--gold)}
+.contact{text-align:center}
+.contact .sub{margin-left:auto;margin-right:auto}
+.author{display:inline-flex;align-items:center;gap:14px;margin-top:34px;padding:12px 18px 12px 12px;border-radius:16px;background:var(--card);border:1px solid var(--line);text-align:left}
+.author i{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--gold);color:var(--navy);font-weight:900;font-style:normal}
+.author small{display:block;color:var(--muted)}
+footer{padding:26px 0;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+@media (max-width:860px){
+ .hero .wrap,.two{grid-template-columns:1fr}
+ .phone{margin:0 auto}
+ .grid,.steps{grid-template-columns:1fr}
+ nav a:not(.btn){display:none}
+ .hero{padding:48px 0}
+ section{padding:52px 0}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="logo" href="#"><i>F</i><span>Fan<b>Typer</b></span></a>
+    <nav>
+      <a href="#funkcje">Funkcje</a>
+      <a href="#start">Jak zacząć</a>
+      <a href="#dla-klubu">Dla klubu</a>
+      <a href="#kontakt" class="btn btn-gold" style="padding:8px 16px;font-size:14px;margin-left:22px">Zapytaj o grę</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <span class="tag">Gra typerska dla jednego klubu</span>
+      <h1>Kibice typują mecze <em>Twojego</em> klubu. Pod Twoją nazwą.</h1>
+      <p class="lead">FanTyper to gotowa gra w typowanie wyników. Każdy klub dostaje własną nazwę gry, barwy, logo i adres strony, a kibice rywalizują przez cały sezon w rankingach, ligach znajomych i wyścigu o nagrody.</p>
+      <div class="cta">
+        <a class="btn btn-gold" href="#kontakt">Zapytaj o grę dla klubu</a>
+        <a class="btn btn-line" href="https://lechtyper.pl" target="_blank" rel="noopener">Zobacz działającą grę</a>
+      </div>
+    </div>
+    <div class="phone" aria-hidden="true">
+      <div class="bar"><span style="color:inherit">Twoja<span>Gra</span></span><small style="color:var(--muted);font-weight:600">12. kolejka</small></div>
+      <div class="match">
+        <small>Sobota 18:00 · liga</small>
+        <div class="teams"><span>Twój klub</span><span class="score"><b class="on">2</b><b class="on">1</b></span><span class="r">Rywal</span></div>
+      </div>
+      <div class="match">
+        <small>Środa 20:30 · puchar</small>
+        <div class="teams"><span>Rywal</span><span class="score"><b>–</b><b>–</b></span><span class="r">Twój klub</span></div>
+      </div>
+      <div class="rank"><span>1. Kasia_1922</span><b>148 pkt</b></div>
+      <div class="rank"><span>2. Tomek z trybuny</span><b>141 pkt</b></div>
+      <div class="rank"><span>3. Grom</span><b>139 pkt</b></div>
+    </div>
+  </div>
+</div>
+
+<section class="alt" id="funkcje">
+  <div class="wrap">
+    <h2>Wszystko, czego potrzebuje gra kibiców</h2>
+    <p class="sub">Silnik działa od kilku sezonów na lechtyper.pl. Każda funkcja poniżej jest już gotowa i sprawdzona przez prawdziwych graczy.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">⚽</div><h3>Typowanie meczów</h3><p>Liga, puchar krajowy, puchary europejskie i sparingi. Punkty za dokładny wynik, zwycięzcę i strzelców.</p></div>
+      <div class="card"><div class="ic">🏆</div><h3>Rankingi i nagrody sezonu</h3><p>Tabela kolejki, rundy i sezonu, wyścigi o nagrody i galeria sław z mistrzami poprzednich lat.</p></div>
+      <div class="card"><div class="ic">👥</div><h3>Ligi znajomych i sparingi</h3><p>Kibice zakładają własne ligi i wyzywają się na pojedynki, więc grają dalej także w przerwach między meczami.</p></div>
+      <div class="card"><div class="ic">📺</div><h3>Studio na żywo</h3><p>Wyniki i punkty zmieniają się w trakcie meczu, a gracze widzą, jak przesuwają się w rankingu.</p></div>
+      <div class="card"><div class="ic">✉️</div><h3>Maile i zapowiedzi</h3><p>Przypomnienie przed meczem, podsumowanie kolejki, zapowiedzi i relacje meczów. Każdy moduł włączasz osobno.</p></div>
+      <div class="card"><div class="ic">📱</div><h3>Aplikacja na telefon</h3><p>Gra instaluje się na ekranie telefonu jak aplikacja, z ikoną klubu i powiadomieniami. Bez sklepu z aplikacjami.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="dla-klubu">
+  <div class="wrap two">
+    <div>
+      <h2>Twoja marka, nie nasza</h2>
+      <p class="sub" style="margin-bottom:20px">Nazwę gry wymyślasz sam. Silnik nie dokleja żadnego przyrostka, a teksty same odmieniają nazwę klubu i przydomek kibiców.</p>
+      <div class="examples"><span>Widzew<b>Tip</b></span><span>Legia<b>Bet</b></span><span>Pogoń<b>Typer</b></span><span>Twoja nazwa</span></div>
+    </div>
+    <ul class="list">
+      <li>Własna domena klubu i certyfikat SSL</li>
+      <li>Logo, ikona, barwy i obrazek do udostępniania linków</li>
+      <li>Kadra i terminarz z pliku CSV, bez programisty</li>
+      <li>Moduły włączane i wyłączane w panelu</li>
+      <li>Premium dla graczy albo wszystko za darmo dla każdego</li>
+      <li>Osobna instalacja i osobna baza danych dla każdego klubu</li>
+    </ul>
+  </div>
+</section>
+
+<section class="alt" id="start">
+  <div class="wrap">
+    <h2>Gra działa jeszcze tego samego dnia</h2>
+    <p class="sub">Instalator prowadzi krok po kroku. Nie trzeba niczego wpisywać w plikach konfiguracyjnych.</p>
+    <div class="steps">
+      <div class="step"><h3>Serwer i adres</h3><p>Wgrywamy paczkę na serwer, a instalator pyta o adres strony, bazę danych i pocztę.</p></div>
+      <div class="step"><h3>Klub i marka</h3><p>Wpisujesz nazwę klubu, nazwę gry i barwy, wgrywasz logo i zakładasz konto administratora.</p></div>
+      <div class="step"><h3>Kadra i mecze</h3><p>Importujesz kadrę i terminarz z pliku, włączasz moduły i zapraszasz kibiców.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="contact" id="kontakt">
+  <div class="wrap">
+    <h2>Chcesz FanTypera dla swojego klubu?</h2>
+    <p class="sub">Napisz, jaki to klub i w jakich rozgrywkach gra. Odpowiem z propozycją wdrożenia i ceną dopasowaną do wielkości klubu.</p>
+    <div class="cta" style="justify-content:center">
+      <a class="btn btn-gold" href="mailto:kontakt@fantyper.pl?subject=FanTyper%20dla%20klubu">kontakt@fantyper.pl</a>
+      <a class="btn btn-line" href="https://www.linkedin.com/in/marcin-molak/" target="_blank" rel="noopener author">Napisz na LinkedIn</a>
+    </div>
+    <div class="author"><i>MM</i><div><b>Marcin Molak</b><small>Twórca FanTypera i lechtyper.pl</small></div></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 FanTyper · Marcin Molak</span>
+    <span>FanTyper nie jest powiązany z żadnym klubem. Nazwy klubów w przykładach służą tylko ilustracji.</span>
+  </div>
+</footer>
+
+</body>
+</html>
