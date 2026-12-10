@@ -57,6 +57,14 @@ new class extends Component {
         }
     }
 
+    /** Czyści pamięć podręczną (dane liczone, herby, ustawienia): pierwsza pomoc, gdy strona pokazuje błąd po aktualizacji. */
+    public function clearCache(): void
+    {
+        $this->authorizeAdmin();
+        \Illuminate\Support\Facades\Cache::flush();
+        $this->dispatch('ui-toast', variant: 'success', text: __('Cache cleared.'));
+    }
+
     /** Operacje zmieniające kod strony wymagają ponownego podania hasła. */
     private function confirmed(callable $action, string $done): void
     {
@@ -238,4 +246,18 @@ new class extends Component {
             </details>
         </x-ui.card>
     @endif
+
+    {{-- Ostatnie błędy strony (laravel.log) i czyszczenie pamięci podręcznej: bez dostępu do serwera. --}}
+    @php($siteErrors = SiteUpdate::errors())
+    <x-ui.card class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <x-ui.heading size="lg">{{ __('Recent site errors') }}</x-ui.heading>
+            <x-ui.btn size="sm" variant="ghost" icon="arrow-path" wire:click="clearCache">{{ __('Clear cache') }}</x-ui.btn>
+        </div>
+        @forelse (array_reverse($siteErrors) as $siteError)
+            <pre class="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-ui-raised p-3 text-[11px] leading-snug">{{ $siteError }}</pre>
+        @empty
+            <x-ui.text size="sm">{{ __('No errors in the log.') }}</x-ui.text>
+        @endforelse
+    </x-ui.card>
 </div>

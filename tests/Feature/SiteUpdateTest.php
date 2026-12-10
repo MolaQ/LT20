@@ -5,6 +5,7 @@ use App\Enums\RoleName;
 use App\Models\User;
 use App\Support\SiteUpdate;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission as PermissionModel;
@@ -186,4 +187,23 @@ test('no new package is accepted while an install is waiting or running', functi
     File::makeDirectory(SiteUpdate::dir().'/blokada');
     Livewire::actingAs($this->admin)->test('pages::dashboard.site-update')->call('cancel');
     expect(SiteUpdate::flag())->not->toBeNull();
+});
+
+test('the update screen shows recent site errors and clears the cache', function () {
+    $log = storage_path('logs/laravel-test-errors.log');
+    file_put_contents($log, "[2026-12-10 13:30:00] testing.INFO: ok\n[2026-12-10 13:31:00] testing.ERROR: Undefined array key \"probe\" at /app/Foo.php:12\n[stacktrace]\n#0 /app/Bar.php(3): foo()\n");
+    touch($log, time() + 60);
+
+    try {
+        expect(SiteUpdate::errors())->toHaveCount(1)
+            ->and(SiteUpdate::errors()[0])->toContain('Undefined array key "probe"')->toContain('#0 /app/Bar.php');
+
+        Cache::forever('probe-key', 'x');
+        Livewire::actingAs($this->admin)->test('pages::dashboard.site-update')
+            ->assertSee('Undefined array key')
+            ->call('clearCache');
+        expect(Cache::has('probe-key'))->toBeFalse();
+    } finally {
+        @unlink($log);
+    }
 });
