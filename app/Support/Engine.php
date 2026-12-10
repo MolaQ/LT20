@@ -19,7 +19,7 @@ final class Engine
     public const AUTHOR_PHOTO = 'images/engine/author.jpg';
 
     /** Profil twórcy na LinkedIn; pusty = karta bez przycisku LinkedIn. */
-    public const AUTHOR_LINKEDIN = '';
+    public const AUTHOR_LINKEDIN = 'https://www.linkedin.com/in/marcin-molak/';
 
     /** Nazwa silnika do linijki „Napędzane przez …”; pusta = linijka ukryta (nazwa jeszcze niewybrana). */
     public const NAME = '';

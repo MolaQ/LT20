@@ -24,6 +24,11 @@ class BotNames
     /** @return array<int, string> nazwy po kolei, indeks 0 = slot 1 */
     public static function all(): array
     {
+        // Nowy klub (CLUB_NEW_INSTALL=true, 10.12.2026): neutralne nazwy klubowe zamiast poznańskich.
+        if (config('club.new_install')) {
+            return self::neutral();
+        }
+
         return [
             // --- Poznań, Wielkopolska i kibicowskie klimaty (stary projekt) ---
             'Wildecka Brygada',
@@ -572,6 +577,37 @@ class BotNames
                 }
             },
         ];
+    }
+
+    /**
+     * Neutralne nazwy dla innych klubów: klasyczne nazwy drużyn (Wisła, Pogoń, Orzeł, Grom…), najpierw same,
+     * potem z przedrostkami (KS, MKS, LKS…) i przyrostkami. Zawsze te same 520 nazw w tej samej kolejności.
+     *
+     * @return array<int, string>
+     */
+    public static function neutral(): array
+    {
+        $cores = ['Wisła', 'Pogoń', 'Orzeł', 'Grom', 'Polonia', 'Warta', 'Odra', 'Sokół', 'Start', 'Victoria', 'Olimpia', 'Stal',
+            'Górnik', 'Błękitni', 'Gwardia', 'Włókniarz', 'Hutnik', 'Zryw', 'Iskra', 'Piast', 'Sparta', 'Unia', 'Czarni', 'Zieloni',
+            'Huragan', 'Burza', 'Tęcza', 'Promień', 'Znicz', 'Orlęta', 'Sokoły', 'Lwy', 'Rekiny', 'Wilki', 'Żubry', 'Jastrzębie',
+            'Kormoran', 'Mewa', 'Dąb', 'Jodła', 'Kłos', 'Granit', 'Kryształ', 'Płomień', 'Tur', 'Pionier', 'Rodło', 'Rozwój',
+            'Concordia', 'Avia', 'Dragon', 'Atletico', 'Real', 'Dynamo', 'Lokomotiv', 'Rapid'];
+        $prefixes = ['KS', 'MKS', 'LKS', 'GKS', 'KKS', 'UKS', 'TS', 'AKS', 'RKS', 'OKS'];
+        $suffixes = ['FC', 'United', 'Team', 'Club'];
+
+        $names = $cores;
+        foreach ($prefixes as $prefix) {
+            foreach ($cores as $core) {
+                $names[] = $prefix.' '.$core;
+            }
+        }
+        foreach ($suffixes as $suffix) {
+            foreach ($cores as $core) {
+                $names[] = $core.' '.$suffix;
+            }
+        }
+
+        return array_slice(array_values(array_unique($names)), 0, self::COUNT);
     }
 
     /** Domyślna nazwa dla slotu 1..520 (do przywracania nazwy w panelu). */
