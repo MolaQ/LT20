@@ -102,7 +102,7 @@ new #[Layout('layouts::shell')] class extends Component {
                 </div>
                 <div class="studio-score">
                     <div class="min-w-0">
-                        <p class="truncate text-[11px] font-bold uppercase tracking-widest opacity-75" x-text="state.matchday.is_home ? `Lech – ${state.matchday.opponent}` : `${state.matchday.opponent} – Lech`"></p>
+                        <p class="truncate text-[11px] font-bold uppercase tracking-widest opacity-75" x-text="state.matchday.is_home ? `${clubName} – ${state.matchday.opponent}` : `${state.matchday.opponent} – ${clubName}`" x-data="{ clubName: @js(config('club.short_name')) }"></p>
                         <p class="font-display text-3xl font-bold tabular-nums sm:text-4xl" x-text="state.matchday.is_home ? `${state.matchday.score[0]}:${state.matchday.score[1]}` : `${state.matchday.score[1]}:${state.matchday.score[0]}`"></p>
                     </div>
                     <span class="rounded-lg bg-red-500 px-2 py-0.5 text-sm font-bold tabular-nums text-white" x-text="minute() || state.matchday.phase_label"></span>

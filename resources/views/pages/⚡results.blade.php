@@ -441,7 +441,7 @@ new #[Layout('layouts::public')] class extends Component {
             'home' => $this->live['sides'][$fixture['home_key']] ?? null,
             'away' => $fixture['away_key'] ? ($this->live['sides'][$fixture['away_key']] ?? null) : null,
             'home_name' => $model?->home?->seasonTeam?->name ?? '',
-            'away_name' => $model?->away?->seasonTeam?->name ?? \App\Models\Fixture::VIRTUAL_OPPONENT,
+            'away_name' => $model?->away?->seasonTeam?->name ?? \App\Models\Fixture::virtualOpponent(),
             'competition' => $model?->competition?->name ?: $model?->competition?->type->label(),
             'mine' => $this->highlighted($model?->home?->season_team_id),
         ];
@@ -901,7 +901,7 @@ new #[Layout('layouts::public')] class extends Component {
         </section>
     @else
     <x-page-banner :title="__('Results and tables')" :subtitle="$this->season?->title"
-            :eyebrow="$archived ? __('Season archive') : '#LechTYPER'">
+            :eyebrow="$archived ? __('Season archive') : \App\Support\ClubText::game()">
             {{-- Dyskretne strzałki archiwum: o jeden sezon wstecz albo do przodu --}}
             @if ($older || $newer)
                 <x-slot:aside>
@@ -1458,7 +1458,7 @@ new #[Layout('layouts::public')] class extends Component {
                                     @elseif ($fixture->away_seat)
                                         {{ __('Seat :number', ['number' => $fixture->away_seat]) }}
                                     @else
-                                        <span class="italic">{{ \App\Models\Fixture::VIRTUAL_OPPONENT }}</span>
+                                        <span class="italic">{{ \App\Models\Fixture::virtualOpponent() }}</span>
                                     @endif
                                 </span>
                             </button>

@@ -132,7 +132,7 @@ class MatchSheet
                 usort($rows, fn ($a, $b) => [$b['played'], $order[$a['position']->value]] <=> [$a['played'], $order[$b['position']->value]]);
 
                 $sides[] = [
-                    'name' => $seasonTeam !== null ? $seasonTeam->name : Fixture::VIRTUAL_OPPONENT,
+                    'name' => $seasonTeam !== null ? $seasonTeam->name : Fixture::virtualOpponent(),
                     'profile' => $seasonTeam?->profileUrl(),
                     'bot' => (bool) $seasonTeam?->is_bot,
                     'virtual' => $virtual,

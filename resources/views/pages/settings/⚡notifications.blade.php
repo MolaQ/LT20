@@ -107,7 +107,7 @@ new class extends Component {
     /** Próbne powiadomienie na wszystkie przeglądarki gracza. */
     public function test(): void
     {
-        auth()->user()->notify(new PushMessage('#LechTYPER', 'Test notification. It works!', route('home'), 'test'));
+        auth()->user()->notify(new PushMessage(\App\Support\ClubText::game(), 'Test notification. It works!', route('home'), 'test'));
         $this->dispatch('ui-toast', text: __('Test notification sent.'));
     }
 

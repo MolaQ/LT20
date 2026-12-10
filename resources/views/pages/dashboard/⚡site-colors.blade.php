@@ -129,7 +129,7 @@ new class extends Component {
                     </div>
                 </section>
                 <div class="lech-banner rounded-2xl px-4 py-5">
-                    <p class="text-xs opacity-80">#LechTYPER</p>
+                    <p class="text-xs opacity-80">{{ \App\Support\ClubText::game() }}</p>
                     <p class="text-xl font-bold">{{ __('Bars and banners') }}</p>
                 </div>
             </div>

@@ -96,7 +96,7 @@ new class extends Component {
     $defaults = \App\Support\ClubSettings::defaults();
     $saved = \App\Support\ClubSettings::saved();
     $groups = [
-        'club' => [__('Club'), __('Names used in texts, titles and emails. The genitive and the nickname will be used in texts in the next stage.')],
+        'club' => [__('Club'), __('Names used in all texts, titles and emails, e.g. “Tip the score of the :club_gen match”. Fill in the genitive forms so the sentences read well.')],
         'brand' => [__('Game brand'), __('The game name is the prefix and the suffix, e.g. #Lech + TYPER.')],
         'socials' => [__('Social profiles'), __('Links in the footer and in the data for Google. Leave empty what you do not use.')],
     ];

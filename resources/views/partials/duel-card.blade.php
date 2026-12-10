@@ -85,7 +85,7 @@
                 <div class="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
                     {{-- Gospodarz po lewej, wynik gospodarz:gość --}}
                     @if ($lech->is_home)
-                        <div class="truncate text-right font-bold text-club">Lech Poznań</div>
+                        <div class="truncate text-right font-bold text-club">{{ config('club.name') }}</div>
                     @else
                         <div class="truncate text-right font-semibold">{{ $lech->opponent }}</div>
                     @endif
@@ -95,7 +95,7 @@
                     @if ($lech->is_home)
                         <div class="truncate font-semibold">{{ $lech->opponent }}</div>
                     @else
-                        <div class="truncate font-bold text-club">Lech Poznań</div>
+                        <div class="truncate font-bold text-club">{{ config('club.name') }}</div>
                     @endif
                 </div>
             @else

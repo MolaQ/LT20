@@ -218,7 +218,7 @@ final class RecapMail
                 'competition' => $competition->name ?: $competition->type->label(),
                 'mine' => (int) ($home ? $fixture->home_goals : $fixture->away_goals),
                 'theirs' => (int) ($home ? $fixture->away_goals : $fixture->home_goals),
-                'rival' => $rival instanceof SeasonTeam ? (string) $rival->name : 'Lech Poznań',
+                'rival' => $rival instanceof SeasonTeam ? (string) $rival->name : (string) config('club.name'),
             ];
         }
 

@@ -305,7 +305,7 @@ new class extends Component {
             'squadPriority' => ['array'],
             'squadPriority.*' => ['integer', 'exists:lech_players,id'],
         ], [], [
-            'userId' => __('Team'), 'tipLech' => 'Lech', 'tipOpponent' => __('Opponent'),
+            'userId' => __('Team'), 'tipLech' => config('club.short_name'), 'tipOpponent' => __('Opponent'),
             'minutesBefore' => __('Minutes before kickoff'),
         ]);
 
@@ -434,7 +434,7 @@ new class extends Component {
                     <x-ui.segmented wire:model.live="tipMode" :options="['popular' => __('Most common tip'), 'fixed' => __('Fixed score')]" class="max-w-md" />
                     @if ($tipMode === 'fixed')
                         <div class="mt-3 flex items-center gap-2">
-                            <span class="text-sm font-semibold">Lech</span>
+                            <span class="text-sm font-semibold">{{ config('club.short_name') }}</span>
                             <x-ui.input wire:model="tipLech" type="number" min="0" max="{{ \App\Support\TipRules::MAX_GOALS }}" class="w-20" />
                             <span class="font-display text-xl font-bold">:</span>
                             <x-ui.input wire:model="tipOpponent" type="number" min="0" max="{{ \App\Support\TipRules::MAX_GOALS }}" class="w-20" />

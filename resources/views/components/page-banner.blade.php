@@ -6,7 +6,7 @@
     jest linkiem do partnera (przez licznik kliknięć), a grafika z „image” dołącza do kolejki jako ostatnia.
     Użycie: <x-page-banner :title="__('Hall of Fame')" :subtitle="..." />
 --}}
-@props(['title', 'subtitle' => null, 'eyebrow' => '#LechTYPER', 'image' => null, 'slides' => null, 'heading' => null])
+@props(['title', 'subtitle' => null, 'eyebrow' => \App\Support\ClubText::game(), 'image' => null, 'slides' => null, 'heading' => null])
 
 @php
     $items = collect($slides ?? [])->map(fn (\App\Models\BannerCampaign $c) => [

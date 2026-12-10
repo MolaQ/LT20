@@ -47,7 +47,7 @@
 
     <div class="relative flex items-center justify-center gap-2">
         <x-app-logo-icon class="size-8 shrink-0 drop-shadow" />
-        <span class="text-lg font-black tracking-tight">#Lech<span class="font-light text-blue-300">TYPER</span></span>
+        <span class="text-lg font-black tracking-tight">{{ config('club.brand.prefix') }}<span class=\"font-light text-blue-300\">{{ config('club.brand.suffix') }}</span></span>
     </div>
 
     <div class="relative mt-5 text-center">

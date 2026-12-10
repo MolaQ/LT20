@@ -336,7 +336,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 : [[$item->opponent, $item->opponent_goals, false], ['Lech', $item->lech_goals, true]];
                         @endphp
                         <a href="{{ $itemPlayed ? route('results') : route('tips', ['matchday_slug' => 'kolejka-' . $item->number]) }}" wire:navigate wire:key="strip-{{ $number }}"
-                            title="{{ $item->is_home ? 'Lech – ' . $item->opponent : $item->opponent . ' – Lech' }}" @if ($itemCurrent) data-current @endif
+                            title="{{ $item->is_home ? config('club.short_name') . ' – ' . $item->opponent : $item->opponent . ' – ' . config('club.short_name') }}" @if ($itemCurrent) data-current @endif
                             @class(['min-w-36 flex-1 basis-0 snap-start rounded-xl px-3 py-2 transition hover:-translate-y-0.5',
                                 'bg-club text-club-ink shadow-sm' => $itemCurrent,
                                 'border border-ui-line bg-ui-surface' => !$itemCurrent])>
@@ -356,7 +356,7 @@ new #[Layout('layouts::public')] class extends Component {
                         <div wire:key="strip-{{ $number }}" class="min-w-36 flex-1 basis-0 snap-start rounded-xl border border-dashed border-ui-line px-3 py-2 text-ui-muted opacity-70">
                             <span class="block truncate text-[10px] font-bold uppercase tracking-wide">{{ __('Matchday :number', ['number' => $number]) }}</span>
                             <span class="mt-0.5 flex items-center justify-between gap-2 text-sm">
-                                <span class="truncate font-bold">Lech</span>
+                                <span class="truncate font-bold">{{ config('club.short_name') }}</span>
                                 <span class="font-display font-bold">–</span>
                             </span>
                             <span class="mt-0.5 flex items-center justify-between gap-2 text-sm">
@@ -605,9 +605,9 @@ new #[Layout('layouts::public')] class extends Component {
                         <span class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-ui-muted">{{ __('Last matchday') }} · {{ __('Matchday :number', ['number' => $last->number]) }}
                             <x-share-image :title="__('Last matchday').' '.$last->number" class="normal-case tracking-normal" /></span>
                         <span class="text-sm font-bold">
-                            {{ $last->is_home ? 'Lech Poznań' : $last->opponent }}
+                            {{ $last->is_home ? config('club.name') : $last->opponent }}
                             <span class="lech-bar mx-1.5 rounded-md px-2 py-0.5 tabular-nums">{{ $lastScore }}</span>
-                            {{ $last->is_home ? $last->opponent : 'Lech Poznań' }}
+                            {{ $last->is_home ? $last->opponent : config('club.name') }}
                         </span>
                     </div>
                     @if ($lastProtocol->isNotEmpty())
@@ -753,7 +753,7 @@ new #[Layout('layouts::public')] class extends Component {
                             <a href="{{ auth()->check() ? route('tips', ['matchday_slug' => 'kolejka-' . $nextMatchday->number]) : route('login') }}" wire:navigate class="inline-flex items-center gap-1 font-semibold text-club hover:underline">
                                 <x-ui.icon name="clock" variant="micro" class="size-3.5" />
                                 {{ __('Matchday :number', ['number' => $nextMatchday->number]) }}:
-                                {{ $nextMatchday->is_home ? 'Lech' : $nextMatchday->opponent }} &ndash; {{ $nextMatchday->is_home ? $nextMatchday->opponent : 'Lech' }}@if ($nextMatchday->kickoff_at), {{ $nextMatchday->kickoff_at->format('d.m H:i') }}@endif
+                                {{ $nextMatchday->is_home ? config('club.short_name') : $nextMatchday->opponent }} &ndash; {{ $nextMatchday->is_home ? $nextMatchday->opponent : config('club.short_name') }}@if ($nextMatchday->kickoff_at), {{ $nextMatchday->kickoff_at->format('d.m H:i') }}@endif
                             </a>
                             @if ($league['rival'])
                                 <span>{{ __('Rival') }}:
@@ -876,7 +876,7 @@ new #[Layout('layouts::public')] class extends Component {
             @else
                 {{-- Przed pierwszą rozegraną kolejką: jak grać w trzech krokach --}}
                 <section class="rounded-2xl border border-ui-line bg-ui-surface p-5">
-                    <p class="text-[11px] font-bold uppercase tracking-widest text-club">#LechTYPER</p>
+                    <p class="text-[11px] font-bold uppercase tracking-widest text-club">{{ \App\Support\ClubText::game() }}</p>
                     <h2 class="font-display text-lg font-semibold">{{ __('How to play') }}</h2>
                     <ol class="mt-4 space-y-4">
                         @foreach ([
@@ -934,7 +934,7 @@ new #[Layout('layouts::public')] class extends Component {
                         {{ $this->upcoming->title }} · {{ __('Coming soon') }}
                     </span>
                 @else
-                    <p class="text-sm font-semibold uppercase tracking-wider text-lech-200">#LechTYPER</p>
+                    <p class="text-sm font-semibold uppercase tracking-wider text-lech-200">{{ \App\Support\ClubText::game() }}</p>
                 @endif
                 <h1 class="font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{{ __('Tip Lech. Pick your squad. Win trophies.') }}</h1>
                 <p class="text-[15px] text-lech-100 sm:text-base">{{ __('One tip per Lech match decides your games in a league, the Polish Cup, European cups and Liga Legend. Pick Lech players, collect experience and climb from Liga podwórkowa to Ekstraklasa.') }}</p>

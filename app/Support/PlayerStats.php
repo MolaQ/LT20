@@ -171,7 +171,7 @@ final class PlayerStats
             $out[] = [
                 'fixture_id' => (int) $fixture->id,
                 'round' => (int) $fixture->round,
-                'rival' => $rival?->seasonTeam?->name ?? Fixture::VIRTUAL_OPPONENT,
+                'rival' => $rival?->seasonTeam?->name ?? Fixture::virtualOpponent(),
                 'score' => $played ? $for.':'.$against.($fixture->decided_by_time ? ' '.__('(pen.)') : '') : null,
                 'outcome' => $outcome,
                 'tip_points' => $played ? ($tipPoints[(int) $fixture->round] ?? null) : null,

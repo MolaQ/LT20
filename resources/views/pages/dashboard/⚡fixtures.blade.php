@@ -405,7 +405,7 @@ new class extends Component {
     @php
         $seasonStats = $this->seasonStats;
         // Nazwa strony meczu: zespół, miejsce z drabinki albo wirtualny rywal.
-        $side = fn ($entry, $seat) => $entry?->seasonTeam?->name ?? ($seat ? __('Seat :number', ['number' => $seat]) : \App\Models\Fixture::VIRTUAL_OPPONENT);
+        $side = fn ($entry, $seat) => $entry?->seasonTeam?->name ?? ($seat ? __('Seat :number', ['number' => $seat]) : \App\Models\Fixture::virtualOpponent());
     @endphp
 
     <x-admin-hero :title="__('Fixtures')" icon="calendar-days"

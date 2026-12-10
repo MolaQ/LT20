@@ -566,7 +566,7 @@ new #[Layout('layouts::public')] class extends Component {
             <div class="pointer-events-none absolute -right-16 -top-16 size-72 rounded-full bg-lech-500/25 blur-3xl"></div>
             @if ($nextMatchday)
                 <p class="text-xs font-bold uppercase tracking-widest text-lech-200">{{ __('Matchday :number', ['number' => $nextMatchday->number]) }} · {{ $nextMatchday->kickoff_at->translatedFormat('l, j F, H:i') }}</p>
-                <p class="mt-3 font-display text-3xl font-bold sm:text-4xl">{{ $nextMatchday->is_home ? 'Lech Poznań – '.$nextMatchday->opponent : $nextMatchday->opponent.' – Lech Poznań' }}</p>
+                <p class="mt-3 font-display text-3xl font-bold sm:text-4xl">{{ $nextMatchday->is_home ? config('club.name').' – '.$nextMatchday->opponent : $nextMatchday->opponent.' – '.config('club.name') }}</p>
                 <p class="mt-2 text-lech-100">{{ __('Tipping closes at kick-off.') }}</p>
             @else
                 <p class="font-display text-3xl font-bold">{{ __('See you at the next Lech match!') }}</p>

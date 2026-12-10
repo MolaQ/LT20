@@ -291,7 +291,7 @@ final class Automats
 
             $out[$type->scoreSet()->value][] = $other instanceof SeasonTeam
                 ? ['name' => (string) $other->name, 'bot' => $other->bot_id !== null]
-                : ['name' => Fixture::VIRTUAL_OPPONENT, 'bot' => true];
+                : ['name' => Fixture::virtualOpponent(), 'bot' => true];
         }
 
         return $out;

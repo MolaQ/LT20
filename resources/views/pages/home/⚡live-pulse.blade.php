@@ -63,7 +63,7 @@ new class extends Component {
                         <span class="relative inline-flex size-2.5 rounded-full bg-red-500"></span>
                     </span>
                     {{ __('Live') }}
-                    <span class="font-semibold normal-case tracking-normal text-ui-muted">· {{ __('Matchday :number', ['number' => $matchday->number]) }}@if ($matchday->opponent) · {{ $matchday->is_home ? 'Lech – '.$matchday->opponent : $matchday->opponent.' – Lech' }}@endif</span>
+                    <span class="font-semibold normal-case tracking-normal text-ui-muted">· {{ __('Matchday :number', ['number' => $matchday->number]) }}@if ($matchday->opponent) · {{ $matchday->is_home ? config('club.short_name').' – '.$matchday->opponent : $matchday->opponent.' – '.config('club.short_name') }}@endif</span>
                 </span>
                 <span class="text-[11px] text-ui-muted">{{ __('Updates by itself') }}</span>
             </div>
@@ -110,7 +110,7 @@ new class extends Component {
                     @if ($split = $this->split)
                         @php
                             $parts = [
-                                ['Lech', $split['lech'], 'bg-club'],
+                                [config('club.short_name'), $split['lech'], 'bg-club'],
                                 [__('A draw'), $split['draw'], 'bg-zinc-400'],
                                 [$matchday->opponent ?: __('Opponent'), $split['opponent'], 'bg-amber-500'],
                             ];

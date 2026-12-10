@@ -97,7 +97,7 @@ final class Rivals
                 'type' => $competition->type,
                 'trophy' => $competition->trophyKey(),
                 'fixture_id' => $fixture->id,
-                'rival' => $rival?->name ?? Fixture::VIRTUAL_OPPONENT,
+                'rival' => $rival?->name ?? Fixture::virtualOpponent(),
                 'bot' => (bool) $rival?->is_bot,
                 'virtual' => $rival === null,
                 'tipped' => null, 'outcome' => null, 'tip' => null,
@@ -167,7 +167,7 @@ final class Rivals
         foreach ($teams as $index => $team) {
             $goals = $index === 0 ? $fixture->home_goals : $fixture->away_goals;
             $side = [
-                'name' => $team?->name ?? ($index === 1 && $fixture->isBye() ? Fixture::VIRTUAL_OPPONENT : __('Seat :number', ['number' => $index === 0 ? $fixture->home_seat : $fixture->away_seat])),
+                'name' => $team?->name ?? ($index === 1 && $fixture->isBye() ? Fixture::virtualOpponent() : __('Seat :number', ['number' => $index === 0 ? $fixture->home_seat : $fixture->away_seat])),
                 'owner' => $team?->user?->name,
                 // Profil zespołu gracza albo bota.
                 'profile' => $team?->profileUrl(),

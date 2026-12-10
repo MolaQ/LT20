@@ -21,7 +21,7 @@
     {{-- Marka --}}
     <div class="relative flex items-center justify-center gap-2">
         <x-app-logo-icon class="size-9 shrink-0 drop-shadow" />
-        <span class="text-xl font-black tracking-tight">#Lech<span class="font-light text-blue-300">TYPER</span></span>
+        <span class="text-xl font-black tracking-tight">{{ config('club.brand.prefix') }}<span class=\"font-light text-blue-300\">{{ config('club.brand.suffix') }}</span></span>
     </div>
 
     <div class="relative mt-8 text-xs font-bold uppercase tracking-[0.3em] text-amber-300">{{ __('Friendly') }}</div>

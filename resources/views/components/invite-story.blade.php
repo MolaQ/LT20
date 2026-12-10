@@ -22,7 +22,7 @@
             <div class="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(-60deg,rgb(255_255_255/0.045)_0_14px,transparent_14px_28px)]"></div>
             <div class="relative flex items-center justify-center gap-2">
                 <x-app-logo-icon class="size-9 shrink-0 drop-shadow" />
-                <span class="text-xl font-black tracking-tight">#Lech<span class="font-light text-blue-300">TYPER</span></span>
+                <span class="text-xl font-black tracking-tight">{{ config('club.brand.prefix') }}<span class=\"font-light text-blue-300\">{{ config('club.brand.suffix') }}</span></span>
             </div>
 
             <div class="relative mt-8">

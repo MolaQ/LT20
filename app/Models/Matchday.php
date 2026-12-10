@@ -258,8 +258,8 @@ class Matchday extends Model
             }
 
             return $this->is_home
-                ? 'Lech Poznań – '.$this->opponent
-                : $this->opponent.' – Lech Poznań';
+                ? config('club.name').' – '.$this->opponent
+                : $this->opponent.' – '.config('club.name');
         });
     }
 }
