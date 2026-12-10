@@ -65,7 +65,7 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function render(): View
     {
-        return $this->view()->title('#LechTYPER');
+        return $this->view()->title(\App\Support\ClubText::game());
     }
 
     /** Adres bieżącej kolejki i zakładki. */
@@ -697,7 +697,7 @@ new #[Layout('layouts::public')] class extends Component {
 }; ?>
 <div class="flex w-full flex-col gap-6">
     {{-- Baner jak na stronie głównej --}}
-    <x-page-banner :eyebrow="$this->season?->title ?? '#LechTYPER'" title="#LechTYPER"
+    <x-page-banner :eyebrow="$this->season?->title ?? \App\Support\ClubText::game()" :title="\App\Support\ClubText::game()"
         :subtitle="__('Tip the score of the Lech match. You can change your tip until kickoff.')" />
 
     @if (!$this->season)
@@ -999,9 +999,9 @@ new #[Layout('layouts::public')] class extends Component {
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ui-muted">
                         @if ($this->matchday->is_home)
-                            <span>Lech {{ $crowdPct($crowd['lech']) }}% · {{ __('Draw result') }} {{ $crowdPct($crowd['draw']) }}% · {{ $this->matchday->opponent }} {{ $crowdPct($crowd['opponent']) }}%</span>
+                            <span>{{ config('club.short_name') }} {{ $crowdPct($crowd['lech']) }}% · {{ __('Draw result') }} {{ $crowdPct($crowd['draw']) }}% · {{ $this->matchday->opponent }} {{ $crowdPct($crowd['opponent']) }}%</span>
                         @else
-                            <span>{{ $this->matchday->opponent }} {{ $crowdPct($crowd['opponent']) }}% · {{ __('Draw result') }} {{ $crowdPct($crowd['draw']) }}% · Lech {{ $crowdPct($crowd['lech']) }}%</span>
+                            <span>{{ $this->matchday->opponent }} {{ $crowdPct($crowd['opponent']) }}% · {{ __('Draw result') }} {{ $crowdPct($crowd['draw']) }}% · {{ config('club.short_name') }} {{ $crowdPct($crowd['lech']) }}%</span>
                         @endif
                         <span class="flex flex-wrap gap-1">
                             {{ __('Most popular') }}:

@@ -34,7 +34,7 @@
                     $home = $fx->home_entry_id === $entryId;
                     $mine = $home ? $fx->home_goals : $fx->away_goals;
                     $theirs = $home ? $fx->away_goals : $fx->home_goals;
-                    $rival = $fx->isBye() ? \App\Models\Fixture::VIRTUAL_OPPONENT : (($home ? $fx->away : $fx->home)?->seasonTeam?->name ?? __('Opponent not known yet'));
+                    $rival = $fx->isBye() ? \App\Models\Fixture::virtualOpponent() : (($home ? $fx->away : $fx->home)?->seasonTeam?->name ?? __('Opponent not known yet'));
 
                     return [
                         'rival' => $rival,
@@ -88,7 +88,7 @@
                             $fx = $stageFixtures[$slot] ?? null;
                             $isHome = $fx && $fx->home_entry_id === $entryId;
                             $opponent = $fx ? ($isHome ? $fx->away : $fx->home) : null;
-                            $opponentName = $fx && $fx->isBye() ? \App\Models\Fixture::VIRTUAL_OPPONENT : $opponent?->seasonTeam->name;
+                            $opponentName = $fx && $fx->isBye() ? \App\Models\Fixture::virtualOpponent() : $opponent?->seasonTeam->name;
                             $myGoals = $fx ? ($isHome ? $fx->home_goals : $fx->away_goals) : null;
                             $theirGoals = $fx ? ($isHome ? $fx->away_goals : $fx->home_goals) : null;
                             [$strip, $stateClass, $stateText] = match (true) {

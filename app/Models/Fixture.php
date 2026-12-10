@@ -26,8 +26,11 @@ class Fixture extends Model
         'home_goals', 'away_goals', 'winner_entry_id', 'decided_by_time',
     ];
 
-    /** Nazwa wirtualnego rywala w Lidze podwórkowej (wolny los). */
-    public const VIRTUAL_OPPONENT = 'Lech Poznań';
+    /** Nazwa wirtualnego rywala w Lidze podwórkowej (wolny los): klub z ustawień („Klub i marka”). */
+    public static function virtualOpponent(): string
+    {
+        return (string) config('club.name');
+    }
 
     protected function casts(): array
     {

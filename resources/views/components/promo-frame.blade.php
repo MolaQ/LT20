@@ -16,7 +16,7 @@
     <div class="relative flex items-center justify-between gap-2">
         <span class="flex items-center gap-1.5">
             <x-app-logo-icon class="size-7 shrink-0 drop-shadow" />
-            <span class="text-base font-black tracking-tight">#Lech<span class="font-light text-blue-300">TYPER</span></span>
+            <span class="text-base font-black tracking-tight">{{ config('club.brand.prefix') }}<span class=\"font-light text-blue-300\">{{ config('club.brand.suffix') }}</span></span>
         </span>
         @if (filled($tag))
             <span class="promo-tag">{{ $tag }}</span>

@@ -70,7 +70,7 @@ new class extends Component {
             <x-ui.icon name="newspaper" class="size-5 text-club" />
             {{ __('News') }}
         </h2>
-        <span class="text-sm font-semibold tracking-wide text-ui-muted">#LechTYPER</span>
+        <span class="text-sm font-semibold tracking-wide text-ui-muted">{{ \App\Support\ClubText::game() }}</span>
     </header>
 
     @if (!$this->items || $this->items->isEmpty())

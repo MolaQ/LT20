@@ -11,9 +11,11 @@ return [
     // Krótka nazwa do wyników i tabel, np. „Lech”.
     'short_name' => env('CLUB_SHORT_NAME', 'Lech'),
 
-    // Odmiana i przydomek (etap 3, 10.12.2026; teksty zaczną z nich korzystać w etapie 4).
+    // Odmiana i przydomek (etap 3 i 4, 10.12.2026): znaczniki w tekstach, np. „Mecz :club_gen” (App\Support\ClubText).
     'name_genitive' => env('CLUB_NAME_GENITIVE', 'Lecha Poznań'),
+    'short_name_genitive' => env('CLUB_SHORT_NAME_GENITIVE', 'Lecha'),
     'nickname' => env('CLUB_NICKNAME', 'Kolejorz'),
+    'nickname_genitive' => env('CLUB_NICKNAME_GENITIVE', 'Kolejorza'),
     'slogan' => env('CLUB_SLOGAN', 'Typuj Lecha. Buduj kadrę. Zdobywaj trofea.'),
 
     // Nazwa gry: pierwsza część (klub) i druga (wyróżniona), razem #LechTYPER.

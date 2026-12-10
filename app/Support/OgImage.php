@@ -124,7 +124,7 @@ final class OgImage
             $g->text($tx + 24, 462, $value, 46, $i === 1 ? self::GOLD : '#ffffff', 'Black', maxWidth: $tileW - 40);
             $g->text($tx + 24, 500, $label, 18, '#dbeafe', 'SemiBold', maxWidth: $tileW - 40);
         }
-        $g->text(1144, 592, 'lechtyper.pl', 22, '#bfdbfe', 'Bold', 'right');
+        $g->text(1144, 592, ClubText::domain(), 22, '#bfdbfe', 'Bold', 'right');
 
         return $g->png();
     }
@@ -256,7 +256,7 @@ final class OgImage
     {
         $s = fn (int $v) => (int) round($v * $scale);
         $g->rect($x, $y, $s(330), $s(108), $s(24), '#ffffff');
-        $g->text($x + $s(30), $y + $s(58), 'lechtyper.pl', $s(44), '#0b2f74', 'Black');
+        $g->text($x + $s(30), $y + $s(58), ClubText::domain(), $s(44), '#0b2f74', 'Black');
         $g->text($x + $s(32), $y + $s(88), mb_strtoupper(__('Play for free')), $s(18), '#475569', 'Bold');
     }
 

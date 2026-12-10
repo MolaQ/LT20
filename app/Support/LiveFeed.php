@@ -183,7 +183,7 @@ final class LiveFeed
 
                 return $t instanceof SeasonTeam
                     ? ['team' => $t->id, 'user' => $t->user_id, 'name' => (string) $t->name]
-                    : ['team' => null, 'user' => null, 'name' => 'Lech Poznań'];
+                    : ['team' => null, 'user' => null, 'name' => (string) config('club.name')];
             };
 
             $byEntry = [];

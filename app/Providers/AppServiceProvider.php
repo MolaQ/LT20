@@ -8,12 +8,14 @@ use App\Support\Players;
 use App\Support\Premium;
 use App\Support\Referrals;
 use App\Support\Seo;
+use App\Translation\ClubTranslator;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Translation\Translator;
 use Illuminate\Validation\Rules\Password;
 
 /**
@@ -26,7 +28,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Teksty z nazwami klubu i gry jako znaczniki (:club_gen, :game_name…), wypełniane z ustawień klubu (App\Support\ClubText).
+        $this->app->extend('translator', function (Translator $translator) {
+            $club = new ClubTranslator($translator->getLoader(), $translator->getLocale());
+            $club->setFallback($translator->getFallback());
+
+            return $club;
+        });
     }
 
     /**

@@ -662,7 +662,7 @@ new class extends Component {
                         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                             {{-- Gospodarz po lewej, jak w prawdziwym meczu --}}
                             @php
-                                $boardSides = ['lech' => 'Lech Poznań', 'opponent' => $match->opponent ?: __('Opponent')];
+                                $boardSides = ['lech' => config('club.name'), 'opponent' => $match->opponent ?: __('Opponent')];
                                 if (! $match->is_home) {
                                     $boardSides = array_reverse($boardSides, true);
                                 }

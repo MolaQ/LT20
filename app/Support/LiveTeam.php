@@ -452,7 +452,7 @@ final class LiveTeam
      */
     private static function virtual(int $lech, int $opponent): array
     {
-        return ['team_id' => null, 'name' => Fixture::VIRTUAL_OPPONENT, 'bot' => false, 'virtual' => true, 'numbers' => null, 'tip_hits' => null, 'players' => [], 'experience' => 0.0,
+        return ['team_id' => null, 'name' => Fixture::virtualOpponent(), 'bot' => false, 'virtual' => true, 'numbers' => null, 'tip_hits' => null, 'players' => [], 'experience' => 0.0,
             'questions' => ['attack' => [], 'defense' => []], 'lech' => [$lech, $opponent]];
     }
 
