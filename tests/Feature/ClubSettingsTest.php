@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Permission;
 use App\Enums\RoleName;
 use App\Models\User;
 use App\Support\ClubSettings;
@@ -7,6 +8,7 @@ use App\Support\Seo;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission as PermissionModel;
 use Spatie\Permission\Models\Role;
 
 // Klub i marka (App\Support\ClubSettings, 10.12.2026): ustawienia z panelu nadpisują config('club.*'), puste = domyślne.
@@ -17,8 +19,10 @@ beforeEach(function () {
 
 function clubAdmin(): User
 {
+    PermissionModel::findOrCreate(Permission::DashboardAccess->value, 'web');
     Role::findOrCreate(RoleName::Admin->value, 'web');
     $admin = User::factory()->create();
+    $admin->givePermissionTo(Permission::DashboardAccess->value);
     $admin->assignRole(RoleName::Admin->value);
 
     return $admin;
