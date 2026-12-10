@@ -1,6 +1,6 @@
 {{--
     Zakładka „Nagrody” na stronie drużyny: miejsce w wyścigu o każdą nagrodę indywidualną i króla strzelców ligi,
-    z sąsiadami w tabeli (Support\AwardRace::around). Pełne tabele na /nagrody.
+    z sąsiadami w tabeli (Support\AwardRace::around) i herbami drużyn jak na /nagrody. Pełne tabele na /nagrody.
     Zmienne: $race (team-profile awardRace), $teamName, $mine (własna drużyna).
 --}}
 @if ($race === [])
@@ -32,6 +32,7 @@
                         @endphp
                         <li class="{{ $own ? 'bg-amber-50 font-bold shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' : '' }} flex items-center gap-3 px-4 py-1.5">
                             <span class="{{ $row['rank'] <= 3 ? 'text-amber-600 dark:text-amber-300' : 'text-ui-muted' }} w-7 text-right text-xs font-black tabular-nums">{{ $row['rank'] }}.</span>
+                            <x-crest :user-id="$row['user_id'] ?? null" :bot="$row['bot'] ?? false" :size="18" />
                             <span class="{{ $row['bot'] ? 'italic' : '' }} min-w-0 flex-1 truncate">{{ $row['name'] }}</span>
                             <span class="tabular-nums">{{ $row['value'] }}</span>
                         </li>
