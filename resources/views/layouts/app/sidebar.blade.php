@@ -72,6 +72,7 @@
         ['system', __('System'), $canRoles || $canLogs, [
             $item('chart-bar', 'dashboard.site-statistics', __('Visit statistics'), show: $canRoles),
             $item('bell', 'dashboard.notification-stats', __('Notification statistics'), show: $canRoles),
+            $item('building-library', 'dashboard.club-settings', __('Club and brand'), show: $canRoles),
             $item('paint-brush', 'dashboard.site-colors', __('Site colours'), show: $canRoles),
             $item('wrench-screwdriver', 'dashboard.maintenance', __('Maintenance mode'), show: $canRoles),
             $item('arrow-up-tray', 'dashboard.site-update', __('Site update'), show: $canRoles),

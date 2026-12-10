@@ -1,0 +1,85 @@
+<?php
+
+use App\Enums\RoleName;
+use App\Models\User;
+use App\Support\ClubSettings;
+use App\Support\Seo;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+
+// Klub i marka (App\Support\ClubSettings, 10.12.2026): ustawienia z panelu nadpisują config('club.*'), puste = domyślne.
+
+beforeEach(function () {
+    ClubSettings::flush();
+});
+
+function clubAdmin(): User
+{
+    Role::findOrCreate(RoleName::Admin->value, 'web');
+    $admin = User::factory()->create();
+    $admin->assignRole(RoleName::Admin->value);
+
+    return $admin;
+}
+
+test('an admin changes the club name and brand and the site uses them', function () {
+    $admin = clubAdmin();
+
+    Livewire::actingAs($admin)->test('pages::dashboard.club-settings')
+        ->set('values.name', 'Orły Przykładowo')
+        ->set('values.brand_prefix', '#Orły')
+        ->set('values.social_facebook', 'https://facebook.com/orlytyper')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(ClubSettings::saved())->toMatchArray(['name' => 'Orły Przykładowo', 'brand_prefix' => '#Orły', 'social_facebook' => 'https://facebook.com/orlytyper'])
+        ->and(ClubSettings::saved())->not->toHaveKey('short_name');
+
+    ClubSettings::apply();
+    expect(config('club.name'))->toBe('Orły Przykładowo')
+        ->and(config('app.name'))->toBe('#Orły'.config('club.brand.suffix'))
+        ->and(Seo::socials())->toHaveKey('facebook');
+});
+
+test('an empty field goes back to the default and a wrong link is refused', function () {
+    $admin = clubAdmin();
+    $default = ClubSettings::defaults()['name'];
+
+    Livewire::actingAs($admin)->test('pages::dashboard.club-settings')
+        ->set('values.name', '')
+        ->set('values.social_x', 'nie-link')
+        ->call('save')
+        ->assertHasErrors(['values.social_x']);
+
+    Livewire::actingAs($admin)->test('pages::dashboard.club-settings')
+        ->set('values.name', '')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(ClubSettings::saved())->not->toHaveKey('name')
+        ->and(ClubSettings::all()['name'])->toBe($default);
+});
+
+test('an admin uploads the game logo and can restore the default', function () {
+    Storage::fake('public');
+    $admin = clubAdmin();
+
+    Livewire::actingAs($admin)->test('pages::dashboard.club-settings')
+        ->set('logo', UploadedFile::fake()->image('logo.png', 256, 256))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $path = ClubSettings::saved()['logo'];
+    Storage::disk('public')->assertExists($path);
+
+    Livewire::actingAs($admin)->test('pages::dashboard.club-settings')->call('restoreLogo');
+    expect(ClubSettings::saved())->not->toHaveKey('logo');
+    Storage::disk('public')->assertMissing($path);
+});
+
+test('only an admin opens the club settings', function () {
+    $this->actingAs(User::factory()->create())->get(route('dashboard.club-settings'))->assertForbidden();
+    $this->actingAs(clubAdmin())->get(route('dashboard.club-settings'))->assertOk()->assertSee(__('Club and brand'));
+});

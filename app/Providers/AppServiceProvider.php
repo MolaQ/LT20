@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Support\ClubSettings;
 use App\Support\Players;
 use App\Support\Premium;
 use App\Support\Referrals;
@@ -34,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        // Ustawienia klubu z panelu „Klub i marka” nadpisują config('club.*') (App\Support\ClubSettings).
+        ClubSettings::apply();
 
         // Opis i obrazek strony (App\Support\Seo) nie przechodzą na następne żądanie (kolejka, testy).
         $this->app->terminating(fn () => Seo::reset());
