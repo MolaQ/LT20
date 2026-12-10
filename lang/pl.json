@@ -4069,5 +4069,20 @@
     "Trophy": "Trofeum",
     "Game creator": "Twórca gry",
     ":name on LinkedIn": ":name na LinkedIn",
-    "Powered by": "Napędzane przez"
+    "Powered by": "Napędzane przez",
+    "Club and brand": "Klub i marka",
+    "Club name in the genitive": "Nazwa klubu w dopełniaczu",
+    "Nickname": "Przydomek",
+    "Game name: prefix": "Nazwa gry: przedrostek",
+    "Game name: suffix": "Nazwa gry: przyrostek",
+    "Hashtag": "Hashtag",
+    "Game logo": "Logo gry",
+    "Club": "Klub",
+    "Game brand": "Marka gry",
+    "Social profiles": "Profile społecznościowe",
+    "Names used in texts, titles and emails. The genitive and the nickname will be used in texts in the next stage.": "Nazwy w tekstach, tytułach i mailach. Dopełniacz i przydomek trafią do tekstów w następnym etapie.",
+    "The game name is the prefix and the suffix, e.g. #Lech + TYPER.": "Nazwa gry to przedrostek i przyrostek, np. #Lech + TYPER.",
+    "Links in the footer and in the data for Google. Leave empty what you do not use.": "Linki w stopce i w danych dla Google. Zostaw puste te, których nie używasz.",
+    "Club name, game brand, logo and social profiles. An empty field means the default value. Colours are in Site colours.": "Nazwa klubu, marka gry, logo i profile społecznościowe. Puste pole oznacza wartość domyślną. Kolory są w „Kolorach strony”.",
+    "Restore the default logo?": "Przywrócić domyślne logo?"
 }

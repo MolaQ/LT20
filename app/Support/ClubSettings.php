@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
+
+/**
+ * Ustawienia klubu z panelu „Klub i marka” (10.12.2026, etap 3 projektu „Typer dla każdego klubu”): nazwa, odmiana,
+ * przydomek, marka gry, hasło, logo i profile społecznościowe. Zapis w tabeli club_settings; przy starcie aplikacji
+ * (AppServiceProvider) wartości nadpisują config('club.*'), więc cała strona czyta je jak dotąd z config/club.php.
+ * Puste pole = wartość domyślna z config/club.php (.env). Kolory są w osobnym panelu (App\Support\SiteColors).
+ */
+final class ClubSettings
+{
+    /** Klucz pola => [grupa, typ: text|url|image, maks. długość, ścieżka w config('club.*')]. */
+    public const FIELDS = [
+        'name' => ['club', 'text', 60, 'name'],
+        'name_genitive' => ['club', 'text', 60, 'name_genitive'],
+        'short_name' => ['club', 'text', 30, 'short_name'],
+        'nickname' => ['club', 'text', 30, 'nickname'],
+        'brand_prefix' => ['brand', 'text', 20, 'brand.prefix'],
+        'brand_suffix' => ['brand', 'text', 20, 'brand.suffix'],
+        'slogan' => ['brand', 'text', 120, 'slogan'],
+        'hashtag' => ['brand', 'text', 30, 'hashtag'],
+        'logo' => ['brand', 'image', 0, 'logo'],
+        'social_facebook' => ['socials', 'url', 255, 'socials.facebook'],
+        'social_instagram' => ['socials', 'url', 255, 'socials.instagram'],
+        'social_x' => ['socials', 'url', 255, 'socials.x'],
+        'social_youtube' => ['socials', 'url', 255, 'socials.youtube'],
+        'social_tiktok' => ['socials', 'url', 255, 'socials.tiktok'],
+        'social_linkedin' => ['socials', 'url', 255, 'socials.linkedin'],
+    ];
+
+    /** Katalog logo na dysku public. */
+    public const LOGO_DIR = 'club';
+
+    private const CACHE = 'club-settings';
+
+    /** @var array<string, string>|null wartości domyślne z config/club.php sprzed nadpisania */
+    private static ?array $defaults = null;
+
+    /** @return array<string, string> nazwy pól do panelu */
+    public static function labels(): array
+    {
+        return [
+            'name' => __('Club name'),
+            'name_genitive' => __('Club name in the genitive'),
+            'short_name' => __('Short name'),
+            'nickname' => __('Nickname'),
+            'brand_prefix' => __('Game name: prefix'),
+            'brand_suffix' => __('Game name: suffix'),
+            'slogan' => __('Slogan'),
+            'hashtag' => __('Hashtag'),
+            'logo' => __('Game logo'),
+            'social_facebook' => 'Facebook',
+            'social_instagram' => 'Instagram',
+            'social_x' => 'X',
+            'social_youtube' => 'YouTube',
+            'social_tiktok' => 'TikTok',
+            'social_linkedin' => 'LinkedIn',
+        ];
+    }
+
+    /** @return array<string, string> tylko wartości zapisane w panelu */
+    public static function saved(): array
+    {
+        // Bez bazy (np. strona błędu, instalacja przed migracją) zostają wartości z config/club.php.
+        try {
+            return Cache::rememberForever(self::CACHE, function () {
+                if (! Schema::hasTable('club_settings')) {
+                    return [];
+                }
+
+                return DB::table('club_settings')->pluck('value', 'key')
+                    ->filter(fn ($v, $k) => isset(self::FIELDS[$k]) && is_string($v) && trim($v) !== '')
+                    ->map(fn ($v) => trim((string) $v))->all();
+            });
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /** @return array<string, string> wartości domyślne (config/club.php i .env) */
+    public static function defaults(): array
+    {
+        if (self::$defaults === null) {
+            self::$defaults = [];
+            foreach (self::FIELDS as $key => [, , , $path]) {
+                self::$defaults[$key] = (string) config('club.'.$path, '');
+            }
+        }
+
+        return self::$defaults;
+    }
+
+    /** @return array<string, string> wartości aktualne: zapisane albo domyślne */
+    public static function all(): array
+    {
+        return array_merge(self::defaults(), self::saved());
+    }
+
+    /** Nadpisuje config('club.*') wartościami z panelu (start aplikacji). */
+    public static function apply(): void
+    {
+        $saved = self::saved();
+        if ($saved === []) {
+            return;
+        }
+        self::defaults();
+        foreach ($saved as $key => $value) {
+            config(['club.'.self::FIELDS[$key][3] => $key === 'logo' ? 'storage/'.$value : $value]);
+        }
+        // Nazwa gry (tytuły stron, maile) idzie za marką z panelu.
+        if (isset($saved['brand_prefix']) || isset($saved['brand_suffix'])) {
+            config(['app.name' => config('club.brand.prefix').config('club.brand.suffix')]);
+        }
+    }
+
+    /**
+     * Zapis z panelu: puste pole i wartość równa domyślnej nie są przechowywane. Logo zapisuje osobno storeLogo().
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public static function save(array $values): void
+    {
+        $defaults = self::defaults();
+        $keep = array_intersect_key(self::saved(), ['logo' => true]);
+        $now = now();
+        $rows = [];
+        foreach (self::FIELDS as $key => [, $type]) {
+            if ($type === 'image') {
+                continue;
+            }
+            $value = trim((string) ($values[$key] ?? ''));
+            if ($value !== '' && $value !== $defaults[$key]) {
+                $rows[] = ['key' => $key, 'value' => $value, 'created_at' => $now, 'updated_at' => $now];
+            }
+        }
+        foreach ($keep as $key => $value) {
+            $rows[] = ['key' => $key, 'value' => $value, 'created_at' => $now, 'updated_at' => $now];
+        }
+
+        DB::transaction(function () use ($rows) {
+            DB::table('club_settings')->delete();
+            if ($rows !== []) {
+                DB::table('club_settings')->insert($rows);
+            }
+        });
+        self::flush();
+    }
+
+    /** Nowe logo (ścieżka na dysku public, np. club/logo-abc.png) albo null = powrót do domyślnego. */
+    public static function storeLogo(?string $path): void
+    {
+        $old = self::saved()['logo'] ?? null;
+        if ($path === null) {
+            DB::table('club_settings')->where('key', 'logo')->delete();
+        } else {
+            DB::table('club_settings')->upsert([['key' => 'logo', 'value' => $path, 'created_at' => now(), 'updated_at' => now()]], ['key'], ['value', 'updated_at']);
+        }
+        if ($old !== null && $old !== $path) {
+            Storage::disk('public')->delete($old);
+        }
+        self::flush();
+    }
+
+    public static function flush(): void
+    {
+        Cache::forget(self::CACHE);
+    }
+}

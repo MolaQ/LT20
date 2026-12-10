@@ -245,6 +245,9 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
     Route::livewire('panel/notification-stats', 'pages::dashboard.notification-stats')
         ->middleware('role:Admin')
         ->name('dashboard.notification-stats');
+    Route::livewire('panel/club', 'pages::dashboard.club-settings')
+        ->middleware('role:Admin')
+        ->name('dashboard.club-settings');
     Route::livewire('panel/site-colors', 'pages::dashboard.site-colors')
         ->middleware('role:Admin')
         ->name('dashboard.site-colors');

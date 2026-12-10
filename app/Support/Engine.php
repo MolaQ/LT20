@@ -15,6 +15,9 @@ final class Engine
     /** Inicjały na karcie twórcy (zamiast zdjęcia). */
     public const AUTHOR_INITIALS = 'MM';
 
+    /** Zdjęcie twórcy (public/, kwadratowe); brak pliku = inicjały. */
+    public const AUTHOR_PHOTO = 'images/engine/author.jpg';
+
     /** Profil twórcy na LinkedIn; pusty = karta bez przycisku LinkedIn. */
     public const AUTHOR_LINKEDIN = '';
 

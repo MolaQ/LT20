@@ -5,7 +5,8 @@ use App\Support\Engine;
 // Stała karta twórcy gry w stopce (App\Support\Engine, 10.12.2026): na każdej publicznej stronie, z danych w kodzie.
 
 test('every public page shows the game creator card in the footer', function () {
-    expect(Engine::AUTHOR)->not->toBe('')
+    expect(is_file(public_path(Engine::AUTHOR_PHOTO)))->toBeTrue()
+        ->and(Engine::AUTHOR)->not->toBe('')
         ->and(Engine::AUTHOR_INITIALS)->not->toBe('');
 
     foreach (['home', 'rules', 'faq'] as $route) {
@@ -13,7 +14,8 @@ test('every public page shows the game creator card in the footer', function () 
             ->assertOk()
             ->assertSee('data-engine-author', false)
             ->assertSee(Engine::AUTHOR)
-            ->assertSee(__('Game creator'));
+            ->assertSee(__('Game creator'))
+            ->assertSee(asset(Engine::AUTHOR_PHOTO), false);
     }
 });
 

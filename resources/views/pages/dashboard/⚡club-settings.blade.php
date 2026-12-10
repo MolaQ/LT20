@@ -1,0 +1,146 @@
+<?php
+
+use App\Support\Audit;
+use App\Support\ClubSettings;
+use Illuminate\Contracts\View\View;
+use Livewire\Component;
+use Livewire\WithFileUploads;
+
+/**
+ * Klub i marka (App\Support\ClubSettings, 10.12.2026, etap 3 projektu „Typer dla każdego klubu”): nazwa klubu i odmiana,
+ * przydomek, marka gry, hasło, logo i profile społecznościowe. Puste pole = wartość domyślna z config/club.php.
+ * Kolory są w panelu „Kolory strony”. Tylko Admin.
+ */
+new class extends Component {
+    use WithFileUploads;
+
+    /** klucz => wartość */
+    public array $values = [];
+
+    /** Nowe logo (plik tymczasowy) */
+    public $logo = null;
+
+    public function mount(): void
+    {
+        $this->values = ClubSettings::all();
+        unset($this->values['logo']);
+    }
+
+    public function render(): View
+    {
+        return $this->view()->title(__('Club and brand'));
+    }
+
+    public function save(): void
+    {
+        $this->authorizeAdmin();
+        $rules = [];
+        foreach (ClubSettings::FIELDS as $key => [, $type, $max]) {
+            if ($type === 'image') {
+                continue;
+            }
+            $rules['values.'.$key] = array_merge(['nullable', 'string', 'max:'.$max], $type === 'url' ? ['url:https'] : []);
+        }
+        $rules['logo'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'];
+        $this->validate($rules, [], collect(ClubSettings::labels())->mapWithKeys(fn ($label, $key) => ['values.'.$key => $label])->put('logo', __('Game logo'))->all());
+
+        $old = ClubSettings::saved();
+        ClubSettings::save($this->values);
+        if ($this->logo) {
+            ClubSettings::storeLogo($this->logo->store(ClubSettings::LOGO_DIR, 'public'));
+        }
+        Audit::log('club_settings.saved', null, $old, ClubSettings::saved(), __('Club and brand'));
+
+        // Pełne przeładowanie: nazwa, logo i marka są w nagłówku i stopce całej strony.
+        session()->flash('status', 'club-settings-saved');
+        $this->redirect(route('dashboard.club-settings'));
+    }
+
+    /** Wartość domyślna jednego pola (zapis dopiero po „Zapisz”). */
+    public function restore(string $key): void
+    {
+        abort_unless(isset(ClubSettings::FIELDS[$key]), 422);
+        $this->values[$key] = ClubSettings::defaults()[$key];
+    }
+
+    public function restoreLogo(): void
+    {
+        $this->authorizeAdmin();
+        $old = ClubSettings::saved();
+        ClubSettings::storeLogo(null);
+        Audit::log('club_settings.saved', null, $old, ClubSettings::saved(), __('Club and brand'));
+        session()->flash('status', 'club-settings-saved');
+        $this->redirect(route('dashboard.club-settings'));
+    }
+
+    private function authorizeAdmin(): void
+    {
+        abort_unless(auth()->user()?->hasRole(\App\Enums\RoleName::Admin->value), 403);
+    }
+}; ?>
+
+@php
+    $labels = \App\Support\ClubSettings::labels();
+    $defaults = \App\Support\ClubSettings::defaults();
+    $saved = \App\Support\ClubSettings::saved();
+    $groups = [
+        'club' => [__('Club'), __('Names used in texts, titles and emails. The genitive and the nickname will be used in texts in the next stage.')],
+        'brand' => [__('Game brand'), __('The game name is the prefix and the suffix, e.g. #Lech + TYPER.')],
+        'socials' => [__('Social profiles'), __('Links in the footer and in the data for Google. Leave empty what you do not use.')],
+    ];
+    $hints = ['social_facebook' => 'https://facebook.com/…', 'social_instagram' => 'https://instagram.com/…', 'social_x' => 'https://x.com/…', 'social_youtube' => 'https://youtube.com/@…', 'social_tiktok' => 'https://tiktok.com/@…', 'social_linkedin' => 'https://linkedin.com/…'];
+@endphp
+
+<div class="flex h-full w-full flex-1 flex-col gap-6">
+    <x-admin-hero :title="__('Club and brand')" icon="building-library" :subtitle="__('Club name, game brand, logo and social profiles. An empty field means the default value. Colours are in Site colours.')">
+        <div class="flex flex-wrap gap-2">
+            <button type="button" wire:click="save" wire:loading.attr="disabled" class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105"><x-ui.icon name="check" variant="mini" class="size-4" />{{ __('Save') }}</button>
+            <a href="{{ route('dashboard.site-colors') }}" wire:navigate class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/20"><x-ui.icon name="paint-brush" variant="mini" class="size-4" />{{ __('Site colours') }}</a>
+        </div>
+    </x-admin-hero>
+
+    @if (session('status') === 'club-settings-saved')
+        <x-ui.callout variant="success" icon="check-circle">{{ __('Settings saved.') }}</x-ui.callout>
+    @endif
+
+    <div class="grid gap-6 xl:grid-cols-2">
+        @foreach ($groups as $group => [$title, $text])
+            <x-ui.card class="space-y-4">
+                <div>
+                    <x-ui.heading size="lg">{{ $title }}</x-ui.heading>
+                    <x-ui.text class="text-sm">{{ $text }}</x-ui.text>
+                </div>
+                @foreach (\App\Support\ClubSettings::FIELDS as $key => [$fieldGroup, $type])
+                    @continue($fieldGroup !== $group || $type === 'image')
+                    <div wire:key="field-{{ $key }}" class="space-y-1">
+                        <div class="flex items-end gap-2">
+                            <x-ui.input class="flex-1" wire:model="values.{{ $key }}" :type="$type === 'url' ? 'url' : 'text'" :label="$labels[$key]" :placeholder="$hints[$key] ?? $defaults[$key]" />
+                            @if (isset($saved[$key]))
+                                <button type="button" wire:click="restore('{{ $key }}')" class="mb-1 shrink-0 rounded-lg px-2 py-1.5 text-xs font-semibold text-ui-muted hover:bg-ui-raised hover:text-ui-ink" title="{{ __('Restore default') }}">
+                                    <x-ui.icon name="arrow-uturn-left" variant="micro" class="size-4" />
+                                </button>
+                            @endif
+                        </div>
+                        <x-ui.error :name="'values.'.$key" />
+                    </div>
+                @endforeach
+
+                @if ($group === 'brand')
+                    <div class="space-y-2">
+                        <x-ui.label>{{ __('Game logo') }}</x-ui.label>
+                        <div class="flex items-center gap-4">
+                            <img src="{{ $logo && ! $errors->has('logo') ? $logo->temporaryUrl() : asset(config('club.logo')) }}" alt="{{ __('Game logo') }}" class="size-20 shrink-0 rounded-xl bg-ui-raised object-contain p-1">
+                            <div class="min-w-0 flex-1 space-y-2">
+                                <x-ui.image-cropper model="logo" aspect="1/1" format="png" :width="512" :label="__('Choose logo')" />
+                                @if (isset($saved['logo']))
+                                    <button type="button" wire:click="restoreLogo" wire:confirm="{{ __('Restore the default logo?') }}" class="text-xs font-semibold text-ui-muted hover:text-ui-ink">{{ __('Restore default') }}</button>
+                                @endif
+                            </div>
+                        </div>
+                        <x-ui.error name="logo" />
+                    </div>
+                @endif
+            </x-ui.card>
+        @endforeach
+    </div>
+</div>

@@ -68,11 +68,15 @@
             </div>
             <livewire:pages::home.visit-counter />
             {{--
-                Karta twórcy gry (10.12.2026): stała część stopki z App\Support\Engine (kod, nie ustawienia), z inicjałami,
+                Karta twórcy gry (10.12.2026): stała część stopki z App\Support\Engine (kod, nie ustawienia), ze zdjęciem (albo inicjałami),
                 podpisem „Twórca gry” i przyciskiem LinkedIn; klub nie może jej zmienić ani ukryć (test EngineFooterTest).
             --}}
             <div data-engine-author class="flex shrink-0 items-center gap-3 self-start rounded-full bg-white/[0.06] py-1.5 ps-1.5 pe-2 ring-1 ring-white/[0.12] sm:self-auto">
-                <span class="grid size-9 place-items-center rounded-full bg-gradient-to-br from-amber-300 to-amber-600 text-sm font-black text-[#0b1f4d]" aria-hidden="true">{{ \App\Support\Engine::AUTHOR_INITIALS }}</span>
+                @if (is_file(public_path(\App\Support\Engine::AUTHOR_PHOTO)))
+                    <img src="{{ asset(\App\Support\Engine::AUTHOR_PHOTO) }}" alt="{{ \App\Support\Engine::AUTHOR }}" title="{{ \App\Support\Engine::AUTHOR }}" width="36" height="36" loading="lazy" class="size-9 rounded-full object-cover ring-2 ring-amber-400/70">
+                @else
+                    <span class="grid size-9 place-items-center rounded-full bg-gradient-to-br from-amber-300 to-amber-600 text-sm font-black text-[#0b1f4d]" aria-hidden="true">{{ \App\Support\Engine::AUTHOR_INITIALS }}</span>
+                @endif
                 <span class="leading-tight">
                     <span class="block text-sm font-bold text-white">{{ \App\Support\Engine::AUTHOR }}</span>
                     <span class="block text-[11px]">{{ __('Game creator') }}</span>
