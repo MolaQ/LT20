@@ -1,9 +1,9 @@
 <?php
 
+use App\Models\User;
 use App\Support\Crest;
 use App\Support\CrestRaster;
 use App\Support\Crests;
-use App\Support\CrestSymbols;
 
 // Symbole w środku herbu (10.12.2026): płaskie, wyśrodkowane w polu herbu, z ramką do skalowania i źródłem.
 
@@ -38,15 +38,23 @@ test('the crest shows the symbol without a halo', function () {
         ->and($svg)->not->toContain('paint-order');
 });
 
-test('old symbol keys still draw a symbol and pass the editor check', function () {
-    foreach (CrestSymbols::LEGACY as $old => $new) {
-        expect(Crest::symbolKey($old))->toBe($new)
-            ->and(array_key_exists($new, Crest::SYMBOLS))->toBeTrue();
-    }
-    expect(Crest::symbolKey('no-such-symbol'))->toBeNull();
+test('a crest can have no symbol and new crests start without one', function () {
+    $spec = ['shape' => 'flat-heater', 'division' => 'pale', 'primary' => 'navy', 'secondary' => 'white', 'border' => 'black', 'symbol' => Crest::NO_SYMBOL, 'ink' => 'navy'];
 
-    $spec = ['shape' => 'flat-heater', 'division' => 'pale', 'primary' => 'navy', 'secondary' => 'white', 'border' => 'black', 'symbol' => 'wings', 'ink' => 'gold'];
-    expect(Crests::clean($spec)['symbol'] ?? null)->toBe('bird');
+    expect(Crests::clean($spec)['symbol'] ?? null)->toBe(Crest::NO_SYMBOL)
+        ->and(Crest::svg($spec, 72))->not->toContain('fill-rule="evenodd"')
+        ->and(Crests::random()['symbol'])->toBe(Crest::NO_SYMBOL)
+        ->and(Crest::symbolKey('no-such-symbol'))->toBeNull()
+        ->and(Crests::clean(['symbol' => 'no-such-symbol'] + $spec))->toBeNull();
+});
+
+test('existing crests lose their symbol in the migration', function () {
+    $user = User::factory()->create(['crest' => ['shape' => 'flat-heater', 'division' => 'pale', 'primary' => 'navy', 'secondary' => 'white', 'border' => 'black', 'symbol' => 'star', 'ink' => 'white']]);
+
+    (include database_path('migrations/2026_12_10_000020_clear_crest_symbols.php'))->up();
+
+    expect($user->fresh()->crest['symbol'])->toBe(Crest::NO_SYMBOL)
+        ->and($user->fresh()->crest['primary'])->toBe('navy');
 });
 
 test('every symbol can be drawn by the server renderer', function () {

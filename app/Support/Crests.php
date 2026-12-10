@@ -218,10 +218,7 @@ final class Crests
     public static function clean(array $spec): ?array
     {
         $out = [];
-        if (isset($spec['symbol'])) {
-            $spec['symbol'] = Crest::symbolKey((string) $spec['symbol']) ?? $spec['symbol'];
-        }
-        foreach (['shape' => Crest::SHAPES, 'division' => Crest::DIVISIONS, 'primary' => Crest::COLORS, 'secondary' => Crest::COLORS, 'border' => Crest::COLORS, 'symbol' => Crest::SYMBOLS, 'ink' => Crest::COLORS] as $part => $allowed) {
+        foreach (['shape' => Crest::SHAPES, 'division' => Crest::DIVISIONS, 'primary' => Crest::COLORS, 'secondary' => Crest::COLORS, 'border' => Crest::COLORS, 'symbol' => Crest::SYMBOLS + [Crest::NO_SYMBOL => []], 'ink' => Crest::COLORS] as $part => $allowed) {
             $value = (string) ($spec[$part] ?? '');
             if (! array_key_exists($value, $allowed)) {
                 return null;
@@ -229,10 +226,10 @@ final class Crests
             $out[$part] = $value;
         }
 
-        // Obwódka inna niż pole jednolite, drugi kolor inny niż pierwszy (symbol od pola, gdy symbole są włączone).
+        // Obwódka inna niż pole jednolite, drugi kolor inny niż pierwszy (symbol od pola, gdy herb ma symbol).
         if (($out['division'] === 'plain' && $out['border'] === $out['primary'])
             || ($out['division'] !== 'plain' && $out['primary'] === $out['secondary'])
-            || (Crest::symbols() && ! self::contrasts($out['primary'], $out['ink']))) {
+            || (Crest::symbols() && $out['symbol'] !== Crest::NO_SYMBOL && ! self::contrasts($out['primary'], $out['ink']))) {
             return null;
         }
 
@@ -294,7 +291,8 @@ final class Crests
             'primary' => $primary,
             'secondary' => $secondary,
             'border' => self::pick($borders, 'black'),
-            'symbol' => (string) array_rand(Crest::SYMBOLS),
+            // Bez symbolu: środek wybiera gracz w edytorze (10.12.2026).
+            'symbol' => Crest::NO_SYMBOL,
             'ink' => $ink,
         ];
     }

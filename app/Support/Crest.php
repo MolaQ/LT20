@@ -290,11 +290,12 @@ final class Crest
 
     private const SYMBOL_BOX = 50.0;
 
-    /** Klucz symbolu z herbu (także dawne klucze sprzed 10.12.2026) albo null, gdy takiego nie ma. */
+    /** Herb bez symbolu w środku (domyślnie: istniejące i losowane herby, 10.12.2026). */
+    public const NO_SYMBOL = 'none';
+
+    /** Klucz symbolu z herbu albo null, gdy herb nie ma symbolu (NO_SYMBOL, pusty albo nieznany klucz). */
     public static function symbolKey(string $key): ?string
     {
-        $key = CrestSymbols::LEGACY[$key] ?? $key;
-
         return array_key_exists($key, self::SYMBOLS) ? $key : null;
     }
 

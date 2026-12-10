@@ -28,8 +28,8 @@ new class extends Component {
         $this->userId = $userId && auth()->user()?->can(Permission::SeasonList->value) ? $userId : null;
         $current = Crests::of($this->target()) ?? Crests::random();
         $this->spec = array_map('strval', array_intersect_key($current, array_flip(Crest::PARTS))) + Crests::random();
-        // Dawne klucze symboli (sprzed 10.12.2026) na obecne; nieznany = losowy.
-        $this->spec['symbol'] = Crest::symbolKey($this->spec['symbol']) ?? (string) array_rand(Crest::SYMBOLS);
+        // Nieznany klucz symbolu = herb bez symbolu.
+        $this->spec['symbol'] = Crest::symbolKey($this->spec['symbol']) ?? Crest::NO_SYMBOL;
     }
 
     private function target(): User
@@ -107,7 +107,7 @@ new class extends Component {
 <section class="w-full space-y-5">
     @php
         $premium = $this->premium;
-        $colorParts = ['primary' => __('Main colour'), 'secondary' => __('Second colour'), 'border' => __('Border')] + (Crest::symbols() ? ['ink' => __('Symbol colour')] : []);
+        $colorParts = ['primary' => __('Main colour'), 'secondary' => __('Second colour'), 'border' => __('Border')] + (Crest::symbols() && $this->spec['symbol'] !== Crest::NO_SYMBOL ? ['ink' => __('Symbol colour')] : []);
         $tile = 'flex items-center justify-center rounded-xl p-1.5 ring-1 transition';
         $on = 'bg-club/10 ring-2 ring-club';
         $off = 'ring-ui-line hover:bg-ui-raised';
@@ -177,6 +177,7 @@ new class extends Component {
         <div class="space-y-2">
             <x-ui.label>{{ __('Symbol') }}</x-ui.label>
             <div class="grid grid-cols-6 gap-2 sm:grid-cols-10">
+                <button type="button" wire:click="pick('symbol', '{{ Crest::NO_SYMBOL }}')" title="{{ __('No symbol') }}" class="{{ $tile }} {{ $spec['symbol'] === Crest::NO_SYMBOL ? $on : $off }}">{!! Crest::svg(['symbol' => Crest::NO_SYMBOL] + $spec, 32) !!}</button>
                 @foreach (Crest::SYMBOLS as $key => [$label])
                     <button type="button" wire:click="pick('symbol', '{{ $key }}')" title="{{ $label }}" class="{{ $tile }} {{ $spec['symbol'] === $key ? $on : $off }}">{!! Crest::svg(['symbol' => $key] + $spec, 32) !!}</button>
                 @endforeach
