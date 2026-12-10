@@ -35,7 +35,7 @@ function envValue(string $value): string
         return "'".$value."'";
     }
 
-    return '"'.addcslashes($value, "\"\\\$").'"';
+    return '"'.addcslashes($value, '"\\$').'"';
 }
 
 /** @param array<string, string> $values */
@@ -109,7 +109,7 @@ if (! is_file($envPath) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             'MAIL_FROM_ADDRESS' => $mail ? $form['mail_user'] : 'noreply@'.(parse_url($form['url'], PHP_URL_HOST) ?: 'localhost'),
             'VAPID_SUBJECT' => 'mailto:'.($mail ? $form['mail_user'] : 'noreply@'.(parse_url($form['url'], PHP_URL_HOST) ?: 'localhost')),
         ]);
-        $text = (string) preg_replace('/^(# Wzor pliku .env.*\n)(#.*\n)*/m', "# Plik zapisany przez instalator (public/instaluj.php) ".date('Y-m-d H:i').".\n", $text, 1);
+        $text = (string) preg_replace('/^(# Wzor pliku .env.*\n)(#.*\n)*/m', '# Plik zapisany przez instalator (public/instaluj.php) '.date('Y-m-d H:i').".\n", $text, 1);
 
         // Tryb „x”: zapis tylko, gdy pliku jeszcze nie ma (dwa formularze naraz nie nadpiszą się nawzajem).
         $handle = @fopen($envPath, 'x');
