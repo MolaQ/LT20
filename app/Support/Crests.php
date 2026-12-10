@@ -218,7 +218,7 @@ final class Crests
     public static function clean(array $spec): ?array
     {
         $out = [];
-        foreach (['shape' => Crest::SHAPES, 'division' => Crest::DIVISIONS, 'primary' => Crest::COLORS, 'secondary' => Crest::COLORS, 'border' => Crest::COLORS, 'symbol' => Crest::SYMBOLS, 'ink' => Crest::COLORS] as $part => $allowed) {
+        foreach (['shape' => Crest::SHAPES, 'division' => Crest::DIVISIONS, 'primary' => Crest::COLORS, 'secondary' => Crest::COLORS, 'border' => Crest::COLORS, 'symbol' => Crest::SYMBOLS + [Crest::NO_SYMBOL => []], 'ink' => Crest::COLORS] as $part => $allowed) {
             $value = (string) ($spec[$part] ?? '');
             if (! array_key_exists($value, $allowed)) {
                 return null;
@@ -226,10 +226,10 @@ final class Crests
             $out[$part] = $value;
         }
 
-        // Obwódka inna niż pole jednolite, drugi kolor inny niż pierwszy (symbol od pola, gdy symbole są włączone).
+        // Obwódka inna niż pole jednolite, drugi kolor inny niż pierwszy (symbol od pola, gdy herb ma symbol).
         if (($out['division'] === 'plain' && $out['border'] === $out['primary'])
             || ($out['division'] !== 'plain' && $out['primary'] === $out['secondary'])
-            || (Crest::symbols() && ! self::contrasts($out['primary'], $out['ink']))) {
+            || (Crest::symbols() && $out['symbol'] !== Crest::NO_SYMBOL && ! self::contrasts($out['primary'], $out['ink']))) {
             return null;
         }
 
@@ -280,7 +280,10 @@ final class Crests
                 $borders[] = $c;
             }
         }
-        $ink = self::pick(array_values(array_filter(array_keys(Crest::COLORS), fn ($c) => self::contrasts($primary, $c))), 'white');
+        // Symbol leży też na drugim kolorze (pasy, ćwiartki): najlepiej kolor odróżniający się od obu, bo symbol nie ma obwódki.
+        $inks = array_values(array_filter(array_keys(Crest::COLORS), fn ($c) => self::contrasts($primary, $c)));
+        $both = array_values(array_filter($inks, fn ($c) => $plain || self::contrasts($secondary, $c)));
+        $ink = self::pick($both !== [] ? $both : $inks, 'white');
 
         return [
             'shape' => (string) array_rand(Crest::SHAPES),
@@ -288,7 +291,8 @@ final class Crests
             'primary' => $primary,
             'secondary' => $secondary,
             'border' => self::pick($borders, 'black'),
-            'symbol' => (string) array_rand(Crest::SYMBOLS),
+            // Bez symbolu: środek wybiera gracz w edytorze (10.12.2026).
+            'symbol' => Crest::NO_SYMBOL,
             'ink' => $ink,
         ];
     }

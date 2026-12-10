@@ -52,11 +52,10 @@ final class CrestRaster
             self::fill($big, self::fragment($division, $scale), $paint($color('secondary', '#ffffff')), $shape);
         }
 
-        $symbol = $detail && Crest::symbols() ? (Crest::SYMBOLS[(string) ($spec['symbol'] ?? '')][1] ?? null) : null;
+        $symbol = $detail && Crest::symbols() ? Crest::placement((string) ($spec['symbol'] ?? '')) : null;
         if ($symbol !== null) {
-            $polys = self::path($symbol, $scale * 2.6, 18.8 * $scale, 28.8 * $scale);
-            self::outline($big, $polys, $paint($border), 1.6 * $scale);
-            self::fill($big, $polys, $paint($color('ink', '#ffffff')));
+            [$path, $k, $tx, $ty] = $symbol;
+            self::fill($big, self::path($path, $scale * $k, $tx * $scale, $ty * $scale), $paint($color('ink', '#ffffff')), $shape);
         }
         self::outline($big, $shape, $paint($border), 6 * $scale);
 
@@ -231,6 +230,29 @@ final class CrestRaster
     }
 
     /**
+     * Argumenty łuku: flagi (4. i 5. liczba) mogą być zapisane bez odstępów, np. „a1 1 0 011 1”.
+     *
+     * @return list<float>
+     */
+    private static function arcNumbers(string $text): array
+    {
+        $out = [];
+        $pos = 0;
+        $len = strlen($text);
+        while ($pos < $len) {
+            $flag = in_array(count($out) % 7, [3, 4], true);
+            $pattern = $flag ? '/[\s,]*([01])/A' : '/[\s,]*(-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?)/Ai';
+            if (! preg_match($pattern, $text, $m, 0, $pos)) {
+                break;
+            }
+            $out[] = (float) $m[1];
+            $pos += strlen($m[0]);
+        }
+
+        return $out;
+    }
+
+    /**
      * Ścieżka SVG (bez przekształceń w samej ścieżce) jako wielokąty, przeskalowana i przesunięta.
      *
      * @return list<list<array{0: float, 1: float}>>
@@ -253,9 +275,9 @@ final class CrestRaster
         };
 
         foreach ($parts as [, $cmd, $args]) {
-            $n = self::numbers($args);
-            $rel = ctype_lower($cmd);
             $up = strtoupper($cmd);
+            $n = $up === 'A' ? self::arcNumbers($args) : self::numbers($args);
+            $rel = ctype_lower($cmd);
             $i = 0;
             do {
                 $ox = $rel ? $x : 0.0;
