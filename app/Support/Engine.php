@@ -28,5 +28,5 @@ final class Engine
     public const VERSION = '2.0';
 
     /** Strona silnika z ofertą dla klubów; pusta = nazwa bez linku. */
-    public const URL = 'https://fantyper.pl';
+    public const URL = '';
 }
