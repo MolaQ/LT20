@@ -65,9 +65,9 @@ final class RosterImport
             $academy = in_array(mb_strtolower(trim($fields[1] ?? '')), self::YES, true);
 
             $error = match (true) {
-                $name === '' || mb_strlen($name) > 80 => __('Missing name or longer than 80 characters.'),
-                $number !== null && ($number < 1 || $number > 99) => __('The number must be from 1 to 99.'),
-                $position === null => __('Unknown position: use BR, OBR, POM or NAP.'),
+                $name === '' || mb_strlen($name) > 80 => (string) __('Missing name or longer than 80 characters.'),
+                $number !== null && ($number < 1 || $number > 99) => (string) __('The number must be from 1 to 99.'),
+                $position === null => (string) __('Unknown position: use BR, OBR, POM or NAP.'),
                 default => null,
             };
 
@@ -93,10 +93,10 @@ final class RosterImport
             $competition = ($fields[3] ?? '') === '' ? MatchCompetition::DEFAULT->value : self::match($fields[3], self::COMPETITIONS);
 
             $error = match (true) {
-                $kickoff === false => __('Unknown date: use e.g. 14.12.2026 18:00 or 2026-12-14 18:00.'),
-                $opponent === '' || mb_strlen($opponent) > 80 => __('Missing opponent or longer than 80 characters.'),
-                $home === null => __('Home or away: use D (home) or W (away).'),
-                $competition === null => __('Unknown competition: use liga, PP, LM, LE, LK or sparing.'),
+                $kickoff === false => (string) __('Unknown date: use e.g. 14.12.2026 18:00 or 2026-12-14 18:00.'),
+                $opponent === '' || mb_strlen($opponent) > 80 => (string) __('Missing opponent or longer than 80 characters.'),
+                $home === null => (string) __('Home or away: use D (home) or W (away).'),
+                $competition === null => (string) __('Unknown competition: use liga, PP, LM, LE, LK or sparing.'),
                 default => null,
             };
 
