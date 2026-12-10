@@ -49,6 +49,9 @@ Route::livewire('bots/{bot}', 'pages::bot-profile')->name('bot.show');
 
 // Premium i wsparcie (etap 15): cennik i płatność online, powiadomienia od Przelewy24 (bez CSRF, patrz bootstrap/app.php).
 Route::livewire('support', 'pages::support')->name('support');
+
+// Kreator pierwszej instalacji (App\Support\Installer): tylko dopóki nie ma administratora, potem 404.
+Route::livewire('instalacja', 'pages::install')->name('install');
 Route::livewire('rules', 'pages::rules')->name('rules');
 Route::livewire('faq', 'pages::faq')->name('faq');
 // Poradnik dla nowych graczy: typ, skład, pytania (16.11.2026).

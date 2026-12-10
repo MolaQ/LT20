@@ -4112,5 +4112,13 @@
     "Import": "Importuj",
     "The live race for the individual awards of the season (MVP, Golden Ball, Golden Boot, Golden Gloves and top scorers): the page, the Awards tab on the team page and the links. Turned off: they disappear, the awards at the end of the season are still given.": "Wyścig o nagrody indywidualne sezonu na żywo (MVP, Złota Piłka, Złoty But, Złote Rękawice i królowie strzelców): strona, zakładka „Nagrody” na stronie drużyny i linki. Wyłączony: znikają, a nagrody na koniec sezonu są przyznawane dalej.",
     "The all-time table of teams by trophies and points. Turned off: the page and the links disappear, the points are still counted and come back when you turn it on again.": "Klasyfikacja wszech czasów drużyn według trofeów i punktów. Wyłączony: strona i linki znikają, punkty liczą się dalej i wracają po ponownym włączeniu.",
-    "A full-screen view of the match and all duels changing live, with links from the live bar and notifications. Turned off: the page and its links disappear, live scores on the other pages stay.": "Widok meczu i wszystkich pojedynków zmieniających się na żywo, na cały ekran, z linkami z paska „Na żywo” i powiadomień. Wyłączony: strona i jej linki znikają, wyniki na żywo na innych stronach zostają."
+    "A full-screen view of the match and all duels changing live, with links from the live bar and notifications. Turned off: the page and its links disappear, live scores on the other pages stay.": "Widok meczu i wszystkich pojedynków zmieniających się na żywo, na cały ekran, z linkami z paska „Na żywo” i powiadomień. Wyłączony: strona i jej linki znikają, wyniki na żywo na innych stronach zostają.",
+    "Game installation": "Instalacja gry",
+    "Set up the game for your club. You can change everything later in the panel.": "Ustaw grę dla swojego klubu. Wszystko zmienisz później w panelu.",
+    "The database is not ready. Run the migrations on the server first:": "Baza danych nie jest gotowa. Najpierw uruchom migracje na serwerze:",
+    "Brand and colours": "Marka i barwy",
+    "Dark background": "Ciemne tło",
+    "The genitive forms make the sentences read well, e.g. “Tip the score of the :club_gen match”.": "Formy w dopełniaczu sprawiają, że zdania brzmią poprawnie, np. „Wytypuj wynik meczu :club_gen”.",
+    "Optional, if you also want to play": "Opcjonalnie, jeśli chcesz też grać",
+    "Finish installation": "Zakończ instalację"
 }
