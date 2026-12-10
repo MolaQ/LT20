@@ -253,4 +253,36 @@ class SiteUpdate
 
         return implode("\n", array_slice(explode("\n", trim($tail)), -$lines));
     }
+
+    /**
+     * Ostatnie błędy strony z logu Laravela (storage/logs/laravel*.log, najnowszy plik): pierwsza linia wpisu
+     * i kilka pierwszych linii śladu stosu. Do podglądu w panelu, gdy nie ma dostępu do serwera.
+     *
+     * @return list<string>
+     */
+    public static function errors(int $count = 5): array
+    {
+        $files = glob(storage_path('logs/laravel*.log')) ?: [];
+        usort($files, fn ($a, $b) => (int) filemtime($b) <=> (int) filemtime($a));
+        $file = $files[0] ?? null;
+        $handle = $file !== null ? fopen($file, 'rb') : false;
+        if ($file === null || $handle === false) {
+            return [];
+        }
+
+        fseek($handle, max(0, (int) filesize($file) - 262144));
+        $tail = (string) stream_get_contents($handle);
+        fclose($handle);
+
+        $entries = preg_split('/^(?=\[\d{4}-\d{2}-\d{2}[^\]]*\] \w+\.[A-Z]+:)/m', $tail) ?: [];
+        $errors = array_values(array_filter($entries, fn ($e) => preg_match('/^\[[^\]]+\] \w+\.(ERROR|CRITICAL|ALERT|EMERGENCY):/', $e) === 1));
+
+        return array_map(function (string $entry): string {
+            $lines = explode("\n", trim($entry));
+            $head = mb_substr($lines[0], 0, 1500);
+            $stack = array_slice(array_values(array_filter($lines, fn ($l) => preg_match('/^#\d+ /', $l) === 1)), 0, 8);
+
+            return implode("\n", array_merge([$head], $stack));
+        }, array_slice($errors, -$count));
+    }
 }
