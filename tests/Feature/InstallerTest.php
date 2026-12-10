@@ -4,6 +4,7 @@ use App\Enums\RoleName;
 use App\Models\LechPlayer;
 use App\Models\User;
 use App\Support\ClubSettings;
+use App\Support\ClubText;
 use App\Support\Installer;
 use App\Support\SiteColors;
 use Database\Seeders\DatabaseSeeder;
@@ -30,6 +31,7 @@ test('a fresh install sets up the club, the colours and the administrator', func
         ->assertHasNoErrors()
         ->assertSet('step', 2)
         ->set('club.brand_prefix', '#Orły')
+        ->set('club.site_url', 'https://orlytyper.pl')
         ->set('colors.primary', '#aa0000')
         ->call('next')
         ->assertSet('step', 3)
@@ -44,15 +46,23 @@ test('a fresh install sets up the club, the colours and the administrator', func
     $admin = User::where('email', 'admin@example.com')->sole();
     expect($admin->hasRole(RoleName::Admin->value))->toBeTrue()
         ->and($admin->email_verified_at)->not->toBeNull()
-        ->and(ClubSettings::saved())->toMatchArray(['name' => 'Orły Przykładowo', 'short_name_genitive' => 'Orłów', 'brand_prefix' => '#Orły'])
+        ->and(ClubSettings::saved())->toMatchArray(['name' => 'Orły Przykładowo', 'short_name_genitive' => 'Orłów', 'brand_prefix' => '#Orły', 'site_url' => 'https://orlytyper.pl'])
         ->and(SiteColors::saved()['primary'] ?? null)->toBe('#aa0000')
         ->and(Installer::state())->toBe('done');
 
     $this->get(route('install'))->assertNotFound();
 });
 
-test('the installer refuses a missing club name', function () {
-    Livewire::test('pages::install')->set('club.name', '')->call('next')->assertHasErrors(['club.name'])->assertSet('step', 1);
+test('the installer starts empty and refuses a missing club name', function () {
+    Livewire::test('pages::install')->assertSet('club.name', '')->call('next')->assertHasErrors(['club.name'])->assertSet('step', 1);
+});
+
+test('the site address from the settings replaces APP_URL', function () {
+    ClubSettings::save(['site_url' => 'https://orlytyper.pl/']);
+    ClubSettings::apply();
+
+    expect(config('app.url'))->toBe('https://orlytyper.pl')
+        ->and(ClubText::domain())->toBe('orlytyper.pl');
 });
 
 test('the installer is closed once an administrator exists', function () {

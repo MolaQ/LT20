@@ -21,7 +21,9 @@ więc poprawki i nowe funkcje trafiają do wszystkich klubów tą samą paczką 
 3. Dodaj cron z `narzedzia/README.md` (krok 5) i poczekaj, aż w `storage/logs/instalacja.log` pojawi się `=== GOTOWE ===`.
 4. Wejdź na **`https://DOMENA/instalacja`**. Kreator ma trzy kroki:
    1. **Klub**: pełna i krótka nazwa z odmianą (dopełniacz: „meczu Legii”), przydomek.
-   2. **Marka i barwy**: nazwa gry (np. `#Legia` + `TYPER`), hasło, hashtag, barwa klubu, ciemne tło i wyróżnienie.
+   2. **Marka i barwy**: nazwa gry (np. `#Legia` + `TYPER`), **adres strony** (domena z https), hasło, hashtag,
+      barwa klubu, ciemne tło i wyróżnienie. Pola startują puste: nic nie zostaje „po Lechu”.
+      Adres strony zapisuje się w bazie i zastępuje `APP_URL` (maile, powiadomienia, mapa strony, grafiki).
    3. **Administrator**: Twoje konto (od razu aktywne).
 
    Po zakończeniu jesteś zalogowany w panelu „Klub i marka”, a `/instalacja` przestaje działać (404).

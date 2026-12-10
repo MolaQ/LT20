@@ -44,7 +44,7 @@ new class extends Component {
             if ($type === 'image') {
                 continue;
             }
-            $rules['values.'.$key] = array_merge(['nullable', 'string', 'max:'.$max], $type === 'url' ? ['url:https'] : []);
+            $rules['values.'.$key] = array_merge(['nullable', 'string', 'max:'.$max], $type === 'url' ? [$key === 'site_url' ? 'url:http,https' : 'url:https'] : []);
         }
         $labels = collect(ClubSettings::labels())->mapWithKeys(fn ($label, $key) => ['values.'.$key => $label]);
         foreach (array_keys(ClubSettings::images()) as $key) {
@@ -100,7 +100,7 @@ new class extends Component {
         'brand' => [__('Game brand'), __('The game name is the prefix and the suffix, e.g. #Lech + TYPER.')],
         'socials' => [__('Social profiles'), __('Links in the footer and in the data for Google. Leave empty what you do not use.')],
     ];
-    $hints = ['social_facebook' => 'https://facebook.com/…', 'social_instagram' => 'https://instagram.com/…', 'social_x' => 'https://x.com/…', 'social_youtube' => 'https://youtube.com/@…', 'social_tiktok' => 'https://tiktok.com/@…', 'social_linkedin' => 'https://linkedin.com/…'];
+    $hints = ['social_facebook' => 'https://facebook.com/…', 'social_instagram' => 'https://instagram.com/…', 'social_x' => 'https://x.com/…', 'social_youtube' => 'https://youtube.com/@…', 'social_tiktok' => 'https://tiktok.com/@…', 'social_linkedin' => 'https://linkedin.com/…', 'site_url' => 'https://typer-klubu.pl'];
 @endphp
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">

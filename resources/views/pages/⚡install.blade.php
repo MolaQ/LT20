@@ -31,8 +31,11 @@ new #[Layout('layouts::auth')] class extends Component {
     public function mount(): void
     {
         abort_if(Installer::state() === 'done', 404);
-        $defaults = ClubSettings::defaults();
-        $this->club = array_intersect_key($defaults, array_flip(['name', 'name_genitive', 'short_name', 'short_name_genitive', 'nickname', 'nickname_genitive', 'brand_prefix', 'brand_suffix', 'slogan', 'hashtag']));
+        // Nowy klub wpisuje własne nazwy: pola startują puste (bez wartości Lecha z config/club.php), poza „TYPER”.
+        $this->club = array_fill_keys(['name', 'name_genitive', 'short_name', 'short_name_genitive', 'nickname', 'nickname_genitive', 'brand_prefix', 'slogan', 'hashtag'], '');
+        $this->club['brand_suffix'] = 'TYPER';
+        // Adres strony: ten, pod którym właśnie otwarto kreator (do poprawy), nigdy domyślny z .env.
+        $this->club['site_url'] = request()->getSchemeAndHttpHost();
         $all = SiteColors::all();
         $this->colors = ['primary' => $all['primary'], 'deep' => $all['deep'], 'accent' => $all['accent']];
     }
@@ -85,7 +88,7 @@ new #[Layout('layouts::auth')] class extends Component {
                 'club.short_name_genitive' => $text(30), 'club.nickname' => $text(30, false), 'club.nickname_genitive' => $text(30, false),
             ], [], $labels),
             2 => $this->validate([
-                'club.brand_prefix' => $text(20), 'club.brand_suffix' => $text(20, false), 'club.slogan' => $text(120, false), 'club.hashtag' => $text(30, false),
+                'club.brand_prefix' => $text(20), 'club.brand_suffix' => $text(20, false), 'club.site_url' => ['required', 'string', 'max:255', 'url:http,https'], 'club.slogan' => $text(120, false), 'club.hashtag' => $text(30, false),
                 'colors.primary' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'], 'colors.deep' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'], 'colors.accent' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
             ], [], $labels + ['colors.primary' => __('Club colour'), 'colors.deep' => __('Dark background'), 'colors.accent' => __('Accent')]),
             default => $this->validate([
@@ -141,6 +144,8 @@ new #[Layout('layouts::auth')] class extends Component {
                 <p class="rounded-xl bg-(--club-deep) px-3 py-2 text-center text-lg font-black text-white" style="background: {{ \App\Support\SiteColors::isColor($colors['deep'] ?? null) ? $colors['deep'] : '' }}">
                     {{ $club['brand_prefix'] ?? '' }}<span style="color: {{ \App\Support\SiteColors::isColor($colors['accent'] ?? null) ? $colors['accent'] : '' }}">{{ $club['brand_suffix'] ?? '' }}</span>
                 </p>
+                <x-ui.input wire:model="club.site_url" type="url" :label="$labels['site_url']" placeholder="https://typer-klubu.pl" />
+                <x-ui.text class="-mt-2 text-xs">{{ __('The address of the game with https, used in emails, notifications and shared links.') }}</x-ui.text>
                 <x-ui.input wire:model="club.slogan" :label="$labels['slogan']" />
                 <x-ui.input wire:model="club.hashtag" :label="$labels['hashtag']" />
                 <div class="grid grid-cols-3 gap-3">

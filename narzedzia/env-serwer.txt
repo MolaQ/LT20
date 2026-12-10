@@ -8,6 +8,7 @@ CLUB_NEW_INSTALL=false
 APP_ENV=production
 APP_KEY=
 APP_DEBUG=false
+# Nowy klub: adres strony podasz w kreatorze /instalacja (zapisuje sie w bazie i zastepuje APP_URL).
 APP_URL=https://UZUPELNIJ_domena.pl
 APP_TIMEZONE=Europe/Warsaw
 
