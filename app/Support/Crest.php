@@ -299,6 +299,21 @@ final class Crest
         return array_key_exists($key, self::SYMBOLS) ? $key : null;
     }
 
+    /** Sam symbol (bez tarczy) do listy wyboru w edytorze: kolor tekstu, kwadrat $size. */
+    public static function symbolSvg(string $key, int $size = 28): string
+    {
+        $key = self::symbolKey($key);
+        if ($key === null) {
+            return '';
+        }
+        [$label, $path, [$x, $y, $w, $h]] = self::SYMBOLS[$key];
+        $side = max($w, $h);
+        $box = round($x - ($side - $w) / 2, 3).' '.round($y - ($side - $h) / 2, 3).' '.round($side, 3).' '.round($side, 3);
+
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'.$box.'" width="'.$size.'" height="'.$size.'" role="img" aria-label="'.htmlspecialchars($label, ENT_QUOTES).'">'
+            .'<path d="'.$path.'" fill="currentColor" fill-rule="evenodd"/></svg>';
+    }
+
     /**
      * Ścieżka symbolu i jej przekształcenie do pola herbu 100 × 120: [ścieżka, skala, przesunięcie x, przesunięcie y].
      * Symbol mieści się w kwadracie SYMBOL_BOX wyśrodkowanym w SYMBOL_CENTER, niezależnie od siatki ikony.
