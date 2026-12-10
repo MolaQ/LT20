@@ -97,7 +97,7 @@ new class extends Component {
     $saved = \App\Support\ClubSettings::saved();
     $groups = [
         'club' => [__('Club'), __('Names used in all texts, titles and emails, e.g. “Tip the score of the :club_gen match”. Fill in the genitive forms so the sentences read well.')],
-        'brand' => [__('Game brand'), __('The game name is the prefix and the suffix, e.g. #Lech + TYPER.')],
+        'brand' => [__('Game brand'), __('Any name you like, e.g. Widzew + Tip or Legia + Bet. The second part is highlighted and can stay empty.')],
         'socials' => [__('Social profiles'), __('Links in the footer and in the data for Google. Leave empty what you do not use.')],
     ];
     $hints = ['social_facebook' => 'https://facebook.com/…', 'social_instagram' => 'https://instagram.com/…', 'social_x' => 'https://x.com/…', 'social_youtube' => 'https://youtube.com/@…', 'social_tiktok' => 'https://tiktok.com/@…', 'social_linkedin' => 'https://linkedin.com/…', 'site_url' => 'https://typer-klubu.pl'];

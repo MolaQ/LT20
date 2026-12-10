@@ -4,28 +4,31 @@
  * Konfiguracja klubu: jedna instalacja = jeden klub.
  * Wdrożenie dla innej drużyny zmienia tylko wartości w .env (i logo w public/images).
  */
+// Nowy klub (CLUB_NEW_INSTALL=true): bez wartości Lecha, wszystko wpisuje kreator /instalacja i panel „Klub i marka”.
+$lech = ! env('CLUB_NEW_INSTALL', false);
+
 return [
     // Nowy klub (osobna instalacja, 10.12.2026): dane startowe bez konta admina, kadry Lecha i newsów.
     // Admina, nazwy i barwy ustawia kreator /instalacja (App\Support\Installer), kadrę i terminarz import w panelu.
-    'new_install' => (bool) env('CLUB_NEW_INSTALL', false),
+    'new_install' => ! $lech,
 
     // Pełna nazwa klubu, np. „Lech Poznań”.
-    'name' => env('CLUB_NAME', 'Lech Poznań'),
+    'name' => env('CLUB_NAME', $lech ? 'Lech Poznań' : ''),
 
     // Krótka nazwa do wyników i tabel, np. „Lech”.
-    'short_name' => env('CLUB_SHORT_NAME', 'Lech'),
+    'short_name' => env('CLUB_SHORT_NAME', $lech ? 'Lech' : ''),
 
     // Odmiana i przydomek (etap 3 i 4, 10.12.2026): znaczniki w tekstach, np. „Mecz :club_gen” (App\Support\ClubText).
-    'name_genitive' => env('CLUB_NAME_GENITIVE', 'Lecha Poznań'),
-    'short_name_genitive' => env('CLUB_SHORT_NAME_GENITIVE', 'Lecha'),
-    'nickname' => env('CLUB_NICKNAME', 'Kolejorz'),
-    'nickname_genitive' => env('CLUB_NICKNAME_GENITIVE', 'Kolejorza'),
-    'slogan' => env('CLUB_SLOGAN', 'Typuj Lecha. Buduj kadrę. Zdobywaj trofea.'),
+    'name_genitive' => env('CLUB_NAME_GENITIVE', $lech ? 'Lecha Poznań' : ''),
+    'short_name_genitive' => env('CLUB_SHORT_NAME_GENITIVE', $lech ? 'Lecha' : ''),
+    'nickname' => env('CLUB_NICKNAME', $lech ? 'Kolejorz' : ''),
+    'nickname_genitive' => env('CLUB_NICKNAME_GENITIVE', $lech ? 'Kolejorza' : ''),
+    'slogan' => env('CLUB_SLOGAN', $lech ? 'Typuj Lecha. Buduj kadrę. Zdobywaj trofea.' : ''),
 
     // Nazwa gry: pierwsza część (klub) i druga (wyróżniona), razem #LechTYPER.
     'brand' => [
-        'prefix' => env('CLUB_BRAND_PREFIX', '#Lech'),
-        'suffix' => env('CLUB_BRAND_SUFFIX', 'TYPER'),
+        'prefix' => env('CLUB_BRAND_PREFIX', $lech ? '#Lech' : 'Typer'),
+        'suffix' => env('CLUB_BRAND_SUFFIX', $lech ? 'TYPER' : ''),
     ],
 
     // Adres strony (10.12.2026): podawany w kreatorze /instalacja i w panelu „Klub i marka”, nadpisuje APP_URL

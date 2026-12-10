@@ -31,9 +31,8 @@ new #[Layout('layouts::auth')] class extends Component {
     public function mount(): void
     {
         abort_if(Installer::state() === 'done', 404);
-        // Nowy klub wpisuje własne nazwy: pola startują puste (bez wartości Lecha z config/club.php), poza „TYPER”.
-        $this->club = array_fill_keys(['name', 'name_genitive', 'short_name', 'short_name_genitive', 'nickname', 'nickname_genitive', 'brand_prefix', 'slogan', 'hashtag'], '');
-        $this->club['brand_suffix'] = 'TYPER';
+        // Nowy klub wpisuje własne nazwy: wszystkie pola startują puste (bez wartości Lecha z config/club.php).
+        $this->club = array_fill_keys(['name', 'name_genitive', 'short_name', 'short_name_genitive', 'nickname', 'nickname_genitive', 'brand_prefix', 'brand_suffix', 'slogan', 'hashtag'], '');
         // Adres strony: ten, pod którym właśnie otwarto kreator (do poprawy), nigdy domyślny z .env.
         $this->club['site_url'] = request()->getSchemeAndHttpHost();
         $all = SiteColors::all();
@@ -141,6 +140,7 @@ new #[Layout('layouts::auth')] class extends Component {
                     <x-ui.input wire:model.live.debounce.300ms="club.brand_prefix" :label="$labels['brand_prefix']" />
                     <x-ui.input wire:model.live.debounce.300ms="club.brand_suffix" :label="$labels['brand_suffix']" />
                 </div>
+                <x-ui.text class="-mt-2 text-xs">{{ __('Any name you like, e.g. Widzew + Tip or Legia + Bet. The second part is highlighted and can stay empty.') }}</x-ui.text>
                 <p class="rounded-xl bg-(--club-deep) px-3 py-2 text-center text-lg font-black text-white" style="background: {{ \App\Support\SiteColors::isColor($colors['deep'] ?? null) ? $colors['deep'] : '' }}">
                     {{ $club['brand_prefix'] ?? '' }}<span style="color: {{ \App\Support\SiteColors::isColor($colors['accent'] ?? null) ? $colors['accent'] : '' }}">{{ $club['brand_suffix'] ?? '' }}</span>
                 </p>

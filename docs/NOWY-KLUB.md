@@ -11,18 +11,16 @@ więc poprawki i nowe funkcje trafiają do wszystkich klubów tą samą paczką 
 
 ## Instalacja krok po kroku
 1. Przygotuj paczkę i wgraj ją na serwer tak jak przy lechtyper.pl: `narzedzia/README.md`, sekcja „Pierwsze wgranie”, kroki 1–3.
-2. Skopiuj `narzedzia/env-serwer.txt` jako `.env`, uzupełnij linie `UZUPELNIJ` i ustaw:
-   ```
-   APP_NAME="#KlubTYPER"
-   CLUB_NEW_INSTALL=true
-   ```
-   Z `CLUB_NEW_INSTALL=true` dane startowe to tylko role, boty i ikony trofeów: bez konta admina z hasłem `password`,
-   bez kadry Lecha i bez przykładowych newsów.
-3. Dodaj cron z `narzedzia/README.md` (krok 5) i poczekaj, aż w `storage/logs/instalacja.log` pojawi się `=== GOTOWE ===`.
-4. Wejdź na **`https://DOMENA/instalacja`**. Kreator ma trzy kroki:
+   **Nie kopiuj `.env`**: zapisze go instalator.
+2. Dodaj cron z `narzedzia/README.md` (krok 5). Po minucie domena wskazuje na folder `public` gry.
+3. Wejdź na **`https://DOMENA/instaluj.php`** (krok 1 z 2): adres strony, dane bazy MySQL (instalator sprawdza połączenie)
+   i opcjonalnie skrzynka pocztowa. Instalator zapisuje `.env` z nowym kluczem aplikacji i `CLUB_NEW_INSTALL=true`,
+   a cron w ciągu minuty tworzy tabele i dane startowe (role, boty, ikony trofeów: bez konta admina, kadry Lecha i newsów).
+   Strona sama się odświeża i pokazuje przycisk do kroku 2. Gdy `.env` już istnieje, `instaluj.php` nie przyjmuje danych.
+4. **`https://DOMENA/instalacja`** (krok 2 z 2), trzy kroki, wszystkie pola puste, nic nie jest narzucone:
    1. **Klub**: pełna i krótka nazwa z odmianą (dopełniacz: „meczu Legii”), przydomek.
-   2. **Marka i barwy**: nazwa gry (np. `#Legia` + `TYPER`), **adres strony** (domena z https), hasło, hashtag,
-      barwa klubu, ciemne tło i wyróżnienie. Pola startują puste: nic nie zostaje „po Lechu”.
+   2. **Marka i barwy**: dowolna nazwa gry w dwóch częściach (druga wyróżniona, może być pusta), np. `Widzew` + `Tip`
+      albo `Legia` + `Bet`, **adres strony**, hasło, hashtag, barwa klubu, ciemne tło i wyróżnienie.
       Adres strony zapisuje się w bazie i zastępuje `APP_URL` (maile, powiadomienia, mapa strony, grafiki).
    3. **Administrator**: Twoje konto (od razu aktywne).
 

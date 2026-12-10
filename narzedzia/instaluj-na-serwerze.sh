@@ -157,17 +157,8 @@ echo "=== $(date '+%Y-%m-%d %H:%M:%S') instalacja w $APP ==="
 
 echo "PHP: $PHPBIN ($("$PHPBIN" -r 'echo PHP_VERSION;'))"
 
-if [ ! -f .env ]; then
-    echo "BŁĄD: brak pliku .env. Skopiuj narzedzia/env-serwer.txt jako .env w folderze $APP i uzupełnij dane bazy."
-    [ -f "$AKT/stan.json" ] && grep -q '"stan":"instalacja"' "$AKT/stan.json" && stan_aktualizacji blad "Brak pliku .env, szczegóły w logu"
-    exit 1
-fi
-if grep -qE '^(DB_[A-Z]*|APP_URL)=.*UZUPELNIJ' .env; then
-    echo "BŁĄD: w pliku .env są jeszcze linie DB_ albo APP_URL z UZUPELNIJ. Wpisz dane bazy z panelu i adres strony."
-    exit 1
-fi
-grep -q 'UZUPELNIJ' .env && echo "Uwaga: w .env zostały linie z UZUPELNIJ (np. poczta) - strona działa, ale maile nie wyjdą."
-
+# Folder strony i uprawnienia jeszcze przed sprawdzeniem .env: nowa instalacja bez .env musi otworzyć
+# w przeglądarce instalator public/instaluj.php (zapisze .env za administratora).
 # Folder strony: public_html wskazuje na folder public aplikacji (stary folder zostaje jako kopia).
 # Tylko w folderze domeny DirectAdmin (obok jest public_html); private_html bywa już dowiązaniem do public_html.
 for KATALOG in public_html private_html; do
@@ -183,6 +174,18 @@ done
 # Po rozpakowaniu w menedżerze plików foldery bywają 777; serwer (suPHP/LiteSpeed) odmawia wtedy uruchomienia strony (błąd 403/500).
 find "$APP" -path "$APP/storage/app/public" -prune -o -type d ! -perm 755 -exec chmod 755 {} +
 find "$APP" -path "$APP/storage/app/public" -prune -o -type f ! -perm 644 -exec chmod 644 {} +
+
+if [ ! -f .env ]; then
+    echo "Brak pliku .env: otwórz w przeglądarce ADRES_STRONY/instaluj.php (instalator zapisze .env) albo skopiuj narzedzia/env-serwer.txt jako .env i uzupełnij dane bazy."
+    [ -f "$AKT/stan.json" ] && grep -q '"stan":"instalacja"' "$AKT/stan.json" && stan_aktualizacji blad "Brak pliku .env, szczegóły w logu"
+    exit 1
+fi
+if grep -qE '^(DB_[A-Z]*|APP_URL)=.*UZUPELNIJ' .env; then
+    echo "BŁĄD: w pliku .env są jeszcze linie DB_ albo APP_URL z UZUPELNIJ. Wpisz dane bazy z panelu i adres strony."
+    exit 1
+fi
+grep -q 'UZUPELNIJ' .env && echo "Uwaga: w .env zostały linie z UZUPELNIJ (np. poczta) - strona działa, ale maile nie wyjdą."
+
 
 # Pliki z paczki mają datę z 1980 roku: OPcache serwera uznałby zmieniony plik PHP za ten sam
 # i dalej uruchamiał starą wersję. Świeża data wymusza wczytanie nowego kodu.
