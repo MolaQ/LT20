@@ -28,3 +28,10 @@ test('the creator card does not depend on club settings', function () {
 test('the creator card links to the author LinkedIn profile', function () {
     $this->get(route('faq'))->assertOk()->assertSee(Engine::AUTHOR_LINKEDIN, false);
 });
+
+test('the footer names the engine and links to its website', function () {
+    $this->get(route('rules'))
+        ->assertOk()
+        ->assertSee(Engine::NAME.' v'.Engine::VERSION)
+        ->assertSee(Engine::URL, false);
+});

@@ -22,11 +22,11 @@ final class Engine
     public const AUTHOR_LINKEDIN = 'https://www.linkedin.com/in/marcin-molak/';
 
     /** Nazwa silnika do linijki „Napędzane przez …”; pusta = linijka ukryta (nazwa jeszcze niewybrana). */
-    public const NAME = '';
+    public const NAME = 'FanTyper';
 
     /** Wersja silnika obok nazwy. */
     public const VERSION = '2.0';
 
     /** Strona silnika z ofertą dla klubów; pusta = nazwa bez linku. */
-    public const URL = '';
+    public const URL = 'https://fantyper.pl';
 }
