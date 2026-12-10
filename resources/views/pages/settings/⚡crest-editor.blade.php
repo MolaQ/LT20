@@ -179,7 +179,22 @@ new class extends Component {
         @endforeach
 
         @if (Crest::symbols())
-            {{-- Symbol: lista samych symboli (bez tarczy, żeby było je widać), a od razu pod nią kolor symbolu. --}}
+            {{-- Symbol: najpierw kolor symbolu, pod nim lista symboli w tym kolorze na kolorze pola herbu. --}}
+            @php
+                $inkHex = Crest::COLORS[$spec['ink']][1] ?? '#ffffff';
+                $fieldHex = Crest::COLORS[$spec['primary']][1] ?? '#0b2f74';
+            @endphp
+            <div class="space-y-2">
+                <x-ui.label>{{ __('Symbol colour') }}</x-ui.label>
+                <div class="flex flex-wrap gap-1.5">
+                    @foreach (Crest::COLORS as $key => [$label, $hex])
+                        <button type="button" wire:click="pick('ink', '{{ $key }}')" title="{{ $label }}" aria-label="{{ $label }}"
+                            class="size-8 rounded-full ring-1 ring-black/15 transition {{ $spec['ink'] === $key ? 'ring-4 ring-club ring-offset-2 ring-offset-ui-surface' : 'hover:scale-110' }}"
+                            style="background: {{ $hex }}"></button>
+                    @endforeach
+                </div>
+            </div>
+
             <div class="space-y-2">
                 <x-ui.label>{{ __('Symbol') }}: <span class="font-normal text-ui-muted">{{ $hasSymbol ? Crest::SYMBOLS[$spec['symbol']][0] : __('No symbol') }}</span></x-ui.label>
                 <div class="grid grid-cols-7 gap-1.5 sm:grid-cols-12">
@@ -187,23 +202,11 @@ new class extends Component {
                         class="{{ $tile }} h-11 text-xs font-semibold text-ui-muted {{ $hasSymbol ? $off : $on }}">{{ __('No symbol') }}</button>
                     @foreach (Crest::SYMBOLS as $key => [$label])
                         <button type="button" wire:click="pick('symbol', '{{ $key }}')" title="{{ $label }}" aria-label="{{ $label }}"
-                            class="{{ $tile }} h-11 text-ui-ink {{ $spec['symbol'] === $key ? $on : $off }}">{!! Crest::symbolSvg($key, 26) !!}</button>
+                            class="{{ $tile }} h-11 {{ $spec['symbol'] === $key ? 'ring-4 ring-club' : 'ring-ui-line hover:opacity-90' }}"
+                            style="background: {{ $fieldHex }}; color: {{ $inkHex }}">{!! Crest::symbolSvg($key, 26) !!}</button>
                     @endforeach
                 </div>
             </div>
-
-            @if ($hasSymbol)
-                <div class="space-y-2">
-                    <x-ui.label>{{ __('Symbol colour') }}</x-ui.label>
-                    <div class="flex flex-wrap gap-1.5">
-                        @foreach (Crest::COLORS as $key => [$label, $hex])
-                            <button type="button" wire:click="pick('ink', '{{ $key }}')" title="{{ $label }}" aria-label="{{ $label }}"
-                                class="size-8 rounded-full ring-1 ring-black/15 transition {{ $spec['ink'] === $key ? 'ring-4 ring-club ring-offset-2 ring-offset-ui-surface' : 'hover:scale-110' }}"
-                                style="background: {{ $hex }}"></button>
-                        @endforeach
-                    </div>
-                </div>
-            @endif
         @endif
     @endif
 </section>
