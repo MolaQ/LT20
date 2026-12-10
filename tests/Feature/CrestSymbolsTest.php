@@ -64,7 +64,7 @@ test('every symbol can be drawn by the server renderer', function () {
     }
 });
 
-test('the editor lists the symbols on their own and offers the symbol colour only with a symbol', function () {
+test('the editor shows the symbol colour first and the symbols in that colour', function () {
     expect(Crest::symbolSvg('fox'))->toContain(Crest::SYMBOLS['fox'][1])
         ->and(Crest::symbolSvg(Crest::NO_SYMBOL))->toBe('');
 
@@ -73,7 +73,7 @@ test('the editor lists the symbols on their own and offers the symbol colour onl
     $editor = Livewire\Livewire::actingAs($user)->test('pages::settings.crest-editor')
         ->set('spec.symbol', Crest::NO_SYMBOL)
         ->assertSee(__('No symbol'))
-        ->assertDontSee(__('Symbol colour'))
+        ->assertSee(__('Symbol colour'))
         ->call('pick', 'symbol', 'fox')
         ->assertSee(__('Symbol colour'))
         ->assertSee(Crest::SYMBOLS['fox'][0]);
