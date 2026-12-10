@@ -364,9 +364,11 @@ new #[Layout('layouts::public')] class extends Component {
                     <span class="grid size-16 shrink-0 place-items-center rounded-2xl bg-(--club-accent) font-display text-2xl font-black text-(--club-deep) shadow-lg ring-4 ring-white/15 sm:size-20 sm:text-3xl">{{ $initials ?: '?' }}</span>
                 @endif
                 <div class="min-w-0 flex-1 space-y-1.5">
+                    @if (\App\Support\Modules::enabled(\App\Support\Modules::HALL_OF_FAME))
                     <a href="{{ route('hall-of-fame') }}" wire:navigate class="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-widest text-lech-200 hover:text-white">
                         <x-ui.icon name="arrow-left" variant="micro" /> {{ __('Hall of Fame') }}
                     </a>
+                    @endif
                     <h1 class="truncate font-display text-2xl font-bold tracking-tight sm:text-3xl">{{ $teamTitle }}</h1>
         {{-- Ranga wspierającego (App\Support\SupporterRanks): plakietka w kolorze rangi. --}}
         @if ($supporterRank = \App\Support\SupporterRanks::forUser($user->id))
@@ -437,8 +439,13 @@ new #[Layout('layouts::public')] class extends Component {
     </section>
 
     {{-- Zakładki: przegląd zespołu i kadra --}}
-    <div class="grid grid-cols-4 gap-1 rounded-2xl border border-ui-line bg-ui-raised p-1" role="tablist">
-        @foreach (['kadra' => [__('Roster'), 'user-group'], 'przeglad' => [__('Overview'), 'home'], 'nagrody' => [__('Awards'), 'trophy'], 'odznaki' => [__('Badges'), 'check-badge']] as $tabKey => [$tabLabel, $tabIcon])
+    @php
+        // Zakładka „Nagrody” tylko przy włączonym module wyścigu o nagrody (Modules::AWARDS).
+        $profileTabs = array_filter(['kadra' => [__('Roster'), 'user-group'], 'przeglad' => [__('Overview'), 'home'], 'nagrody' => [__('Awards'), 'trophy'], 'odznaki' => [__('Badges'), 'check-badge']],
+            fn ($key) => $key !== 'nagrody' || \App\Support\Modules::enabled(\App\Support\Modules::AWARDS), ARRAY_FILTER_USE_KEY);
+    @endphp
+    <div @class(['grid gap-1 rounded-2xl border border-ui-line bg-ui-raised p-1', 'grid-cols-4' => count($profileTabs) === 4, 'grid-cols-3' => count($profileTabs) === 3]) role="tablist">
+        @foreach ($profileTabs as $tabKey => [$tabLabel, $tabIcon])
             <button type="button" role="tab" wire:click="$set('tab', '{{ $tabKey }}')" aria-selected="{{ $tab === $tabKey ? 'true' : 'false' }}"
                 @class(['inline-flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold transition sm:flex-row sm:gap-2 sm:px-4 sm:text-sm', 'bg-club text-club-ink shadow' => $tab === $tabKey, 'text-ui-muted hover:bg-ui-surface hover:text-ui-ink' => $tab !== $tabKey])>
                 <x-ui.icon :name="$tabIcon" variant="micro" /> {{ $tabLabel }}
@@ -448,7 +455,7 @@ new #[Layout('layouts::public')] class extends Component {
 
     @if ($tab === 'odznaki')
         @include('partials.team-badges', ['badges' => $this->badges, 'teamName' => $user->team_name ?: $user->name])
-    @elseif ($tab === 'nagrody')
+    @elseif ($tab === 'nagrody' && \App\Support\Modules::enabled(\App\Support\Modules::AWARDS))
         @include('partials.team-awards', ['race' => $this->awardRace, 'teamName' => $user->team_name ?: $user->name, 'mine' => auth()->id() === $user->id])
     @elseif ($tab !== 'przeglad')
         @if ($this->teamSquad)

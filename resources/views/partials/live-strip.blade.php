@@ -3,7 +3,7 @@
     gracza), z przejściem do Studia. Dane z live/state.json i plików rozgrywek (App\Support\LiveFeed), bez zapytań do PHP;
     poza meczem pasek jest ukryty.
 --}}
-<a href="{{ route('live-studio') }}" wire:navigate x-data="liveStrip({ me: @js(auth()->id()) })" x-show="state && state.live" x-cloak
+<a href="{{ \App\Support\Modules::enabled(\App\Support\Modules::LIVE_STUDIO) ? route('live-studio') : route('my-live') }}" wire:navigate x-data="liveStrip({ me: @js(auth()->id()) })" x-show="state && state.live" x-cloak
     class="studio-strip group block overflow-hidden rounded-2xl text-white">
     <div class="flex items-center gap-3 px-4 py-3">
         <span class="live-dot size-2.5 shrink-0 rounded-full bg-red-500"></span>

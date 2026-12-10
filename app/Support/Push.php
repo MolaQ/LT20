@@ -224,7 +224,7 @@ final class Push
                 $sent += self::send(collect([$user]), fn () => new PushMessage(
                     (string) $event['title'],
                     (string) ($event['text'] ?? ''),
-                    route('live-studio'),
+                    Modules::enabled(Modules::LIVE_STUDIO) ? route('live-studio') : route('my-live'),
                     'live-'.$matchday->id.'-'.($event['fixture'] ?? 0),
                 ));
             }

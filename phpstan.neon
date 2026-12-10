@@ -26,3 +26,7 @@ parameters:
         -
             identifier: trait.unused
             path: app/Concerns/SettingsPage.php
+        # Import kadry i terminarza: trait używany tylko w panelach Blade (lech-squad, lech-calendar).
+        -
+            identifier: trait.unused
+            path: app/Livewire/Concerns/ImportsRoster.php

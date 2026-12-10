@@ -184,6 +184,7 @@ new class extends Component {
             [__('FAQ'), route('faq')],
             [__('System information'), route('system')],
         ];
+        $pages = \App\Support\Modules::links($pages, 1);
 
         if (auth()->check() && Players::canPlay(auth()->user())) {
             $pages[] = [\App\Support\ClubText::game(), route('tips')];

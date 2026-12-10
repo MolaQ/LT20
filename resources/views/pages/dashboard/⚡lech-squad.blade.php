@@ -17,6 +17,8 @@ use Livewire\Component;
  * asysty, samobóje, czyste konta, kartki, doświadczenie). Podgląd: season-list, zmiany: season-edit.
  */
 new class extends Component {
+    use \App\Livewire\Concerns\ImportsRoster;
+
     #[Url(except: '')]
     public string $search = '';
 
@@ -205,6 +207,17 @@ new class extends Component {
         $this->dispatch('ui-toast', variant: 'success', text: __('Player deleted.'));
     }
 
+    protected function importKind(): string
+    {
+        return 'squad';
+    }
+
+    protected function afterImport(): void
+    {
+        unset($this->players, $this->statusCounts, $this->totals);
+        $this->loadStatuses();
+    }
+
     private function authorizeEdit(): void
     {
         abort_unless(auth()->user()?->can(Permission::SeasonEdit->value), 403);
@@ -223,7 +236,7 @@ new class extends Component {
             @endforeach
         </div>
         @can(\App\Enums\Permission::SeasonEdit->value)
-            <div><button type="button" wire:click="create" class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105"><x-ui.icon name="plus" variant="mini" class="size-4" />{{ __('New player') }}</button></div>
+            <div class="flex flex-wrap gap-2"><button type="button" wire:click="create" class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105"><x-ui.icon name="plus" variant="mini" class="size-4" />{{ __('New player') }}</button><button type="button" wire:click="openImport" class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/20"><x-ui.icon name="arrow-up-tray" variant="mini" class="size-4" />{{ __('Import') }}</button></div>
         @endcan
     </x-admin-hero>
 
@@ -365,4 +378,8 @@ new class extends Component {
             </div>
         </div>
     </x-ui.modal>
+
+    @can(\App\Enums\Permission::SeasonEdit->value)
+        @include('partials.roster-import', ['kind' => 'squad'])
+    @endcan
 </div>

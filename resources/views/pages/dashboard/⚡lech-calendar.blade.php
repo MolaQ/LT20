@@ -20,6 +20,8 @@ use Livewire\Component;
  * Podgląd: season-list, zmiany: season-edit.
  */
 new class extends Component {
+    use \App\Livewire\Concerns\ImportsRoster;
+
     // Pokaż także mecze rozegrane i z przeszłości.
     #[Url(as: 'all', except: false)]
     public bool $showAll = false;
@@ -196,6 +198,16 @@ new class extends Component {
         ];
     }
 
+    protected function importKind(): string
+    {
+        return 'calendar';
+    }
+
+    protected function afterImport(): void
+    {
+        unset($this->matches);
+    }
+
     private function authorizeEdit(): void
     {
         abort_unless(auth()->user()?->can(Permission::SeasonEdit->value), 403);
@@ -225,7 +237,7 @@ new class extends Component {
     <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ui-line bg-ui-surface px-4 py-3">
         <x-ui.switch wire:model.live="showAll" :label="__('Show past matches')" />
         @can(\App\Enums\Permission::SeasonEdit->value)
-            <x-ui.btn variant="primary" icon="plus" wire:click="openForm">{{ __('New match') }}</x-ui.btn>
+            <div class="flex flex-wrap gap-2"><x-ui.btn variant="ghost" icon="arrow-up-tray" wire:click="openImport">{{ __('Import') }}</x-ui.btn><x-ui.btn variant="primary" icon="plus" wire:click="openForm">{{ __('New match') }}</x-ui.btn></div>
         @endcan
     </div>
 
@@ -361,4 +373,8 @@ new class extends Component {
             </div>
         </div>
     </x-ui.modal>
+
+    @can(\App\Enums\Permission::SeasonEdit->value)
+        @include('partials.roster-import', ['kind' => 'calendar'])
+    @endcan
 </div>

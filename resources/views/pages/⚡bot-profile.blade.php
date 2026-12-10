@@ -156,9 +156,11 @@ new #[Layout('layouts::public')] class extends Component {
 <div class="flex w-full flex-col gap-6">
     <x-page-banner :eyebrow="$bot->isLegend() ? __('Bot') . ' · ' . __('Legend') : __('Bot')" :title="$bot->name" :subtitle="__('Bots always play: they tip a random score.')">
         <x-crest :team="$bot" :size="56" class="mb-2 drop-shadow-lg" />
-        <a href="{{ route('hall-of-fame') }}" wire:navigate class="inline-flex items-center gap-1 text-sm font-semibold text-lech-100 hover:text-white hover:underline">
-            <x-ui.icon name="arrow-left" variant="micro" /> {{ __('Full ranking') }}
-        </a>
+        @if (\App\Support\Modules::enabled(\App\Support\Modules::HALL_OF_FAME))
+            <a href="{{ route('hall-of-fame') }}" wire:navigate class="inline-flex items-center gap-1 text-sm font-semibold text-lech-100 hover:text-white hover:underline">
+                <x-ui.icon name="arrow-left" variant="micro" /> {{ __('Full ranking') }}
+            </a>
+        @endif
 
         <x-slot:aside>
             <div class="flex flex-wrap gap-6 rounded-xl bg-white/10 px-5 py-3">
