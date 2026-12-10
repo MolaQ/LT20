@@ -205,8 +205,13 @@ fi
 krok config:clear
 krok migrate --force
 if [ ! -f "$DANE_STARTOWE" ]; then
-    krok db:seed --force && touch "$DANE_STARTOWE" \
-        && echo "Dane startowe wpisane. Admin: konto z CreateAdminUserSeeder, hasło: password - ZMIEŃ JE od razu po zalogowaniu."
+    if grep -qi '^CLUB_NEW_INSTALL=true' .env; then
+        krok db:seed --force && touch "$DANE_STARTOWE" \
+            && echo "Dane startowe wpisane (nowy klub). Wejdź na ADRES_STRONY/instalacja: kreator ustawi klub, barwy i konto admina."
+    else
+        krok db:seed --force && touch "$DANE_STARTOWE" \
+            && echo "Dane startowe wpisane. Admin: konto z CreateAdminUserSeeder, hasło: password - ZMIEŃ JE od razu po zalogowaniu."
+    fi
 fi
 krok optimize:clear
 [ -L public/storage ] || krok storage:link

@@ -16,6 +16,13 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // Nowy klub (CLUB_NEW_INSTALL=true): tylko role, boty i ikony trofeów. Admina zakłada kreator /instalacja.
+        if (config('club.new_install')) {
+            $this->call([RolesAndPermissionsSeeder::class, BotsSeeder::class, TrophyIconsSeeder::class]);
+
+            return;
+        }
+
         $this->call([
             RolesAndPermissionsSeeder::class,
             CreateAdminUserSeeder::class,

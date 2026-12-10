@@ -1,10 +1,12 @@
 <?php
 
 use App\Enums\RoleName;
+use App\Models\LechPlayer;
 use App\Models\User;
 use App\Support\ClubSettings;
 use App\Support\Installer;
 use App\Support\SiteColors;
+use Database\Seeders\DatabaseSeeder;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -58,4 +60,14 @@ test('the installer is closed once an administrator exists', function () {
     User::factory()->create()->assignRole(RoleName::Admin->value);
 
     $this->get(route('install'))->assertNotFound();
+});
+
+test('a new club install seeds no administrator and no squad', function () {
+    config(['club.new_install' => true]);
+
+    $this->seed(DatabaseSeeder::class);
+
+    expect(Installer::state())->toBe('ready')
+        ->and(LechPlayer::count())->toBe(0)
+        ->and(User::where('email', 'marcin.molak@gmail.com')->exists())->toBeFalse();
 });
