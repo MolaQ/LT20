@@ -183,7 +183,10 @@ new #[Layout('layouts::public')] class extends Component {
 
         // Tabela ligi z formą i zmianą miejsc jest wspólna dla wszystkich graczy i zmienia się dopiero po rozliczeniu
         // kolejki, więc liczymy ją raz (PageCache, 09.12.2026: szybkość strony głównej); „me” dokładamy osobno.
-        $league = \App\Support\PageCache::remember('home:league:' . $competition->id, function () use ($competition): array {
+        // W pamięci podręcznej trzymamy tylko tablice i liczby (cache.serializable_classes = false: model zapisany w cache
+        // wraca jako __PHP_Incomplete_Class i strona główna dawała błąd 500 od drugiego odczytu, 10.12.2026); drużyny
+        // doczytujemy poniżej jednym zapytaniem.
+        $league = \App\Support\PageCache::remember('home:league:v2:' . $competition->id, function () use ($competition): array {
             // Rozegrane mecze ligi od najnowszych: ostatnia kolejka z wynikiem, forma i zmiana miejsc.
             $played = \App\Models\Fixture::where('competition_id', $competition->id)->whereNotNull('home_goals')
                 ->orderByDesc('round')->toBase()->get(['round', 'home_entry_id', 'away_entry_id', 'home_goals', 'away_goals']);
@@ -194,7 +197,7 @@ new #[Layout('layouts::public')] class extends Component {
             $rows = $table->map(fn($row, $index) => [
                 'place' => $index + 1,
                 'entry' => $row['entry_id'],
-                'team' => $row['team'],
+                'team_id' => $row['team']?->id,
                 'name' => $row['team']?->name ?? '—',
                 'bot' => (bool) $row['team']?->is_bot,
                 'goals' => $row['for'] . ':' . $row['against'],
@@ -213,7 +216,12 @@ new #[Layout('layouts::public')] class extends Component {
             return ['round' => $round, 'rows' => $rows];
         });
         $round = $league['round'];
-        $rows = collect($league['rows'])->map(fn(array $row) => $row + ['me' => $entry !== null && $row['entry'] === $entry->id]);
+        $teams = \App\Models\SeasonTeam::query()->with(['user:id,name,team_name', 'bot:id,name'])
+            ->whereIn('id', collect($league['rows'])->pluck('team_id')->filter()->all())->get()->keyBy('id');
+        $rows = collect($league['rows'])->map(fn(array $row) => $row + [
+            'team' => $teams[$row['team_id'] ?? 0] ?? null,
+            'me' => $entry !== null && $row['entry'] === $entry->id,
+        ]);
 
         $mine = $rows->search(fn($row) => $row['me']);
         // Siedem wierszy z drużyną gracza w środku (3 wyżej, 3 niżej); przy górze lub dole tabeli okno się przesuwa,
