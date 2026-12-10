@@ -2,6 +2,9 @@
 # i uzupelnij linie oznaczone UZUPELNIJ. APP_KEY i klucze VAPID wpisze sam skrypt instaluj-na-serwerze.sh.
 # Hasel nie wpisuj w tym pliku (trafia do repozytorium), tylko w .env na serwerze.
 APP_NAME="#LechTYPER"
+# Nowy klub (osobna instalacja): true = bez konta admina i kadry Lecha w danych startowych;
+# po instalacji wejdz na https://DOMENA/instalacja (kreator: klub, marka, barwy, admin). Dla lechtyper.pl zostaw false.
+CLUB_NEW_INSTALL=false
 APP_ENV=production
 APP_KEY=
 APP_DEBUG=false

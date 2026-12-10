@@ -5,6 +5,10 @@
  * Wdrożenie dla innej drużyny zmienia tylko wartości w .env (i logo w public/images).
  */
 return [
+    // Nowy klub (osobna instalacja, 10.12.2026): dane startowe bez konta admina, kadry Lecha i newsów.
+    // Admina, nazwy i barwy ustawia kreator /instalacja (App\Support\Installer), kadrę i terminarz import w panelu.
+    'new_install' => (bool) env('CLUB_NEW_INSTALL', false),
+
     // Pełna nazwa klubu, np. „Lech Poznań”.
     'name' => env('CLUB_NAME', 'Lech Poznań'),
 
