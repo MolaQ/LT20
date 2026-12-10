@@ -8,8 +8,8 @@
     <div class="flex items-center gap-3 px-4 py-3">
         <span class="live-dot size-2.5 shrink-0 rounded-full bg-red-500"></span>
         <span class="min-w-0">
-            <span class="block text-[11px] font-bold uppercase tracking-widest text-white/70">{{ __('Live') }} · <span x-text="state ? state.matchday.phase_label : ''"></span></span>
-            <span class="block truncate font-display text-lg font-bold" x-text="state ? state.matchday.line : ''"></span>
+            <span class="block text-[11px] font-bold uppercase tracking-widest text-white/70">{{ __('Live') }} · <span x-text="state?.matchday?.phase_label ?? ''"></span></span>
+            <span class="block truncate font-display text-lg font-bold" x-text="state?.matchday?.line ?? ''"></span>
         </span>
         <span class="ms-auto shrink-0 rounded-lg bg-red-500 px-2 py-0.5 text-sm font-bold tabular-nums" x-show="minute()" x-text="minute()"></span>
         <span class="shrink-0 text-sm font-semibold text-white/80 group-hover:text-white">{{ __('Live studio') }} →</span>
