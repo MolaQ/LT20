@@ -276,47 +276,47 @@ final class Crest
         'pale-bars' => ['Pół na pół z pasami', '<rect x="50" y="0" width="50" height="120" fill="{c}"/><rect x="0" y="40" width="50" height="10" fill="{c}"/><rect x="0" y="64" width="50" height="10" fill="{c}"/>'],
     ];
 
-    /** Czy rysować symbole w środku herbu: na razie nie (09.12.2026, decyzja, czy w ogóle będą). Dane zostają. */
+    /** Czy rysować symbole w środku herbu: tak od 10.12.2026 (91 płaskich symboli, App\Support\CrestSymbols). */
     public static function symbols(): bool
     {
-        return false;
+        return true;
     }
 
-    /** Symbole w polu 24 × 24 (fill-rule evenodd: dziury przebijają symbol do pola). */
-    public const SYMBOLS = [
-        'ball' => ['Piłka', 'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20zM12 7.2l-4.6 3.3 1.8 5.4h5.6l1.8-5.4z'],
-        'star' => ['Gwiazda', 'M12 1.5l3.1 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.3l-6.4 3.6 1.5-7.1L1.7 8.9l7.2-.8z'],
-        'stars' => ['Trzy gwiazdy', 'M4.5 9l1 2.2 2.4.3-1.8 1.6.5 2.4-2.1-1.2-2.1 1.2.5-2.4L1.1 11.5l2.4-.3zM12 5l1.3 2.8 3 .3-2.3 2.1.7 3L12 11.7l-2.7 1.5.7-3-2.3-2.1 3-.3zM19.5 9l1 2.2 2.4.3-1.8 1.6.5 2.4-2.1-1.2-2.1 1.2.5-2.4-1.8-1.6 2.4-.3z'],
-        'crown' => ['Korona', 'M2 7l5 4 5-7 5 7 5-4-2 11H4zM4 19.5h16V22H4z'],
-        'bolt' => ['Błyskawica', 'M14 1L3 14h7l-2 9 11-14h-7z'],
-        'anchor' => ['Kotwica', 'M12 1.5a3 3 0 1 1 0 6a3 3 0 1 1 0-6zM12 3.5a1 1 0 1 0 0 2a1 1 0 1 0 0-2zM11 7.5h2v12.3c3-.4 5.4-2.6 6-5.3h-2l3.5-4 3 4h-2.4c-.8 4.4-4.6 7.5-9.1 7.5S3.7 18.9 2.9 14.5H.5l3-4 3.5 4H5c.6 2.7 3 4.9 6 5.3z'],
-        'castle' => ['Zamek', 'M2 4h4v3h2V4h3v3h2V4h3v3h2V4h4v18h-8v-6a2 2 0 0 0-4 0v6H2z'],
-        'tower' => ['Wieża', 'M6 2h3v3h2V2h2v3h2V2h3v6l-2 2v12H8V10L6 8zM11 13v4h2v-4z'],
-        'tree' => ['Świerk', 'M12 1l6 7h-3l5 6h-3l4 5H3l4-5H4l5-6H6zM10.5 19h3v4h-3z'],
-        'wheat' => ['Kłos', 'M11.2 4h1.6v19h-1.6zM12 1c1.6 1.5 1.6 3.5 0 5c-1.6-1.5-1.6-3.5 0-5zM12 7c3 0 4.5 1.5 4.5 3.5c-2.6 0-4.5-1-4.5-3.5zM12 7c-3 0-4.5 1.5-4.5 3.5c2.6 0 4.5-1 4.5-3.5zM12 12c3 0 4.5 1.5 4.5 3.5c-2.6 0-4.5-1-4.5-3.5zM12 12c-3 0-4.5 1.5-4.5 3.5c2.6 0 4.5-1 4.5-3.5z'],
-        'hammer' => ['Młot', 'M3 3h11l3 3v4h-4V8H8v4H3zM9 9h3v14H9z'],
-        'key' => ['Klucz', 'M7 2a5 5 0 1 1 0 10a5 5 0 1 1 0-10zM7 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4zM11 7.5h12v3h-2v3h-3v-3h-2v2h-3v-2h-2z'],
-        'sword' => ['Miecz', 'M11 1h2l1 3v11h-4V4zM6 15h12v2.5H6zM10.8 17.5h2.4V21h-2.4zM10 21h4v2h-4z'],
-        'swords' => ['Skrzyżowane miecze', 'M3 2l11 11-1.5 1.5L1.5 3.5V2zM21 2v1.5L10 14.5 8.5 13 19.5 2zM5 14l5 5-1.5 1.5-1.5-1.5-3 3-1.5-1.5 3-3L4 17zM19 14l1.5 1.5-1.5 1.5 3 3-1.5 1.5-3-3-1.5 1.5L14 19z'],
-        'horseshoe' => ['Podkowa', 'M4 3h4v8a4 4 0 0 0 8 0V3h4v8a8 8 0 0 1-16 0zM4 3v3h4V3zM16 3v3h4V3z'],
-        'moon' => ['Półksiężyc', 'M15 2a10 10 0 1 0 7 17A8 8 0 1 1 15 2z'],
-        'sun' => ['Słońce', 'M12 7a5 5 0 1 1 0 10a5 5 0 1 1 0-10zM11 0h2v4h-2zM11 20h2v4h-2zM0 11h4v2H0zM20 11h4v2h-4zM3.5 4.9l1.4-1.4 2.8 2.8-1.4 1.4zM16.3 17.7l1.4-1.4 2.8 2.8-1.4 1.4zM3.5 19.1l2.8-2.8 1.4 1.4-2.8 2.8zM16.3 6.3l2.8-2.8 1.4 1.4-2.8 2.8z'],
-        'flame' => ['Płomień', 'M12 1c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.5-4.5 3-6c0 2 1 3 2 3c0-3-1-5 1-9z'],
-        'heart' => ['Serce', 'M12 21L3.5 12.5A5 5 0 0 1 12 5.5a5 5 0 0 1 8.5 7z'],
-        'diamond' => ['Romb', 'M12 1l9 11-9 11-9-11z'],
-        'arrow' => ['Strzała', 'M12 1l9 10h-6v12H9V11H3z'],
-        'mountain' => ['Góry', 'M8 5l7 12 2-3 6 9H1z'],
-        'wave' => ['Fale', 'M1 8c3-3 5-3 7.3 0s4.4 3 7.3 0 5-3 7.4 0v4c-2.4-3-4.5-3-7.4 0s-4.9 3-7.3 0S4 9 1 12zM1 15c3-3 5-3 7.3 0s4.4 3 7.3 0 5-3 7.4 0v4c-2.4-3-4.5-3-7.4 0s-4.9 3-7.3 0S4 16 1 19z'],
-        'gear' => ['Koło zębate', 'M10 1h4l.6 3 2.4 1 2.6-1.7 2.8 2.8L20.7 8.7l1 2.4 3 .6v4l-3 .6-1 2.4 1.7 2.6-2.8 2.8-2.6-1.7-2.4 1-.6 3h-4l-.6-3-2.4-1-2.6 1.7-2.8-2.8 1.7-2.6-1-2.4-3-.6v-4l3-.6 1-2.4L1.5 6.1l2.8-2.8L6.9 5l2.4-1zM12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z'],
-        'drop' => ['Kropla', 'M12 1c4 6 7 9.5 7 14a7 7 0 0 1-14 0c0-4.5 3-8 7-14z'],
-        'leaf' => ['Liść', 'M21 2C9 2 3 8 3 16c0 2 .5 3.5 1.5 5l1.5-1.5C9 13 13 9 18 7c-4 3-8 7-10 13 1 .5 2 .7 3 .7 8 0 11-9 10-18.7z'],
-        'shield' => ['Tarczka', 'M12 1l9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V4z'],
-        'cross' => ['Krzyż kawalerski', 'M9 1h6l-1 6.5 6.5-1v6.5l-6.5-1 1 8H9l1-8-6.5 1V6.5l6.5 1z'],
-        'wings' => ['Skrzydła', 'M11 8C8 3 3 3 1 4c2 1 3 2 3 3-1 0-2 0-3 1 2 1 3 1.5 3 2.5-1 .5-2 1-2.5 2 3 1 6 0 8-2zM13 8c3-5 8-5 10-4-2 1-3 2-3 3 1 0 2 0 3 1-2 1-3 1.5-3 2.5 1 .5 2 1 2.5 2-3 1-6 0-8-2zM10 11h4l-1 8h-2z'],
-        'fish' => ['Ryba', 'M2 12c3-5 8-7 13-5l7-4-2 9 2 9-7-4c-5 2-10 0-13-5zM8 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z'],
-    ];
+    /** Symbole: klucz => [nazwa, ścieżka, ramka ścieżki, źródło] (App\Support\CrestSymbols). */
+    public const SYMBOLS = CrestSymbols::ALL;
 
-    /** Symbol herbu bota (czip). */
+    /** Pole na symbol: środek szerokiej, górnej części tarczy (widoczny środek, nie geometryczny) i bok kwadratu. */
+    private const SYMBOL_CENTER = [50.0, 56.0];
+
+    private const SYMBOL_BOX = 50.0;
+
+    /** Klucz symbolu z herbu (także dawne klucze sprzed 10.12.2026) albo null, gdy takiego nie ma. */
+    public static function symbolKey(string $key): ?string
+    {
+        $key = CrestSymbols::LEGACY[$key] ?? $key;
+
+        return array_key_exists($key, self::SYMBOLS) ? $key : null;
+    }
+
+    /**
+     * Ścieżka symbolu i jej przekształcenie do pola herbu 100 × 120: [ścieżka, skala, przesunięcie x, przesunięcie y].
+     * Symbol mieści się w kwadracie SYMBOL_BOX wyśrodkowanym w SYMBOL_CENTER, niezależnie od siatki ikony.
+     *
+     * @return array{0: string, 1: float, 2: float, 3: float}|null
+     */
+    public static function placement(string $key): ?array
+    {
+        $key = self::symbolKey($key);
+        if ($key === null) {
+            return null;
+        }
+        [, $path, [$x, $y, $w, $h]] = self::SYMBOLS[$key];
+        $scale = self::SYMBOL_BOX / max($w, $h, 0.001);
+        [$cx, $cy] = self::SYMBOL_CENTER;
+
+        return [$path, $scale, $cx - ($x + $w / 2) * $scale, $cy - ($y + $h / 2) * $scale];
+    }
+
     public const BOT_SYMBOL = 'M7 7h10v10H7zM9 9v6h6V9zM9 2h1.6v4H9zM13.4 2H15v4h-1.6zM9 18h1.6v4H9zM13.4 18H15v4h-1.6zM2 9h4v1.6H2zM2 13.4h4V15H2zM18 9h4v1.6h-4zM18 13.4h4V15h-4z';
 
     /** Elementy herbu (do porównań i zapisu). */
@@ -347,15 +347,16 @@ final class Crest
 
         $shape = self::SHAPES[(string) ($spec['shape'] ?? '')][1] ?? self::SHAPES['flat-heater'][1];
         $division = str_replace('{c}', $color('secondary', '#ffffff'), self::DIVISIONS[(string) ($spec['division'] ?? '')][1] ?? '');
-        $symbol = $detail && self::symbols() ? (self::SYMBOLS[(string) ($spec['symbol'] ?? '')][1] ?? null) : null;
+        $symbol = $detail && self::symbols() ? self::placement((string) ($spec['symbol'] ?? '')) : null;
         $border = $color('border', '#ffffff');
 
         $svg = $open
             .'<defs><clipPath id="'.$id.'"><path d="'.$shape.'"/></clipPath></defs>'
             .'<g clip-path="url(#'.$id.')"><rect width="100" height="120" fill="'.$color('primary', '#0b2f74').'"/>'.$division.'</g>';
         if ($symbol !== null) {
-            // Symbol na środku z obwódką w kolorze obramowania, żeby był czytelny na każdym podziale.
-            $svg .= '<g transform="translate(18.8 28.8) scale(2.6)"><path d="'.$symbol.'" fill="'.$color('ink', '#ffffff').'" fill-rule="evenodd" stroke="'.$border.'" stroke-width="0.9" paint-order="stroke"/></g>';
+            // Płaski symbol na środku, bez obwódki i cieni (10.12.2026).
+            [$path, $scale, $tx, $ty] = $symbol;
+            $svg .= '<path transform="translate('.round($tx, 3).' '.round($ty, 3).') scale('.round($scale, 5).')" d="'.$path.'" fill="'.$color('ink', '#ffffff').'" fill-rule="evenodd"/>';
         }
 
         return $svg.'<path d="'.$shape.'" fill="none" stroke="'.$border.'" stroke-width="6" stroke-linejoin="round"/></svg>';

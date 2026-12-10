@@ -218,6 +218,9 @@ final class Crests
     public static function clean(array $spec): ?array
     {
         $out = [];
+        if (isset($spec['symbol'])) {
+            $spec['symbol'] = Crest::symbolKey((string) $spec['symbol']) ?? $spec['symbol'];
+        }
         foreach (['shape' => Crest::SHAPES, 'division' => Crest::DIVISIONS, 'primary' => Crest::COLORS, 'secondary' => Crest::COLORS, 'border' => Crest::COLORS, 'symbol' => Crest::SYMBOLS, 'ink' => Crest::COLORS] as $part => $allowed) {
             $value = (string) ($spec[$part] ?? '');
             if (! array_key_exists($value, $allowed)) {
@@ -280,7 +283,10 @@ final class Crests
                 $borders[] = $c;
             }
         }
-        $ink = self::pick(array_values(array_filter(array_keys(Crest::COLORS), fn ($c) => self::contrasts($primary, $c))), 'white');
+        // Symbol leży też na drugim kolorze (pasy, ćwiartki): najlepiej kolor odróżniający się od obu, bo symbol nie ma obwódki.
+        $inks = array_values(array_filter(array_keys(Crest::COLORS), fn ($c) => self::contrasts($primary, $c)));
+        $both = array_values(array_filter($inks, fn ($c) => $plain || self::contrasts($secondary, $c)));
+        $ink = self::pick($both !== [] ? $both : $inks, 'white');
 
         return [
             'shape' => (string) array_rand(Crest::SHAPES),

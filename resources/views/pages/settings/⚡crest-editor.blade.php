@@ -28,6 +28,8 @@ new class extends Component {
         $this->userId = $userId && auth()->user()?->can(Permission::SeasonList->value) ? $userId : null;
         $current = Crests::of($this->target()) ?? Crests::random();
         $this->spec = array_map('strval', array_intersect_key($current, array_flip(Crest::PARTS))) + Crests::random();
+        // Dawne klucze symboli (sprzed 10.12.2026) na obecne; nieznany = losowy.
+        $this->spec['symbol'] = Crest::symbolKey($this->spec['symbol']) ?? (string) array_rand(Crest::SYMBOLS);
     }
 
     private function target(): User
