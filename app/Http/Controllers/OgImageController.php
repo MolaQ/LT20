@@ -86,7 +86,7 @@ class OgImageController extends Controller
     private function png(string $key, Closure $draw): Response|RedirectResponse
     {
         if (! Graphic::available()) {
-            return redirect(asset(Seo::DEFAULT_IMAGE));
+            return redirect(asset(Seo::defaultImage()));
         }
 
         $disk = Storage::disk('local');

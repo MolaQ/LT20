@@ -25,6 +25,11 @@ return [
     // Logo gry (ścieżka w public).
     'logo' => env('CLUB_LOGO', 'images/lechtyper-logo.png'),
 
+    // Ikona aplikacji (favicon, ekran telefonu) i obrazek do udostępniania linków 1200×630 (etap 3, 10.12.2026).
+    // Puste icon = ikony z public (favicon.ico, images/icon-*.png).
+    'icon' => env('CLUB_ICON'),
+    'og_image' => env('CLUB_OG_IMAGE', 'images/og-default.jpg'),
+
     // Barwy motywu. primary = barwa klubu, deep = tło ciemnego motywu, accent = wyróżnienia (punkty, premium).
     'colors' => [
         'primary' => env('CLUB_COLOR_PRIMARY', '#0b4ea2'),

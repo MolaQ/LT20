@@ -29,7 +29,7 @@ new #[Layout('layouts::public')] class extends Component {
             'description' => \App\Support\Seo::clip($news->leadText()),
             'datePublished' => $news->published_at?->toIso8601String(),
             'dateModified' => ($news->updated_at ?? $news->published_at)?->toIso8601String(),
-            'image' => $image ? [url($image)] : [asset(\App\Support\Seo::DEFAULT_IMAGE)],
+            'image' => $image ? [url($image)] : [asset(\App\Support\Seo::defaultImage())],
             'mainEntityOfPage' => route('news.show', $news),
             'author' => $news->author ? ['@type' => 'Person', 'name' => $news->author->name] : ['@id' => route('home').'#organization'],
             'publisher' => ['@id' => route('home').'#organization'],

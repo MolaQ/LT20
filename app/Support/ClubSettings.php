@@ -10,7 +10,7 @@ use Throwable;
 
 /**
  * Ustawienia klubu z panelu „Klub i marka” (10.12.2026, etap 3 projektu „Typer dla każdego klubu”): nazwa, odmiana,
- * przydomek, marka gry, hasło, logo i profile społecznościowe. Zapis w tabeli club_settings; przy starcie aplikacji
+ * przydomek, marka gry, hasło, logo, ikona aplikacji, obrazek do udostępniania i profile społecznościowe. Zapis w tabeli club_settings; przy starcie aplikacji
  * (AppServiceProvider) wartości nadpisują config('club.*'), więc cała strona czyta je jak dotąd z config/club.php.
  * Puste pole = wartość domyślna z config/club.php (.env). Kolory są w osobnym panelu (App\Support\SiteColors).
  */
@@ -27,6 +27,8 @@ final class ClubSettings
         'slogan' => ['brand', 'text', 120, 'slogan'],
         'hashtag' => ['brand', 'text', 30, 'hashtag'],
         'logo' => ['brand', 'image', 0, 'logo'],
+        'icon' => ['brand', 'image', 0, 'icon'],
+        'og_image' => ['brand', 'image', 0, 'og_image'],
         'social_facebook' => ['socials', 'url', 255, 'socials.facebook'],
         'social_instagram' => ['socials', 'url', 255, 'socials.instagram'],
         'social_x' => ['socials', 'url', 255, 'socials.x'],
@@ -35,7 +37,7 @@ final class ClubSettings
         'social_linkedin' => ['socials', 'url', 255, 'socials.linkedin'],
     ];
 
-    /** Katalog logo na dysku public. */
+    /** Katalog obrazków (logo, ikona, obrazek do udostępniania) na dysku public. */
     public const LOGO_DIR = 'club';
 
     private const CACHE = 'club-settings';
@@ -56,6 +58,8 @@ final class ClubSettings
             'slogan' => __('Slogan'),
             'hashtag' => __('Hashtag'),
             'logo' => __('Game logo'),
+            'icon' => __('App icon'),
+            'og_image' => __('Link preview image'),
             'social_facebook' => 'Facebook',
             'social_instagram' => 'Instagram',
             'social_x' => 'X',
@@ -112,7 +116,7 @@ final class ClubSettings
         }
         self::defaults();
         foreach ($saved as $key => $value) {
-            config(['club.'.self::FIELDS[$key][3] => $key === 'logo' ? 'storage/'.$value : $value]);
+            config(['club.'.self::FIELDS[$key][3] => self::FIELDS[$key][1] === 'image' ? 'storage/'.$value : $value]);
         }
         // Nazwa gry (tytuły stron, maile) idzie za marką z panelu.
         if (isset($saved['brand_prefix']) || isset($saved['brand_suffix'])) {
@@ -121,14 +125,14 @@ final class ClubSettings
     }
 
     /**
-     * Zapis z panelu: puste pole i wartość równa domyślnej nie są przechowywane. Logo zapisuje osobno storeLogo().
+     * Zapis z panelu: puste pole i wartość równa domyślnej nie są przechowywane. Obrazki zapisuje osobno storeImage().
      *
      * @param  array<string, mixed>  $values
      */
     public static function save(array $values): void
     {
         $defaults = self::defaults();
-        $keep = array_intersect_key(self::saved(), ['logo' => true]);
+        $keep = array_intersect_key(self::saved(), self::images());
         $now = now();
         $rows = [];
         foreach (self::FIELDS as $key => [, $type]) {
@@ -153,14 +157,21 @@ final class ClubSettings
         self::flush();
     }
 
-    /** Nowe logo (ścieżka na dysku public, np. club/logo-abc.png) albo null = powrót do domyślnego. */
-    public static function storeLogo(?string $path): void
+    /** @return array<string, true> pola obrazków (logo, icon, og_image) */
+    public static function images(): array
     {
-        $old = self::saved()['logo'] ?? null;
+        return array_fill_keys(array_keys(array_filter(self::FIELDS, fn ($field) => $field[1] === 'image')), true);
+    }
+
+    /** Nowy obrazek (ścieżka na dysku public, np. club/abc.png) albo null = powrót do domyślnego. */
+    public static function storeImage(string $key, ?string $path): void
+    {
+        abort_unless(isset(self::images()[$key]), 422);
+        $old = self::saved()[$key] ?? null;
         if ($path === null) {
-            DB::table('club_settings')->where('key', 'logo')->delete();
+            DB::table('club_settings')->where('key', $key)->delete();
         } else {
-            DB::table('club_settings')->upsert([['key' => 'logo', 'value' => $path, 'created_at' => now(), 'updated_at' => now()]], ['key'], ['value', 'updated_at']);
+            DB::table('club_settings')->upsert([['key' => $key, 'value' => $path, 'created_at' => now(), 'updated_at' => now()]], ['key'], ['value', 'updated_at']);
         }
         if ($old !== null && $old !== $path) {
             Storage::disk('public')->delete($old);

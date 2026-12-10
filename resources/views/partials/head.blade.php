@@ -36,7 +36,7 @@
 <meta property="og:image" content="{{ $seo['image'] }}">
 <meta property="og:image:alt" content="{{ $seoTitle }}">
 @if ($seo['image_default'])
-    {{-- Wymiary obrazka domyślnego (public/images/og-default.jpg): Facebook pokaże podgląd już przy pierwszym udostępnieniu. --}}
+    {{-- Wymiary obrazka domyślnego (public/images/og-default.jpg albo z panelu, przycięty do 1200×630): Facebook pokaże podgląd już przy pierwszym udostępnieniu. --}}
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
 @endif
@@ -59,8 +59,14 @@
     <script type="application/ld+json">{!! \App\Support\Seo::jsonLd() !!}</script>
 @endunless
 
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+{{-- Ikona z panelu „Klub i marka” (kwadratowy PNG 512×512) albo domyślne pliki z public. --}}
+@if (filled(config('club.icon')))
+    <link rel="icon" type="image/png" href="{{ asset(config('club.icon')) }}">
+    <link rel="apple-touch-icon" href="{{ asset(config('club.icon')) }}">
+@else
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+@endif
 
 @fonts
 

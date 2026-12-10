@@ -8,7 +8,7 @@ use Livewire\WithFileUploads;
 
 /**
  * Klub i marka (App\Support\ClubSettings, 10.12.2026, etap 3 projektu „Typer dla każdego klubu”): nazwa klubu i odmiana,
- * przydomek, marka gry, hasło, logo i profile społecznościowe. Puste pole = wartość domyślna z config/club.php.
+ * przydomek, marka gry, hasło, logo, ikona aplikacji, obrazek do udostępniania i profile społecznościowe. Puste pole = wartość domyślna z config/club.php.
  * Kolory są w panelu „Kolory strony”. Tylko Admin.
  */
 new class extends Component {
@@ -20,10 +20,15 @@ new class extends Component {
     /** Nowe logo (plik tymczasowy) */
     public $logo = null;
 
+    /** Nowa ikona aplikacji, kwadrat 512×512 (plik tymczasowy) */
+    public $icon = null;
+
+    /** Nowy obrazek do udostępniania linków, 1200×630 (plik tymczasowy) */
+    public $og_image = null;
+
     public function mount(): void
     {
-        $this->values = ClubSettings::all();
-        unset($this->values['logo']);
+        $this->values = array_diff_key(ClubSettings::all(), ClubSettings::images());
     }
 
     public function render(): View
@@ -41,13 +46,19 @@ new class extends Component {
             }
             $rules['values.'.$key] = array_merge(['nullable', 'string', 'max:'.$max], $type === 'url' ? ['url:https'] : []);
         }
-        $rules['logo'] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'];
-        $this->validate($rules, [], collect(ClubSettings::labels())->mapWithKeys(fn ($label, $key) => ['values.'.$key => $label])->put('logo', __('Game logo'))->all());
+        $labels = collect(ClubSettings::labels())->mapWithKeys(fn ($label, $key) => ['values.'.$key => $label]);
+        foreach (array_keys(ClubSettings::images()) as $key) {
+            $rules[$key] = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:'.($key === 'og_image' ? 4096 : 2048)];
+            $labels->put($key, ClubSettings::labels()[$key]);
+        }
+        $this->validate($rules, [], $labels->all());
 
         $old = ClubSettings::saved();
         ClubSettings::save($this->values);
-        if ($this->logo) {
-            ClubSettings::storeLogo($this->logo->store(ClubSettings::LOGO_DIR, 'public'));
+        foreach (array_keys(ClubSettings::images()) as $key) {
+            if ($this->{$key}) {
+                ClubSettings::storeImage($key, $this->{$key}->store(ClubSettings::LOGO_DIR, 'public'));
+            }
         }
         Audit::log('club_settings.saved', null, $old, ClubSettings::saved(), __('Club and brand'));
 
@@ -63,11 +74,12 @@ new class extends Component {
         $this->values[$key] = ClubSettings::defaults()[$key];
     }
 
-    public function restoreLogo(): void
+    /** Powrót do domyślnego obrazka (logo, icon, og_image). */
+    public function restoreImage(string $key): void
     {
         $this->authorizeAdmin();
         $old = ClubSettings::saved();
-        ClubSettings::storeLogo(null);
+        ClubSettings::storeImage($key, null);
         Audit::log('club_settings.saved', null, $old, ClubSettings::saved(), __('Club and brand'));
         session()->flash('status', 'club-settings-saved');
         $this->redirect(route('dashboard.club-settings'));
@@ -92,7 +104,7 @@ new class extends Component {
 @endphp
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <x-admin-hero :title="__('Club and brand')" icon="building-library" :subtitle="__('Club name, game brand, logo and social profiles. An empty field means the default value. Colours are in Site colours.')">
+    <x-admin-hero :title="__('Club and brand')" icon="building-library" :subtitle="__('Club name, game brand, logo, icon, link preview image and social profiles. An empty field means the default value. Colours are in Site colours.')">
         <div class="flex flex-wrap gap-2">
             <button type="button" wire:click="save" wire:loading.attr="disabled" class="inline-flex items-center gap-1.5 rounded-xl bg-(--club-accent) px-3 py-2 text-sm font-bold text-(--club-deep) transition hover:brightness-105"><x-ui.icon name="check" variant="mini" class="size-4" />{{ __('Save') }}</button>
             <a href="{{ route('dashboard.site-colors') }}" wire:navigate class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/20"><x-ui.icon name="paint-brush" variant="mini" class="size-4" />{{ __('Site colours') }}</a>
@@ -126,19 +138,29 @@ new class extends Component {
                 @endforeach
 
                 @if ($group === 'brand')
-                    <div class="space-y-2">
-                        <x-ui.label>{{ __('Game logo') }}</x-ui.label>
-                        <div class="flex items-center gap-4">
-                            <img src="{{ $logo && ! $errors->has('logo') ? $logo->temporaryUrl() : asset(config('club.logo')) }}" alt="{{ __('Game logo') }}" class="size-20 shrink-0 rounded-xl bg-ui-raised object-contain p-1">
-                            <div class="min-w-0 flex-1 space-y-2">
-                                <x-ui.image-cropper model="logo" aspect="1/1" format="png" :width="512" :label="__('Choose logo')" />
-                                @if (isset($saved['logo']))
-                                    <button type="button" wire:click="restoreLogo" wire:confirm="{{ __('Restore the default logo?') }}" class="text-xs font-semibold text-ui-muted hover:text-ui-ink">{{ __('Restore default') }}</button>
-                                @endif
+                    @php
+                        $images = [
+                            'logo' => ['1/1', 'png', 512, 'size-20', __('Square, transparent background works best.'), asset(config('club.logo'))],
+                            'icon' => ['1/1', 'png', 512, 'size-20', __('Browser tab and phone home screen. Square 512×512, keep the sign away from the edges.'), asset(config('club.icon') ?: 'images/icon-512.png')],
+                            'og_image' => ['1200/630', 'jpeg', 1200, 'aspect-[1200/630] w-40', __('Shown when a link is shared on Facebook, X or WhatsApp. 1200×630.'), asset(\App\Support\Seo::defaultImage())],
+                        ];
+                    @endphp
+                    @foreach ($images as $key => [$aspect, $format, $width, $size, $hint, $current])
+                        <div wire:key="image-{{ $key }}" class="space-y-2">
+                            <x-ui.label>{{ $labels[$key] }}</x-ui.label>
+                            <x-ui.text class="text-xs">{{ $hint }}</x-ui.text>
+                            <div class="flex items-center gap-4">
+                                <img src="{{ $this->{$key} && ! $errors->has($key) ? $this->{$key}->temporaryUrl() : $current }}" alt="{{ $labels[$key] }}" class="{{ $size }} shrink-0 rounded-xl bg-ui-raised object-contain p-1">
+                                <div class="min-w-0 flex-1 space-y-2">
+                                    <x-ui.image-cropper :model="$key" :aspect="$aspect" :format="$format" :width="$width" :label="__('Choose image')" />
+                                    @if (isset($saved[$key]))
+                                        <button type="button" wire:click="restoreImage('{{ $key }}')" wire:confirm="{{ __('Restore the default image?') }}" class="text-xs font-semibold text-ui-muted hover:text-ui-ink">{{ __('Restore default') }}</button>
+                                    @endif
+                                </div>
                             </div>
+                            <x-ui.error :name="$key" />
                         </div>
-                        <x-ui.error name="logo" />
-                    </div>
+                    @endforeach
                 @endif
             </x-ui.card>
         @endforeach
