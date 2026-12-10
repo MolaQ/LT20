@@ -1,6 +1,6 @@
 # Typer na cyber_Folks (bez SSH)
 
-Instalacja dla innego klubu (osobna domena i baza, kreator `/instalacja`): `docs/NOWY-KLUB.md`.
+Instalacja dla innego klubu (osobna domena i baza, instalator `instaluj.php` zapisuje `.env`, potem kreator `/instalacja`): `docs/NOWY-KLUB.md`.
 
 Wszystko robi jedno zadanie cron i paczka ZIP z komputera. Ścieżki: `LOGIN` to login w DirectAdmin, `DOMENA` to domena strony.
 

@@ -13,7 +13,7 @@ use Throwable;
 /**
  * Kreator pierwszej instalacji (/instalacja, etap 5 projektu „Typer dla każdego klubu”, 10.12.2026): nowy klub ustawia
  * nazwy, markę i barwy oraz zakłada konto administratora bez konsoli i seederów. Działa tylko, dopóki w bazie
- * nie ma żadnego administratora; potem adres zwraca 404, a wszystko zmienia się w panelu („Klub i marka”, „Kolory strony”).
+ * nie ma żadnego administratora (krok 0, zapis .env, robi public/instaluj.php); potem adres zwraca 404, a wszystko zmienia się w panelu („Klub i marka”, „Kolory strony”).
  */
 final class Installer
 {
