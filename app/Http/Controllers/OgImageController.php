@@ -57,7 +57,7 @@ class OgImageController extends Controller
             imagefill($square, 0, 0, (int) imagecolorallocatealpha($square, 0, 0, 0, 127));
             imagealphablending($square, true);
             // Herb 150 × 180 na środku kwadratu.
-            imagecopy($square, CrestRaster::render($spec, 150, false), 21, 6, 0, 0, 150, 180);
+            imagecopy($square, CrestRaster::render($spec, 150), 21, 6, 0, 0, 150, 180);
             ob_start();
             imagepng($square);
 

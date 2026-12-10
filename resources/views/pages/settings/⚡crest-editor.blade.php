@@ -122,7 +122,7 @@ new class extends Component {
         <div class="flex items-end gap-4">
             {!! Crest::svg($spec, 96) !!}
             {!! Crest::svg($spec, 36) !!}
-            {!! Crest::svg($spec, 18, false) !!}
+            {!! Crest::svg($spec, 18) !!}
         </div>
         <div class="min-w-0 flex-1 space-y-2">
             @unless ($this->admin)

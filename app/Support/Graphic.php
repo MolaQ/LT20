@@ -186,7 +186,7 @@ final class Graphic
      */
     public function crest(array $spec, int $x, int $y, int $size): self
     {
-        $crest = CrestRaster::render($spec, $size * self::SCALE, $size >= 28);
+        $crest = CrestRaster::render($spec, $size * self::SCALE);
         imagecopy($this->image, $crest, $x * self::SCALE, $y * self::SCALE, 0, 0, imagesx($crest), imagesy($crest));
 
         return $this;
