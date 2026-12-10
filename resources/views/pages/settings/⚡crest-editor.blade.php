@@ -59,6 +59,10 @@ new class extends Component {
     {
         if ($this->premium && in_array($part, Crest::PARTS, true)) {
             $this->spec[$part] = $value;
+            // Wybrany symbol od razu w kolorze odróżniającym się od pola.
+            if ($part === 'symbol' && $value !== Crest::NO_SYMBOL && ! Crests::contrasts($this->spec['primary'], $this->spec['ink'])) {
+                $this->spec['ink'] = collect(array_keys(Crest::COLORS))->first(fn ($c) => Crests::contrasts($this->spec['primary'], $c)) ?? 'white';
+            }
         }
     }
 
@@ -107,7 +111,8 @@ new class extends Component {
 <section class="w-full space-y-5">
     @php
         $premium = $this->premium;
-        $colorParts = ['primary' => __('Main colour'), 'secondary' => __('Second colour'), 'border' => __('Border')] + (Crest::symbols() && $this->spec['symbol'] !== Crest::NO_SYMBOL ? ['ink' => __('Symbol colour')] : []);
+        $colorParts = ['primary' => __('Main colour'), 'secondary' => __('Second colour'), 'border' => __('Border')];
+        $hasSymbol = Crest::symbols() && $spec['symbol'] !== Crest::NO_SYMBOL;
         $tile = 'flex items-center justify-center rounded-xl p-1.5 ring-1 transition';
         $on = 'bg-club/10 ring-2 ring-club';
         $off = 'ring-ui-line hover:bg-ui-raised';
@@ -174,15 +179,31 @@ new class extends Component {
         @endforeach
 
         @if (Crest::symbols())
-        <div class="space-y-2">
-            <x-ui.label>{{ __('Symbol') }}</x-ui.label>
-            <div class="grid grid-cols-6 gap-2 sm:grid-cols-10">
-                <button type="button" wire:click="pick('symbol', '{{ Crest::NO_SYMBOL }}')" title="{{ __('No symbol') }}" class="{{ $tile }} {{ $spec['symbol'] === Crest::NO_SYMBOL ? $on : $off }}">{!! Crest::svg(['symbol' => Crest::NO_SYMBOL] + $spec, 32) !!}</button>
-                @foreach (Crest::SYMBOLS as $key => [$label])
-                    <button type="button" wire:click="pick('symbol', '{{ $key }}')" title="{{ $label }}" class="{{ $tile }} {{ $spec['symbol'] === $key ? $on : $off }}">{!! Crest::svg(['symbol' => $key] + $spec, 32) !!}</button>
-                @endforeach
+            {{-- Symbol: lista samych symboli (bez tarczy, żeby było je widać), a od razu pod nią kolor symbolu. --}}
+            <div class="space-y-2">
+                <x-ui.label>{{ __('Symbol') }}: <span class="font-normal text-ui-muted">{{ $hasSymbol ? Crest::SYMBOLS[$spec['symbol']][0] : __('No symbol') }}</span></x-ui.label>
+                <div class="grid grid-cols-7 gap-1.5 sm:grid-cols-12">
+                    <button type="button" wire:click="pick('symbol', '{{ Crest::NO_SYMBOL }}')" title="{{ __('No symbol') }}" aria-label="{{ __('No symbol') }}"
+                        class="{{ $tile }} h-11 text-xs font-semibold text-ui-muted {{ $hasSymbol ? $off : $on }}">{{ __('No symbol') }}</button>
+                    @foreach (Crest::SYMBOLS as $key => [$label])
+                        <button type="button" wire:click="pick('symbol', '{{ $key }}')" title="{{ $label }}" aria-label="{{ $label }}"
+                            class="{{ $tile }} h-11 text-ui-ink {{ $spec['symbol'] === $key ? $on : $off }}">{!! Crest::symbolSvg($key, 26) !!}</button>
+                    @endforeach
+                </div>
             </div>
-        </div>
+
+            @if ($hasSymbol)
+                <div class="space-y-2">
+                    <x-ui.label>{{ __('Symbol colour') }}</x-ui.label>
+                    <div class="flex flex-wrap gap-1.5">
+                        @foreach (Crest::COLORS as $key => [$label, $hex])
+                            <button type="button" wire:click="pick('ink', '{{ $key }}')" title="{{ $label }}" aria-label="{{ $label }}"
+                                class="size-8 rounded-full ring-1 ring-black/15 transition {{ $spec['ink'] === $key ? 'ring-4 ring-club ring-offset-2 ring-offset-ui-surface' : 'hover:scale-110' }}"
+                                style="background: {{ $hex }}"></button>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
         @endif
     @endif
 </section>
