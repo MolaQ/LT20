@@ -1,7 +1,7 @@
 {{--
     Stopka każdej strony (layouts::shell), w stylu jokerpila.pl: ciemny granat na całą szerokość. U góry logo z hasłem,
     linki „Na skróty” i Wiadomości do administratora; na dole prawa autorskie, licznik odwiedzin (pages::home.visit-counter,
-    odświeżany co 15 s) i podpis autora strony (config/club.php: footer_author).
+    odświeżany co 15 s) i stała karta twórcy gry (App\Support\Engine).
 --}}
 @php
     $brand = config('club.brand.prefix').config('club.brand.suffix');
@@ -65,17 +65,37 @@
         <div class="mt-10 flex flex-col gap-4 border-t border-white/10 pt-6 text-xs sm:flex-row sm:items-center sm:justify-between">
             <div class="space-y-1">
                 <p><span class="text-white/90">&copy; {{ now()->year }} {{ $brand }}</span></p>
-                @if (filled(config('club.footer_author')))
-                    <p>{{ __('Design and development') }}:
-                        @if (filled(config('club.footer_author_url')))
-                            <a href="{{ config('club.footer_author_url') }}" target="_blank" rel="noopener" class="underline hover:text-white">{{ config('club.footer_author') }}</a>
-                        @else
-                            {{ config('club.footer_author') }}
-                        @endif
-                    </p>
-                @endif
             </div>
             <livewire:pages::home.visit-counter />
+            {{--
+                Karta twórcy gry (10.12.2026): stała część stopki z App\Support\Engine (kod, nie ustawienia), z inicjałami,
+                podpisem „Twórca gry” i przyciskiem LinkedIn; klub nie może jej zmienić ani ukryć (test EngineFooterTest).
+            --}}
+            <div data-engine-author class="flex shrink-0 items-center gap-3 self-start rounded-full bg-white/[0.06] py-1.5 ps-1.5 pe-2 ring-1 ring-white/[0.12] sm:self-auto">
+                <span class="grid size-9 place-items-center rounded-full bg-gradient-to-br from-amber-300 to-amber-600 text-sm font-black text-[#0b1f4d]" aria-hidden="true">{{ \App\Support\Engine::AUTHOR_INITIALS }}</span>
+                <span class="leading-tight">
+                    <span class="block text-sm font-bold text-white">{{ \App\Support\Engine::AUTHOR }}</span>
+                    <span class="block text-[11px]">{{ __('Game creator') }}</span>
+                </span>
+                @if (filled(\App\Support\Engine::AUTHOR_LINKEDIN))
+                    <a href="{{ \App\Support\Engine::AUTHOR_LINKEDIN }}" target="_blank" rel="noopener author"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-[#0a66c2] px-3 py-1.5 text-xs font-bold text-white transition hover:brightness-110"
+                        aria-label="{{ __(':name on LinkedIn', ['name' => \App\Support\Engine::AUTHOR]) }}">
+                        <svg viewBox="0 0 24 24" class="size-3.5" fill="currentColor" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.34V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>
+                        LinkedIn
+                    </a>
+                @endif
+            </div>
         </div>
+        @if (filled(\App\Support\Engine::NAME))
+            <p class="mt-4 border-t border-white/[0.06] pt-3 text-center text-[11px] text-white/45">
+                {{ __('Powered by') }}
+                @if (filled(\App\Support\Engine::URL))
+                    <a href="{{ \App\Support\Engine::URL }}" target="_blank" rel="noopener" class="font-bold text-white/75 hover:text-white">{{ \App\Support\Engine::NAME }} v{{ \App\Support\Engine::VERSION }}</a>
+                @else
+                    <b class="text-white/75">{{ \App\Support\Engine::NAME }} v{{ \App\Support\Engine::VERSION }}</b>
+                @endif
+            </p>
+        @endif
     </div>
 </footer>

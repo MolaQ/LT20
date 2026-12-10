@@ -45,10 +45,6 @@ return [
     // Hashtag gry w postach na X.
     'hashtag' => env('CLUB_HASHTAG', 'LechTYPER'),
 
-    // Stopka: podpis autora strony („Projekt i wykonanie”) i link do niego; puste = bez podpisu.
-    'footer_author' => env('CLUB_FOOTER_AUTHOR', 'Marcin Molak'),
-    'footer_author_url' => env('CLUB_FOOTER_AUTHOR_URL'),
-
     // Języki serwisu. Pierwszy z listy jest domyślny dla gości bez pasującego języka przeglądarki.
     'locales' => ['pl' => 'Polski', 'en' => 'English'],
 ];

@@ -1,0 +1,24 @@
+<?php
+
+use App\Support\Engine;
+
+// Stała karta twórcy gry w stopce (App\Support\Engine, 10.12.2026): na każdej publicznej stronie, z danych w kodzie.
+
+test('every public page shows the game creator card in the footer', function () {
+    expect(Engine::AUTHOR)->not->toBe('')
+        ->and(Engine::AUTHOR_INITIALS)->not->toBe('');
+
+    foreach (['home', 'rules', 'faq'] as $route) {
+        $this->get(route($route))
+            ->assertOk()
+            ->assertSee('data-engine-author', false)
+            ->assertSee(Engine::AUTHOR)
+            ->assertSee(__('Game creator'));
+    }
+});
+
+test('the creator card does not depend on club settings', function () {
+    config(['club.footer_author' => null, 'club.footer_author_url' => null]);
+
+    $this->get(route('rules'))->assertOk()->assertSee(Engine::AUTHOR);
+});
