@@ -50,6 +50,11 @@ final class HallOfFame
         'mvp' => 400, 'golden_ball' => 360, 'golden_boot' => 345, 'golden_gloves' => 330,
     ];
 
+    /** Trofeum Fair Play: najmniej kartek (punkty jak w AwardRace) wśród drużyn z co najmniej FAIR_PLAY_MATCHES meczami. */
+    public const FAIR_PLAY = 'fair_play';
+
+    public const FAIR_PLAY_MATCHES = 5;
+
     /** Trofeum za 1. miejsce w tabeli sparingów sezonu. */
     public const FRIENDLIES = 'friendlies';
 
@@ -181,6 +186,8 @@ final class HallOfFame
             'golden_gloves' => __('Golden Gloves'),
             // Puchar do gabloty dla Boiskowych chuliganów (ikona z panelu; nagroda bez punktów Hall of Fame).
             'hooligans' => __('Pitch hooligans'),
+            // Fair Play (11.12.2026): przeciwieństwo chuliganów, najmniej kartek; bez punktów Hall of Fame.
+            self::FAIR_PLAY => __('Fair Play'),
             CompetitionType::Champions->value => CompetitionType::Champions->label(),
             CompetitionType::Europa->value => CompetitionType::Europa->label(),
             CompetitionType::Conference->value => CompetitionType::Conference->label(),

@@ -11,6 +11,7 @@ use App\Models\HallOfFameAward;
 use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\TeamScore;
+use App\Support\AwardRace;
 use App\Support\CupBracket;
 use App\Support\EuropeanCup;
 use App\Support\Friendlies;
@@ -361,7 +362,7 @@ class AwardHallOfFame
                     'rank' => $tier * 10000000 + $competition->division * 1000 + $standing->place, // remis: wyższa liga, potem wyższe miejsce
                     'trophies' => $trophies[$owner] ?? 0,
                     'outcomes' => 0, 'attack' => 0, 'defense' => 0,
-                    'mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0,
+                    'mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0, 'matches' => 0,
                 ];
             }
         }
@@ -382,7 +383,10 @@ class AwardHallOfFame
                 sum(team_scores.offense_bonus) as boot,
                 sum(case when team_scores.score_set = ? then team_scores.offense_bonus else 0 end) as league_attack,
                 sum(case when team_scores.score_set = ? then team_scores.defense_bonus else 0 end) as league_defense,
-                sum(case when team_scores.score_set = ? and team_scores.outcome_hit then 1 else 0 end) as outcomes', [$league, $league, $league])
+                sum(case when team_scores.score_set = ? and team_scores.outcome_hit then 1 else 0 end) as outcomes,
+                sum(team_scores.yellow_cards) as yellow,
+                sum(team_scores.red_cards) as red,
+                count(*) as matches', [$league, $league, $league])
             ->toBase()
             ->get();
 
@@ -399,6 +403,9 @@ class AwardHallOfFame
                 $rows[$teamId]['goals'] = (int) $sum->goals; // ofensywa ze wszystkich zestawów
                 $rows[$teamId]['boot'] = (int) $sum->boot; // punkty ataku zawodników ze wszystkich zestawów
                 $rows[$teamId]['gloves'] = (int) $sum->league_defense; // tylko zestaw lig
+                // Kartki ze wszystkich rozgrywek (sparingi ich nie zapisują), punktacja jak w wyścigu o nagrody (AwardRace).
+                $rows[$teamId]['cards'] = (int) $sum->yellow * AwardRace::YELLOW_POINTS + (int) $sum->red * AwardRace::RED_POINTS;
+                $rows[$teamId]['matches'] = (int) $sum->matches;
             }
         }
 
@@ -421,6 +428,20 @@ class AwardHallOfFame
                     + ['trophies' => $winner['trophies'], 'place' => $winner['standing']->place];
                 $this->add($winner['competition'], $winner['standing'], $key, HallOfFame::value($key), $key, $meta);
             }
+        }
+
+        // Boiskowi chuligani: najwięcej punktów za kartki. Fair Play (11.12.2026): najmniej punktów za kartki wśród drużyn
+        // z co najmniej FAIR_PLAY_MATCHES meczami, przy remisie wyższe miejsce (wyższa liga, potem miejsce w tabeli).
+        // Oba trofea do gabloty, bez punktów Hall of Fame.
+        $hooligans = collect($rows)->filter(fn ($row) => $row['cards'] > 0)
+            ->sort(fn ($a, $b) => [$b['cards'], $a['rank']] <=> [$a['cards'], $b['rank']])->first();
+        if ($hooligans) {
+            $this->add($hooligans['competition'], $hooligans['standing'], 'hooligans', 0, 'hooligans', ['cards' => $hooligans['cards'], 'place' => $hooligans['standing']->place]);
+        }
+        $fairPlay = collect($rows)->filter(fn ($row) => $row['matches'] >= HallOfFame::FAIR_PLAY_MATCHES)
+            ->sort(fn ($a, $b) => [$a['cards'], $a['rank']] <=> [$b['cards'], $b['rank']])->first();
+        if ($fairPlay) {
+            $this->add($fairPlay['competition'], $fairPlay['standing'], HallOfFame::FAIR_PLAY, 0, HallOfFame::FAIR_PLAY, ['cards' => $fairPlay['cards'], 'matches' => $fairPlay['matches'], 'place' => $fairPlay['standing']->place]);
         }
     }
 
