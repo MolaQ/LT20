@@ -987,6 +987,13 @@ new #[Layout('layouts::public')] class extends Component {
                     {{ $optionName }}
                 </button>
             @endforeach
+            {{-- Sparingi (11.12.2026): jedna tabela sezonu dla wszystkich sparingowiczów i trofeum „Mistrz sparingów” --}}
+            @if (\App\Support\Friendlies::on())
+                <a href="{{ route('friendlies.table', ['season_slug' => 'sezon-' . $this->season->number]) }}" wire:navigate class="{{ $pill }} {{ $pillOff }}">
+                    <span class="size-3 shrink-0 rounded-full bg-white/80"></span>
+                    {{ __('Friendlies') }}
+                </a>
+            @endif
         </nav>
 
 

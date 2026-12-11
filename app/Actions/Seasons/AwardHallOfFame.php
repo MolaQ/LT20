@@ -13,6 +13,7 @@ use App\Models\SeasonTeam;
 use App\Models\TeamScore;
 use App\Support\CupBracket;
 use App\Support\EuropeanCup;
+use App\Support\Friendlies;
 use App\Support\HallOfFame;
 use App\Support\Ownership;
 use App\Support\PageCache;
@@ -81,6 +82,7 @@ class AwardHallOfFame
             }
 
             $this->individual($standings->all());
+            $this->friendlies();
 
             foreach (array_chunk($this->rows, 500) as $chunk) {
                 HallOfFameAward::insert($chunk);
@@ -422,6 +424,27 @@ class AwardHallOfFame
         }
     }
 
+    /**
+     * Mistrz sparingów (11.12.2026): 1. miejsce w tabeli sparingów sezonu (App\Support\Friendlies::ranking),
+     * trofeum do gabloty bez punktów Hall of Fame i bez rozgrywek.
+     */
+    private function friendlies(): void
+    {
+        if (! $this->finished) {
+            return;
+        }
+
+        $winner = Friendlies::ranking($this->season->id, 1)[0] ?? null;
+        if ($winner === null || $winner['points'] <= 0) {
+            return;
+        }
+
+        $teamId = SeasonTeam::where('season_id', $this->season->id)->where('user_id', $winner['user']->id)->value('id');
+        $this->push(null, $teamId ? (int) $teamId : null, $winner['user']->id, null, HallOfFame::FRIENDLIES, 0, HallOfFame::FRIENDLIES, [
+            'points' => $winner['points'], 'played' => $winner['played'], 'won' => $winner['won'],
+        ]);
+    }
+
     private function add(Competition $competition, FinalStanding $standing, string $kind, float $points, ?string $trophy = null, array $meta = []): void
     {
         $this->push($competition, $standing->season_team_id, $standing->user_id, $standing->bot_id, $kind, $points, $trophy, $meta);
@@ -461,7 +484,7 @@ class AwardHallOfFame
         return $out;
     }
 
-    private function push(Competition $competition, ?int $teamId, ?int $userId, ?int $botId, string $kind, float $points, ?string $trophy, array $meta): void
+    private function push(?Competition $competition, ?int $teamId, ?int $userId, ?int $botId, string $kind, float $points, ?string $trophy, array $meta): void
     {
         // Wpisy bez punktów i bez trofeum nic nie wnoszą.
         if ($points <= 0 && $trophy === null) {
@@ -471,7 +494,7 @@ class AwardHallOfFame
         $now = now();
         $this->rows[] = [
             'season_id' => $this->season->id,
-            'competition_id' => $competition->id,
+            'competition_id' => $competition?->id,
             'season_team_id' => $teamId,
             'user_id' => $userId,
             'bot_id' => $botId,

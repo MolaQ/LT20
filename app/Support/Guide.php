@@ -189,6 +189,7 @@ class Guide
         return [
             [self::text('How do I get a friendly?', [], $locale), self::text('On the Friendlies page: challenge a team by its name, send a link to a friend or join the friendly pool. In the pool you get a rival automatically and challenges are accepted without clicking.', [], $locale)],
             [self::text('Do friendlies count for anything?', [], $locale), self::text('Only for prestige: the friendly record, the friendlies ranking and the Sparring partner badge. No table points, no awards such as MVP or the Golden Ball and no Hall of Fame points. Your players get experience and recovery like after a match.', [], $locale)],
+            [self::text('Who becomes the Friendlies champion?', [], $locale), self::text('All friendlies of the season make one table (3 points for a win, 1 for a draw, friendlies with a bot count too). Its leader at the end of the season gets the Friendlies champion trophy in the trophy cabinet, without Hall of Fame points. The table is under Results, next to Liga Legend.', [], $locale)],
         ];
     }
 
