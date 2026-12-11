@@ -437,6 +437,7 @@ class AwardHallOfFame
             $this->add($hooligans['competition'], $hooligans['standing'], 'hooligans', 0, 'hooligans', ['cards' => $hooligans['cards'], 'place' => $hooligans['standing']->place]);
         }
         $this->fairPlay($rows);
+        $this->ambassador($rows);
     }
 
     /**
@@ -465,6 +466,28 @@ class AwardHallOfFame
         if ($winner) {
             $this->add($winner['competition'], $winner['standing'], HallOfFame::FAIR_PLAY, 0, HallOfFame::FAIR_PLAY, [
                 'cards' => $winner['cards'], 'minutes' => $winner['minutes'], 'fair' => $winner['fair'], 'place' => $winner['standing']->place,
+            ]);
+        }
+    }
+
+    /**
+     * Ambasador (11.12.2026): najwięcej zaproszonych graczy, którzy w tym sezonie pierwszy raz dołączyli do gry
+     * (AwardRace::invites). Remis: wyższe miejsce. Trofeum do gabloty bez punktów Hall of Fame.
+     *
+     * @param  array<int, array<string, mixed>>  $rows  zespół => wiersz z individual()
+     */
+    private function ambassador(array $rows): void
+    {
+        [$invites] = AwardRace::invites($this->season);
+        $winner = collect($rows)
+            ->map(fn ($row) => $row + ['invites' => $row['standing']->user_id ? ($invites[(int) $row['standing']->user_id] ?? 0) : 0])
+            ->filter(fn ($row) => $row['invites'] > 0)
+            ->sort(fn ($a, $b) => [$b['invites'], $a['rank']] <=> [$a['invites'], $b['rank']])
+            ->first();
+
+        if ($winner) {
+            $this->add($winner['competition'], $winner['standing'], HallOfFame::AMBASSADOR, 0, HallOfFame::AMBASSADOR, [
+                'invites' => $winner['invites'], 'place' => $winner['standing']->place,
             ]);
         }
     }

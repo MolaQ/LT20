@@ -4276,5 +4276,7 @@
     "Minutes": "Minuty",
     "Outside the ranking: too few minutes played by the designated players": "Poza klasyfikacją: za mało minut gry wystawionych zawodników",
     ":minutes of :need min needed": ":minutes z :need min potrzebnych",
-    "Card points per 1000 minutes played (fewer is better)": "Punkty za kartki na 1000 minut gry (mniej = lepiej)"
+    "Card points per 1000 minutes played (fewer is better)": "Punkty za kartki na 1000 minut gry (mniej = lepiej)",
+    "Invited players who joined the game": "Zaproszeni gracze, którzy dołączyli do gry",
+    "The most invited players (your invitation link) who confirmed their e-mail and joined the game for the first time this season.": "Najwięcej zaproszonych graczy (Twój link zapraszający), którzy potwierdzili adres e-mail i w tym sezonie pierwszy raz dołączyli do gry."
 }
