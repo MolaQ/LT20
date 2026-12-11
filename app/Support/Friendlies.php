@@ -468,7 +468,9 @@ final class Friendlies
     /**
      * Ranking sparingów sezonu (tabela sparingów, trofeum „Król Sparingów” na koniec sezonu): 3 punkty za wygraną,
      * 1 za remis; przy równej liczbie punktów lepsza różnica bramek, potem więcej rozegranych. Liczą się też sparingi
-     * z botem (punkty dostaje tylko gracz). Tylko gracze, którzy rozegrali w sezonie choć jeden sparing; $limit null = wszyscy.
+     * z botem (punkty dostaje tylko gracz). W tabeli gracze, którzy rozegrali w sezonie choć jeden sparing albo mają już
+     * umówiony (11.12.2026, z zerowym dorobkiem); przy pełnym remisie wyżej lepszy na liście sezonu
+     * (FriendlyPairing::rank). $limit null = wszyscy.
      *
      * @return list<array{user: User, played: int, won: int, drawn: int, lost: int, for: int, against: int, points: int}>
      */
@@ -494,7 +496,19 @@ final class Friendlies
             }
         }
 
-        uasort($rows, fn (array $a, array $b) => [$b['points'], $b['for'] - $b['against'], $b['played']] <=> [$a['points'], $a['for'] - $a['against'], $a['played']]);
+        // Umówione, jeszcze nierozliczone sparingi: drużyny od razu w tabeli.
+        $scheduled = Friendly::whereNull('settled_at')->where('status', Friendly::ACCEPTED)
+            ->whereHas('matchday', fn ($q) => $q->where('season_id', $seasonId))
+            ->get(['challenger_id', 'opponent_id']);
+        foreach ($scheduled as $friendly) {
+            foreach (array_filter([(int) $friendly->challenger_id, (int) $friendly->opponent_id]) as $userId) {
+                $rows[$userId] ??= ['played' => 0, 'won' => 0, 'drawn' => 0, 'lost' => 0, 'for' => 0, 'against' => 0, 'points' => 0];
+            }
+        }
+
+        $rank = FriendlyPairing::rank($seasonId);
+        uksort($rows, fn (int $a, int $b) => [$rows[$b]['points'], $rows[$b]['for'] - $rows[$b]['against'], $rows[$b]['played'], $rank[$a] ?? PHP_INT_MAX, $a]
+            <=> [$rows[$a]['points'], $rows[$a]['for'] - $rows[$a]['against'], $rows[$a]['played'], $rank[$b] ?? PHP_INT_MAX, $b]);
         $users = User::whereIn('id', array_keys($rows))->get(['id', 'name', 'team_name'])->keyBy('id');
 
         $out = [];
