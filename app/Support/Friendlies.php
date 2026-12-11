@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\MatchdayStatus;
 use App\Models\Automat;
 use App\Models\BotTip;
+use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\Fixture;
 use App\Models\Friendly;
@@ -365,8 +366,9 @@ final class Friendlies
     public static function botOpenSets(SeasonTeam $team, Matchday $matchday): array
     {
         $alive = fn ($q) => $q->whereNull('eliminated_round')->orWhere('eliminated_round', '>=', $matchday->number);
-        $entries = CompetitionEntry::with('competition')->where('season_team_id', $team->id)->where($alive)->get();
-        $taken = $entries->map(fn (CompetitionEntry $entry) => $entry->competition?->type->scoreSet()->value)->filter()->unique()->values()->all();
+        $entries = CompetitionEntry::where('season_team_id', $team->id)->where($alive)->get();
+        $taken = Competition::whereIn('id', $entries->pluck('competition_id'))->get()
+            ->map(fn (Competition $competition) => $competition->type->scoreSet()->value)->unique()->values()->all();
 
         $friendlies = Friendly::where('matchday_id', $matchday->id)->where('opponent_bot_id', $team->bot_id)
             ->where('status', Friendly::ACCEPTED)->pluck('opponent_set')->filter()->all();
