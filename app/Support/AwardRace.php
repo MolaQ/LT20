@@ -37,10 +37,22 @@ final class AwardRace
         'hooligans' => 'cards',
     ];
 
-    /** Punkty „Boiskowych Chuliganów” za kartkę. */
+    /** Punkty za kartki zawodnika w meczu (Boiskowi chuligani i Fair Play, 11.12.2026): żółta 1, dwie żółte 3, czerwona 7. */
     public const YELLOW_POINTS = 1;
 
-    public const RED_POINTS = 3;
+    public const SECOND_YELLOW_POINTS = 3;
+
+    public const RED_POINTS = 7;
+
+    /** Punkty za kartki jednego zawodnika w meczu ($yellow 0-2, $red bezpośrednia czerwona). */
+    public static function cardPoints(int $yellow, bool $red): int
+    {
+        return match (true) {
+            $yellow >= 2 => self::SECOND_YELLOW_POINTS,
+            $yellow === 1 => self::YELLOW_POINTS,
+            default => 0,
+        } + ($red ? self::RED_POINTS : 0);
+    }
 
     /** @var array<string, mixed> */
     private static array $memo = [];
@@ -67,7 +79,7 @@ final class AwardRace
                 'rule' => __('The most defence points of your players (clean sheets) in league matches.'), 'unit' => __('Pts')],
             'hooligans' => ['label' => __('Pitch hooligans'), 'icon' => 'hand-raised', 'grad' => 'from-rose-500 to-red-700',
                 'short' => __('Cards of your players'),
-                'rule' => __('The most cards of your players in all competitions: a yellow card is :yellow point, a red card :red points.', ['yellow' => self::YELLOW_POINTS, 'red' => self::RED_POINTS]), 'unit' => __('Pts')],
+                'rule' => __('The most cards of your players in all competitions: a yellow card is :yellow point, two yellow cards :second points, a red card :red points.', ['yellow' => self::YELLOW_POINTS, 'second' => self::SECOND_YELLOW_POINTS, 'red' => self::RED_POINTS]), 'unit' => __('Pts')],
         ];
     }
 
@@ -231,8 +243,9 @@ final class AwardRace
                     sum(case when team_scores.matchday_id <> ? and team_scores.score_set = ? and team_scores.outcome_hit then 1 else 0 end) as p_outcomes,
                     sum(team_scores.yellow_cards) as yellow,
                     sum(team_scores.red_cards) as red,
-                    sum(case when team_scores.matchday_id <> ? then team_scores.yellow_cards * ? + team_scores.red_cards * ? else 0 end) as p_cards',
-                    [$league, $league, $league, $lastId, $lastId, $lastId, $league, $lastId, $league, $lastId, $league, $lastId, self::YELLOW_POINTS, self::RED_POINTS])
+                    sum(team_scores.card_points) as cards,
+                    sum(case when team_scores.matchday_id <> ? then team_scores.card_points else 0 end) as p_cards',
+                    [$league, $league, $league, $lastId, $lastId, $lastId, $league, $lastId, $league, $lastId, $league, $lastId])
                 ->toBase()
                 ->get();
 
@@ -252,7 +265,7 @@ final class AwardRace
                 $row['gloves'] = $row['defense'];
                 $row['yellow'] = (int) $sum->yellow;
                 $row['red'] = (int) $sum->red;
-                $row['cards'] = $row['yellow'] * self::YELLOW_POINTS + $row['red'] * self::RED_POINTS;
+                $row['cards'] = (int) $sum->cards;
                 $row['prev'] = [
                     'mvp' => (int) $sum->p_outcomes + (int) $sum->p_attack + (int) $sum->p_defense,
                     'goals' => (int) $sum->p_goals,

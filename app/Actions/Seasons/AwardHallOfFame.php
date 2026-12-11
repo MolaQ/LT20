@@ -5,14 +5,15 @@ namespace App\Actions\Seasons;
 use App\Enums\CompetitionType;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
+use App\Models\DesignatedPlayer;
 use App\Models\FinalStanding;
 use App\Models\Fixture;
 use App\Models\HallOfFameAward;
 use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\TeamScore;
-use App\Support\AwardRace;
 use App\Support\CupBracket;
+use App\Support\Designation;
 use App\Support\EuropeanCup;
 use App\Support\Friendlies;
 use App\Support\HallOfFame;
@@ -384,8 +385,7 @@ class AwardHallOfFame
                 sum(case when team_scores.score_set = ? then team_scores.offense_bonus else 0 end) as league_attack,
                 sum(case when team_scores.score_set = ? then team_scores.defense_bonus else 0 end) as league_defense,
                 sum(case when team_scores.score_set = ? and team_scores.outcome_hit then 1 else 0 end) as outcomes,
-                sum(team_scores.yellow_cards) as yellow,
-                sum(team_scores.red_cards) as red,
+                sum(team_scores.card_points) as cards,
                 count(*) as matches', [$league, $league, $league])
             ->toBase()
             ->get();
@@ -403,8 +403,8 @@ class AwardHallOfFame
                 $rows[$teamId]['goals'] = (int) $sum->goals; // ofensywa ze wszystkich zestawów
                 $rows[$teamId]['boot'] = (int) $sum->boot; // punkty ataku zawodników ze wszystkich zestawów
                 $rows[$teamId]['gloves'] = (int) $sum->league_defense; // tylko zestaw lig
-                // Kartki ze wszystkich rozgrywek (sparingi ich nie zapisują), punktacja jak w wyścigu o nagrody (AwardRace).
-                $rows[$teamId]['cards'] = (int) $sum->yellow * AwardRace::YELLOW_POINTS + (int) $sum->red * AwardRace::RED_POINTS;
+                // Punkty za kartki ze wszystkich rozgrywek (AwardRace::cardPoints; sparingi ich nie zapisują).
+                $rows[$teamId]['cards'] = (int) $sum->cards;
                 $rows[$teamId]['matches'] = (int) $sum->matches;
             }
         }
@@ -438,10 +438,59 @@ class AwardHallOfFame
         if ($hooligans) {
             $this->add($hooligans['competition'], $hooligans['standing'], 'hooligans', 0, 'hooligans', ['cards' => $hooligans['cards'], 'place' => $hooligans['standing']->place]);
         }
-        $fairPlay = collect($rows)->filter(fn ($row) => $row['matches'] >= HallOfFame::FAIR_PLAY_MATCHES)
-            ->sort(fn ($a, $b) => [$a['cards'], $a['rank']] <=> [$b['cards'], $b['rank']])->first();
-        if ($fairPlay) {
-            $this->add($fairPlay['competition'], $fairPlay['standing'], HallOfFame::FAIR_PLAY, 0, HallOfFame::FAIR_PLAY, ['cards' => $fairPlay['cards'], 'matches' => $fairPlay['matches'], 'place' => $fairPlay['standing']->place]);
+        $this->fairPlay($rows);
+    }
+
+    /**
+     * Fair Play (11.12.2026): najmniej punktów za kartki na pełny mecz. Pełny mecz = z typem i z kompletem zawodników
+     * (Designation max_players), więc drużyna bez typów albo bez składu nie wygrywa „czystym kontem”. Startują drużyny
+     * z co najmniej FAIR_PLAY_MATCHES pełnymi meczami, które są też co najmniej FAIR_PLAY_SHARE wszystkich ich meczów.
+     * Kartki liczą się ze wszystkich meczów (także niepełnych). Remis: więcej pełnych meczów, potem wyższa liga i miejsce.
+     *
+     * @param  array<int, array<string, mixed>>  $rows  zespół => wiersz z individual()
+     */
+    private function fairPlay(array $rows): void
+    {
+        $max = Designation::value('max_players');
+        $full = DesignatedPlayer::query()
+            ->join('matchdays', 'matchdays.id', '=', 'designated_players.matchday_id')
+            ->where('matchdays.season_id', $this->season->id)
+            ->groupBy('designated_players.matchday_id', 'designated_players.user_id', 'designated_players.bot_id', 'designated_players.score_set')
+            ->havingRaw('count(*) >= ?', [$max])
+            ->selectRaw('designated_players.matchday_id as md, designated_players.user_id as u, designated_players.bot_id as b, designated_players.score_set as s')
+            ->toBase()->get()
+            ->mapWithKeys(fn ($r) => [$r->md.'|'.($r->u ? 'u'.$r->u : 'b'.$r->b).'|'.$r->s => true])->all();
+
+        $counts = [];
+        $scores = TeamScore::query()
+            ->join('matchdays', 'matchdays.id', '=', 'team_scores.matchday_id')
+            ->where('matchdays.season_id', $this->season->id)
+            ->whereIn('team_scores.season_team_id', array_keys($rows))
+            ->where('team_scores.has_tip', true)
+            ->toBase()
+            ->get(['team_scores.matchday_id', 'team_scores.season_team_id', 'team_scores.user_id', 'team_scores.bot_id', 'team_scores.score_set']);
+        foreach ($scores as $score) {
+            $standing = $rows[(int) $score->season_team_id]['standing'] ?? null;
+            if (! $standing || (int) $score->user_id !== (int) $standing->user_id || (int) $score->bot_id !== (int) $standing->bot_id) {
+                continue;
+            }
+            $owner = $score->user_id ? 'u'.$score->user_id : 'b'.$score->bot_id;
+            $set = $score->score_set instanceof \BackedEnum ? $score->score_set->value : (string) $score->score_set;
+            if (isset($full[$score->matchday_id.'|'.$owner.'|'.$set])) {
+                $counts[(int) $score->season_team_id] = ($counts[(int) $score->season_team_id] ?? 0) + 1;
+            }
+        }
+
+        $winner = collect($rows)
+            ->map(fn ($row, $teamId) => $row + ['full' => $counts[$teamId] ?? 0])
+            ->filter(fn ($row) => $row['full'] >= HallOfFame::FAIR_PLAY_MATCHES && $row['full'] >= HallOfFame::FAIR_PLAY_SHARE * $row['matches'])
+            ->sort(fn ($a, $b) => [$a['cards'] / $a['full'], $b['full'], $a['rank']] <=> [$b['cards'] / $b['full'], $a['full'], $b['rank']])
+            ->first();
+
+        if ($winner) {
+            $this->add($winner['competition'], $winner['standing'], HallOfFame::FAIR_PLAY, 0, HallOfFame::FAIR_PLAY, [
+                'cards' => $winner['cards'], 'full' => $winner['full'], 'matches' => $winner['matches'], 'place' => $winner['standing']->place,
+            ]);
         }
     }
 

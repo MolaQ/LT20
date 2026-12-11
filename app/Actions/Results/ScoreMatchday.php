@@ -205,6 +205,7 @@ class ScoreMatchday
                         'experience' => $lineup['experience'] ?? 0,
                         'yellow_cards' => $lineup['yellow'] ?? 0,
                         'red_cards' => $lineup['red'] ?? 0,
+                        'card_points' => $lineup['card_points'] ?? 0,
                         'created_at' => $now,
                         'updated_at' => $now,
                     ];

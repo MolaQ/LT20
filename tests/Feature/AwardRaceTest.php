@@ -108,18 +108,23 @@ test('the awards table shows 10, 20 or 50 rows per page', function () {
         ->assertSet('perPage', 20);
 });
 
-test('pitch hooligans rank teams by cards: a yellow is one point, a red three', function () {
+test('pitch hooligans rank teams by card points: a yellow 1, two yellows 3, a red 7', function () {
+    expect(AwardRace::cardPoints(1, false))->toBe(1)
+        ->and(AwardRace::cardPoints(2, false))->toBe(3)
+        ->and(AwardRace::cardPoints(0, true))->toBe(7)
+        ->and(AwardRace::cardPoints(1, true))->toBe(8);
+
     [$season, $teams] = raceSeason();
     $matchday = Matchday::where('season_id', $season->id)->where('number', 2)->first();
-    raceScore($matchday, $teams['bot'], 'cup', ['yellow_cards' => 1, 'red_cards' => 1]);
-    TeamScore::where('season_team_id', $teams['ada']->id)->where('matchday_id', $matchday->id)->update(['yellow_cards' => 2]);
+    raceScore($matchday, $teams['bot'], 'cup', ['yellow_cards' => 1, 'red_cards' => 1, 'card_points' => 8]);
+    TeamScore::where('season_team_id', $teams['ada']->id)->where('matchday_id', $matchday->id)->update(['yellow_cards' => 2, 'card_points' => 3]);
     PageCache::flush();
 
     $rows = AwardRace::ranking($season, 'hooligans');
     expect($rows[0]['name'])->toBe('Robo Lech')
-        ->and($rows[0]['value'])->toBe(4)
+        ->and($rows[0]['value'])->toBe(8)
         ->and($rows[1]['name'])->toBe('Ada FC')
-        ->and($rows[1]['value'])->toBe(2);
+        ->and($rows[1]['value'])->toBe(3);
 });
 
 test('an award has a friendly address without a query string', function () {
