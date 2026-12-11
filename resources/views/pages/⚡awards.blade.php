@@ -322,7 +322,11 @@ new #[Layout('layouts::public')] class extends Component {
                             class="flex min-w-0 flex-[1_1_calc(50%-0.5rem)] flex-col items-stretch justify-start lg:flex-[1_1_0] rounded-xl bg-ui-surface p-3 text-left shadow-sm ring-1 ring-amber-200 transition hover:ring-amber-400 dark:ring-amber-400/20">
                             {{-- Karty wyrównane do góry (11.12.2026): ikona, miejsce i opis w tej samej linii w każdej karcie --}}
                             <span class="flex min-h-8 items-center gap-2">
-                                <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-(--club-primary) text-white"><x-ui.icon :name="$meta[$key]['icon']" variant="micro" /></span>
+                                @if (isset($this->icons[$key]))
+                                    <img loading="lazy" decoding="async" src="{{ $this->icons[$key] }}" alt="{{ __('Trophy') }}" class="size-9 shrink-0 object-contain drop-shadow">
+                                @else
+                                    <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-(--club-primary) text-white"><x-ui.icon :name="$meta[$key]['icon']" variant="micro" /></span>
+                                @endif
                                 <span class="line-clamp-2 text-xs font-semibold leading-tight text-ui-muted" title="{{ $meta[$key]['label'] }}">{{ $meta[$key]['label'] }}</span>
                             </span>
                             <span class="mt-2 flex items-baseline gap-2">
