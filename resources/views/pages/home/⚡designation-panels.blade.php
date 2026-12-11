@@ -336,12 +336,20 @@ new class extends Component {
                     <span class="text-xs font-semibold text-ui-muted">{{ __('Share the line-up and fitness') }}</span>
                     <x-share-image :title="__('Line-up and fitness')" class="text-ui-muted" />
                 </div>
-                <div data-share-only class="items-center gap-3 rounded-2xl bg-club px-4 py-3 text-club-ink"
+                <div data-share-only class="flex-wrap items-center gap-3 rounded-2xl bg-club px-4 py-3 text-club-ink"
                     style="background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.06) 0 14px, transparent 14px 28px)">
                     <x-crest :user-id="auth()->id()" :size="40" />
                     <div class="min-w-0">
                         <div class="text-xs font-semibold uppercase tracking-wider opacity-80">{{ $this->matchday ? __('Matchday :number', ['number' => $this->matchday->number]) : '' }}</div>
                         <div class="truncate font-display text-lg font-bold">{{ __(':team: line-up and fitness', ['team' => auth()->user()->team_name ?: auth()->user()->name]) }}</div>
+                    </div>
+                    {{-- Stan kadry na grafice: niedostępni (krzyż) i prawie zregenerowani (plaster) --}}
+                    @php
+                        $plastered = $resting->filter(fn ($p) => isset($tired[$p->id]))->count();
+                    @endphp
+                    <div class="ml-auto flex shrink-0 gap-2 text-xs font-bold">
+                        <span class="flex items-center gap-1.5 rounded-lg bg-white/90 px-2 py-1 text-zinc-900"><x-injury :title="__('Unavailable')" /> {{ __('Injured: :count', ['count' => $resting->count() - $plastered]) }}</span>
+                        <span class="flex items-center gap-1.5 rounded-lg bg-white/90 px-2 py-1 text-zinc-900"><x-plaster class="size-3.5" /> {{ __('Plaster: :count', ['count' => $plastered]) }}</span>
                     </div>
                 </div>
                 <div class="grid items-start gap-3 sm:grid-cols-2">

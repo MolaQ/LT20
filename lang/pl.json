@@ -4267,5 +4267,7 @@
     "Share the line-up and fitness": "Udostępnij skład i zdrowie",
     "Fitness of the squad": "Zdrowie kadry",
     "soon": "zaraz",
-    ":count h and more": ":count h i więcej"
+    ":count h and more": ":count h i więcej",
+    "Injured: :count": "Kontuzjowani: :count",
+    "Plaster: :count": "Z plastrem: :count"
 }
