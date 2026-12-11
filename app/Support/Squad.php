@@ -351,11 +351,14 @@ class Squad
      * Doświadczenie do remisów = doświadczenie wystawionych zawodników zebrane w klubie (cała kariera) z tym meczem.
      * Dorobek liczy się tylko z meczów, które się odbyły: $matches = klucz klubu => typ rozgrywek => liczba meczów w kolejce
      * (Liga Legend 0-2). Wybór w typie bez meczu nie daje nic (ani doświadczenia, ani odpoczynku).
+     * Sparingi ($friendlies = klucz klubu => typ rozgrywek sparingu, 11.12.2026): gole, asysty, czyste konta i kartki
+     * liczą się do sum (wynik sparingu), ale zawodnikowi zostają tylko doświadczenie i odpoczynek, bez wpisu do historii.
      *
      * @param  array<string, array<string, int>>  $matches
+     * @param  array<string, array<string, int>>  $friendlies
      * @return array<string, array<string, array{attack: int, defense: int, own_goals: int, experience: float, yellow: int, red: int}>>
      */
-    public static function settle(Matchday $matchday, array $matches = []): array
+    public static function settle(Matchday $matchday, array $matches = [], array $friendlies = []): array
     {
         self::forget();
         $report = self::report($matchday);
@@ -380,7 +383,10 @@ class Squad
             $values = self::pickValues($pick, $report, $freeAt, $matchday, $cleanGk, $cleanDf);
             $set = $pick->score_set->value;
             $values['matches'] = $matches[$club][$set] ?? 0;
-            $pick->update($values);
+            $stored = isset($friendlies[$club][$set])
+                ? ['goals' => 0, 'assists' => 0, 'own_goals' => 0, 'clean_sheet' => null, 'yellow' => 0, 'red' => false, 'attack' => 0, 'defense' => 0] + $values
+                : $values;
+            $pick->update($stored);
 
             $total = $totals[$club][$set] ?? ['attack' => 0, 'defense' => 0, 'own_goals' => 0, 'experience' => 0.0, 'yellow' => 0, 'red' => 0];
 

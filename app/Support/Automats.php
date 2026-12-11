@@ -47,6 +47,9 @@ final class Automats
     /** Uruchamiane z harmonogramu (automats:run): zwraca, ile razy automaty zagrały. */
     public static function run(): int
     {
+        // Sparingi automatów i graczy z puli (godzinę przed meczem automaty łączą się w pary), zanim automaty zagrają.
+        FriendlyPairing::run();
+
         $automats = Automat::with('user.roles')->where('active', true)->get();
 
         if ($automats->isEmpty()) {
@@ -90,6 +93,22 @@ final class Automats
         }
 
         $automat->update(['last_matchday_id' => $matchday->id, 'last_run_at' => now()]);
+    }
+
+    /**
+     * Automat, który już zagrał w kolejce, dobiera skład i odpowiedzi od nowa, np. po nowym sparingu (App\Support\Friendlies).
+     * Inne konta i automaty, które dopiero zagrają, zostają bez zmian.
+     */
+    public static function refresh(?int $userId, Matchday $matchday): void
+    {
+        $automat = $userId ? Automat::with('user.roles')->where('user_id', $userId)->where('active', true)->first() : null;
+
+        if ($automat === null || $automat->last_matchday_id !== $matchday->id || ! $matchday->isOpenForTips()) {
+            return;
+        }
+
+        self::attempt($automat, 'squad', fn () => self::pickSquad($automat, $matchday));
+        self::attempt($automat, 'questions', fn () => self::answerQuestions($automat->user, $matchday));
     }
 
     /**

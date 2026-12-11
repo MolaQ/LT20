@@ -16,7 +16,7 @@ use App\Models\SeasonTeam;
 class PlayerCompetitions
 {
     /**
-     * Typy rozgrywek gracza w kolejce razem z jego przyjętym sparingiem (App\Support\Friendlies): sparing zajmuje
+     * Typy rozgrywek gracza w kolejce razem z jego przyjętymi sparingami (App\Support\Friendlies): sparing zajmuje
      * wolny typ, więc na stronie typowania ma swoje pytania i skład jak zwykłe rozgrywki.
      *
      * @return array<int, CompetitionType> w kolejności z enuma
@@ -24,13 +24,13 @@ class PlayerCompetitions
     public static function types(int $userId, int $seasonId, ?int $round = null): array
     {
         $types = self::entryTypes($userId, $seasonId, $round);
-        $friendly = $round !== null ? Friendlies::setInRound($userId, $seasonId, $round) : null;
+        $friendlies = $round !== null ? Friendlies::setsInRound($userId, $seasonId, $round) : [];
 
-        if ($friendly === null) {
+        if ($friendlies === []) {
             return $types;
         }
 
-        $values = [...array_map(fn (CompetitionType $t) => $t->value, $types), $friendly];
+        $values = [...array_map(fn (CompetitionType $t) => $t->value, $types), ...$friendlies];
 
         return array_values(array_filter(CompetitionType::cases(), fn ($t) => in_array($t->value, $values, true)));
     }

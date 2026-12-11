@@ -4,6 +4,7 @@ use App\Enums\MatchdayStatus;
 use App\Enums\Permission;
 use App\Enums\RoleName;
 use App\Enums\SeasonStatus;
+use App\Models\Automat;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\Friendly;
@@ -13,6 +14,7 @@ use App\Models\SeasonTeam;
 use App\Models\Tip;
 use App\Models\User;
 use App\Support\Friendlies;
+use App\Support\FriendlyPairing;
 use App\Support\Modules;
 use App\Support\PlayerCompetitions;
 use Illuminate\Support\Str;
@@ -79,18 +81,74 @@ test('a player in all four competition types cannot play a friendly', function (
         ->and(fn () => Friendlies::challenge($me, $matchday, $busy))->toThrow(DomainException::class);
 });
 
-test('one friendly per matchday and an open link goes to the first who accepts', function () {
+test('the same pair plays once per matchday and an open link goes to the first who accepts', function () {
     $matchday = friendlyMatchday();
     $me = friendlyPlayer($matchday, 1);
     $friend = friendlyPlayer($matchday, 2);
     $late = friendlyPlayer($matchday, 3);
 
     $link = Friendlies::challenge($me, $matchday);
-    expect(fn () => Friendlies::challenge($me, $matchday, $friend))->toThrow(DomainException::class);
-
     Friendlies::accept($link, $friend);
+
     expect($link->fresh()->opponent_id)->toBe($friend->id)
-        ->and(fn () => Friendlies::accept($link->fresh(), $late))->toThrow(DomainException::class);
+        ->and(fn () => Friendlies::accept($link->fresh(), $late))->toThrow(DomainException::class)
+        ->and(fn () => Friendlies::challenge($me, $matchday, $friend))->toThrow(DomainException::class)
+        ->and(fn () => Friendlies::challenge($friend, $matchday, $me))->toThrow(DomainException::class);
+});
+
+test('with friendlies a player has at most four matches in a matchday', function () {
+    $matchday = friendlyMatchday();
+    $me = friendlyPlayer($matchday, 1);
+    $cupPlayer = friendlyPlayer($matchday, 2, ['cup']);
+    $rivals = [friendlyPlayer($matchday, 3), friendlyPlayer($matchday, 4), friendlyPlayer($matchday, 5), friendlyPlayer($matchday, 6)];
+
+    // Tylko liga: trzy sparingi, każdy w innym wolnym typie rozgrywek.
+    foreach (array_slice($rivals, 0, 3) as $rival) {
+        Friendlies::accept(Friendlies::challenge($me, $matchday, $rival), $rival);
+    }
+
+    expect(Friendlies::openSets($me->id, $matchday))->toBe([])
+        ->and(Friendlies::blocker($me, $matchday))->not->toBeNull()
+        ->and(fn () => Friendlies::challenge($me, $matchday, $rivals[3]))->toThrow(DomainException::class)
+        ->and(array_map(fn ($t) => $t->value, PlayerCompetitions::types($me->id, $matchday->season_id, 1)))->toBe(['league', 'cup', 'champions', 'legends'])
+        ->and(Friendlies::openSets($cupPlayer->id, $matchday))->toBe(['champions', 'legends']);
+});
+
+test('an automat and a player in the friendly pool accept a challenge at once', function () {
+    $matchday = friendlyMatchday();
+    $me = friendlyPlayer($matchday, 1);
+    $bot = friendlyPlayer($matchday, 2);
+    $pool = friendlyPlayer($matchday, 3);
+    Automat::create(['user_id' => $bot->id, 'tip_mode' => Automat::MODE_FIXED, 'tip_lech' => 1, 'tip_opponent' => 0, 'minutes_before' => 60, 'active' => true]);
+    $pool->forceFill(['friendly_pool' => true])->save();
+
+    expect(Friendlies::challenge($me, $matchday, $bot)->status)->toBe(Friendly::ACCEPTED)
+        ->and(Friendlies::challenge($me, $matchday, $pool->fresh())->status)->toBe(Friendly::ACCEPTED);
+});
+
+test('automats pair up an hour before kick-off and a pool player gets the best free automat', function () {
+    $matchday = friendlyMatchday();
+    $automats = [];
+    foreach ([1, 2, 3] as $position) {
+        $automats[$position] = friendlyPlayer($matchday, $position);
+        Automat::create(['user_id' => $automats[$position]->id, 'tip_mode' => Automat::MODE_FIXED, 'tip_lech' => 1, 'tip_opponent' => 0, 'minutes_before' => 60, 'active' => true]);
+    }
+    $human = friendlyPlayer($matchday, 4);
+
+    // Gracz z puli: od razu sparing z najlepszym automatem (pierwszym na liście sezonu).
+    $friendly = FriendlyPairing::join($human);
+    expect($friendly?->status)->toBe(Friendly::ACCEPTED)
+        ->and($friendly?->opponent_id)->toBe($automats[1]->id)
+        ->and($human->fresh()->friendly_pool)->toBeTrue();
+
+    // Pary automatów: każdy gra z każdym najwyżej raz w kolejce, po kolei aż do limitu meczów.
+    FriendlyPairing::automats($matchday);
+    $pairs = Friendly::where('matchday_id', $matchday->id)->where('status', Friendly::ACCEPTED)->get()
+        ->map(fn (Friendly $f) => collect([$f->challenger_id, $f->opponent_id])->sort()->implode('-'));
+
+    expect($pairs->duplicates())->toBeEmpty()
+        ->and(Friendlies::activeFor($automats[1]->id, $matchday)->count())->toBeLessThanOrEqual(3)
+        ->and(Friendlies::activeFor($automats[3]->id, $matchday)->count())->toBeGreaterThanOrEqual(1);
 });
 
 test('the friendly is scored like a league duel and counts in the record', function () {

@@ -3,6 +3,9 @@
 namespace App\Support;
 
 use App\Enums\MatchdayStatus;
+use App\Models\Automat;
+use App\Models\CompetitionEntry;
+use App\Models\Fixture;
 use App\Models\Friendly;
 use App\Models\Matchday;
 use App\Models\Season;
@@ -15,17 +18,24 @@ use Illuminate\Support\Str;
 
 /**
  * Sparingi (mecze towarzyskie, 27.11.2026). Zasady:
- *  - sparing zajmuje wolny typ rozgrywek w kolejce: kto w tej kolejce gra we wszystkich czterech, nie może wyzwać
- *    ani przyjąć sparingu; każdy gra w swoim wolnym typie (pierwszym wolnym), z jego pytaniami i składem,
- *  - jeden sparing na gracza w kolejce, umawiany do pierwszego gwizdka; wyzwany musi przyjąć,
- *  - wyzwanie do gracza albo otwarty link (przyjmuje pierwszy, kto go otworzy i może zagrać),
+ *  - sparing zajmuje wolny typ rozgrywek w kolejce; każdy gra w swoim wolnym typie, z jego pytaniami i składem,
+ *  - najwyżej 4 mecze gracza w kolejce razem ze sparingami (11.12.2026): gracz tylko w lidze może mieć 3 sparingi,
+ *    a kto gra we wszystkich czterech typach rozgrywek, nie ma żadnego; sparingi umawia się do pierwszego gwizdka,
+ *  - wyzwanie do gracza albo otwarty link (przyjmuje pierwszy, kto go otworzy i może zagrać); ta sama para gra
+ *    w kolejce najwyżej jeden sparing; wyzwany musi przyjąć, chyba że jest automatem albo w puli sparingów
+ *    (sam akceptuje, App\Support\FriendlyPairing),
  *  - wynik liczony jak pojedynek ligowy (ScoreMatchday): atak (typ, zawodnicy, pytania) minus obrona rywala,
- *  - tylko prestiż: bilans na profilu, bez punktów do tabel i Hall of Fame. Zawodnicy ze sparingu odpoczywają jak zwykle.
+ *  - tylko prestiż: bilans na profilu, bez punktów do tabel, nagród i Hall of Fame. Zawodnicy ze sparingu dostają
+ *    tylko doświadczenie i odpoczywają jak po meczu; ich gole, asysty i czyste konta decydują tylko o wyniku
+ *    sparingu i nie trafiają do ich historii (Squad::settle).
  */
 final class Friendlies
 {
     /** Barwy kafelka sparingu (klucz CompetitionColors): stonowany grafit, żeby nie udawał rozgrywek. */
     public const COLORS = 'league_8';
+
+    /** Najwięcej meczów gracza w kolejce razem ze sparingami. */
+    public const MAX_MATCHES = 4;
 
     /** Czy moduł sparingów jest włączony (panel: Moduły). Wyłączony: bez stron, kafelków i rozliczania. */
     public static function on(): bool
@@ -60,34 +70,102 @@ final class Friendlies
         return array_values(array_diff(Questions::sets(), $taken));
     }
 
-    /** Sparing gracza w kolejce, który czeka na odpowiedź albo jest przyjęty. */
-    public static function activeFor(int $userId, Matchday $matchday): ?Friendly
+    /**
+     * Sparingi gracza w kolejce, które zajmują mu miejsce: przyjęte i jego wyzwania czekające na odpowiedź
+     * (wyzwanie do niego zajmie miejsce dopiero po przyjęciu).
+     *
+     * @return Collection<int, Friendly>
+     */
+    public static function activeFor(int $userId, Matchday $matchday): Collection
     {
-        return Friendly::of($userId)->where('matchday_id', $matchday->id)->whereIn('status', [Friendly::PENDING, Friendly::ACCEPTED])->first();
+        return Friendly::of($userId)->with(['challenger', 'opponent'])->where('matchday_id', $matchday->id)
+            ->whereIn('status', [Friendly::PENDING, Friendly::ACCEPTED])->orderBy('id')->get()
+            ->filter(fn (Friendly $friendly) => $friendly->setFor($userId) !== null)->values();
     }
 
-    /** Przyjęty sparing gracza w kolejce (z rywalami). */
-    public static function acceptedFor(int $userId, Matchday $matchday): ?Friendly
+    /**
+     * Przyjęte sparingi gracza w kolejce (z rywalami): typ rozgrywek gracza => sparing.
+     *
+     * @return Collection<string, Friendly>
+     */
+    public static function acceptedIn(int $userId, Matchday $matchday): Collection
     {
         if (! self::on()) {
-            return null;
+            return collect();
         }
 
-        return Friendly::of($userId)->with(['challenger', 'opponent'])->where('matchday_id', $matchday->id)->where('status', Friendly::ACCEPTED)->first();
+        return Friendly::of($userId)->with(['challenger', 'opponent'])->where('matchday_id', $matchday->id)
+            ->where('status', Friendly::ACCEPTED)->orderBy('id')->get()
+            ->keyBy(fn (Friendly $friendly) => (string) $friendly->setFor($userId))
+            ->forget('');
     }
 
-    /** Typ rozgrywek przyjętego sparingu gracza w kolejce sezonu (numer kolejki = runda). */
-    public static function setInRound(int $userId, int $seasonId, int $round): ?string
+    /**
+     * Typy rozgrywek przyjętych sparingów gracza w kolejce sezonu (numer kolejki = runda).
+     *
+     * @return list<string>
+     */
+    public static function setsInRound(int $userId, int $seasonId, int $round): array
     {
         if (! self::on()) {
-            return null;
+            return [];
         }
 
-        $friendly = Friendly::of($userId)->where('status', Friendly::ACCEPTED)
+        $sets = Friendly::of($userId)->where('status', Friendly::ACCEPTED)
             ->whereHas('matchday', fn ($q) => $q->where('season_id', $seasonId)->where('number', $round))
-            ->first();
+            ->get()
+            ->map(fn (Friendly $friendly) => (string) $friendly->setFor($userId))
+            ->all();
 
-        return $friendly?->setFor($userId);
+        return array_values(array_unique(array_filter($sets, fn (string $set) => $set !== '')));
+    }
+
+    /** Ile meczów gracz rozgrywa w kolejce w rozgrywkach sezonu (Liga Legend bywa dwoma pojedynkami, wolny los się nie liczy). */
+    public static function competitionMatches(int $userId, Matchday $matchday): int
+    {
+        $entryIds = CompetitionEntry::whereHas('seasonTeam', fn ($q) => $q->where('season_id', $matchday->season_id)->where('user_id', $userId))
+            ->pluck('id')->all();
+
+        $fixtures = $entryIds === [] ? 0 : Fixture::whereHas('competition', fn ($q) => $q->where('season_id', $matchday->season_id))
+            ->where('round', $matchday->number)
+            ->where(fn ($q) => $q->whereIn('home_entry_id', $entryIds)->orWhereIn('away_entry_id', $entryIds))
+            ->get()
+            ->reject(fn (Fixture $fixture) => $fixture->isBye())
+            ->count();
+
+        return max($fixtures, count(PlayerCompetitions::entryTypes($userId, $matchday->season_id, $matchday->number)));
+    }
+
+    /**
+     * Typy rozgrywek, w których gracz może jeszcze zagrać sparing w kolejce: wolne typy bez zajętych przez jego sparingi,
+     * najwyżej tyle, żeby razem z rozgrywkami sezonu i sparingami miał MAX_MATCHES meczów.
+     *
+     * @return list<string>
+     */
+    public static function openSets(int $userId, Matchday $matchday): array
+    {
+        $active = self::activeFor($userId, $matchday);
+        $taken = $active->map(fn (Friendly $friendly) => $friendly->setFor($userId))->all();
+        $free = array_values(array_diff(self::freeSets($userId, $matchday), $taken));
+        $room = self::MAX_MATCHES - self::competitionMatches($userId, $matchday) - $active->count();
+
+        return array_slice($free, 0, max(0, $room));
+    }
+
+    /** Czy ta para ma już w kolejce sparing (czekający albo przyjęty). */
+    public static function paired(int $userId, int $rivalId, Matchday $matchday, ?Friendly $except = null): bool
+    {
+        return Friendly::where('matchday_id', $matchday->id)->whereIn('status', [Friendly::PENDING, Friendly::ACCEPTED])
+            ->when($except, fn ($q) => $q->whereKeyNot($except->id))
+            ->where(fn ($q) => $q->where(fn ($w) => $w->where('challenger_id', $userId)->where('opponent_id', $rivalId))
+                ->orWhere(fn ($w) => $w->where('challenger_id', $rivalId)->where('opponent_id', $userId)))
+            ->exists();
+    }
+
+    /** Czy gracz sam akceptuje wyzwania: automat albo gracz w puli sparingów. */
+    public static function acceptsAutomatically(User $user): bool
+    {
+        return $user->friendly_pool || Automat::where('user_id', $user->id)->where('active', true)->exists();
     }
 
     /** Dlaczego gracz nie może teraz umówić sparingu w kolejce (null: może). */
@@ -105,9 +183,8 @@ final class Friendlies
         if (self::freeSets($user->id, $matchday) === []) {
             return __('You play in all four competition types in this matchday, so there is no room for a friendly.');
         }
-        $active = self::activeFor($user->id, $matchday);
-        if ($active && $active->id !== $except?->id) {
-            return __('You already have a friendly in this matchday.');
+        if (self::openSets($user->id, $matchday) === []) {
+            return __('You have no room for another friendly in this matchday (up to :max matches per matchday).', ['max' => self::MAX_MATCHES]);
         }
 
         return null;
@@ -131,6 +208,9 @@ final class Friendlies
             if (self::blocker($opponent, $matchday)) {
                 throw new DomainException(__(':team cannot play a friendly in this matchday.', ['team' => self::teamName($opponent)]));
             }
+            if (self::paired($me->id, $opponent->id, $matchday)) {
+                throw new DomainException(__('You already have a friendly with :team in this matchday.', ['team' => self::teamName($opponent)]));
+            }
         }
 
         $friendly = Friendly::create([
@@ -138,9 +218,16 @@ final class Friendlies
             'challenger_id' => $me->id,
             'opponent_id' => $opponent?->id,
             'token' => Str::random(32),
-            'challenger_set' => self::freeSets($me->id, $matchday)[0],
+            'challenger_set' => self::openSets($me->id, $matchday)[0],
             'status' => Friendly::PENDING,
         ]);
+
+        // Automat i gracz z puli sparingów przyjmują od razu.
+        if ($opponent && self::acceptsAutomatically($opponent)) {
+            self::accept($friendly, $opponent);
+
+            return $friendly->refresh();
+        }
 
         if ($opponent && Push::enabled() && $opponent->wantsPush('friendly')) {
             $opponent->notify(new PushMessage(
@@ -181,12 +268,19 @@ final class Friendlies
         if ($reason = self::blocker($me, $matchday, $friendly)) {
             throw new DomainException($reason);
         }
+        if (self::paired($me->id, $friendly->challenger_id, $matchday, $friendly)) {
+            throw new DomainException(__('You already have a friendly with :team in this matchday.', ['team' => self::teamName($friendly->challenger)]));
+        }
 
         $friendly->update([
             'opponent_id' => $me->id,
-            'opponent_set' => self::freeSets($me->id, $matchday)[0],
+            'opponent_set' => self::openSets($me->id, $matchday)[0],
             'status' => Friendly::ACCEPTED,
         ]);
+
+        // Automat, który już zagrał w tej kolejce, dobiera skład i odpowiedzi także do sparingu.
+        Automats::refresh($friendly->challenger_id, $matchday);
+        Automats::refresh($me->id, $matchday);
 
         $challenger = $friendly->challenger;
         if ($challenger && Push::enabled() && $challenger->wantsPush('friendly')) {
