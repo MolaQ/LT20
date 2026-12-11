@@ -116,6 +116,10 @@
 
         @if ($fAll->isEmpty())
             <div class="px-1 text-sm opacity-80">{{ __('No friendlies in this matchday.') }}</div>
+            @php($fNext = $this->friendlyNextRound())
+            @if ($fNext !== null && $fNext !== $round)
+                <button type="button" wire:click="goToRound({{ $fNext }})" class="px-1 text-left text-sm font-semibold underline-offset-2 hover:underline">{{ __('Arranged friendlies: matchday :number →', ['number' => $fNext]) }}</button>
+            @endif
         @endif
         {{-- Mecze zalogowanego gracza na stałe na górze --}}
         @foreach ($fMineList as $friendly)
@@ -156,6 +160,10 @@
     </div>
     @if ($fAll->isEmpty())
         <x-ui.text>{{ __('No friendlies in this matchday.') }}</x-ui.text>
+        @php($fNext = $this->friendlyNextRound())
+        @if ($fNext !== null && $fNext !== $round)
+            <x-ui.button size="sm" wire:click="goToRound({{ $fNext }})">{{ __('Arranged friendlies: matchday :number →', ['number' => $fNext]) }}</x-ui.button>
+        @endif
     @else
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             @foreach ($fAll as $friendly)

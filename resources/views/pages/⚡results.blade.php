@@ -177,6 +177,10 @@ new #[Layout('layouts::public')] class extends Component {
         if ($this->round < 1 || $this->round > Matchday::PER_SEASON) {
             $this->round = max(1, (int) Matchday::where('season_id', $this->season?->id ?? 0)
                 ->where('status', \App\Enums\MatchdayStatus::Played)->max('number'));
+            // Sparingi (12.12.2026): bez wybranej kolejki od razu kolejka z umówionymi, jeszcze nierozegranymi sparingami.
+            if ($this->key === self::FRIENDLIES && ($next = $this->friendlyNextRound()) !== null) {
+                $this->round = $next;
+            }
         }
     }
 
@@ -332,6 +336,32 @@ new #[Layout('layouts::public')] class extends Component {
 
         return Competition::where('season_id', $this->season->id)->get()
             ->mapWithKeys(fn(Competition $c) => [$this->keyOf($c) => $c->trophyKey()])->all() + [self::FRIENDLIES => 'friendlies'];
+    }
+
+    /**
+     * Najbliższa kolejka sezonu z umówionymi (przyjętymi), jeszcze nierozliczonymi sparingami; null, gdy takiej nie ma.
+     */
+    public function friendlyNextRound(): ?int
+    {
+        if (! $this->season) {
+            return null;
+        }
+        $number = Matchday::where('season_id', $this->season->id)
+            ->whereIn('id', \App\Models\Friendly::where('status', \App\Models\Friendly::ACCEPTED)->whereNull('settled_at')->select('matchday_id'))
+            ->min('number');
+
+        return $number !== null ? (int) $number : null;
+    }
+
+    /** Przejście do wskazanej kolejki (np. z karty sparingów do kolejki z umówionymi sparingami). */
+    public function goToRound(int $round): void
+    {
+        if ($round < 1 || $round > Matchday::PER_SEASON || $round === $this->round) {
+            return;
+        }
+        $this->round = $round;
+        unset($this->table, $this->tableMoves, $this->finalMoves, $this->legendsOut, $this->cupPlayed, $this->matchday, $this->matches, $this->friendlyMatches);
+        $this->updatedRound();
     }
 
     #[Computed]
