@@ -28,6 +28,8 @@
                 'textCopied' => __('Text copied: paste it next to the image.'),
                 'copyFailed' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post.'),
                 'copyFailedText' => __('The text is selected: copy it with Ctrl+C.'),
+                'x' => __('Post on X'),
+                'xPaste' => __('Image copied and a new post on X opened: paste the image (Ctrl+V) and publish.'),
                 'hashtag' => config('club.hashtag'),
                 // Podpis każdego udostępnienia: hashtag gry i adres strony.
                 'text' => trim((config('club.hashtag') ? '#'.config('club.hashtag').' ' : '').$brand),

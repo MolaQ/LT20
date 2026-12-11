@@ -147,6 +147,31 @@ const showPreview = (blob, file, labels) => {
         a.remove();
         done(labels.copyFailed, false);
     });
+    // „Opublikuj na X” (wraca 11.12.2026): obrazek do schowka (zanim nowa karta zabierze stronie fokus), potem nowy post
+    // na X z tekstem w nowej karcie; w poście wystarczy Ctrl+V. Bez dostępu do schowka obrazek się pobiera.
+    if (labels.x) {
+        button(labels.x, false, async () => {
+            let copied = false;
+            if (navigator.clipboard?.write && window.ClipboardItem) {
+                try {
+                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                    copied = true;
+                } catch (e) {
+                    console.warn(e);
+                }
+            }
+            window.open('https://x.com/intent/post?text=' + encodeURIComponent(textBox.textContent), '_blank', 'noopener');
+            if (!copied) {
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = file.name;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            }
+            done(copied ? labels.xPaste : labels.copyFailed, copied);
+        });
+    }
     // Systemowe „Udostępnij” tylko na telefonie i tablecie: na komputerze z Windows okno udostępniania często
     // kończy się komunikatem „Spróbuj ponownie” (18.11.2026), tam lepsze są przyciski kopiowania.
     const touch = window.matchMedia?.('(pointer: coarse)').matches;

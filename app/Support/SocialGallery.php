@@ -14,18 +14,20 @@ use App\Models\Season;
  */
 final class SocialGallery
 {
-    /** @return list<array{group: string, label: string, url: string, lazy?: bool}> */
+    /** @return list<array{key: string, group: string, label: string, url: string, lazy?: bool}> */
     public static function sources(): array
     {
         $sources = [
-            ['group' => __('Matchday'), 'label' => __('Matchday graphics'), 'url' => route('dashboard.matchday-graphics')],
-            ['group' => __('Matchday'), 'label' => __('Home page'), 'url' => route('home')],
-            ['group' => __('Awards'), 'label' => __('Race for the awards'), 'url' => route('awards')],
+            // Klucz (key) jest stały między kolejkami: po nim kolejka publikacji na X (App\Support\XQueue) znajduje stronę grafiki.
+            ['key' => 'matchday-graphics', 'group' => __('Matchday'), 'label' => __('Matchday graphics'), 'url' => route('dashboard.matchday-graphics')],
+            ['key' => 'summary', 'group' => __('Matchday'), 'label' => __('Matchday summary'), 'url' => route('dashboard.matchday-summary')],
+            ['key' => 'home', 'group' => __('Matchday'), 'label' => __('Home page'), 'url' => route('home')],
+            ['key' => 'awards', 'group' => __('Awards'), 'label' => __('Race for the awards'), 'url' => route('awards')],
             // Grafiki zawodników (App\Support\PlayerGraphics): zestawy z jednego wczytania strony, własne parametry na stronie grafik.
-            ['group' => __('Footballers'), 'label' => __('Stars of the matchday'), 'url' => route('dashboard.player-graphics', ['pack' => 'matchday'])],
-            ['group' => __('Footballers'), 'label' => __('Season rankings'), 'url' => route('dashboard.player-graphics', ['pack' => 'season'])],
+            ['key' => 'players-matchday', 'group' => __('Footballers'), 'label' => __('Stars of the matchday'), 'url' => route('dashboard.player-graphics', ['pack' => 'matchday'])],
+            ['key' => 'players-season', 'group' => __('Footballers'), 'label' => __('Season rankings'), 'url' => route('dashboard.player-graphics', ['pack' => 'season'])],
             // Grafiki promocyjne gry (09.12.2026) w formacie posta 4:5; inne formaty na stronie grafik.
-            ['group' => __('Game promotion'), 'label' => __('Promo graphics'), 'url' => route('dashboard.promo-graphics')],
+            ['key' => 'promo', 'group' => __('Game promotion'), 'label' => __('Promo graphics'), 'url' => route('dashboard.promo-graphics')],
         ];
 
         $season = Season::current();
@@ -39,6 +41,7 @@ final class SocialGallery
                 $round = max(1, (int) Fixture::where('competition_id', $competition->id)->whereNotNull('home_goals')->max('round'));
                 $backyard = $competition->isBackyard();
                 $source = [
+                    'key' => 'competition-'.$competition->id,
                     // Grupy: ligi (z Ligą Legend), puchary (krajowy i europejskie) i ligi podwórkowe.
                     'group' => match (true) {
                         $backyard => __('Backyard leagues'),

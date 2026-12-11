@@ -328,6 +328,14 @@ new class extends Component {
      *
      * @param  list<string>  $keys
      */
+    /** Grafika z galerii do zestawu publikowanego ręcznie na X (po kolejce albo promocja). */
+    public function addToX(string $set, string $source, string $title): void
+    {
+        abort_unless(in_array($set, \App\Support\XQueue::SETS, true) && $source !== '' && $title !== '', 422);
+        \App\Support\XQueue::add($set, $source, $title);
+        $this->dispatch('ui-toast', variant: 'success', text: $set === \App\Support\XQueue::PROMO ? __('Added to the promotion set on X.') : __('Added to the after-matchday set on X.'));
+    }
+
     public function reorderRecap(array $keys): void
     {
         $account = Facebook::account();
@@ -549,6 +557,11 @@ new class extends Component {
                                         <button type="button" x-on:click="copy(item)" x-bind:disabled="!item.blob" class="py-1.5 hover:bg-ui-raised disabled:opacity-40">{{ __('Copy') }}</button>
                                         <a x-bind:href="item.thumb || '#'" x-bind:download="'lechtyper-' + item.key + '.png'" class="border-x border-ui-line py-1.5 text-center hover:bg-ui-raised">{{ __('Download') }}</a>
                                         <button type="button" x-on:click="enqueue(item)" x-bind:disabled="!item.blob || item.busy" class="py-1.5 text-club hover:bg-ui-raised disabled:opacity-40">{{ __('+ Queue') }}</button>
+                                    </div>
+                                    {{-- Zestawy do ręcznej publikacji na X (App\Support\XQueue, strona Publikacja na X) --}}
+                                    <div class="grid grid-cols-2 border-t border-ui-line text-[11px] font-semibold">
+                                        <button type="button" x-on:click="$wire.addToX('summary', item.sourceKey, item.title)" x-bind:disabled="!item.sourceKey" class="py-1.5 hover:bg-ui-raised disabled:opacity-40" title="{{ __('Add to the set published on X after every matchday') }}">{{ __('X: after matchday') }}</button>
+                                        <button type="button" x-on:click="$wire.addToX('promo', item.sourceKey, item.title)" x-bind:disabled="!item.sourceKey" class="border-s border-ui-line py-1.5 hover:bg-ui-raised disabled:opacity-40" title="{{ __('Add to the rotating promotion set on X') }}">{{ __('X: promotion') }}</button>
                                     </div>
                                     <button type="button" x-on:click="more = !more" class="border-t border-ui-line py-1 text-[11px] text-ui-muted hover:bg-ui-raised" x-text="more ? @js(__('Less')) : @js(__('More'))"></button>
                                     <div x-show="more" x-cloak class="space-y-1.5 border-t border-ui-line p-2">

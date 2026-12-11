@@ -53,6 +53,8 @@
             // Grafiki i publikacje (06.12.2026): jedno miejsce z galerią i kolejką; osobne strony grafik tylko dla tych,
             // którzy nie widzą mediów (galeria wczytuje je w tle, więc trasy zostają).
             $item('megaphone', 'dashboard.social', __('Graphics and posts'), show: $canRoles),
+            // Publikacja na X (11.12.2026): ręczna kolejka grafik po kolejce i promocji (App\Support\XQueue).
+            $item('paper-airplane', 'dashboard.x-queue', __('Publishing on X'), show: $canRoles),
             $item('photo', 'dashboard.matchday-graphics', __('Matchday graphics'), show: $canSeasons && ! $canRoles),
             $item('star', 'dashboard.player-graphics', __('Player graphics'), show: $canSeasons && ! $canRoles),
             // Grafiki promocyjne (09.12.2026) dla wszystkich z sezonami: format (4:5, 1:1, 9:16, 1.91:1) wybiera się na stronie.

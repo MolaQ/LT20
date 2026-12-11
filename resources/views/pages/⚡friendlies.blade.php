@@ -66,6 +66,24 @@ new #[Layout('layouts::shell')] class extends Component {
         return $this->matchday ? Friendlies::activeFor($this->me()->id, $this->matchday) : collect();
     }
 
+    /**
+     * Ile meczów gram w kolejce w rozgrywkach sezonu i ile sparingów mogę jeszcze umówić (razem najwyżej MAX_MATCHES).
+     *
+     * @return array{matches: int, left: int}|null
+     */
+    #[Computed]
+    public function room(): ?array
+    {
+        if (! $this->matchday) {
+            return null;
+        }
+
+        return [
+            'matches' => Friendlies::competitionMatches($this->me()->id, $this->matchday),
+            'left' => count(Friendlies::openSets($this->me()->id, $this->matchday)),
+        ];
+    }
+
     /** Typ rozgrywek, w którym zagram kolejny sparing (pierwszy wolny). */
     #[Computed]
     public function mySet(): ?string
@@ -293,7 +311,7 @@ new #[Layout('layouts::shell')] class extends Component {
 
     private function refresh(): void
     {
-        unset($this->active, $this->blocker, $this->incoming, $this->invite, $this->mySet, $this->results, $this->available, $this->pool);
+        unset($this->active, $this->room, $this->blocker, $this->incoming, $this->invite, $this->mySet, $this->results, $this->available, $this->pool);
     }
 }; ?>
 
@@ -374,6 +392,22 @@ new #[Layout('layouts::shell')] class extends Component {
             </x-ui.card>
         @endif
     @endforeach
+
+    {{-- Ile sparingów mogę umówić (11.12.2026): razem z meczami w rozgrywkach najwyżej 4 w kolejce; zawodnicy zbierają tylko doświadczenie --}}
+    @if ($room = $this->room)
+        <x-ui.callout icon="information-circle">
+            <p class="text-sm">
+                {{ trans_choice('In this matchday you play :n match in the competitions.|In this matchday you play :n matches in the competitions.|In this matchday you play :n matches in the competitions.', $room['matches'], ['n' => $room['matches']]) }}
+                @if ($room['left'] > 0)
+                    <b>{{ trans_choice('You can arrange :n more friendly|You can arrange :n more friendlies|You can arrange :n more friendlies', $room['left'], ['n' => $room['left']]) }}</b>
+                @else
+                    <b>{{ __('You cannot arrange another friendly') }}</b>
+                @endif
+                {{ __('(up to :max matches in a matchday).', ['max' => Friendlies::MAX_MATCHES]) }}
+            </p>
+            <p class="mt-1 text-sm">{{ __('In friendlies your players gain only experience. It can help in cup matches: a drawn tie goes to the team whose fielded players have more experience.') }}</p>
+        </x-ui.callout>
+    @endif
 
     @if ($this->blocker)
         <x-ui.card class="text-sm text-ui-muted">{{ $this->blocker }}</x-ui.card>

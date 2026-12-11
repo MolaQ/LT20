@@ -19,7 +19,7 @@
         (09.12.2026: w jasnym motywie grafiki były białe na białym).
     --}}
     <div x-data="graphicScale" class="relative w-full overflow-hidden rounded-lg" :style="{ height: `${height}px` }">
-        <div data-share-target data-share-size="1080" data-fit-more="{{ __('and :n more') }}"
+        <div data-share-target data-share-size="1080" data-share-text="{{ $text }}" data-fit-more="{{ __('and :n more') }}"
             class="relative w-[360px] origin-top-left overflow-hidden rounded-lg text-white"
             :class="{ story: 'aspect-[9/16]', post: 'aspect-[4/5]', wide: 'aspect-[1200/630]' }[fmt] ?? 'aspect-square'"
             :style="{ transform: `scale(${scale})` }"
