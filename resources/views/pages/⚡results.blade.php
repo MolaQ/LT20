@@ -258,7 +258,7 @@ new #[Layout('layouts::public')] class extends Component {
 
         unset($this->season, $this->options, $this->competition, $this->isCup, $this->hasTable, $this->table,
             $this->isEuropean, $this->groupTables, $this->isLegends, $this->myEntry, $this->myPath, $this->cupPath, $this->cupPlayed, $this->matchday, $this->matches, $this->myTeamId,
-            $this->isFriendlies, $this->friendliesTable, $this->friendlyMatches, $this->friendliesChampion);
+            $this->isFriendlies, $this->friendliesTable, $this->friendlyMatches, $this->friendlyList, $this->friendliesChampion);
 
         $this->normalize();
         $this->resetPage('matchesPage');
@@ -281,7 +281,7 @@ new #[Layout('layouts::public')] class extends Component {
         $this->key = $target;
         $this->teamId = null;
         unset($this->competition, $this->isCup, $this->hasTable, $this->table, $this->isEuropean, $this->groupTables, $this->isLegends, $this->myEntry,
-            $this->myPath, $this->cupPath, $this->cupPlayed, $this->matches, $this->isFriendlies, $this->friendliesTable, $this->friendlyMatches, $this->friendliesChampion);
+            $this->myPath, $this->cupPath, $this->cupPlayed, $this->matches, $this->isFriendlies, $this->friendliesTable, $this->friendlyMatches, $this->friendlyList, $this->friendliesChampion);
         $this->updatedKey();
     }
 
@@ -367,8 +367,26 @@ new #[Layout('layouts::public')] class extends Component {
             ->where('matchday_id', $this->matchday->id)
             ->where('status', \App\Models\Friendly::ACCEPTED)
             ->get()
-            ->sortBy(fn (\App\Models\Friendly $f) => [$f->settled_at === null ? 1 : 0, -((int) $f->challenger_goals + (int) $f->opponent_goals), $f->id])
+            // Od najciekawszych (11.12.2026): suma numerów obu drużyn na liście sezonu (FriendlyPairing::rank), bot na końcu.
+            ->sortBy(fn (\App\Models\Friendly $f) => [$this->friendlyListNo((int) $f->challenger_id) + ($f->opponent_id ? $this->friendlyListNo((int) $f->opponent_id) : 100000), $f->id])
             ->values();
+    }
+
+    /**
+     * Sparingi: numery graczy na liście sezonu z bieżących wyników (id gracza => numer), jak przy dobieraniu par.
+     *
+     * @return array<int, int>
+     */
+    #[Computed]
+    public function friendlyList(): array
+    {
+        return $this->isFriendlies && $this->season ? \App\Support\FriendlyPairing::rank($this->season->id) : [];
+    }
+
+    /** Numer gracza na liście sezonu (bez miejsca na liście: na końcu). */
+    public function friendlyListNo(int $userId): int
+    {
+        return $this->friendlyList[$userId] ?? 10000;
     }
 
     /** Sparingi: Król Sparingów zakończonego sezonu. */

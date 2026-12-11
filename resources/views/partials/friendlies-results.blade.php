@@ -11,7 +11,26 @@
     $fMe = auth()->id();
     $fChampion = $this->friendliesChampion;
 @endphp
-<div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+{{-- Dwie zakładki (11.12.2026): tabela z meczami kolejki obok (własne na stałe, reszta rotuje) i wszystkie mecze kolejki
+     w kartach jak w Pucharze Polski, od najciekawszych, ze stronami. --}}
+@php
+    $fAll = $this->friendlyMatches;
+    $fMineList = $fAll->filter(fn ($f) => $fMe !== null && in_array($fMe, [(int) $f->challenger_id, (int) $f->opponent_id], true))->values();
+    $fOthers = $fAll->reject(fn ($f) => $fMe !== null && in_array($fMe, [(int) $f->challenger_id, (int) $f->opponent_id], true))->values();
+    $fVisible = 6;
+    $fPerPage = 24;
+    $fPages = max(1, (int) ceil($fAll->count() / $fPerPage));
+@endphp
+<div x-data="{ fTab: 'table', fPage: 1 }" class="space-y-4">
+<div class="flex gap-1 rounded-2xl bg-ui-raised p-1" role="tablist">
+    <button type="button" role="tab" @click="fTab = 'table'" :class="fTab === 'table' ? 'bg-ui-surface shadow' : 'text-ui-muted hover:text-ui-ink'"
+        class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition">{{ __('Table') }}</button>
+    <button type="button" role="tab" @click="fTab = 'matches'" :class="fTab === 'matches' ? 'bg-ui-surface shadow' : 'text-ui-muted hover:text-ui-ink'"
+        class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition">{{ __('Matches') }}
+        @if ($fAll->isNotEmpty())<span class="rounded-full bg-ui-raised px-1.5 text-[11px] tabular-nums">{{ $fAll->count() }}</span>@endif
+    </button>
+</div>
+<div x-show="fTab === 'table'" class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
     {{-- ============ Tabela sparingów ============ --}}
     <section data-share-target class="self-start overflow-hidden rounded-2xl p-1 shadow-md lg:self-stretch" style="{{ $fCard }}">
         <header class="flex items-center justify-between gap-2.5 px-3 pb-1.5 pt-2">
@@ -95,33 +114,67 @@
             </div>
         </header>
 
-        @forelse ($this->friendlyMatches as $friendly)
-            @php
-                $fPlayed = $friendly->settled_at !== null;
-                $fMine = $fMe !== null && in_array($fMe, [(int) $friendly->challenger_id, (int) $friendly->opponent_id], true);
-                $homeWon = $fPlayed && $friendly->challenger_goals > $friendly->opponent_goals;
-                $awayWon = $fPlayed && $friendly->opponent_goals > $friendly->challenger_goals;
-            @endphp
-            <div wire:key="ffx-{{ $friendly->id }}"
-                class="{{ $fMine ? 'ring-2 ring-amber-400' : '' }} grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-black/20 px-2 py-1.5 text-sm">
-                <span class="flex min-w-0 items-center justify-end gap-1 {{ $homeWon ? 'font-bold' : 'opacity-85' }}">
-                    <span class="truncate">{{ \App\Support\Friendlies::teamName($friendly->challenger) }}</span>
-                </span>
-                @if ($fPlayed)
-                    <span class="comp-badge min-w-14 rounded-md px-2 py-0.5 text-center text-base font-black tabular-nums shadow">{{ (int) $friendly->challenger_goals }}:{{ (int) $friendly->opponent_goals }}</span>
-                @else
-                    <span class="min-w-14 rounded-md border border-dashed border-current px-2 py-0.5 text-center text-base font-bold tabular-nums opacity-60">–:–</span>
-                @endif
-                <span class="flex min-w-0 items-center gap-1 text-left {{ $awayWon ? 'font-bold' : 'opacity-85' }}">
-                    <span class="truncate {{ $friendly->opponent_bot_id ? 'italic' : '' }}">{{ $friendly->rivalName((int) $friendly->challenger_id) }}</span>
-                </span>
-            </div>
-        @empty
+        @if ($fAll->isEmpty())
             <div class="px-1 text-sm opacity-80">{{ __('No friendlies in this matchday.') }}</div>
-        @endforelse
+        @endif
+        {{-- Mecze zalogowanego gracza na stałe na górze --}}
+        @foreach ($fMineList as $friendly)
+            @include('partials.friendly-match-row', ['friendly' => $friendly, 'mine' => true])
+        @endforeach
+        {{-- Pozostałe: widać kilka, co 4 s przesuwają się o jeden (pauza po najechaniu), więc po chwili pokażą się wszystkie --}}
+        @if ($fOthers->isNotEmpty())
+            <div class="flex flex-col gap-1.5"
+                @if ($fOthers->count() > $fVisible) x-data="{ start: 0, n: {{ $fOthers->count() }}, paused: false, slot(i) { return (i - this.start + this.n) % this.n } }"
+                    x-init="setInterval(() => { if (! paused && ! document.hidden) start = (start + 1) % n }, 4000)"
+                    @mouseenter="paused = true" @mouseleave="paused = false" @endif>
+                @foreach ($fOthers as $friendly)
+                    <div @if ($fOthers->count() > $fVisible) x-show="slot({{ $loop->index }}) < {{ $fVisible }}" :style="{ order: slot({{ $loop->index }}) }"
+                        x-transition:enter="transition duration-500" x-transition:enter-start="opacity-0 translate-y-1" @endif>
+                        @include('partials.friendly-match-row', ['friendly' => $friendly, 'mine' => false])
+                    </div>
+                @endforeach
+            </div>
+            @if ($fAll->count() > $fVisible)
+                <button type="button" @click="fTab = 'matches'; fPage = 1" class="comp-accent mt-1 px-1 text-left text-xs font-bold hover:underline">{{ __('All matches') }} ({{ $fAll->count() }}) →</button>
+            @endif
+        @endif
 
         @auth
             <a href="{{ route('friendlies') }}" wire:navigate class="comp-accent mt-1 px-1 text-xs font-bold hover:underline">{{ __('Arrange a friendly') }} →</a>
         @endauth
     </section>
+</div>
+
+{{-- ============ Wszystkie sparingi kolejki: karty jak w Pucharze Polski, od najciekawszych, ze stronami ============ --}}
+<section x-show="fTab === 'matches'" x-cloak data-share-target class="space-y-3 rounded-2xl border border-ui-line bg-ui-surface p-4 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <x-ui.heading>{{ __('Matchday :number', ['number' => $round]) }} · {{ __('Friendly matches') }}</x-ui.heading>
+        <div class="flex items-center gap-2">
+            <x-ui.text class="text-xs tabular-nums">{{ trans_choice(':count match|:count matches', $fAll->count(), ['count' => $fAll->count()]) }}</x-ui.text>
+            <x-share-image :title="__('Matchday :number', ['number' => $round]).' · '.__('Friendly matches')" class="text-ui-muted" />
+        </div>
+    </div>
+    @if ($fAll->isEmpty())
+        <x-ui.text>{{ __('No friendlies in this matchday.') }}</x-ui.text>
+    @else
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            @foreach ($fAll as $friendly)
+                @php
+                    $fIsMine = $fMe !== null && in_array($fMe, [(int) $friendly->challenger_id, (int) $friendly->opponent_id], true);
+                @endphp
+                <div x-show="fPage === {{ intdiv($loop->index, $fPerPage) + 1 }}" wire:key="fcard-{{ $friendly->id }}">
+                    @include('partials.friendly-match-card', ['friendly' => $friendly, 'mine' => $fIsMine])
+                </div>
+            @endforeach
+        </div>
+        @if ($fPages > 1)
+            <div class="flex items-center justify-between gap-2 pt-1">
+                <x-ui.btn size="sm" variant="ghost" icon="chevron-left" @click="fPage = Math.max(1, fPage - 1)" x-bind:disabled="fPage === 1" />
+                <x-ui.text class="text-xs tabular-nums">{{ __('Page') }} <span x-text="fPage"></span> / {{ $fPages }}</x-ui.text>
+                <x-ui.btn size="sm" variant="ghost" icon="chevron-right" @click="fPage = Math.min({{ $fPages }}, fPage + 1)" x-bind:disabled="fPage === {{ $fPages }}" />
+            </div>
+        @endif
+        <p class="text-xs italic text-ui-muted">{{ __('From the most interesting: the lower the sum of both teams\' numbers on the season list (current results), the higher the match. The number is shown next to the team.') }}</p>
+    @endif
+</section>
 </div>
