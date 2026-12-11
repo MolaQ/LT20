@@ -273,6 +273,8 @@ new #[Layout('layouts::public')] class extends Component {
     $myTeam = $this->myTeamId();
     $race = $this->race;
     $leader = ($this->ranking[0]['rank'] ?? null) !== null ? $this->ranking[0]['value'] : 0;
+    // Fair Play: próg minut do klasyfikacji liczony od najbardziej zapracowanej drużyny.
+    $fairMax = $award === 'fair_play' ? max(array_column($this->ranking, 'minutes') ?: [0]) : 0;
     $tierTone = fn (int $tier) => match (true) {
         $tier === 1 => 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200',
         $tier <= 4 => 'bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-200',
@@ -545,7 +547,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 <th class="hidden px-2 text-right sm:table-cell" title="{{ __('Attack points') }}">{{ __('Att.') }}</th>
                                 <th class="hidden px-2 text-right sm:table-cell" title="{{ __('Defence points') }}">{{ __('Def.') }}</th>
                             @elseif ($award === 'fair_play')
-                                <th class="hidden px-2 text-right sm:table-cell" title="{{ __('Matches with a tip and a full squad / all matches') }}">{{ __('Full matches') }}</th>
+                                <th class="hidden px-2 text-right sm:table-cell" title="{{ __('Minutes played by the designated players') }}">{{ __('Minutes') }}</th>
                                 <th class="hidden px-2 text-right sm:table-cell">{{ __('Card points') }}</th>
                             @elseif ($award === 'scorers')
                                 <th class="hidden px-2 text-right sm:table-cell" title="{{ __('Place in the league table') }}">{{ __('Place') }}</th>
@@ -561,10 +563,10 @@ new #[Layout('layouts::public')] class extends Component {
                                 $mine = $myTeam && $row['team_id'] === $myTeam;
                                 $outside = $row['rank'] === null;
                             @endphp
-                            {{-- Fair Play: drużyny z za małą liczbą pełnych meczów pod kreską --}}
+                            {{-- Fair Play: drużyny z za małą liczbą minut pod kreską --}}
                             @if ($outside && ($loop->first || $this->pageItems[$loop->index - 1]['rank'] !== null))
                                 <tr wire:key="race-outside-{{ $loop->index }}">
-                                    <td colspan="8" class="bg-zinc-50 px-4 py-2.5 text-xs font-bold text-ui-muted dark:bg-white/5">{{ __('Outside the ranking: too few full matches (with a tip and a full squad)') }}</td>
+                                    <td colspan="8" class="bg-zinc-50 px-4 py-2.5 text-xs font-bold text-ui-muted dark:bg-white/5">{{ __('Outside the ranking: too few minutes played by the designated players') }}</td>
                                 </tr>
                             @endif
                             <tr wire:key="race-{{ $award }}-{{ $row['team_id'] }}" class="{{ $mine ? 'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' : '' }}" @if ($mine) id="moje-miejsce" @endif>
@@ -592,7 +594,7 @@ new #[Layout('layouts::public')] class extends Component {
                                     <span class="{{ $tierTone($row['tier']) }} mt-0.5 inline-block rounded px-1.5 text-[10px] font-semibold">{{ $leagueName($row['tier']) }}</span>
                                     @if ($outside)
                                         <span class="mt-0.5 block text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                                            {{ __(':full of :matches full, needed :need', ['full' => $row['full'], 'matches' => $row['matches'], 'need' => max(\App\Support\HallOfFame::FAIR_PLAY_MATCHES, (int) ceil(\App\Support\HallOfFame::FAIR_PLAY_SHARE * $row['matches']))]) }}
+                                            {{ __(':minutes of :need min needed', ['minutes' => number_format($row['minutes'], 0, ',', ' '), 'need' => number_format((int) ceil(\App\Support\HallOfFame::FAIR_PLAY_SHARE * $fairMax), 0, ',', ' ')]) }}
                                         </span>
                                     @endif
                                 </td>
@@ -604,7 +606,7 @@ new #[Layout('layouts::public')] class extends Component {
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['place'] }}.</td>
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['played'] }}</td>
                                 @elseif ($award === 'fair_play')
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['full'] }}/{{ $row['matches'] }}</td>
+                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ number_format($row['minutes'], 0, ',', ' ') }}</td>
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['cards'] }}</td>
                                 @endif
                                 @php

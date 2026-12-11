@@ -4269,5 +4269,12 @@
     "soon": "zaraz",
     ":count h and more": ":count h i więcej",
     "Injured: :count": "Kontuzjowani: :count",
-    "Plaster: :count": "Z plastrem: :count"
+    "Plaster: :count": "Z plastrem: :count",
+    "The fewest card points per 1000 minutes played by the designated players, so a player who does not play changes nothing. Cards: a yellow card is :yellow point, two yellow cards :second points, a red card :red points. Ranked are teams that played at least :share% of the minutes of the busiest team.": "Najmniej punktów za kartki na 1000 minut gry wystawionych zawodników, więc zawodnik, który nie gra, niczego nie zmienia. Kartki: żółta :yellow pkt, dwie żółte :second pkt, czerwona :red pkt. W klasyfikacji są drużyny, które zagrały co najmniej :share% minut najbardziej zapracowanej drużyny.",
+    "Pts/1000 min": "Pkt/1000 min",
+    "Minutes played by the designated players": "Minuty gry wystawionych zawodników",
+    "Minutes": "Minuty",
+    "Outside the ranking: too few minutes played by the designated players": "Poza klasyfikacją: za mało minut gry wystawionych zawodników",
+    ":minutes of :need min needed": ":minutes z :need min potrzebnych",
+    "Card points per 1000 minutes played (fewer is better)": "Punkty za kartki na 1000 minut gry (mniej = lepiej)"
 }

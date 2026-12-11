@@ -50,13 +50,11 @@ final class HallOfFame
         'mvp' => 400, 'golden_ball' => 360, 'golden_boot' => 345, 'golden_gloves' => 330,
     ];
 
-    /** Trofeum Fair Play: najmniej punktów za kartki na pełny mecz (AwardHallOfFame::fairPlay). */
+    /** Trofeum Fair Play: najmniej punktów za kartki na 1000 minut gry (AwardHallOfFame::fairPlay). */
     public const FAIR_PLAY = 'fair_play';
 
-    public const FAIR_PLAY_MATCHES = 5;
-
-    /** Pełne mecze (z typem i kompletem zawodników) muszą stanowić co najmniej tyle wszystkich meczów drużyny. */
-    public const FAIR_PLAY_SHARE = 0.75;
+    /** Do klasyfikacji Fair Play trzeba co najmniej tylu minut drużyny, która w sezonie zagrała najwięcej. */
+    public const FAIR_PLAY_SHARE = 0.5;
 
     /** Trofeum za 1. miejsce w tabeli sparingów sezonu. */
     public const FRIENDLIES = 'friendlies';
