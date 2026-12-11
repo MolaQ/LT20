@@ -529,7 +529,7 @@ new #[Layout('layouts::shell')] class extends Component {
     @if ($this->ranking !== [])
         <div class="flex items-center justify-between gap-2">
             <x-ui.section-title>{{ __('Friendlies ranking') }}</x-ui.section-title>
-            <a href="{{ route('friendlies.table') }}" wire:navigate class="text-sm font-semibold text-club hover:underline">{{ __('Full table') }}</a>
+            <a href="{{ \App\Models\Season::current() ? route('results', ['season_slug' => 'sezon-' . \App\Models\Season::current()->number, 'competition_slug' => 'sparingi']) : route('friendlies.table') }}" wire:navigate class="text-sm font-semibold text-club hover:underline">{{ __('Full table') }}</a>
         </div>
         <x-ui.card class="overflow-x-auto">
             <table class="w-full text-sm">

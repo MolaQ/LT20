@@ -36,6 +36,16 @@ class CompetitionColors
         'legends' => ['bg1' => '#071a2b', 'bg2' => '#0e6e80', 'accent' => '#a5f3fc', 'ink' => '#ffffff'],
     ];
 
+    /**
+     * Barwy spoza rozgrywek (11.12.2026): sparingi (zakładka „Sparingi” w wynikach, tabela sezonu i trofeum Król Sparingów).
+     * Edytowalne w panelu obok rozgrywek, ale nie należą do kolejności rozgrywek (order()), więc nie są trofeami mistrzów.
+     *
+     * @var array<string, array{bg1: string, bg2: string, accent: string, ink: string}>
+     */
+    public const EXTRA = [
+        'friendlies' => ['bg1' => '#3b0a45', 'bg2' => '#86198f', 'accent' => '#f5d0fe', 'ink' => '#ffffff'],
+    ];
+
     /** Rozgrywki z przerywaną („kredową”) obwódką: Liga podwórkowa. */
     public const DASHED = ['league_11'];
 
@@ -78,6 +88,22 @@ class CompetitionColors
         ];
     }
 
+    /**
+     * Domyślne barwy wszystkiego, co można zmienić w panelu: rozgrywki i EXTRA (sparingi).
+     *
+     * @return array<string, array{bg1: string, bg2: string, accent: string, ink: string}>
+     */
+    public static function defaults(): array
+    {
+        return self::DEFAULTS + self::EXTRA;
+    }
+
+    /** @return array<string, string> klucz => nazwa w panelu barw: rozgrywki, potem sparingi */
+    public static function editableLabels(): array
+    {
+        return self::labels() + ['friendlies' => __('Friendlies')];
+    }
+
     /** @return array<string, array{bg1: string, bg2: string, accent: string, ink: string}> */
     public static function all(): array
     {
@@ -85,7 +111,7 @@ class CompetitionColors
             return self::$cache;
         }
 
-        $colors = self::DEFAULTS;
+        $colors = self::defaults();
 
         if (Schema::hasTable('competition_colors')) {
             foreach (DB::table('competition_colors')->get() as $row) {
