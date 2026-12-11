@@ -226,7 +226,51 @@ final class AwardRace
      */
     public static function ranking(Season $season, string $award): array
     {
-        return self::$memo['ranking:'.$season->id.':'.$award] ??= self::rank(self::data($season), $award);
+        return self::$memo['ranking:'.$season->id.':'.$award] ??= $award === self::FRIENDLIES
+            ? self::friendlies($season)
+            : self::rank(self::data($season), $award);
+    }
+
+    /** Król Sparingów na stronie nagród (12.12.2026): klucz obok AWARDS, tabela z Friendlies::ranking. */
+    public const FRIENDLIES = 'friendlies';
+
+    /**
+     * Klucze wyścigu na stronie nagród: nagrody z AWARDS i Król Sparingów (gdy sparingi są włączone).
+     *
+     * @return list<string>
+     */
+    public static function keys(): array
+    {
+        return [...array_keys(self::AWARDS), ...(Friendlies::on() ? [self::FRIENDLIES] : [])];
+    }
+
+    /**
+     * Tabela sparingów sezonu w kształcie wierszy wyścigu (zespół sezonu, herb, liga), wartość = punkty sparingów,
+     * do tego mecze, zwycięstwa, remisy, porażki i bramki. Bez zmiany miejsca (move null).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function friendlies(Season $season): array
+    {
+        $teams = [];
+        foreach (self::data($season)['rows'] as $row) {
+            if ($row['user_id'] !== null) {
+                $teams[(int) $row['user_id']] = $row;
+            }
+        }
+
+        $out = [];
+        foreach (Friendlies::ranking($season->id, null) as $row) {
+            $team = $teams[$row['user']->id] ?? null;
+            if ($team === null) {
+                continue;
+            }
+            $out[] = ['rank' => count($out) + 1, 'value' => $row['points'], 'move' => null, 'won' => $row['won'], 'drawn' => $row['drawn'],
+                'lost' => $row['lost'], 'for' => $row['for'], 'against' => $row['against'], 'diff' => $row['for'] - $row['against'],
+                'played' => $row['played']] + $team;
+        }
+
+        return $out;
     }
 
     /**

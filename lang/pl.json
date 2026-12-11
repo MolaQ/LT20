@@ -4300,5 +4300,7 @@
     "The friendly is accepted at once and both teams get a notification. In brackets: free friendly slots in this matchday.": "Sparing jest od razu zaakceptowany, a obie drużyny dostają powiadomienie. W nawiasie: wolne miejsca na sparingi w tej kolejce.",
     "kick-off :time": "start :time",
     "Friendly arranged by admin": "Sparing zaaranżowany przez admina",
-    "Friendly cancelled by admin": "Sparing odwołany przez admina"
+    "Friendly cancelled by admin": "Sparing odwołany przez admina",
+    "Points in friendlies: 3 for a win, 1 for a draw": "Punkty w sparingach: 3 za wygraną, 1 za remis",
+    ":value pts/1000 min": ":value pkt/1000 min"
 }

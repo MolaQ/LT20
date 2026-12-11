@@ -52,7 +52,7 @@ new #[Layout('layouts::public')] class extends Component {
     public int $dir = 1;
 
     /** Kolumny, po których można sortować tabelę. */
-    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'value'];
+    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'won', 'drawn', 'lost', 'diff', 'value'];
 
     public function mount(?string $award_slug = null): void
     {
@@ -61,7 +61,7 @@ new #[Layout('layouts::public')] class extends Component {
         if ($award_slug !== null) {
             $this->award = str_replace('-', '_', $award_slug);
         }
-        if (! in_array($this->award, [...array_keys(AwardRace::AWARDS), 'scorers'], true)) {
+        if (! in_array($this->award, [...AwardRace::keys(), 'scorers'], true)) {
             $this->award = 'mvp';
         }
         if (! isset($this->leagues[$this->league])) {
@@ -112,7 +112,7 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function show(string $award): void
     {
-        $this->award = in_array($award, [...array_keys(AwardRace::AWARDS), 'scorers'], true) ? $award : 'mvp';
+        $this->award = in_array($award, [...AwardRace::keys(), 'scorers'], true) ? $award : 'mvp';
         $this->reset('sort', 'dir');
         $this->jumpToMe();
     }
@@ -259,7 +259,7 @@ new #[Layout('layouts::public')] class extends Component {
         }
 
         $out = [];
-        foreach (array_keys(AwardRace::AWARDS) as $award) {
+        foreach (AwardRace::keys() as $award) {
             $rows = AwardRace::ranking($this->season, $award);
             $index = array_search($me, array_column($rows, 'team_id'), true);
             if ($index === false) {
@@ -298,7 +298,7 @@ new #[Layout('layouts::public')] class extends Component {
             return [];
         }
 
-        return collect(AwardRace::AWARDS)->keys()
+        return collect(AwardRace::keys())
             ->mapWithKeys(fn ($award) => [$award => array_values(array_filter(array_slice(AwardRace::ranking($this->season, $award), 0, 3), fn ($row) => $row['rank'] !== null && ($award === 'fair_play' || $row['value'] > 0)))])
             ->all();
     }
@@ -312,6 +312,12 @@ new #[Layout('layouts::public')] class extends Component {
 
 @php
     $meta = \App\Support\AwardRace::meta();
+    // Król Sparingów (12.12.2026): obok nagród, tabela sparingów sezonu (AwardRace::ranking z kluczem friendlies).
+    if (\App\Support\Friendlies::on()) {
+        $meta[\App\Support\AwardRace::FRIENDLIES] = ['label' => __('Friendlies champion'), 'icon' => 'trophy', 'grad' => 'from-fuchsia-700 to-purple-900',
+            'short' => __('Points in friendlies: 3 for a win, 1 for a draw'),
+            'rule' => __('One table for everyone who plays friendlies: 3 points for a win, 1 for a draw. The best team at the end of the season wins the Friendlies champion trophy.'), 'unit' => __('Pts')];
+    }
     $tabs = $meta + ['scorers' => ['label' => __('Top scorers'), 'icon' => 'flag', 'grad' => 'from-sky-500 to-blue-700', 'rule' => __('Most goals in the league table. On a tie the higher place wins.')]];
     $current = $tabs[$award];
     $myTeam = $this->myTeamId();
@@ -382,7 +388,7 @@ new #[Layout('layouts::public')] class extends Component {
                             </span>
                             <span class="mt-1 block text-xs text-ui-muted">
                                 @if ($key === 'fair_play')
-                                    {{ __(':value pts/match', ['value' => \App\Support\AwardRace::show($key, $row['value'])]) }} ·
+                                    {{ __(':value pts/1000 min', ['value' => \App\Support\AwardRace::show($key, $row['value'])]) }} ·
                                 @else
                                     {{ trans_choice(':count pt|:count pts', $row['value'], ['count' => $row['value']]) }} ·
                                 @endif
@@ -449,12 +455,12 @@ new #[Layout('layouts::public')] class extends Component {
         </section>
 
         {{-- Zakładki nagród --}}
-        {{-- Zawijanie zamiast przewijania (11.12.2026): przy 7 nagrodach pasek wychodził poza ekran --}}
-        <div id="pelna-tabela" class="flex scroll-mt-20 flex-wrap gap-1 rounded-2xl bg-ui-raised p-1" role="tablist">
+        {{-- Równa siatka (12.12.2026): 9 zakładek to trzy rzędy po trzy, na telefonie po dwie, wszystkie tej samej szerokości --}}
+        <div id="pelna-tabela" class="grid scroll-mt-20 grid-cols-2 gap-1 rounded-2xl bg-ui-raised p-1 sm:grid-cols-3" role="tablist">
             @foreach ($tabs as $key => $tab)
                 <button type="button" role="tab" wire:click="show('{{ $key }}')" aria-selected="{{ $award === $key ? 'true' : 'false' }}"
-                    @class(['inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition', 'bg-ui-surface shadow' => $award === $key, 'text-ui-muted hover:text-ui-ink' => $award !== $key])>
-                    <x-ui.icon :name="$tab['icon']" variant="micro" /> {{ $tab['label'] }}
+                    @class(['flex min-w-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-center text-sm font-bold transition', 'bg-ui-surface shadow' => $award === $key, 'text-ui-muted hover:text-ui-ink' => $award !== $key])>
+                    <x-ui.icon :name="$tab['icon']" variant="micro" class="shrink-0" /> <span class="truncate">{{ $tab['label'] }}</span>
                 </button>
             @endforeach
         </div>
@@ -465,7 +471,7 @@ new #[Layout('layouts::public')] class extends Component {
         @php
             $top = array_slice($this->ranking, 0, 9);
             $graphics = [];
-            foreach (array_keys(\App\Support\AwardRace::AWARDS) as $key) {
+            foreach (\App\Support\AwardRace::keys() as $key) {
                 $rows = $key === $award ? $top : array_slice(\App\Support\AwardRace::ranking($this->season, $key), 0, 9);
                 $rows = array_values(array_filter($rows, fn ($row) => $row['rank'] !== null && ($key === 'fair_play' || $row['value'] > 0)));
                 if ($rows !== []) {
@@ -595,6 +601,13 @@ new #[Layout('layouts::public')] class extends Component {
                                         'place' => [__('Place'), __('Place in the league table'), $right, 'end'],
                                         'played' => [__('Matches'), '', $right, 'end'],
                                     ],
+                                    'friendlies' => [
+                                        'played' => [__('Matches'), __('Matches played'), $right, 'end'],
+                                        'won' => [__('W'), __('Won'), $right, 'end'],
+                                        'drawn' => [__('D'), __('Drawn'), $right, 'end'],
+                                        'lost' => [__('L'), __('Lost'), $right, 'end'],
+                                        'diff' => [__('Goals'), '', $right, 'end'],
+                                    ],
                                     default => [],
                                 };
                                 $heads['value'] = [$current['unit'] ?? __('Goals'), '', 'px-2 text-right', 'end'];
@@ -622,7 +635,7 @@ new #[Layout('layouts::public')] class extends Component {
                             {{-- Fair Play: drużyny z za małą liczbą minut pod kreską --}}
                             @if ($sort === '' && $outside && ($loop->first || $this->pageItems[$loop->index - 1]['rank'] !== null))
                                 <tr wire:key="race-outside-{{ $loop->index }}">
-                                    <td colspan="8" class="bg-zinc-50 px-4 py-2.5 text-xs font-bold text-ui-muted dark:bg-white/5">{{ __('Outside the ranking: too few minutes played by the designated players') }}</td>
+                                    <td colspan="12" class="bg-zinc-50 px-4 py-2.5 text-xs font-bold text-ui-muted dark:bg-white/5">{{ __('Outside the ranking: too few minutes played by the designated players') }}</td>
                                 </tr>
                             @endif
                             <tr wire:key="race-{{ $award }}-{{ $row['team_id'] }}" class="{{ $mine ? 'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' : '' }}" @if ($mine) id="moje-miejsce" @endif>
@@ -661,6 +674,12 @@ new #[Layout('layouts::public')] class extends Component {
                                 @elseif ($award === 'scorers')
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['place'] }}.</td>
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['played'] }}</td>
+                                @elseif ($award === 'friendlies')
+                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['played'] }}</td>
+                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['won'] }}</td>
+                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['drawn'] }}</td>
+                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['lost'] }}</td>
+                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['for'] }}:{{ $row['against'] }}</td>
                                 @elseif ($award === 'fair_play')
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ number_format($row['minutes'], 0, ',', ' ') }}</td>
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['cards'] }}</td>
@@ -674,7 +693,7 @@ new #[Layout('layouts::public')] class extends Component {
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="px-4 py-8 text-center text-sm text-ui-muted">{{ __('No teams match the filters.') }}</td>
+                                <td colspan="12" class="px-4 py-8 text-center text-sm text-ui-muted">{{ __('No teams match the filters.') }}</td>
                             </tr>
                         @endforelse
                     </tbody>
