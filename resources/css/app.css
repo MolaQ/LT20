@@ -746,6 +746,15 @@
 
 /* Obrazek na sociale (resources/js/share-image.js): rotowane karty (np. liderzy wyścigu o nagrody) wszystkie
    jedna pod drugą, zamiast tylko widocznej czwórki. */
+/* Elementy tylko na grafikę do udostępnienia (np. nagłówek „Skład i zdrowie”): na ekranie ukryte. */
+[data-share-only] {
+    display: none;
+}
+
+.is-sharing [data-share-only] {
+    display: flex;
+}
+
 .is-sharing [data-rotate-grid] {
     grid-template-columns: minmax(0, 1fr) !important;
 }

@@ -515,6 +515,55 @@ class Squad
         };
     }
 
+    /**
+     * Ciągła skala barw regeneracji (11.12.2026): im później zawodnik wraca, tym ciemniejszy kolor, od jasnożółtego
+     * (za chwilę dostępny) przez pomarańcz i czerwień do bordo (najdłużej). Punkty skali: godziny => RGB.
+     */
+    public const REST_SCALE = [0 => [254, 240, 138], 36 => [250, 204, 21], 72 => [245, 158, 11], 144 => [234, 88, 12], 216 => [220, 38, 38], 288 => [127, 29, 29], 360 => [69, 10, 10]];
+
+    /**
+     * Barwa regeneracji dla liczby godzin do końca: RGB interpolowane między punktami REST_SCALE.
+     *
+     * @return list<int>
+     */
+    public static function restRgb(int $hours): array
+    {
+        $prevH = 0;
+        $prev = self::REST_SCALE[0];
+        foreach (self::REST_SCALE as $h => $rgb) {
+            if ($hours <= $h) {
+                $t = ($hours - $prevH) / max(1, $h - $prevH);
+
+                return array_map(fn ($a, $b) => (int) round($a + ($b - $a) * $t), $prev, $rgb);
+            }
+            [$prevH, $prev] = [$h, $rgb];
+        }
+
+        return $prev;
+    }
+
+    /** Styl plakietki regeneracji: gradient w barwie z REST_SCALE (lekko ciemniejszy na końcu) i czytelny napis. */
+    public static function lockStyle(int $hours): string
+    {
+        [$r, $g, $b] = self::restRgb($hours);
+        $dark = array_map(fn ($c) => (int) round($c * 0.78), [$r, $g, $b]);
+        $ink = (0.299 * $r + 0.587 * $g + 0.114 * $b) > 160 ? '#18181b' : '#ffffff';
+
+        return "background: linear-gradient(135deg, rgb({$r} {$g} {$b}), rgb({$dark[0]} {$dark[1]} {$dark[2]})); color: {$ink};";
+    }
+
+    /** Pasek legendy: cała skala REST_SCALE jako jeden gradient od 0 h do ostatniego punktu. */
+    public static function restLegendGradient(): string
+    {
+        $max = array_key_last(self::REST_SCALE);
+        $stops = [];
+        foreach (self::REST_SCALE as $h => [$r, $g, $b]) {
+            $stops[] = "rgb({$r} {$g} {$b}) ".round($h / max(1, $max) * 100, 1).'%';
+        }
+
+        return 'background: linear-gradient(90deg, '.implode(', ', $stops).');';
+    }
+
     /** Progi kolorów odpoczynku (legenda): górna granica w godzinach => przykładowa wartość do koloru. */
     public const REST_LEGEND = [36 => 20, 72 => 50, 144 => 100, 216 => 180, 288 => 250];
 }

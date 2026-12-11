@@ -179,7 +179,7 @@
                             </td>
                             <td x-show="cols.status" x-cloak class="px-4 py-2 text-right text-xs">
                                 @if ($club['free_at'])
-                                    <span class="{{ \App\Support\Squad::lockColor(\App\Support\Squad::hoursLeft($club['free_at'])) }} whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold">
+                                    <span style="{{ \App\Support\Squad::lockStyle(\App\Support\Squad::hoursLeft($club['free_at'])) }}" class="whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold">
                                         {{ __('available from :date', ['date' => \Illuminate\Support\Carbon::createFromTimestamp($club['free_at'], config('app.timezone'))->format('d.m, H:i')]) }}
                                     </span>
                                 @else

@@ -329,6 +329,21 @@ new class extends Component {
             <div class="space-y-4">
                 {{-- Karty typów rozgrywek: wystawieni (klik w kartę wybiera typ, klik w zawodnika zdejmuje), po rozliczeniu protokoły meczów --}}
                 {{-- Dwie kolumny: na komputerze panel stoi w połowie ekranu typowania, obok biletu --}}
+                {{-- Skład i zdrowie do udostępnienia (11.12.2026): karty typów rozgrywek z regeneracją jako jedna grafika --}}
+                <div data-share-target class="space-y-3">
+                {{-- Na ekranie tylko przycisk; nagłówek z herbem, nazwą drużyny i kolejką widać na grafice (data-share-only) --}}
+                <div class="flex items-center justify-end gap-2" data-share-hide>
+                    <span class="text-xs font-semibold text-ui-muted">{{ __('Share the line-up and fitness') }}</span>
+                    <x-share-image :title="__('Line-up and fitness')" class="text-ui-muted" />
+                </div>
+                <div data-share-only class="items-center gap-3 rounded-2xl bg-club px-4 py-3 text-club-ink"
+                    style="background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.06) 0 14px, transparent 14px 28px)">
+                    <x-crest :user-id="auth()->id()" :size="40" />
+                    <div class="min-w-0">
+                        <div class="text-xs font-semibold uppercase tracking-wider opacity-80">{{ $this->matchday ? __('Matchday :number', ['number' => $this->matchday->number]) : '' }}</div>
+                        <div class="truncate font-display text-lg font-bold">{{ __(':team: line-up and fitness', ['team' => auth()->user()->team_name ?: auth()->user()->name]) }}</div>
+                    </div>
+                </div>
                 <div class="grid items-start gap-3 sm:grid-cols-2">
                     @foreach ($sets as $setValue => $set)
                         @php
@@ -386,7 +401,7 @@ new class extends Component {
 
                 {{-- Legenda protokołów --}}
                 @if ($sheets !== [])
-                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-ui-line bg-ui-surface px-3 py-2 text-xs text-ui-muted">
+                    <div data-share-hide class="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-ui-line bg-ui-surface px-3 py-2 text-xs text-ui-muted">
                         <span class="flex items-center gap-1.5"><x-ball /> {{ __('Attack point (goal, assist)') }}</span>
                         <span class="flex items-center gap-1.5"><x-ball own /> {{ __('Own goal: a point for the rival') }}</span>
                         <span class="flex items-center gap-1.5"><x-fist /> {{ __('Clean sheet: takes a point from the rival') }}</span>
@@ -397,10 +412,13 @@ new class extends Component {
                     </div>
                 @endif
 
-                {{-- Odpoczywający: kolor według godzin do końca odpoczynku --}}
+                {{-- Odpoczywający: ciągła skala barw według godzin do końca regeneracji (im ciemniej, tym później), osobno do udostępnienia --}}
                 @if ($resting->isNotEmpty())
-                    <section class="space-y-2 rounded-2xl border border-ui-line bg-ui-raised/50 p-4">
-                        <x-ui.heading>{{ __('Resting players') }} <span class="font-normal text-ui-muted">({{ $resting->count() }})</span></x-ui.heading>
+                    <section data-share-target class="space-y-2 rounded-2xl border border-ui-line bg-ui-raised/50 p-4">
+                        <div class="flex items-center justify-between gap-2">
+                            <x-ui.heading>{{ __('Resting players') }} <span class="font-normal text-ui-muted">({{ $resting->count() }})</span></x-ui.heading>
+                            <x-share-image :title="__('Fitness of the squad')" class="text-ui-muted" />
+                        </div>
                         <div class="flex flex-wrap gap-1.5">
                             @foreach ($resting as $player)
                                 @php
@@ -418,26 +436,25 @@ new class extends Component {
                                     <span class="min-w-0 truncate">{{ $player->name }}</span>
                                     @if ($in && $open && !isset($tired[$player->id]))
                                         {{-- Wystawiony, a potem odpoczywający (raport wpisany później): wybór przepada, można zdjąć. --}}
-                                        <button type="button" wire:click="toggle({{ $player->id }}, '{{ $in }}')" class="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white"
+                                        <button type="button" data-share-hide wire:click="toggle({{ $player->id }}, '{{ $in }}')" class="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white"
                                             title="{{ __('This player rests now: the pick does not count.') }}">{{ __('Remove') }}</button>
                                     @endif
-                                    <span class="{{ \App\Support\Squad::lockColor(\App\Support\Squad::hoursLeft($freeAt)) }} shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
+                                    <span style="{{ \App\Support\Squad::lockStyle(\App\Support\Squad::hoursLeft($freeAt)) }}" class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums shadow-sm"
                                         title="{{ __(':count h left', ['count' => \App\Support\Squad::hoursLeft($freeAt)]) }}">
                                         {{ __('available from :date', ['date' => \Illuminate\Support\Carbon::createFromTimestamp($freeAt, config('app.timezone'))->format('d.m, H:i')]) }}
                                     </span>
                                 </div>
                             @endforeach
                         </div>
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ui-muted">
-                            @foreach (\App\Support\Squad::REST_LEGEND as $upTo => $sample)
-                                <span class="flex items-center gap-1.5">
-                                    <span class="{{ \App\Support\Squad::lockColor($sample) }} inline-block h-3 w-5 rounded"></span>
-                                    {{ __('up to :count h', ['count' => $upTo]) }}
-                                </span>
-                            @endforeach
+                        {{-- Legenda: jeden pasek gradientu od „zaraz dostępny” do „najdłużej” --}}
+                        <div class="flex max-w-md items-center gap-2 text-[11px] text-ui-muted">
+                            <span class="shrink-0">{{ __('soon') }}</span>
+                            <span class="h-2.5 flex-1 rounded-full" style="{{ \App\Support\Squad::restLegendGradient() }}"></span>
+                            <span class="shrink-0">{{ __(':count h and more', ['count' => array_key_last(\App\Support\Squad::REST_SCALE)]) }}</span>
                         </div>
                     </section>
                 @endif
+                </div>
 
                 <x-ui.text class="text-xs">{{ __('A fielded player who played needs recovery in your club, counted from the kickoff: from :min h for part of a half to :max h for the whole match with extra time.', ['min' => \App\Support\Designation::value('rest_hours_1'), 'max' => \App\Support\Designation::value('rest_hours_8')]) }} <a href="{{ route('howto') }}#recovery" wire:navigate class="font-semibold text-club hover:underline">{{ __('How recovery works') }}</a></x-ui.text>
             </div>
