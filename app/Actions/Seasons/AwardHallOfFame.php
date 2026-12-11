@@ -440,10 +440,9 @@ class AwardHallOfFame
     }
 
     /**
-     * Fair Play (11.12.2026): najmniej punktów za kartki na pełny mecz. Pełny mecz = z typem i z kompletem zawodników
-     * (Designation max_players), więc drużyna bez typów albo bez składu nie wygrywa „czystym kontem”. Startują drużyny
-     * z co najmniej FAIR_PLAY_MATCHES pełnymi meczami, które są też co najmniej FAIR_PLAY_SHARE wszystkich ich meczów.
-     * Kartki liczą się ze wszystkich meczów (także niepełnych). Remis: więcej pełnych meczów, potem wyższa liga i miejsce.
+     * Fair Play (11.12.2026): najmniej punktów za kartki na 1000 minut gry wystawionych zawodników (AwardRace::minutes),
+     * więc skład z zawodników, którzy nie grają, nic nie daje. Startują drużyny z co najmniej FAIR_PLAY_SHARE minut
+     * najbardziej zapracowanej drużyny. Remis: więcej minut, potem wyższe miejsce.
      *
      * @param  array<int, array<string, mixed>>  $rows  zespół => wiersz z individual()
      */
@@ -453,17 +452,19 @@ class AwardHallOfFame
         foreach ($rows as $teamId => $row) {
             $owners[$teamId] = ['user_id' => $row['standing']->user_id, 'bot_id' => $row['standing']->bot_id];
         }
-        $counts = array_map(fn (array $c) => $c[0], AwardRace::fullMatches($this->season->id, $owners));
+        $minutes = array_map(fn (array $m) => $m[0], AwardRace::minutes($this->season->id, $owners));
+        $max = $minutes === [] ? 0 : max($minutes);
 
         $winner = collect($rows)
-            ->map(fn ($row, $teamId) => $row + ['full' => $counts[$teamId] ?? 0])
-            ->filter(fn ($row) => AwardRace::fairEligible($row['full'], $row['matches']))
-            ->sort(fn ($a, $b) => [$a['cards'] / $a['full'], $b['full'], $a['rank']] <=> [$b['cards'] / $b['full'], $a['full'], $b['rank']])
+            ->map(fn ($row, $teamId) => $row + ['minutes' => $minutes[$teamId] ?? 0])
+            ->filter(fn ($row) => AwardRace::fairEligible($row['minutes'], $max))
+            ->map(fn ($row) => $row + ['fair' => AwardRace::fairValue($row['cards'], $row['minutes'])])
+            ->sort(fn ($a, $b) => [$a['fair'], $b['minutes'], $a['rank']] <=> [$b['fair'], $a['minutes'], $b['rank']])
             ->first();
 
         if ($winner) {
             $this->add($winner['competition'], $winner['standing'], HallOfFame::FAIR_PLAY, 0, HallOfFame::FAIR_PLAY, [
-                'cards' => $winner['cards'], 'full' => $winner['full'], 'matches' => $winner['matches'], 'place' => $winner['standing']->place,
+                'cards' => $winner['cards'], 'minutes' => $winner['minutes'], 'fair' => $winner['fair'], 'place' => $winner['standing']->place,
             ]);
         }
     }
