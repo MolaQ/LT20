@@ -45,6 +45,15 @@ new #[Layout('layouts::public')] class extends Component {
     /** all, league (moja liga) albo humans (bez botów). */
     public string $filter = 'all';
 
+    /** Sortowanie pełnej tabeli po kliknięciu w nagłówek: '' = kolejność rankingu, inaczej klucz kolumny. */
+    public string $sort = '';
+
+    /** Kierunek sortowania: 1 rosnąco, -1 malejąco. */
+    public int $dir = 1;
+
+    /** Kolumny, po których można sortować tabelę. */
+    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'value'];
+
     public function mount(?string $award_slug = null): void
     {
         abort_unless(\App\Support\Modules::enabled(\App\Support\Modules::AWARDS), 404);
@@ -86,6 +95,9 @@ new #[Layout('layouts::public')] class extends Component {
 
             return;
         }
+        if ($property === 'award') {
+            $this->reset('sort', 'dir');
+        }
         if (in_array($property, ['award', 'league', 'search', 'filter'], true)) {
             if (! in_array($this->filter, ['all', 'league', 'humans'], true)) {
                 $this->filter = 'all';
@@ -101,13 +113,35 @@ new #[Layout('layouts::public')] class extends Component {
     public function show(string $award): void
     {
         $this->award = in_array($award, [...array_keys(AwardRace::AWARDS), 'scorers'], true) ? $award : 'mvp';
+        $this->reset('sort', 'dir');
         $this->jumpToMe();
     }
 
-    /** Strona tabeli z zespołem zalogowanego gracza (czyści wyszukiwarkę i filtry). */
+    /**
+     * Sortuje tabelę po kolumnie: pierwsze kliknięcie od najlepszego (nazwa i miejsce rosnąco, liczby malejąco),
+     * kolejne odwraca kierunek, trzecie wraca do kolejności rankingu.
+     */
+    public function sortBy(string $key): void
+    {
+        if (! in_array($key, self::SORTS, true)) {
+            return;
+        }
+        $first = in_array($key, ['rank', 'name', 'place'], true) || ($key === 'value' && $this->award === 'fair_play') ? 1 : -1;
+        if ($this->sort !== $key) {
+            [$this->sort, $this->dir] = [$key, $first];
+        } elseif ($this->dir === $first) {
+            $this->dir = -$first;
+        } else {
+            $this->reset('sort', 'dir');
+        }
+        $this->resetPage(self::PAGE);
+        unset($this->filtered, $this->pageItems);
+    }
+
+    /** Strona tabeli z zespołem zalogowanego gracza (czyści wyszukiwarkę, filtry i sortowanie). */
     public function jumpToMe(): void
     {
-        $this->reset('search', 'filter');
+        $this->reset('search', 'filter', 'sort', 'dir');
         unset($this->ranking, $this->filtered, $this->pageItems);
 
         $me = $this->myTeamId();
@@ -190,6 +224,16 @@ new #[Layout('layouts::public')] class extends Component {
             ->when(mb_strlen($needle) >= 2, fn ($rows) => $rows->filter(fn ($row) => str_contains(mb_strtolower($row['name']), $needle)))
             ->when($this->filter === 'humans', fn ($rows) => $rows->reject(fn ($row) => $row['bot']))
             ->when($this->filter === 'league' && $tier !== null && $this->award !== 'scorers', fn ($rows) => $rows->filter(fn ($row) => $row['tier'] === $tier))
+            ->when(in_array($this->sort, self::SORTS, true), fn ($rows) => $rows->sort(function ($a, $b) {
+                // Puste wartości (np. brak miejsca poza klasyfikacją) zawsze na końcu, remis według rankingu.
+                $x = $this->sort === 'name' ? mb_strtolower((string) $a['name']) : ($a[$this->sort] ?? null);
+                $y = $this->sort === 'name' ? mb_strtolower((string) $b['name']) : ($b[$this->sort] ?? null);
+                if ($x === null || $y === null) {
+                    return ($x === null) <=> ($y === null);
+                }
+
+                return ($x <=> $y) * $this->dir;
+            }))
             ->values();
     }
 
@@ -529,23 +573,43 @@ new #[Layout('layouts::public')] class extends Component {
                 <table class="w-full text-sm">
                     <thead class="bg-zinc-50 text-[11px] font-bold uppercase tracking-wider text-ui-muted dark:bg-white/5">
                         <tr>
-                            <th class="w-14 py-2 ps-4 text-left">#</th>
-                            @if ($award !== 'scorers')
-                                <th class="w-10 text-center" title="{{ __('Change after the last matchday') }}">±</th>
-                            @endif
-                            <th class="px-2 text-left">{{ __('Team') }}</th>
-                            @if ($award === 'mvp')
-                                <th class="hidden px-2 text-right sm:table-cell" title="{{ __('Correct outcomes in league matches') }}">{{ __('Outc.') }}</th>
-                                <th class="hidden px-2 text-right sm:table-cell" title="{{ __('Attack points') }}">{{ __('Att.') }}</th>
-                                <th class="hidden px-2 text-right sm:table-cell" title="{{ __('Defence points') }}">{{ __('Def.') }}</th>
-                            @elseif ($award === 'fair_play')
-                                <th class="hidden px-2 text-right sm:table-cell" title="{{ __('Minutes played by the designated players') }}">{{ __('Minutes') }}</th>
-                                <th class="hidden px-2 text-right sm:table-cell">{{ __('Card points') }}</th>
-                            @elseif ($award === 'scorers')
-                                <th class="hidden px-2 text-right sm:table-cell" title="{{ __('Place in the league table') }}">{{ __('Place') }}</th>
-                                <th class="hidden px-2 text-right sm:table-cell">{{ __('Matches') }}</th>
-                            @endif
-                            <th class="px-2 text-right text-club">{{ $current['unit'] ?? __('Goals') }}</th>
+                            @php
+                                // Nagłówki do sortowania: klucz => [etykieta, podpowiedź, klasy komórki, wyrównanie].
+                                $right = 'hidden px-2 text-right sm:table-cell';
+                                $heads = ['rank' => ['#', '', 'w-14 py-2 ps-4 text-left', 'start']];
+                                if ($award !== 'scorers') {
+                                    $heads['move'] = ['±', __('Change after the last matchday'), 'w-10 text-center', 'center'];
+                                }
+                                $heads['name'] = [__('Team'), '', 'px-2 text-left', 'start'];
+                                $heads += match ($award) {
+                                    'mvp' => [
+                                        'outcomes' => [__('Outc.'), __('Correct outcomes in league matches'), $right, 'end'],
+                                        'attack' => [__('Att.'), __('Attack points'), $right, 'end'],
+                                        'defense' => [__('Def.'), __('Defence points'), $right, 'end'],
+                                    ],
+                                    'fair_play' => [
+                                        'minutes' => [__('Minutes'), __('Minutes played by the designated players'), $right, 'end'],
+                                        'cards' => [__('Card points'), '', $right, 'end'],
+                                    ],
+                                    'scorers' => [
+                                        'place' => [__('Place'), __('Place in the league table'), $right, 'end'],
+                                        'played' => [__('Matches'), '', $right, 'end'],
+                                    ],
+                                    default => [],
+                                };
+                                $heads['value'] = [$current['unit'] ?? __('Goals'), '', 'px-2 text-right', 'end'];
+                            @endphp
+                            @foreach ($heads as $key => [$label, $hint, $cell, $align])
+                                <th class="{{ $cell }} {{ $sort === $key ? 'bg-club/[0.07]' : '' }}" @if ($hint) title="{{ $hint }}" @endif>
+                                    <button type="button" wire:click="sortBy('{{ $key }}')"
+                                        class="{{ $sort === $key || ($key === 'value' && $sort === '') ? 'text-club' : '' }} {{ $align === 'end' ? 'flex-row-reverse' : '' }} inline-flex items-center gap-1 uppercase tracking-wider hover:text-club">
+                                        <span>{{ $label }}</span>
+                                        @if ($sort === $key)
+                                            <span class="text-[9px]">{{ $dir > 0 ? '▲' : '▼' }}</span>
+                                        @endif
+                                    </button>
+                                </th>
+                            @endforeach
                             <th class="pe-4 ps-2 text-right" title="{{ __('Gap to the leader') }}">{{ __('Gap') }}</th>
                         </tr>
                     </thead>
@@ -556,7 +620,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 $outside = $row['rank'] === null;
                             @endphp
                             {{-- Fair Play: drużyny z za małą liczbą minut pod kreską --}}
-                            @if ($outside && ($loop->first || $this->pageItems[$loop->index - 1]['rank'] !== null))
+                            @if ($sort === '' && $outside && ($loop->first || $this->pageItems[$loop->index - 1]['rank'] !== null))
                                 <tr wire:key="race-outside-{{ $loop->index }}">
                                     <td colspan="8" class="bg-zinc-50 px-4 py-2.5 text-xs font-bold text-ui-muted dark:bg-white/5">{{ __('Outside the ranking: too few minutes played by the designated players') }}</td>
                                 </tr>
