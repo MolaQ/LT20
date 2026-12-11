@@ -356,7 +356,7 @@ class Squad
      *
      * @param  array<string, array<string, int>>  $matches
      * @param  array<string, array<string, int>>  $friendlies
-     * @return array<string, array<string, array{attack: int, defense: int, own_goals: int, experience: float, yellow: int, red: int}>>
+     * @return array<string, array<string, array{attack: int, defense: int, own_goals: int, experience: float, yellow: int, red: int, card_points: int}>>
      */
     public static function settle(Matchday $matchday, array $matches = [], array $friendlies = []): array
     {
@@ -388,7 +388,7 @@ class Squad
                 : $values;
             $pick->update($stored);
 
-            $total = $totals[$club][$set] ?? ['attack' => 0, 'defense' => 0, 'own_goals' => 0, 'experience' => 0.0, 'yellow' => 0, 'red' => 0];
+            $total = $totals[$club][$set] ?? ['attack' => 0, 'defense' => 0, 'own_goals' => 0, 'experience' => 0.0, 'yellow' => 0, 'red' => 0, 'card_points' => 0];
 
             if (! $locked && $values['matches'] > 0) {
                 $total['attack'] += $values['attack'];
@@ -397,6 +397,7 @@ class Squad
                 $total['experience'] += ($before[$club][$pick->lech_player_id] ?? 0) + $values['experience'];
                 $total['yellow'] += $values['yellow'];
                 $total['red'] += (int) $values['red'];
+                $total['card_points'] += AwardRace::cardPoints((int) $values['yellow'], (bool) $values['red']);
             }
             $totals[$club][$set] = $total;
         }

@@ -34,6 +34,7 @@ use Illuminate\Support\Carbon;
  * @property float $experience doświadczenie wystawionych zawodników w klubie (remisy w pucharach)
  * @property int $yellow_cards
  * @property int $red_cards
+ * @property int $card_points punkty za kartki (AwardRace::cardPoints: żółta 1, dwie żółte 3, czerwona 7)
  */
 class TeamScore extends Model
 {
@@ -43,7 +44,7 @@ class TeamScore extends Model
         'has_tip', 'tip_lech', 'tip_opponent', 'tipped_at', 'tip_order',
         'tip_points', 'outcome_hit', 'diff_hit', 'exact_hit',
         'offense_bonus', 'defense_bonus', 'question_offense', 'question_defense', 'offense',
-        'own_goals', 'experience', 'yellow_cards', 'red_cards',
+        'own_goals', 'experience', 'yellow_cards', 'red_cards', 'card_points',
     ];
 
     protected function casts(): array
