@@ -42,7 +42,14 @@
             $champion = $final->winner_entry_id === $final->home_entry_id ? $final->home : $final->away;
         @endphp
         <div class="flex items-center gap-3 rounded-xl border-2 px-4 py-3" style="{{ $colorStyle }} border-color: var(--c-accent); background-image: linear-gradient(120deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink);">
-            <x-ui.icon name="trophy" class="comp-accent size-8 shrink-0" />
+            @php
+                $winnerIcon = \App\Support\HallOfFame::iconUrls()[$this->competition->trophyKey()] ?? null;
+            @endphp
+            @if ($winnerIcon)
+                <img src="{{ $winnerIcon }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="size-16 shrink-0 object-contain drop-shadow-lg">
+            @else
+                <x-ui.icon name="trophy" class="comp-accent size-8 shrink-0" />
+            @endif
             <div class="min-w-0">
                 <div class="text-xs uppercase tracking-wide opacity-80">{{ __('Winner') }}</div>
                 <button type="button" wire:click="showTeam({{ $champion?->season_team_id ?? 0 }})" class="truncate text-lg font-bold hover:underline {{ $champion?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $champion?->seasonTeam->name }}</button>

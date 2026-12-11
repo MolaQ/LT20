@@ -919,9 +919,10 @@ new #[Layout('layouts::public')] class extends Component {
             <div class="ui-stripes pointer-events-none absolute inset-0 rounded-2xl"></div>
             <div class="relative z-10 flex w-full flex-col gap-5 md:flex-row md:items-center md:justify-between">
                 <div class="flex min-w-0 items-center gap-4">
-                    <div class="comp-badge {{ $dashed }} flex size-20 shrink-0 items-center justify-center rounded-full shadow-lg" title="{{ __('Trophy to win') }}">
+                    {{-- Trofeum do zdobycia (11.12.2026: duże, nowe grafiki trofeów) --}}
+                    <div class="comp-badge {{ $dashed }} flex size-24 shrink-0 items-center justify-center rounded-full shadow-lg sm:size-32" title="{{ __('Trophy to win') }}">
                         @if (isset($bannerIcons[$colorKey]))
-                            <img src="{{ $bannerIcons[$colorKey] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="size-14 object-contain">
+                            <img src="{{ $bannerIcons[$colorKey] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="size-20 object-contain drop-shadow-lg sm:size-28">
                         @else
                             <x-ui.icon name="trophy" class="size-9" />
                         @endif
@@ -1112,9 +1113,9 @@ new #[Layout('layouts::public')] class extends Component {
                             <p class="text-[11px] uppercase tracking-wider opacity-80">{{ __('Table') }} · {{ __('After matchday :number', ['number' => max(1, $round)]) }}</p>
                         </div>
                         <x-share-image :title="__('Table').' · '.($this->competition->name ?: $this->competition->type->label()).' · '.$this->season->title.' · '.__('After matchday :number', ['number' => max(1, $round)])" class="ms-auto" />
-                        <span class="comp-badge {{ $dashed }} flex size-9 shrink-0 items-center justify-center rounded-full shadow">
+                        <span class="comp-badge {{ $dashed }} flex size-14 shrink-0 items-center justify-center rounded-full shadow">
                             @if (isset($bannerIcons[$colorKey]))
-                                <img loading="lazy" decoding="async" src="{{ $bannerIcons[$colorKey] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="size-6 object-contain">
+                                <img loading="lazy" decoding="async" src="{{ $bannerIcons[$colorKey] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="size-12 object-contain drop-shadow">
                             @else
                                 <x-ui.icon name="trophy" variant="micro" />
                             @endif
@@ -1337,7 +1338,11 @@ new #[Layout('layouts::public')] class extends Component {
                             $champion = $final->winner_entry_id === $final->home_entry_id ? $final->home : $final->away;
                         @endphp
                         <div class="lech-banner lech-bar-shadow flex items-center gap-3 rounded-xl px-4 py-3">
-                            <x-ui.icon name="trophy" class="size-8 shrink-0 text-amber-300" />
+                            @if ($cupIcon = \App\Support\HallOfFame::iconUrls()[$this->competition->trophyKey()] ?? null)
+                                <img src="{{ $cupIcon }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="size-16 shrink-0 object-contain drop-shadow-lg">
+                            @else
+                                <x-ui.icon name="trophy" class="size-8 shrink-0 text-amber-300" />
+                            @endif
                             <div class="min-w-0">
                                 <div class="text-xs uppercase tracking-wide opacity-80">{{ __('Cup winner') }}</div>
                                 <button type="button" wire:click="showTeam({{ $champion?->season_team_id ?? 0 }})" class="truncate text-lg font-bold hover:underline {{ $champion?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $champion?->seasonTeam->name }}</button>

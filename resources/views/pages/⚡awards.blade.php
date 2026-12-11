@@ -441,9 +441,15 @@ new #[Layout('layouts::public')] class extends Component {
                             <span class="pg-tag">{{ $race['last'] ? __('After matchday :number', ['number' => $race['last']]) : $graphic['scope'] }}</span>
                             <x-app-logo-icon class="pg-logo" />
                         </div>
-                        <div class="pg-title">
+                        @php
+                            $graphicTrophy = $this->icons[$key] ?? null;
+                        @endphp
+                        @if ($graphicTrophy)
+                            <img src="{{ $graphicTrophy }}" alt="" class="pg-trophy">
+                        @endif
+                        <div class="pg-title {{ $graphicTrophy ? 'pg-with-trophy' : '' }}">
                             <div class="pg-eyebrow">{{ $graphic['scope'] }}</div>
-                            <div class="pg-poster {{ mb_strlen($graphic['label']) > 16 ? 'pg-long' : '' }}">{{ $graphic['label'] }}</div>
+                            <div class="pg-poster {{ mb_strlen($graphic['label']) > ($graphicTrophy ? 11 : 16) ? 'pg-long' : '' }}">{{ $graphic['label'] }}</div>
                         </div>
                         <div class="pg-cards">
                             @foreach ([1, 0, 2] as $place)

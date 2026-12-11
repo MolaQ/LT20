@@ -20,9 +20,9 @@
                 <p class="text-[11px] uppercase tracking-wider opacity-80">{{ __('Table') }} · {{ $this->season->title }}</p>
             </div>
             <x-share-image :title="__('Friendlies table').' · '.$this->season->title" class="ms-auto" />
-            <span class="comp-badge flex size-9 shrink-0 items-center justify-center rounded-full shadow">
+            <span class="comp-badge flex size-14 shrink-0 items-center justify-center rounded-full shadow">
                 @if ($fIcon)
-                    <img loading="lazy" decoding="async" src="{{ $fIcon }}" alt="{{ __('Trophy') }}" title="{{ __('Friendlies champion') }}" class="size-6 object-contain">
+                    <img loading="lazy" decoding="async" src="{{ $fIcon }}" alt="{{ __('Trophy') }}" title="{{ __('Friendlies champion') }}" class="size-12 object-contain drop-shadow">
                 @else
                     <x-ui.icon name="trophy" variant="micro" />
                 @endif

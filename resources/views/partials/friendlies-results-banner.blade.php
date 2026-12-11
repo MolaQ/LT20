@@ -19,9 +19,9 @@
     <div class="ui-stripes pointer-events-none absolute inset-0 rounded-2xl"></div>
     <div class="relative z-10 flex w-full flex-col gap-5 md:flex-row md:items-center md:justify-between">
         <div class="flex min-w-0 items-center gap-4">
-            <div class="comp-badge flex size-20 shrink-0 items-center justify-center rounded-full shadow-lg" title="{{ __('Trophy to win') }}">
+            <div class="comp-badge flex size-24 shrink-0 items-center justify-center rounded-full shadow-lg sm:size-32" title="{{ __('Trophy to win') }}">
                 @if (isset($fIcons[\App\Support\HallOfFame::FRIENDLIES]))
-                    <img src="{{ $fIcons[\App\Support\HallOfFame::FRIENDLIES] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="size-14 object-contain">
+                    <img src="{{ $fIcons[\App\Support\HallOfFame::FRIENDLIES] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="size-20 object-contain drop-shadow-lg sm:size-28">
                 @else
                     <x-ui.icon name="trophy" class="size-9" />
                 @endif
