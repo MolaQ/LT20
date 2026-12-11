@@ -4176,5 +4176,12 @@
     "You get this email because you are in the friendly pool. You can leave it on the Friendlies page.": "Dostajesz ten mail, bo jesteś w puli sparingów. Możesz się z niej wypisać na stronie Sparingi.",
     "Where did he play": "Gdzie zagrał",
     ":name: where did he play best?": ":name: gdzie zagrał najlepiej?",
-    ":name: where did he play best? :list.": ":name: gdzie zagrał najlepiej? :list."
+    ":name: where did he play best? :list.": ":name: gdzie zagrał najlepiej? :list.",
+    "New: friendlies": "Nowość: sparingi",
+    "New in LechTYPER: friendlies! Join the friendly pool, get a rival automatically and play up to 4 matches in a matchday. Friendlies give your players experience and do not count for the awards. :site": "Nowość w :game_name: sparingi! Dołącz do puli sparingów, rywal dobierze się sam, a Ty zagrasz do 4 meczów w kolejce. Sparingi dają Twoim zawodnikom doświadczenie i nie liczą się do nagród. :site",
+    "New:": "Nowość:",
+    "friendlies": "sparingi",
+    "Up to 4 matches in a matchday": "Do 4 meczów w kolejce",
+    "Rival matched automatically": "Rywal dobierany automatycznie",
+    "New feature": "Nowość"
 }
