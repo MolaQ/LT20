@@ -12,7 +12,7 @@ use Livewire\Component;
  * Grafiki promocyjne gry (Promocja → Grafiki promocyjne, 09.12.2026): stałe grafiki reklamujące LechTYPERA w czterech
  * formatach (4:5, 1:1, 9:16, 1.91:1) z liczbami z gry (App\Support\PromoStats). Pozyskanie nowych graczy: „Jeden typ,
  * cztery rozgrywki”, „Od podwórka do Ekstraklasy”, „Wybierz zawodników”, karuzela „Jak grać” (5 slajdów),
- * „Przegrasz z botem?”, studio na żywo i „Sezon trwa”. Aktywizacja: „Twoja drużyna czeka na typ”.
+ * „Przegrasz z botem?”, studio na żywo i „Sezon trwa”. Aktywizacja: „Twoja drużyna czeka na typ” i „Pula sparingów”.
  * Zapowiedź z typami kibiców, wyścig o nagrody, mokre szmaty i odznaki są w grafikach i podsumowaniu kolejki,
  * a grafiki gracza (mój typ, moja kolejka, zaproszenie) na jego stronach. Obrazki robi przycisk udostępniania.
  */
@@ -320,6 +320,33 @@ new class extends Component
                         @endif
                     </div>
                     <p class="mt-3 text-center text-[12px] leading-snug text-white/85" data-wide-hide>{{ __('Tipping is open until kick-off. 5 matchdays without a tip and a bot takes over your team.') }}</p>
+                </x-promo-frame>
+            </x-graphic-card>
+
+            {{-- B8. Pula sparingów (11.12.2026): do 4 meczów w kolejce, automatyczna akceptacja, bot na 3 godziny przed meczem --}}
+            @php
+                $poolRows = [
+                    ['1', __('Join the friendly pool'), __('on the Friendlies page, one click')],
+                    ['2', __('Challenges accepted for you'), __('and a rival at once in every matchday')],
+                    ['3', __('No rival 3 hours before kick-off?'), __('you play the best free bot')],
+                    ['4', __('Your players gain experience'), __('no table points, pure prestige')],
+                ];
+            @endphp
+            <x-graphic-card :title="__('Friendly pool')" :when="__('Always')"
+                :text="__('Only in the league? Join the friendly pool in LechTYPER: challenges are accepted for you, you get a rival at once and play up to 4 matches in a matchday. Your Lech players gain experience. :site', ['site' => $site]) . $hashtag">
+                <x-promo-frame :tag="__('Friendlies')" :cta="__('Join the pool')">
+                    <x-slot:title>{{ __('Up to 4 matches') }}<br><em>{{ __('every matchday') }}</em></x-slot:title>
+                    <div class="space-y-1.5">
+                        @foreach ($poolRows as [$step, $label, $hint])
+                            <div class="flex items-center gap-2 rounded-xl bg-white/10 px-2 py-1.5 ring-1 ring-white/15">
+                                <span class="grid size-6 shrink-0 place-items-center rounded-full bg-amber-400 text-[13px] font-black text-[#0b2f74]">{{ $step }}</span>
+                                <span class="min-w-0 flex-1 leading-tight">
+                                    <span class="block text-[13px] font-extrabold">{{ $label }}</span>
+                                    <span class="block truncate text-[10px] text-white/70" data-wide-hide>{{ $hint }}</span>
+                                </span>
+                            </div>
+                        @endforeach
+                    </div>
                 </x-promo-frame>
             </x-graphic-card>
 

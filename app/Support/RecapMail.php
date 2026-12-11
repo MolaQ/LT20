@@ -167,9 +167,9 @@ final class RecapMail
             [$out['squad'], $out['empty']] = self::squad($user, $matchday, $sets);
         }
 
-        $friendly = Friendlies::on() ? Friendly::of($user->id)->with(['challenger', 'opponent'])->where('matchday_id', $matchday->id)->whereNotNull('settled_at')->first() : null;
+        $friendly = Friendlies::on() ? Friendly::of($user->id)->with(['challenger', 'opponent', 'opponentBot'])->where('matchday_id', $matchday->id)->whereNotNull('settled_at')->first() : null;
         if ($friendly && ($score = $friendly->scoreFor($user->id))) {
-            $out['friendly'] = ['mine' => $score[0], 'theirs' => $score[1], 'rival' => Friendlies::teamName($friendly->rivalOf($user->id))];
+            $out['friendly'] = ['mine' => $score[0], 'theirs' => $score[1], 'rival' => $friendly->rivalName($user->id)];
         }
 
         return $out;

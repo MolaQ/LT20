@@ -135,7 +135,9 @@ final class LiveTeam
                 'tiebreak' => false,
                 'fixture' => $fx,
                 'home' => self::side($matchday, self::userTeam($friendly->challenger, $matchday), (string) $friendly->challenger_set, $sides[$fx['home_key']] ?? null, [$lech, $opponent], $final),
-                'away' => self::side($matchday, self::userTeam($friendly->opponent, $matchday), (string) $friendly->opponent_set, $sides[$fx['away_key']] ?? null, [$lech, $opponent], $final),
+                'away' => self::side($matchday, $friendly->opponent_bot_id !== null
+                    ? SeasonTeam::where('season_id', $matchday->season_id)->where('bot_id', $friendly->opponent_bot_id)->first()
+                    : self::userTeam($friendly->opponent, $matchday), (string) $friendly->opponent_set, $sides[$fx['away_key']] ?? null, [$lech, $opponent], $final),
             ];
             $panels[] = $friendly->challenger_id === $team->user_id ? $panel : self::swap($panel);
         }

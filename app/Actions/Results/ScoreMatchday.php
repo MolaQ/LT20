@@ -115,6 +115,10 @@ class ScoreMatchday
                     $setsOfBot[$team->bot_id] = array_keys($setsOfTeam[$team->id]);
                 }
             }
+            // Sparingi botów z graczami z puli (Support\FriendlyPairing): bot wystawia skład także w typie sparingu.
+            foreach (Friendlies::botSets($matchday) as $botId => $sets) {
+                $setsOfBot[$botId] = array_values(array_unique([...($setsOfBot[$botId] ?? []), ...$sets]));
+            }
             Squad::pickForBots($matchday, $setsOfBot);
 
             // Ile meczów każdy klub rozegrał w kolejce w każdym typie rozgrywek (Liga Legend do dwóch pojedynków, przy dwóch

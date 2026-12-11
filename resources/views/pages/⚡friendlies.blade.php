@@ -136,7 +136,7 @@ new #[Layout('layouts::shell')] class extends Component {
     #[Computed]
     public function played(): Collection
     {
-        return Friendly::of($this->me()->id)->with(['challenger', 'opponent', 'matchday'])->whereNotNull('settled_at')->latest('settled_at')->limit(20)->get();
+        return Friendly::of($this->me()->id)->with(['challenger', 'opponent', 'opponentBot', 'matchday'])->whereNotNull('settled_at')->latest('settled_at')->limit(20)->get();
     }
 
     /**
@@ -427,7 +427,7 @@ new #[Layout('layouts::shell')] class extends Component {
                 <div class="flex items-center gap-3 py-2.5" wire:key="p-{{ $friendly->id }}">
                     <x-ui.chip :variant="$mine > $theirs ? 'good' : ($mine < $theirs ? 'bad' : 'default')">{{ $mine }}:{{ $theirs }}</x-ui.chip>
                     <div class="min-w-0 flex-1">
-                        <p class="truncate font-semibold">{{ Friendlies::teamName($rival) }}</p>
+                        <p class="truncate font-semibold">{{ $friendly->rivalName($me->id) }}</p>
                         <p class="text-xs text-ui-muted">{{ __('Matchday :number', ['number' => $friendly->matchday?->number]) }}</p>
                     </div>
                     <button type="button" wire:click="showStory({{ $friendly->id }})" class="grid size-9 place-items-center rounded-xl text-ui-muted hover:bg-ui-raised hover:text-ui-ink" aria-label="{{ __('Show off the result') }}">

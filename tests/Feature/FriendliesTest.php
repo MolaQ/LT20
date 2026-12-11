@@ -5,6 +5,7 @@ use App\Enums\Permission;
 use App\Enums\RoleName;
 use App\Enums\SeasonStatus;
 use App\Models\Automat;
+use App\Models\Bot;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\Friendly;
@@ -253,4 +254,22 @@ test('the admin turns modules on and off in the panel', function () {
     Livewire::actingAs($admin)->test('pages::dashboard.modules')->set('enabled.friendlies', false);
 
     expect(Friendlies::on())->toBeFalse();
+});
+
+test('a pool player without a rival plays the best free bot three hours before kick-off', function () {
+    $matchday = friendlyMatchday();
+    $matchday->update(['kickoff_at' => now()->addHours(2)]);
+    $human = friendlyPlayer($matchday, 1);
+    $bot = Bot::create(['sort_order' => 1, 'name' => 'Bot FC', 'is_active' => true]);
+    SeasonTeam::create(['season_id' => $matchday->season_id, 'position' => 2, 'bot_id' => $bot->id]);
+    $human->forceFill(['friendly_pool' => true])->save();
+
+    FriendlyPairing::run();
+    $friendly = Friendly::where('challenger_id', $human->id)->first();
+
+    expect($friendly?->opponent_bot_id)->toBe($bot->id)
+        ->and($friendly?->status)->toBe(Friendly::ACCEPTED)
+        ->and($friendly?->opponent_set)->toBe('league')
+        ->and(Friendlies::botSets($matchday))->toBe([$bot->id => ['league']])
+        ->and(Friendlies::label($friendly, $human->id))->toContain('Bot FC');
 });
