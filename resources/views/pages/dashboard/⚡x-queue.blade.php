@@ -25,14 +25,14 @@ new class extends Component
         return $this->view()->title(__('Publishing on X'));
     }
 
-    /** @return array{due: list<XQueueItem>, waiting: list<array{item: XQueueItem, returns: \Illuminate\Support\Carbon|string}>} */
+    /** @return array{due: list<XQueueItem>, waiting: list<array{item: XQueueItem, returns: \Carbon\CarbonInterface|string}>} */
     #[Computed]
     public function summary(): array
     {
         return XQueue::set(XQueue::SUMMARY);
     }
 
-    /** @return array{due: list<XQueueItem>, waiting: list<array{item: XQueueItem, returns: \Illuminate\Support\Carbon|string}>} */
+    /** @return array{due: list<XQueueItem>, waiting: list<array{item: XQueueItem, returns: \Carbon\CarbonInterface|string}>} */
     #[Computed]
     public function promo(): array
     {
@@ -109,7 +109,7 @@ new class extends Component
         XQueue::PROMO => [__('Game promotion'), __('Published graphics come back after :n days at the end of the queue.', ['n' => XQueue::ROTATE_DAYS]), $this->promo, 'reorderPromo'],
     ];
     $returnsLabel = function (\App\Models\XQueueItem $item, $returns): string {
-        if ($returns instanceof \Illuminate\Support\Carbon) {
+        if ($returns instanceof \Carbon\CarbonInterface) {
             return __('back :date', ['date' => $returns->translatedFormat('D j.m H:i')]);
         }
 

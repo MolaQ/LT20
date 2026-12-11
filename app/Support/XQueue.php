@@ -7,7 +7,7 @@ use App\Models\Matchday;
 use App\Models\Season;
 use App\Models\Tip;
 use App\Models\XQueueItem;
-use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
 
 /**
  * Kolejka ręcznej publikacji na X (panel → Publikacja na X, 11.12.2026). Dwa osobne zestawy:
@@ -91,12 +91,12 @@ final class XQueue
     }
 
     /**
-     * Kiedy grafika wróci do kolejki: null = jest w kolejce teraz, Carbon = wraca o tej porze,
+     * Kiedy grafika wróci do kolejki: null = jest w kolejce teraz, CarbonInterface = wraca o tej porze,
      * 'next' = wraca po następnej kolejce, po nowych typach albo przed następnym meczem (bez znanej godziny).
      *
      * @param  array{summary: ?Matchday, next: ?Matchday, tips: int}  $context
      */
-    public static function returns(XQueueItem $item, array $context): Carbon|string|null
+    public static function returns(XQueueItem $item, array $context): CarbonInterface|string|null
     {
         return match ($item->repeat) {
             self::TIPS => $context['next'] && $context['tips'] > 0
@@ -110,7 +110,7 @@ final class XQueue
     /**
      * Zestaw w kolejności: grafiki do publikacji teraz (due) i czekające na powrót (waiting, z terminem).
      *
-     * @return array{due: list<XQueueItem>, waiting: list<array{item: XQueueItem, returns: Carbon|string}>}
+     * @return array{due: list<XQueueItem>, waiting: list<array{item: XQueueItem, returns: CarbonInterface|string}>}
      */
     public static function set(string $set): array
     {
