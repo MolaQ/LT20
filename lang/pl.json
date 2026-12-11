@@ -4283,5 +4283,6 @@
     "Percentages: chance to win from the average goals of both teams in the last :n settled matchdays (the rest is a draw).": "Procenty: szansa na wygraną ze średniej goli obu drużyn w ostatnich :n rozliczonych kolejkach (reszta to remis).",
     "Percentages: chance to win from the averages of both teams in the last :n settled matchdays, attack minus the rival's defence (the rest is a draw).": "Procenty: szansa na wygraną ze średnich obu drużyn w ostatnich :n rozliczonych kolejkach, atak minus obrona rywala (reszta to remis).",
     "No friendlies": "Bez sparingów",
-    "Nobody has played a friendly this season yet.": "W tym sezonie nikt jeszcze nie rozegrał sparingu."
+    "Nobody has played a friendly this season yet.": "W tym sezonie nikt jeszcze nie rozegrał sparingu.",
+    "From the most interesting: the lower the sum of both teams' numbers on the season list (current results), the higher the match. The number is shown next to the team.": "Od najciekawszych: im mniejsza suma numerów obu drużyn na liście sezonu (według bieżących wyników), tym wyżej mecz. Numer jest przy drużynie."
 }

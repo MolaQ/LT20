@@ -366,19 +366,11 @@ new #[Layout('layouts::public')] class extends Component {
             <h2 class="text-sm font-bold uppercase tracking-wider text-ui-muted">{{ __('Race leaders') }}</h2>
             <x-share-image :title="__('Race for the awards')" class="text-ui-muted" />
         </div>
-        {{-- Więcej niż 4 nagrody: widać cztery, co 5 s przesuwają się o jedną (pauza po najechaniu). Obrazek na sociale
-             pokazuje wszystkie jedna pod drugą (.is-sharing w app.css). --}}
-        @php
-            $podiumCount = count($this->podiums);
-        @endphp
-        <div data-rotate-grid class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-            @if ($podiumCount > 4) x-data="{ start: 0, n: {{ $podiumCount }}, paused: false, slot(i) { return (i - this.start + this.n) % this.n } }"
-                x-init="setInterval(() => { if (! paused && ! document.hidden) start = (start + 1) % n }, 5000)"
-                @mouseenter="paused = true" @mouseleave="paused = false" @focusin="paused = true" @focusout="paused = false" @endif>
+        {{-- Wszystkie nagrody naraz (11.12.2026): 8 nagród to dwa rzędy po cztery; klik pokazuje pełną tabelę niżej. --}}
+        <div data-rotate-grid class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             @foreach ($this->podiums as $key => $podium)
                 <button type="button" wire:click="show('{{ $key }}')" wire:key="podium-{{ $key }}" data-rotate-item
-                    @if ($podiumCount > 4) x-show="slot({{ $loop->index }}) < 4" :style="{ order: slot({{ $loop->index }}) }"
-                        x-transition:enter="transition duration-500" x-transition:enter-start="opacity-0 translate-y-1" x-transition:leave="hidden" @endif
+                    x-on:click="setTimeout(() => document.getElementById('pelna-tabela')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350)"
                     class="award-tile relative overflow-hidden rounded-2xl p-[3px] text-left text-white shadow-md transition hover:-translate-y-0.5">
                     {{-- Styl kart kolekcjonerskich (03.12.2026): wszystkie nagrody w barwach klubu w złotej ramce, różni je nazwa i puchar --}}
                     <span class="award-tile-in relative block h-full rounded-[13px] p-4">
@@ -414,7 +406,7 @@ new #[Layout('layouts::public')] class extends Component {
 
         {{-- Zakładki nagród --}}
         {{-- Zawijanie zamiast przewijania (11.12.2026): przy 7 nagrodach pasek wychodził poza ekran --}}
-        <div class="flex flex-wrap gap-1 rounded-2xl bg-ui-raised p-1" role="tablist">
+        <div id="pelna-tabela" class="flex scroll-mt-20 flex-wrap gap-1 rounded-2xl bg-ui-raised p-1" role="tablist">
             @foreach ($tabs as $key => $tab)
                 <button type="button" role="tab" wire:click="show('{{ $key }}')" aria-selected="{{ $award === $key ? 'true' : 'false' }}"
                     @class(['inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition', 'bg-ui-surface shadow' => $award === $key, 'text-ui-muted hover:text-ui-ink' => $award !== $key])>
