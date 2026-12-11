@@ -24,8 +24,8 @@ final class Engine
     /** Nazwa silnika do linijki „Napędzane przez …”; pusta = linijka ukryta (nazwa jeszcze niewybrana). */
     public const NAME = 'FanTyper';
 
-    /** Wersja silnika obok nazwy. */
-    public const VERSION = '2.0';
+    /** Wersja silnika obok nazwy (2.1, 11.12.2026: sparingi, Fair Play, publikacja na X). */
+    public const VERSION = '2.1';
 
     /** Strona silnika z ofertą dla klubów; pusta = nazwa bez linku. */
     public const URL = '';
