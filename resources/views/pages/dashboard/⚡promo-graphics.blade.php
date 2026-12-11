@@ -225,7 +225,7 @@ new class extends Component
                 $friendlyPoints = [
                     ['calendar-days', __('Up to 4 matches in a matchday')],
                     ['bolt', __('Rival matched automatically')],
-                    ['arrow-trending-up', __('Your players gain experience')],
+                    ['arrow-trending-up', __('Players gain only experience')],
                 ];
             @endphp
             <x-graphic-card :title="__('New: friendlies')" :when="__('Always')"
@@ -360,7 +360,7 @@ new class extends Component
                     ['1', __('Join the friendly pool'), __('on the Friendlies page, one click')],
                     ['2', __('Challenges accepted for you'), __('and a rival at once in every matchday')],
                     ['3', __('No rival 3 hours before kick-off?'), __('you play the best free bot')],
-                    ['4', __('Your players gain experience'), __('no table points, pure prestige')],
+                    ['4', __('Your players gain only experience'), __('it can help in cup matches')],
                 ];
             @endphp
             <x-graphic-card :title="__('Friendly pool')" :when="__('Always')"

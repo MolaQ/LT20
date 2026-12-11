@@ -3,24 +3,7 @@
 // udostępniania zamienia się w miniaturę tym samym kodem co przycisk (window.shareCapture w share-image.js).
 // Przy każdej grafice: tekst wpisu, termin i przyciski „Zaplanuj”, „Opublikuj teraz”, „Pobierz”.
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-// Strona w ukrytej ramce o szerokości komputera (układ jak na dużym ekranie), gotowa po wczytaniu i chwili na Livewire.
-const openFrame = (url) =>
-    new Promise((resolve, reject) => {
-        const frame = document.createElement('iframe');
-        frame.setAttribute('aria-hidden', 'true');
-        frame.tabIndex = -1;
-        frame.style.cssText = 'position:fixed;left:-20000px;top:0;width:1280px;height:2400px;border:0;pointer-events:none';
-        const timer = setTimeout(() => reject(new Error('timeout')), 30000);
-        frame.addEventListener('load', async () => {
-            clearTimeout(timer);
-            await wait(2500);
-            resolve(frame);
-        });
-        frame.src = url;
-        document.body.appendChild(frame);
-    });
+import { openFrame } from './gallery-frame';
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('fbGallery', (sources, config) => ({
@@ -171,6 +154,8 @@ document.addEventListener('alpine:init', () => {
                             key: this.items.length + 1,
                             title,
                             source: source.label,
+                            // Stały klucz strony (App\Support\SocialGallery): po nim grafika trafia do zestawu na X.
+                            sourceKey: source.key,
                             url: source.url,
                             thumb: null,
                             blob: null,

@@ -4,6 +4,7 @@
 import './news-editor';
 import './share-image';
 import './fb-gallery';
+import './x-queue';
 import { registerImageCropper } from './image-cropper';
 import { registerBannerRotator } from './banner-rotator';
 import { registerLiveStudio } from './live-studio';

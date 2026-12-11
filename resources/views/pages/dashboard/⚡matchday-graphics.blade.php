@@ -168,6 +168,38 @@ new class extends Component
                     </div>
                 </x-graphic-card>
 
+                {{-- Odliczanie do meczu (11.12.2026): dni, godziny i minuty do pierwszego gwizdka w chwili zrobienia obrazka.
+                     Kolejka publikacji na X (App\Support\XQueue) pokazuje ją raz na dobę aż do meczu. --}}
+                @if ($md->kickoff_at->isFuture())
+                    @php
+                        $left = (int) now()->diffInMinutes($md->kickoff_at, true);
+                        $countdown = [[intdiv($left, 1440), __('days')], [intdiv($left % 1440, 60), __('hours')], [$left % 60, __('min.')]];
+                        $leftText = $left >= 1440
+                            ? trans_choice(':n day|:n days|:n days', intdiv($left, 1440), ['n' => intdiv($left, 1440)])
+                            : trans_choice(':n hour|:n hours|:n hours', max(1, intdiv($left, 60)), ['n' => max(1, intdiv($left, 60))]);
+                    @endphp
+                    <x-graphic-card :title="__('Countdown to the match')" :when="__('Before the match')"
+                        :text="__(':left to :fixture. Tips are open until kick-off at :site.', ['left' => $leftText, 'fixture' => $fixture, 'site' => $site]) . $hashtag">
+                        <div class="flex h-full flex-col p-4">
+                            {!! $top !!}
+                            <div class="mt-3 text-lg font-black leading-tight">{{ __('Countdown to the match') }}</div>
+                            <div class="my-auto">
+                                <div class="grid grid-cols-3 gap-2 text-center">
+                                    @foreach ($countdown as [$value, $label])
+                                        <div class="rounded-xl bg-white/10 px-1 py-3 ring-1 ring-white/20">
+                                            <div class="text-4xl font-black leading-none tabular-nums text-amber-300">{{ str_pad((string) $value, 2, '0', STR_PAD_LEFT) }}</div>
+                                            <div class="mt-1 text-[10px] font-bold uppercase tracking-wider text-white/80">{{ $label }}</div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <div class="mt-3 text-center text-sm font-black uppercase leading-tight">{{ $fixture }}</div>
+                                <div class="text-center text-[11px] text-lech-100">{{ trim(($md->competitionLabel() ?? '') . ' · ' . $md->kickoff_at->translatedFormat('l j.m · H:i'), ' ·') }}</div>
+                            </div>
+                            {!! $cta !!}
+                        </div>
+                    </x-graphic-card>
+                @endif
+
                 {{-- Pytania: jedna grafika na zestaw (liga, puchar, puchary europejskie, Liga Legend) --}}
                 @foreach (MatchdayGraphics::questions($md) as $set => $questions)
                     @php

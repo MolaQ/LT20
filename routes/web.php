@@ -222,6 +222,10 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
         ->middleware('role:Admin')
         ->name('dashboard.social');
     Route::redirect('panel/facebook', '/panel/media');
+    // Kolejka ręcznej publikacji na X (App\Support\XQueue, 11.12.2026): grafiki po kolejce i promocja gry.
+    Route::livewire('panel/x', 'pages::dashboard.x-queue')
+        ->middleware('role:Admin')
+        ->name('dashboard.x-queue');
     Route::get('panel/facebook/polacz', [FacebookController::class, 'connect'])
         ->middleware('role:Admin')
         ->name('dashboard.facebook.connect');
