@@ -344,7 +344,7 @@ new class extends Component
                 @php $hits = MatchdayGraphics::hits($md); @endphp
                 <x-graphic-card :title="__('Top games of the matchday')" :when="__('Before the match')"
                     :text="__('Top games of matchday :n in the game: :games. Follow them at :site.', ['n' => $md->number, 'games' => collect($hits)->map(fn ($h) => $h['competition'] . ': ' . $h['home'] . ' – ' . $h['away'])->implode(', '), 'site' => $site]) . $hashtag"
-                    :badge="$hits === [] ? __('No fixtures in this matchday yet.') : __('Chosen automatically, human pairs first: the league leader against the runner-up (from Ekstraklasa down, otherwise 1st against 3rd), Liga Legend 1st against 2nd, the Puchar Polski pair with the lowest list positions, one pair from each European cup plus the next best one, and the friendly of the highest placed players.') . ' ' . __('With an odd number one more league game is added, so the rows are full.')">
+                    :badge="$hits === [] ? __('No fixtures in this matchday yet.') : __('Chosen automatically, human pairs first: the league leader against the runner-up (from Ekstraklasa down, otherwise 1st against 3rd), Liga Legend 1st against 2nd, the Puchar Polski pair with the lowest list positions, one pair from each European cup plus the next best one, and the friendly of the highest placed players.') . ' ' . __('With an odd number one more league game is added, so the rows are full.') . ' ' . __('Percentages: chance to win from the average goals of both teams in the last :n settled matchdays (the rest is a draw).', ['n' => MatchdayGraphics::CHANCE_MATCHDAYS])">
                     <div class="flex h-full flex-col p-4">
                         {!! $top !!}
                         <div class="mt-2 text-lg font-black leading-tight">{{ __('Top games of the matchday') }}</div>
@@ -354,10 +354,14 @@ new class extends Component
                                 <div class="{{ $loop->last && count($hits) % 2 === 1 ? 'col-span-2' : '' }} min-w-0 rounded-lg px-2 py-1"
                                     style="background: linear-gradient(120deg, {{ $c['bg1'] }}, {{ $c['bg2'] }}); color: {{ $c['ink'] }}; box-shadow: inset 0 0 0 1.5px {{ $c['accent'] }};">
                                     <div class="truncate text-[8px] font-bold uppercase tracking-wider" style="color: {{ $c['accent'] }}">{{ $hit['competition'] }}</div>
-                                    @foreach ([[$hit['home'], $hit['home_note'], $hit['home_user'] ?? null, $hit['home_bot'] ?? false], [$hit['away'], $hit['away_note'], $hit['away_user'] ?? null, $hit['away_bot'] ?? false]] as $j => [$name, $note, $crestUser, $crestBot])
+                                    {{-- Bez „vs” (11.12.2026); z prawej miejsce i szansa na wygraną ze średnich z ostatnich kolejek --}}
+                                    @foreach ([[$hit['home'], $hit['home_note'], $hit['home_user'] ?? null, $hit['home_bot'] ?? false, $hit['home_chance'] ?? null], [$hit['away'], $hit['away_note'], $hit['away_user'] ?? null, $hit['away_bot'] ?? false, $hit['away_chance'] ?? null]] as $j => [$name, $note, $crestUser, $crestBot, $chance])
                                         <div class="flex items-center justify-between gap-1 text-[10px] font-bold leading-tight">
-                                            <span class="flex min-w-0 items-center gap-1"><x-crest :user-id="$crestUser" :bot="$crestBot" :size="11" /><span class="truncate">@if ($j === 1)<span class="font-normal opacity-70">vs </span>@endif{{ $name }}</span></span>
-                                            @if ($note !== '')<span class="shrink-0 text-[8px] font-semibold opacity-80">{{ $note }}</span>@endif
+                                            <span class="flex min-w-0 items-center gap-1"><x-crest :user-id="$crestUser" :bot="$crestBot" :size="11" /><span class="truncate">{{ $name }}</span></span>
+                                            <span class="flex shrink-0 items-center gap-1">
+                                                @if ($note !== '')<span class="text-[8px] font-semibold opacity-80">{{ $note }}</span>@endif
+                                                @if ($chance !== null)<span class="w-7 rounded bg-black/30 px-0.5 text-center text-[8px] font-black tabular-nums" title="{{ __('Chance to win') }}">{{ $chance }}%</span>@endif
+                                            </span>
                                         </div>
                                     @endforeach
                                 </div>

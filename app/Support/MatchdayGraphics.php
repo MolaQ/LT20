@@ -179,7 +179,7 @@ final class MatchdayGraphics
      *  - sparing: przyjęty sparing graczy z najwyższych miejsc na liście (gdy moduł sparingów jest włączony).
      * Tabele i miejsca są sprzed tej kolejki; w 1. kolejce miejsc nie pokazujemy.
      *
-     * @return list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool, fixture_id?: int}>
+     * @return list<array<string, mixed>> wiersze jak row() plus home_chance i away_chance (procent wygranej albo null)
      */
     public static function hits(Matchday $matchday): array
     {
@@ -229,7 +229,107 @@ final class MatchdayGraphics
             array_splice($hits, $at, 0, [$extra]);
         }
 
+        return self::withChances($hits, $matchday);
+    }
+
+    /** Ile ostatnich rozliczonych kolejek bierze się do szans na wygraną w hitach kolejki. */
+    public const CHANCE_MATCHDAYS = 5;
+
+    /**
+     * Szanse na wygraną w hitach kolejki (11.12.2026): średnia goli (TeamScore offense) każdego zespołu w meczach
+     * z ostatnich CHANCE_MATCHDAYS rozliczonych kolejek przed tą, a z dwóch średnich rozkład Poissona: procent wygranej
+     * gospodarza i gościa (reszta to remis). Bez meczów w tych kolejkach zespół nie ma szansy (null).
+     *
+     * @param  list<array<string, mixed>>  $hits
+     * @return list<array<string, mixed>>
+     */
+    private static function withChances(array $hits, Matchday $matchday): array
+    {
+        if ($hits === []) {
+            return $hits;
+        }
+        $kickoff = $matchday->kickoff_at ?? now();
+        $ids = TeamScore::query()
+            ->join('matchdays', 'matchdays.id', '=', 'team_scores.matchday_id')
+            ->where('matchdays.kickoff_at', '<', $kickoff)
+            ->groupBy('team_scores.matchday_id', 'matchdays.kickoff_at')
+            ->orderByDesc('matchdays.kickoff_at')
+            ->limit(self::CHANCE_MATCHDAYS)
+            ->pluck('team_scores.matchday_id')->all();
+
+        $users = [];
+        $bots = [];
+        foreach ($hits as $hit) {
+            foreach (['home', 'away'] as $side) {
+                if (! empty($hit[$side.'_bot_id'])) {
+                    $bots[] = (int) $hit[$side.'_bot_id'];
+                } elseif (! empty($hit[$side.'_user'])) {
+                    $users[] = (int) $hit[$side.'_user'];
+                }
+            }
+        }
+
+        $averages = [];
+        if ($ids !== []) {
+            $rows = TeamScore::whereIn('matchday_id', $ids)
+                ->where(fn ($q) => $q->whereIn('user_id', $users ?: [0])->orWhereIn('bot_id', $bots ?: [0]))
+                ->groupBy('user_id', 'bot_id')
+                ->selectRaw('user_id, bot_id, avg(offense) as goals')
+                ->toBase()->get();
+            foreach ($rows as $row) {
+                $averages[$row->user_id ? 'u'.$row->user_id : 'b'.$row->bot_id] = (float) $row->goals;
+            }
+        }
+
+        $average = function (array $hit, string $side) use ($averages): ?float {
+            $key = ! empty($hit[$side.'_bot_id']) ? 'b'.$hit[$side.'_bot_id'] : 'u'.($hit[$side.'_user'] ?? 0);
+
+            return $averages[$key] ?? null;
+        };
+
+        foreach ($hits as &$hit) {
+            $home = $average($hit, 'home');
+            $away = $average($hit, 'away');
+            [$hit['home_chance'], $hit['away_chance']] = $home !== null && $away !== null ? self::chances($home, $away) : [null, null];
+        }
+        unset($hit);
+
         return $hits;
+    }
+
+    /**
+     * Procent wygranej gospodarza i gościa z rozkładu Poissona średnich goli (najmniej 0,2, żeby zero nie dawało pewności).
+     *
+     * @return array{0: int, 1: int}
+     */
+    public static function chances(float $home, float $away): array
+    {
+        $pmf = function (float $lambda): array {
+            $lambda = max(0.2, $lambda);
+            $out = [];
+            $p = exp(-$lambda);
+            for ($k = 0; $k <= 15; $k++) {
+                $out[$k] = $p;
+                $p *= $lambda / ($k + 1);
+            }
+
+            return $out;
+        };
+        $h = $pmf($home);
+        $a = $pmf($away);
+        $win = 0.0;
+        $loss = 0.0;
+        foreach ($h as $i => $ph) {
+            foreach ($a as $j => $pa) {
+                if ($i > $j) {
+                    $win += $ph * $pa;
+                } elseif ($i < $j) {
+                    $loss += $ph * $pa;
+                }
+            }
+        }
+
+        return [(int) round($win * 100), (int) round($loss * 100)];
     }
 
     /**
@@ -277,8 +377,8 @@ final class MatchdayGraphics
      *
      * @param  Collection<int, Competition>  $leagues  od najwyższej
      * @param  Closure(Competition): Collection<int, Fixture>  $of
-     * @param  list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool, fixture_id?: int}>  $hits
-     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool, fixture_id?: int}|null
+     * @param  list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool, fixture_id?: int, home_bot_id?: int|null, away_bot_id?: int|null}>  $hits
+     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool, fixture_id?: int, home_bot_id?: int|null, away_bot_id?: int|null}|null
      */
     private static function extraLeagueHit(Collection $leagues, Closure $of, Matchday $matchday, array $hits): ?array
     {
@@ -301,7 +401,7 @@ final class MatchdayGraphics
      *
      * @param  Collection<int, Competition>  $leagues  od najwyższej
      * @param  Closure(Competition): Collection<int, Fixture>  $of
-     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool, fixture_id?: int}|null
+     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool, fixture_id?: int, home_bot_id?: int|null, away_bot_id?: int|null}|null
      */
     private static function leagueHit(Collection $leagues, Closure $of, Matchday $matchday): ?array
     {
@@ -338,7 +438,7 @@ final class MatchdayGraphics
      *
      * @param  Collection<int, Competition>  $cups
      * @param  Closure(Competition): Collection<int, Fixture>  $of
-     * @return list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool, fixture_id?: int}>
+     * @return list<array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool, fixture_id?: int, home_bot_id?: int|null, away_bot_id?: int|null}>
      */
     private static function europeanHits(Collection $cups, Closure $of, Matchday $matchday): array
     {
@@ -401,7 +501,7 @@ final class MatchdayGraphics
     /**
      * Sparing kolejki: przyjęty, dwóch graczy, z najmniejszą sumą miejsc na liście zespołów sezonu.
      *
-     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool, fixture_id?: int}|null
+     * @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool, fixture_id?: int, home_bot_id?: int|null, away_bot_id?: int|null}|null
      */
     private static function friendlyHit(Matchday $matchday): ?array
     {
@@ -498,7 +598,7 @@ final class MatchdayGraphics
         return $team instanceof SeasonTeam ? $team : null;
     }
 
-    /** @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool, fixture_id?: int} */
+    /** @return array{key: string, competition: string, home: string, away: string, home_note: string, away_note: string, home_user?: int|null, away_user?: int|null, home_bot?: bool, away_bot?: bool, fixture_id?: int, home_bot_id?: int|null, away_bot_id?: int|null} */
     private static function row(Competition $competition, Fixture $fixture, string $homeNote, string $awayNote, string $stage = ''): array
     {
         return [
@@ -513,6 +613,8 @@ final class MatchdayGraphics
             'away_user' => self::team($fixture->away)?->user_id,
             'home_bot' => self::team($fixture->home)?->user_id === null,
             'away_bot' => self::team($fixture->away)?->user_id === null,
+            'home_bot_id' => self::team($fixture->home)?->user_id === null ? self::team($fixture->home)?->bot_id : null,
+            'away_bot_id' => self::team($fixture->away)?->user_id === null ? self::team($fixture->away)?->bot_id : null,
             'fixture_id' => (int) $fixture->id,
         ];
     }
