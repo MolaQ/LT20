@@ -107,6 +107,33 @@ class MatchReport
         return $events->sortBy(fn (MatchEvent $e) => [$groups[$e->type] ?? 9, $e->slot ?? 0, $e->id])->values();
     }
 
+    /**
+     * Punkty za kartki przy wpisach protokołu (11.12.2026, jak AwardRace::cardPoints): żółta 1, druga żółta 3 (pierwsza
+     * żółta tego zawodnika przestaje się liczyć, void), czerwona 7. Zwraca id wpisu => [points, void] i sumę meczu.
+     *
+     * @param  Collection<int, MatchEvent>  $events
+     * @return array{events: array<int, array{points: int, void: bool}>, total: int}
+     */
+    public static function cardPoints(Collection $events): array
+    {
+        $cards = $events->where('type', self::EVENT_CARD);
+        $second = $cards->where('card', 'second_yellow')->pluck('lech_player_id')->flip();
+        $out = [];
+        $total = 0;
+        foreach ($cards as $event) {
+            $points = match ($event->card) {
+                'second_yellow' => AwardRace::SECOND_YELLOW_POINTS,
+                'red' => AwardRace::RED_POINTS,
+                default => AwardRace::YELLOW_POINTS,
+            };
+            $void = $event->card === 'yellow' && $second->has($event->lech_player_id);
+            $out[$event->id] = ['points' => $points, 'void' => $void];
+            $total += $void ? 0 : $points;
+        }
+
+        return ['events' => $out, 'total' => $total];
+    }
+
     /** Kartki w protokole: druga żółta i czerwona oznaczają zejście z boiska (z czasem). */
     public const CARDS = ['yellow', 'second_yellow', 'red'];
 

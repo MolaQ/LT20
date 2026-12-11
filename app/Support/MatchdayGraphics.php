@@ -594,8 +594,9 @@ final class MatchdayGraphics
         $leaders = [];
         foreach (AwardRace::meta() as $award => $meta) {
             $first = AwardRace::ranking($season, $award)[0] ?? null;
-            if ($first && (int) $first['value'] > 0) {
-                $leaders[] = ['label' => $meta['label'], 'name' => (string) $first['name'], 'value' => $first['value'].' '.$meta['unit'], 'user_id' => $first['user_id'] ?? null, 'bot' => (bool) ($first['bot'] ?? false)];
+            // Fair Play: lider to pierwszy w klasyfikacji (mniej = lepiej, także 0), reszta nagród od 1 punktu.
+            if ($first && $first['rank'] !== null && ($award === 'fair_play' || (int) $first['value'] > 0)) {
+                $leaders[] = ['label' => $meta['label'], 'name' => (string) $first['name'], 'value' => AwardRace::show($award, $first['value']).' '.$meta['unit'], 'user_id' => $first['user_id'] ?? null, 'bot' => (bool) ($first['bot'] ?? false)];
             }
         }
 

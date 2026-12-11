@@ -2,12 +2,14 @@
     Protokół meczu Lecha (match_events): tylko zawodnicy Lecha, zawsze uporządkowany: gole z asystami, samobóje, kartki, zmiany
     (MatchReport::EVENT_ORDER), w każdej grupie według czasu i kolejności wpisu.
     Czas jako zegar czasu gry (x-match-clock, bez minut, opis w podpowiedzi) tylko przy zmianie, drugiej żółtej i czerwonej kartce.
+    Przy kartkach punkty za kartki (partials.card-points) i ich suma pod listą.
     Zmienne: $events (MatchEvent z player i other), $deletable (przycisk usuwania wpisu, panel admina).
 --}}
 @php
     $deletable = $deletable ?? false;
     $surname = fn ($p) => $p ? \App\Support\MatchSheet::surname($p->name) : '?';
     $events = \App\Support\MatchReport::ordered($events);
+    $cardPoints = \App\Support\MatchReport::cardPoints($events);
 @endphp
 <ol class="divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
     @foreach ($events as $event)
@@ -50,12 +52,19 @@
                     @endif
                 @endif
             </span>
+            @include('partials.card-points', ['info' => $cardPoints['events'][$event->id] ?? null])
             @if ($deletable)
                 <x-ui.btn size="xs" variant="ghost" icon="x-mark" wire:click="deleteEvent({{ $event->id }})" :aria-label="__('Remove')" />
             @endif
         </li>
     @endforeach
 </ol>
+@if ($cardPoints['events'] !== [])
+    <div class="mt-1 flex items-center justify-between border-t-2 border-ui-line pt-1.5 text-xs font-bold" title="{{ __('Yellow card :yellow pt, two yellow cards :second pts, red card :red pts', ['yellow' => \App\Support\AwardRace::YELLOW_POINTS, 'second' => \App\Support\AwardRace::SECOND_YELLOW_POINTS, 'red' => \App\Support\AwardRace::RED_POINTS]) }}">
+        <span>{{ __('Card points in the match') }}</span>
+        <span class="tabular-nums">{{ __(':count pts', ['count' => $cardPoints['total']]) }}</span>
+    </div>
+@endif
 @if ($events->whereNotNull('slot')->isNotEmpty())
     @include('partials.match-clock-legend')
 @endif

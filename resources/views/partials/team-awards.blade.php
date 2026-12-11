@@ -34,12 +34,12 @@
                             <span class="{{ $row['rank'] <= 3 ? 'text-amber-600 dark:text-amber-300' : 'text-ui-muted' }} w-7 text-right text-xs font-black tabular-nums">{{ $row['rank'] }}.</span>
                             <x-crest :user-id="$row['user_id'] ?? null" :bot="$row['bot'] ?? false" :size="18" />
                             <span class="{{ $row['bot'] ? 'italic' : '' }} min-w-0 flex-1 truncate">{{ $row['name'] }}</span>
-                            <span class="tabular-nums">{{ $row['value'] }}</span>
+                            <span class="tabular-nums">{{ \App\Support\AwardRace::show($key, $row['value']) }}</span>
                         </li>
                     @endforeach
                 </ol>
                 @if ($block['rows'][0]['rank'] > 1)
-                    <div class="border-t border-ui-line px-4 py-1.5 text-xs text-ui-muted">{{ __('Leader: :team, :value', ['team' => $block['leader']['name'], 'value' => $block['leader']['value']]) }}</div>
+                    <div class="border-t border-ui-line px-4 py-1.5 text-xs text-ui-muted">{{ __('Leader: :team, :value', ['team' => $block['leader']['name'], 'value' => \App\Support\AwardRace::show($key, $block['leader']['value'])]) }}</div>
                 @endif
             </a>
         @endforeach

@@ -1,11 +1,13 @@
 {{--
     Protokół meczu Lecha w kolumnach (okno pojedynku): gole z asystami, samobóje, kartki, zmiany. Kolumna jest tylko wtedy,
     gdy ma wpisy. Czas jako zegar czasu gry (x-match-clock, opis w podpowiedzi) przy zmianach, drugiej żółtej i czerwonej kartce.
+    Przy kartkach punkty za kartki (partials.card-points), suma w nagłówku kolumny.
     Zmienne: $events (MatchEvent z player i other).
 --}}
 @php
     $surname = fn ($p) => $p ? \App\Support\MatchSheet::surname($p->name) : '?';
     $groups = \App\Support\MatchReport::ordered($events)->groupBy('type');
+    $cardPoints = \App\Support\MatchReport::cardPoints($events);
     $titles = [
         \App\Support\MatchReport::EVENT_GOAL => __('Goals'),
         \App\Support\MatchReport::EVENT_OWN_GOAL => __('Own goals'),
@@ -29,6 +31,9 @@
                 <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                     {{ $title }}
                     <span class="rounded-full bg-ui-raised px-1.5 text-[10px] tabular-nums">{{ $groups[$type]->count() }}</span>
+                    @if ($type === \App\Support\MatchReport::EVENT_CARD)
+                        <span class="ms-auto normal-case tracking-normal" title="{{ __('Card points in the match') }}">{{ __(':count pts', ['count' => $cardPoints['total']]) }}</span>
+                    @endif
                 </div>
                 <div class="{{ $inner }}">
                 @foreach ($groups[$type] as $event)
@@ -68,6 +73,7 @@
                                 @endif
                         </span>
                         @endif
+                        @include('partials.card-points', ['info' => $cardPoints['events'][$event->id] ?? null])
                         @if ($event->slot === \App\Support\MatchReport::SHOOTOUT)
                             <span class="rounded bg-ui-raised px-1 text-[10px] font-bold text-ui-muted" title="{{ __('Penalty shootout') }}">{{ __('pens') }}</span>
                         @elseif ($event->slot !== null)
