@@ -16,8 +16,8 @@
 <div id="tip-competitions" data-share-target class="flex flex-1 scroll-mt-24 flex-col gap-3">
     @php
         // Sparing (27.11.2026) zajmuje wolny typ rozgrywek: kafelek rozgrywek, z których gracz odpadł, zostaje wyszarzony.
-        $friendlySet = $this->friendlySet();
-        $isPlaying = fn ($e) => isset($this->questionSets[$e['type']->scoreSet()->value]) && (($e['friendly'] ?? false) || $e['type']->scoreSet()->value !== $friendlySet);
+        $friendlySets = $this->friendlies->keys()->all();
+        $isPlaying = fn ($e) => isset($this->questionSets[$e['type']->scoreSet()->value]) && (($e['friendly'] ?? false) || ! in_array($e['type']->scoreSet()->value, $friendlySets, true));
         $playingCount = collect($this->competitionTiles)->filter($isPlaying)->count();
     @endphp
     <div class="flex items-start justify-between gap-3">

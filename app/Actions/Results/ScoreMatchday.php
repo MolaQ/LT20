@@ -139,14 +139,15 @@ class ScoreMatchday
             }
 
             // Sparingi: każdy gracz rozgrywa w swoim wolnym typie rozgrywek jeden mecz (Support\Friendlies).
-            foreach (Friendlies::matchesOf($matchday) as $club => $sets) {
+            $friendlySets = Friendlies::matchesOf($matchday);
+            foreach ($friendlySets as $club => $sets) {
                 foreach ($sets as $set => $count) {
                     $matchesOf[$club][$set] = ($matchesOf[$club][$set] ?? 0) + $count;
                 }
             }
 
             // Dorobek wystawionych zawodników z raportu meczu: klub => typ rozgrywek => sumy (Support\Squad::settle).
-            $lineups = Squad::settle($matchday, $matchesOf);
+            $lineups = Squad::settle($matchday, $matchesOf, $friendlySets);
             $humanTips = Tip::where('matchday_id', $matchday->id)->get()->keyBy('user_id');
             // Bonus z pytań kolejki: user_id => typ rozgrywek => atak / obrona (boty nie odpowiadają na pytania).
             $questionBonus = Questions::bonusesFor($matchday);

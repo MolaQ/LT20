@@ -458,12 +458,12 @@ new #[Layout('layouts::public')] class extends Component {
         }
 
         $colors = \App\Support\PlayerCompetitions::colors(auth()->id(), $this->matchday->season_id);
-        $friendlySet = $this->friendlySet();
+        $friendlies = $this->friendlies;
 
         return collect(\App\Support\PlayerCompetitions::types(auth()->id(), $this->matchday->season_id, $this->matchday->number))
-            ->mapWithKeys(fn ($set) => [$set->value => $set->value === $friendlySet ? [
+            ->mapWithKeys(fn ($set) => [$set->value => $friendlies->has($set->value) ? [
                 // Sparing w wolnym typie rozgrywek: własna nazwa i stonowane barwy.
-                'label' => \App\Support\Friendlies::label($this->friendly, (int) auth()->id()),
+                'label' => \App\Support\Friendlies::label($friendlies[$set->value], (int) auth()->id()),
                 'style' => \App\Support\CompetitionColors::style(\App\Support\Friendlies::COLORS),
             ] : [
                 'label' => $set->scoreSetLabel(),
@@ -471,19 +471,17 @@ new #[Layout('layouts::public')] class extends Component {
             ]])->all();
     }
 
-    /** Przyjęty sparing gracza w tej kolejce (App\Support\Friendlies). */
+    /**
+     * Przyjęte sparingi gracza w tej kolejce (App\Support\Friendlies): typ rozgrywek => sparing.
+     *
+     * @return \Illuminate\Support\Collection<string, \App\Models\Friendly>
+     */
     #[Computed]
-    public function friendly(): ?\App\Models\Friendly
+    public function friendlies(): \Illuminate\Support\Collection
     {
         return $this->matchday && auth()->check()
-            ? \App\Support\Friendlies::acceptedFor((int) auth()->id(), $this->matchday)
-            : null;
-    }
-
-    /** Typ rozgrywek, w którym gracz gra sparing w tej kolejce. */
-    public function friendlySet(): ?string
-    {
-        return $this->friendly?->setFor((int) auth()->id());
+            ? \App\Support\Friendlies::acceptedIn((int) auth()->id(), $this->matchday)
+            : collect();
     }
 
     /**
@@ -495,15 +493,11 @@ new #[Layout('layouts::public')] class extends Component {
     public function competitionTiles(): array
     {
         $tiles = $this->myEntries;
-        $friendly = $this->friendly;
-        $set = $this->friendlySet();
-
-        if ($friendly && $set !== null) {
-            $rival = $friendly->rivalOf((int) auth()->id());
+        foreach ($this->friendlies as $set => $friendly) {
             $tiles[] = [
                 'name' => \App\Support\Friendlies::label($friendly, (int) auth()->id()),
                 'type' => \App\Enums\CompetitionType::from($set),
-                'competition_id' => 'friendly',
+                'competition_id' => 'friendly-'.$friendly->id,
                 'trophy' => \App\Support\Friendlies::COLORS,
                 'status' => __('Friendly: only for the record, no table points'),
                 'friendly' => true,

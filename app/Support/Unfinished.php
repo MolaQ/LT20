@@ -27,8 +27,7 @@ final class Unfinished
         $picks = Squad::picks($userId, null, $matchday);
         $answers = Questions::answers($userId, $matchday);
         $questions = MatchdayQuestion::where('matchday_id', $matchday->id)->get(['id', 'score_set'])->groupBy('score_set');
-        $friendlySet = Friendlies::setInRound($userId, $matchday->season_id, $matchday->number);
-        $friendly = $friendlySet ? Friendlies::acceptedFor($userId, $matchday) : null;
+        $friendlies = Friendlies::acceptedIn($userId, $matchday);
 
         $out = [];
         foreach ($types as $type) {
@@ -41,7 +40,7 @@ final class Unfinished
             if ($missingSquad || $missingQuestions > 0) {
                 $out[] = [
                     'set' => $set,
-                    'label' => $set === $friendlySet && $friendly ? Friendlies::label($friendly, $userId) : $type->scoreSetLabel(),
+                    'label' => $friendlies->has($set) ? Friendlies::label($friendlies[$set], $userId) : $type->scoreSetLabel(),
                     'squad' => $missingSquad,
                     'questions' => $missingQuestions,
                 ];

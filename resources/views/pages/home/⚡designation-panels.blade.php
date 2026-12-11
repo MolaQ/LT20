@@ -119,7 +119,7 @@ new class extends Component {
     {
         $colors = $this->matchday ? PlayerCompetitions::colors(auth()->id(), $this->matchday->season_id) : PlayerCompetitions::colors(0, 0);
         // Sparing gra w wolnym typie rozgrywek: jego karta ma własne, stonowane barwy.
-        if ($this->matchday && ($set = Friendlies::setInRound(auth()->id(), $this->matchday->season_id, $this->matchday->number))) {
+        foreach ($this->matchday ? Friendlies::setsInRound(auth()->id(), $this->matchday->season_id, $this->matchday->number) : [] as $set) {
             $colors[$set] = Friendlies::COLORS;
         }
 
@@ -146,8 +146,8 @@ new class extends Component {
         }
 
         // Sparing: karta nazywa się od rywala („Sparing z FC Arka”).
-        if ($this->matchday && ($friendly = Friendlies::acceptedFor(auth()->id(), $this->matchday))) {
-            $names[(string) $friendly->setFor(auth()->id())] = Friendlies::label($friendly, auth()->id());
+        foreach ($this->matchday ? Friendlies::acceptedIn(auth()->id(), $this->matchday) : [] as $set => $friendly) {
+            $names[$set] = Friendlies::label($friendly, auth()->id());
         }
 
         return $names;

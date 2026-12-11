@@ -13,8 +13,9 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 /**
- * Sparingi (27.11.2026): wyzwanie gracza albo link do znajomego, wyzwania czekające na odpowiedź, przyjęty sparing
- * w najbliższej kolejce, bilans i wyniki z przyciskiem „Rewanż”. Zasady w App\Support\Friendlies.
+ * Sparingi (27.11.2026): wyzwanie gracza albo link do znajomego, wyzwania czekające na odpowiedź, sparingi
+ * w najbliższej kolejce (do 4 meczów w kolejce), pula sparingów z automatyczną akceptacją (11.12.2026), bilans
+ * i wyniki z przyciskiem „Rewanż”. Zasady w App\Support\Friendlies i App\Support\FriendlyPairing.
  */
 new #[Layout('layouts::shell')] class extends Component {
     /** Szukana drużyna do wyzwania. */
@@ -54,18 +55,54 @@ new #[Layout('layouts::shell')] class extends Component {
         return $this->matchday ? Friendlies::blocker($this->me(), $this->matchday) : __('There is no open matchday for a friendly right now.');
     }
 
-    /** Mój sparing w najbliższej kolejce (czeka albo przyjęty). */
+    /**
+     * Moje sparingi w najbliższej kolejce (czekające wyzwania i przyjęte).
+     *
+     * @return Collection<int, Friendly>
+     */
     #[Computed]
-    public function active(): ?Friendly
+    public function active(): Collection
     {
-        return $this->matchday ? Friendlies::activeFor($this->me()->id, $this->matchday)?->load(['challenger', 'opponent']) : null;
+        return $this->matchday ? Friendlies::activeFor($this->me()->id, $this->matchday) : collect();
     }
 
-    /** Typ rozgrywek, w którym zagram sparing (pierwszy wolny). */
+    /** Typ rozgrywek, w którym zagram kolejny sparing (pierwszy wolny). */
     #[Computed]
     public function mySet(): ?string
     {
-        return $this->matchday ? (Friendlies::freeSets($this->me()->id, $this->matchday)[0] ?? null) : null;
+        return $this->matchday ? (Friendlies::openSets($this->me()->id, $this->matchday)[0] ?? null) : null;
+    }
+
+    /**
+     * Pula sparingów: drużyny, które same akceptują wyzwania (gracze z puli i automaty), bez mnie.
+     *
+     * @return Collection<int, User>
+     */
+    #[Computed]
+    public function pool(): Collection
+    {
+        return User::with('roles')->whereKeyNot($this->me()->id)
+            ->where(fn ($q) => $q->where('friendly_pool', true)->orWhereIn('id', \App\Models\Automat::where('active', true)->select('user_id')))
+            ->orderBy('team_name')->get()
+            ->filter(fn (User $user) => Players::canPlay($user))->values();
+    }
+
+    /** Dopisanie do puli: automatyczna akceptacja i od razu sparing z najlepszym wolnym automatem. */
+    public function joinPool(): void
+    {
+        $friendly = \App\Support\FriendlyPairing::join($this->me());
+        $rival = $friendly?->rivalOf($this->me()->id);
+        $this->dispatch('ui-toast', variant: 'success', text: $rival
+            ? __('You are in the friendly pool. Your friendly: :team.', ['team' => Friendlies::teamName($rival)])
+            : __('You are in the friendly pool. Challenges are accepted automatically.'));
+        $this->refresh();
+    }
+
+    public function leavePool(): void
+    {
+        \App\Support\FriendlyPairing::leave($this->me());
+        $this->dispatch('ui-toast', variant: 'success', text: __('You left the friendly pool.'));
+        $this->refresh();
     }
 
     /**
@@ -223,7 +260,7 @@ new #[Layout('layouts::shell')] class extends Component {
 
     private function refresh(): void
     {
-        unset($this->active, $this->blocker, $this->incoming, $this->invite, $this->mySet, $this->results);
+        unset($this->active, $this->blocker, $this->incoming, $this->invite, $this->mySet, $this->results, $this->pool);
     }
 }; ?>
 
@@ -277,31 +314,35 @@ new #[Layout('layouts::shell')] class extends Component {
     {{-- Najbliższa kolejka: mój sparing albo wyzwanie --}}
     <x-ui.section-title>{{ $md ? __('Matchday :number', ['number' => $md->number]).' · '.$md->fixture : __('Next matchday') }}</x-ui.section-title>
 
-    @if ($active && $active->status === Friendly::ACCEPTED)
-        <x-ui.card class="space-y-3">
-            <p class="font-display text-xl font-semibold uppercase">{{ Friendlies::label($active, $me->id) }}</p>
-            <p class="text-sm text-ui-muted">{{ __('You play it in the :set slot: tip, squad and questions of this type count.', ['set' => $setLabel($active->setFor($me->id))]) }}</p>
-            <x-ui.button size="sm" :href="route('tips')">{{ __('Set squad and questions') }}</x-ui.button>
-        </x-ui.card>
-    @elseif ($active)
-        @php $link = route('friendly.invite', ['token' => $active->token, 'z' => $me->id]); @endphp
-        <x-ui.card class="space-y-3">
-            @if ($active->opponent)
-                <p class="font-semibold">{{ __('Waiting for :team to answer.', ['team' => Friendlies::teamName($active->opponent)]) }}</p>
-            @else
-                <p class="font-semibold">{{ __('Your invite link is ready. The first player to accept it plays you.') }}</p>
-                <div x-data="{ copied: false }" class="flex flex-col gap-2 sm:flex-row">
-                    <input readonly value="{{ $link }}" class="h-10 w-full rounded-xl border border-ui-line bg-ui-raised px-3 text-sm" @focus="$el.select()">
-                    <x-ui.button size="sm" variant="ghost" class="sm:w-auto" x-on:click="navigator.clipboard.writeText({{ \Illuminate\Support\Js::from($link) }}); copied = true">
-                        <span x-text="copied ? @js(__('Copied')) : @js(__('Copy link'))">{{ __('Copy link') }}</span>
-                    </x-ui.button>
-                    <a href="https://wa.me/?text={{ rawurlencode(__('Play a friendly with me in LechTYPER, matchday :number:', ['number' => $md?->number]).' '.$link) }}" target="_blank" rel="noopener"
-                        class="inline-flex items-center justify-center rounded-2xl bg-[#25d366] px-3 py-2 text-sm font-semibold text-white">WhatsApp</a>
-                </div>
-            @endif
-            <x-ui.button size="sm" variant="ghost" wire:click="cancel({{ $active->id }})">{{ __('Withdraw the challenge') }}</x-ui.button>
-        </x-ui.card>
-    @elseif ($this->blocker)
+    @foreach ($active as $friendly)
+        @if ($friendly->status === Friendly::ACCEPTED)
+            <x-ui.card class="space-y-3" wire:key="active-{{ $friendly->id }}">
+                <p class="font-display text-xl font-semibold uppercase">{{ Friendlies::label($friendly, $me->id) }}</p>
+                <p class="text-sm text-ui-muted">{{ __('You play it in the :set slot: tip, squad and questions of this type count.', ['set' => $setLabel($friendly->setFor($me->id))]) }}</p>
+                <x-ui.button size="sm" :href="route('tips')">{{ __('Set squad and questions') }}</x-ui.button>
+            </x-ui.card>
+        @else
+            @php $link = route('friendly.invite', ['token' => $friendly->token, 'z' => $me->id]); @endphp
+            <x-ui.card class="space-y-3" wire:key="active-{{ $friendly->id }}">
+                @if ($friendly->opponent)
+                    <p class="font-semibold">{{ __('Waiting for :team to answer.', ['team' => Friendlies::teamName($friendly->opponent)]) }}</p>
+                @else
+                    <p class="font-semibold">{{ __('Your invite link is ready. The first player to accept it plays you.') }}</p>
+                    <div x-data="{ copied: false }" class="flex flex-col gap-2 sm:flex-row">
+                        <input readonly value="{{ $link }}" class="h-10 w-full rounded-xl border border-ui-line bg-ui-raised px-3 text-sm" @focus="$el.select()">
+                        <x-ui.button size="sm" variant="ghost" class="sm:w-auto" x-on:click="navigator.clipboard.writeText({{ \Illuminate\Support\Js::from($link) }}); copied = true">
+                            <span x-text="copied ? @js(__('Copied')) : @js(__('Copy link'))">{{ __('Copy link') }}</span>
+                        </x-ui.button>
+                        <a href="https://wa.me/?text={{ rawurlencode(__('Play a friendly with me in LechTYPER, matchday :number:', ['number' => $md?->number]).' '.$link) }}" target="_blank" rel="noopener"
+                            class="inline-flex items-center justify-center rounded-2xl bg-[#25d366] px-3 py-2 text-sm font-semibold text-white">WhatsApp</a>
+                    </div>
+                @endif
+                <x-ui.button size="sm" variant="ghost" wire:click="cancel({{ $friendly->id }})">{{ __('Withdraw the challenge') }}</x-ui.button>
+            </x-ui.card>
+        @endif
+    @endforeach
+
+    @if ($this->blocker)
         <x-ui.card class="text-sm text-ui-muted">{{ $this->blocker }}</x-ui.card>
     @else
         <x-ui.card class="space-y-3">
@@ -317,6 +358,29 @@ new #[Layout('layouts::shell')] class extends Component {
             <x-ui.button size="sm" variant="ghost" wire:click="challenge">{{ __('Create a link for a friend') }}</x-ui.button>
         </x-ui.card>
     @endif
+
+    {{-- Pula sparingów: drużyny, które same akceptują wyzwania (11.12.2026) --}}
+    <x-ui.section-title>{{ __('Friendly pool') }}</x-ui.section-title>
+    <x-ui.card class="space-y-3">
+        <p class="text-sm text-ui-muted">{{ __('Teams in the pool accept every challenge automatically. Join it and you get a friendly with the best team from the pool that still has room, in every matchday you have no friendly yet.') }}</p>
+        @if ($me->friendly_pool)
+            <x-ui.button size="sm" variant="ghost" wire:click="leavePool">{{ __('Leave the friendly pool') }}</x-ui.button>
+        @else
+            <x-ui.button size="sm" wire:click="joinPool">{{ __('Join the friendly pool and accept friendlies automatically') }}</x-ui.button>
+        @endif
+        @if ($this->pool->isNotEmpty())
+            <x-ui.separator />
+            @php $rivals = $active->map(fn ($f) => $f->rivalOf($me->id)?->id)->filter()->all(); @endphp
+            @foreach ($this->pool as $user)
+                <div class="flex items-center justify-between gap-2" wire:key="pool-{{ $user->id }}">
+                    <span class="min-w-0 truncate font-semibold">{{ Friendlies::teamName($user) }}</span>
+                    @if (! $this->blocker && ! in_array($user->id, $rivals, true))
+                        <x-ui.button size="sm" variant="ghost" class="w-auto" wire:click="challenge({{ $user->id }})">{{ __('Challenge') }}</x-ui.button>
+                    @endif
+                </div>
+            @endforeach
+        @endif
+    </x-ui.card>
 
     {{-- Ranking sezonu: 3 pkt za wygraną, 1 za remis --}}
     @if ($this->ranking !== [])
@@ -369,7 +433,7 @@ new #[Layout('layouts::shell')] class extends Component {
                     <button type="button" wire:click="showStory({{ $friendly->id }})" class="grid size-9 place-items-center rounded-xl text-ui-muted hover:bg-ui-raised hover:text-ui-ink" aria-label="{{ __('Show off the result') }}">
                         <x-ui.icon name="share" variant="mini" class="size-5" />
                     </button>
-                    @if ($rival && ! $this->blocker && ! $active)
+                    @if ($rival && ! $this->blocker && ! $active->contains(fn ($f) => $f->rivalOf($me->id)?->id === $rival->id))
                         <x-ui.button size="sm" variant="ghost" class="w-auto" wire:click="rematch({{ $friendly->id }})">{{ __('Rematch') }}</x-ui.button>
                     @endif
                 </div>

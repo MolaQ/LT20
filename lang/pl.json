@@ -4128,5 +4128,14 @@
     "Recent site errors": "Ostatnie błędy strony",
     "Clear cache": "Wyczyść pamięć podręczną",
     "Cache cleared.": "Pamięć podręczna wyczyszczona.",
-    "No errors in the log.": "Brak błędów w logu."
+    "No errors in the log.": "Brak błędów w logu.",
+    "You have no room for another friendly in this matchday (up to :max matches per matchday).": "Nie masz już miejsca na kolejny sparing w tej kolejce (najwyżej :max mecze w kolejce razem ze sparingami).",
+    "You already have a friendly with :team in this matchday.": "Masz już sparing z :team w tej kolejce.",
+    "You are in the friendly pool. Your friendly: :team.": "Jesteś w puli sparingów. Twój sparing: :team.",
+    "You are in the friendly pool. Challenges are accepted automatically.": "Jesteś w puli sparingów. Wyzwania przyjmujemy za Ciebie automatycznie.",
+    "You left the friendly pool.": "Wypisano Cię z puli sparingów.",
+    "Friendly pool": "Pula sparingów",
+    "Teams in the pool accept every challenge automatically. Join it and you get a friendly with the best team from the pool that still has room, in every matchday you have no friendly yet.": "Drużyny z puli same przyjmują każde wyzwanie. Dołącz, a w każdej kolejce, w której nie masz jeszcze sparingu, od razu dostaniesz sparing z najlepszą drużyną z puli, która ma wolne miejsce.",
+    "Leave the friendly pool": "Wypisz mnie z puli sparingów",
+    "Join the friendly pool and accept friendlies automatically": "Dodaj mnie do puli sparingów i automatycznie akceptuj sparingi"
 }
