@@ -4259,5 +4259,6 @@
     "Included in the two yellow cards": "Wliczona w dwie żółte (liczy się tylko 3 pkt)",
     ":count pts": ":count pkt",
     "Card points in the match": "Punkty za kartki w meczu",
-    "Yellow card :yellow pt, two yellow cards :second pts, red card :red pts": "Żółta :yellow pkt, dwie żółte :second pkt, czerwona :red pkt"
+    "Yellow card :yellow pt, two yellow cards :second pts, red card :red pts": "Żółta :yellow pkt, dwie żółte :second pkt, czerwona :red pkt",
+    "No friendlies in this matchday.": "Brak sparingów w tej kolejce."
 }

@@ -39,7 +39,7 @@ new class extends Component {
         $this->authorizeAbility(Permission::SeasonEdit);
 
         $rules = [];
-        foreach (CompetitionColors::order() as $key) {
+        foreach (array_keys(CompetitionColors::defaults()) as $key) {
             foreach (['bg1', 'bg2', 'accent', 'ink'] as $field) {
                 $rules["colors.$key.$field"] = ['required', 'regex:/^#[0-9a-fA-F]{6}$/'];
             }
@@ -48,7 +48,7 @@ new class extends Component {
 
         $now = now();
         DB::table('competition_colors')->upsert(
-            collect(CompetitionColors::order())->map(fn($key) => [
+            collect(array_keys(CompetitionColors::defaults()))->map(fn($key) => [
                 'key' => $key,
                 'bg1' => strtolower($this->colors[$key]['bg1']),
                 'bg2' => strtolower($this->colors[$key]['bg2']),
@@ -69,8 +69,8 @@ new class extends Component {
     /** Przywraca barwy domyślne jednych rozgrywek (zapis dopiero po „Zapisz”). */
     public function restore(string $key): void
     {
-        abort_unless(isset(CompetitionColors::DEFAULTS[$key]), 422);
-        $this->colors[$key] = CompetitionColors::DEFAULTS[$key];
+        abort_unless(isset(CompetitionColors::defaults()[$key]), 422);
+        $this->colors[$key] = CompetitionColors::defaults()[$key];
     }
 
     private function authorizeAbility(Permission $permission): void
@@ -87,9 +87,9 @@ new class extends Component {
     </x-admin-hero>
 
     <div class="grid gap-4 lg:grid-cols-2">
-        @foreach (\App\Support\CompetitionColors::labels() as $key => $label)
+        @foreach (\App\Support\CompetitionColors::editableLabels() as $key => $label)
             @php
-                $c = $colors[$key] ?? \App\Support\CompetitionColors::DEFAULTS[$key];
+                $c = $colors[$key] ?? \App\Support\CompetitionColors::defaults()[$key];
                 $style = "--c-bg1: {$c['bg1']}; --c-bg2: {$c['bg2']}; --c-accent: {$c['accent']}; --c-ink: {$c['ink']};";
                 $dashed = \App\Support\CompetitionColors::dashed($key) ? 'comp-dashed' : '';
             @endphp

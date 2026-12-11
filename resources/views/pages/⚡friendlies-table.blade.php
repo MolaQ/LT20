@@ -24,6 +24,9 @@ new #[Layout('layouts::public')] class extends Component
     public function mount(?string $season_slug = null): void
     {
         $this->seasonNumber = (int) str_replace('sezon-', '', (string) $season_slug);
+        // Od 11.12.2026 tabela sparingów jest zakładką „Sparingi” w wynikach (jak Liga Legend): stare adresy tam prowadzą.
+        $number = $this->season?->number;
+        $this->redirect($number ? route('results', ['season_slug' => 'sezon-'.$number, 'competition_slug' => 'sparingi']) : route('results'), navigate: true);
     }
 
     public function render(): View

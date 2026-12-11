@@ -33,8 +33,11 @@ use Livewire\WithPagination;
 new #[Layout('layouts::public')] class extends Component {
     use WithPagination;
 
-    // Wybrane rozgrywki: stały klucz Competition::slug() (ekstraklasa, i-liga, puchar-polski, liga-legend …).
+    // Wybrane rozgrywki: stały klucz Competition::slug() (ekstraklasa, i-liga, puchar-polski, liga-legend …) albo FRIENDLIES.
     public string $key = '';
+
+    /** Zakładka sparingów (11.12.2026): tabela sezonu i sparingi wybranej kolejki w barwach CompetitionColors 'friendlies'. */
+    public const FRIENDLIES = 'sparingi';
 
     public int $round = 0;
 
@@ -254,7 +257,8 @@ new #[Layout('layouts::public')] class extends Component {
         $this->teamId = null;
 
         unset($this->season, $this->options, $this->competition, $this->isCup, $this->hasTable, $this->table,
-            $this->isEuropean, $this->groupTables, $this->isLegends, $this->myEntry, $this->myPath, $this->cupPath, $this->cupPlayed, $this->matchday, $this->matches, $this->myTeamId);
+            $this->isEuropean, $this->groupTables, $this->isLegends, $this->myEntry, $this->myPath, $this->cupPath, $this->cupPlayed, $this->matchday, $this->matches, $this->myTeamId,
+            $this->isFriendlies, $this->friendliesTable, $this->friendlyMatches, $this->friendliesChampion);
 
         $this->normalize();
         $this->resetPage('matchesPage');
@@ -277,7 +281,7 @@ new #[Layout('layouts::public')] class extends Component {
         $this->key = $target;
         $this->teamId = null;
         unset($this->competition, $this->isCup, $this->hasTable, $this->table, $this->isEuropean, $this->groupTables, $this->isLegends, $this->myEntry,
-            $this->myPath, $this->cupPath, $this->cupPlayed, $this->matches);
+            $this->myPath, $this->cupPath, $this->cupPlayed, $this->matches, $this->isFriendlies, $this->friendliesTable, $this->friendlyMatches, $this->friendliesChampion);
         $this->updatedKey();
     }
 
@@ -291,7 +295,7 @@ new #[Layout('layouts::public')] class extends Component {
         }
 
         $this->round = $target;
-        unset($this->table, $this->tableMoves, $this->finalMoves, $this->legendsOut, $this->cupPlayed, $this->matchday, $this->matches);
+        unset($this->table, $this->tableMoves, $this->finalMoves, $this->legendsOut, $this->cupPlayed, $this->matchday, $this->matches, $this->friendlyMatches);
         $this->updatedRound();
     }
 
@@ -310,6 +314,10 @@ new #[Layout('layouts::public')] class extends Component {
         foreach ($competitions as $competition) {
             $options[$this->keyOf($competition)] = $competition->name;
         }
+        // Sparingi na końcu, za Ligą Legend.
+        if ($options !== [] && \App\Support\Friendlies::on()) {
+            $options[self::FRIENDLIES] = __('Friendlies');
+        }
 
         return $options;
     }
@@ -323,7 +331,52 @@ new #[Layout('layouts::public')] class extends Component {
         }
 
         return Competition::where('season_id', $this->season->id)->get()
-            ->mapWithKeys(fn(Competition $c) => [$this->keyOf($c) => $c->trophyKey()])->all();
+            ->mapWithKeys(fn(Competition $c) => [$this->keyOf($c) => $c->trophyKey()])->all() + [self::FRIENDLIES => 'friendlies'];
+    }
+
+    #[Computed]
+    public function isFriendlies(): bool
+    {
+        return $this->key === self::FRIENDLIES;
+    }
+
+    /**
+     * Sparingi: tabela sezonu (Friendlies::ranking, z umówionymi sparingami).
+     *
+     * @return list<array{user: \App\Models\User, played: int, won: int, drawn: int, lost: int, for: int, against: int, points: int}>
+     */
+    #[Computed]
+    public function friendliesTable(): array
+    {
+        return $this->isFriendlies && $this->season ? \App\Support\Friendlies::ranking($this->season->id, null) : [];
+    }
+
+    /**
+     * Sparingi wybranej kolejki (umówione i rozegrane): najpierw rozegrane, od najwięcej goli.
+     *
+     * @return \Illuminate\Support\Collection<int, \App\Models\Friendly>
+     */
+    #[Computed]
+    public function friendlyMatches(): \Illuminate\Support\Collection
+    {
+        if (!$this->isFriendlies || !$this->matchday) {
+            return collect();
+        }
+
+        return \App\Models\Friendly::with(['challenger:id,name,team_name', 'opponent:id,name,team_name', 'opponentBot:id,name'])
+            ->where('matchday_id', $this->matchday->id)
+            ->where('status', \App\Models\Friendly::ACCEPTED)
+            ->get()
+            ->sortBy(fn (\App\Models\Friendly $f) => [$f->settled_at === null ? 1 : 0, -((int) $f->challenger_goals + (int) $f->opponent_goals), $f->id])
+            ->values();
+    }
+
+    /** Sparingi: Król Sparingów zakończonego sezonu. */
+    #[Computed]
+    public function friendliesChampion(): ?\App\Models\HallOfFameAward
+    {
+        return $this->isFriendlies && $this->season ? \App\Models\HallOfFameAward::with('user:id,name,team_name')->where('season_id', $this->season->id)
+            ->where('trophy', \App\Support\HallOfFame::FRIENDLIES)->first() : null;
     }
 
     #[Computed]
@@ -835,7 +888,9 @@ new #[Layout('layouts::public')] class extends Component {
         $newer = $this->neighbourSeason(1);
         $archived = $this->season && $this->season->status !== \App\Enums\SeasonStatus::Active;
     @endphp
-    @if ($this->competition)
+    @if ($this->isFriendlies && $this->season)
+        @include('partials.friendlies-results-banner', ['round' => $round, 'older' => $older, 'newer' => $newer, 'archived' => $archived])
+    @elseif ($this->competition)
         {{--
             Baner rozgrywek w ich barwach (App\Support\CompetitionColors): trofeum w odznace, nazwa rozgrywek i sezon,
             etap (kolejka albo runda) i strzałki: rozgrywki, kolejka, sezon. Zmiana jednego zostawia dwa pozostałe.
@@ -987,15 +1042,12 @@ new #[Layout('layouts::public')] class extends Component {
                     {{ $optionName }}
                 </button>
             @endforeach
-            {{-- Sparingi (11.12.2026): jedna tabela sezonu dla wszystkich sparingowiczów i trofeum „Król Sparingów” --}}
-            @if (\App\Support\Friendlies::on())
-                <a href="{{ route('friendlies.table', ['season_slug' => 'sezon-' . $this->season->number]) }}" wire:navigate class="{{ $pill }} {{ $pillOff }}">
-                    <span class="size-3 shrink-0 rounded-full bg-white/80"></span>
-                    {{ __('Friendlies') }}
-                </a>
-            @endif
         </nav>
 
+        @if ($this->isFriendlies)
+            {{-- Sparingi (11.12.2026): tabela jak w ligach i sparingi kolejki jak mecze kolejki --}}
+            @include('partials.friendlies-results', ['round' => $round])
+        @else
 
         {{-- Ligi, podwórkowa, Liga Legend i puchary europejskie: mecze zespołu gracza w kolejnych kolejkach (jak „Twoja droga” w pucharze) --}}
         @if ($this->myEntry && ($this->hasTable || $this->isEuropean))
@@ -1495,6 +1547,7 @@ new #[Layout('layouts::public')] class extends Component {
         </div>
 
         @include('partials.results-stats', ['colorKey' => $colorKey, 'round' => $round])
+        @endif
     @endif
 
     @include('partials.results-modals')
