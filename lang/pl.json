@@ -4302,5 +4302,6 @@
     "Friendly arranged by admin": "Sparing zaaranżowany przez admina",
     "Friendly cancelled by admin": "Sparing odwołany przez admina",
     "Points in friendlies: 3 for a win, 1 for a draw": "Punkty w sparingach: 3 za wygraną, 1 za remis",
-    ":value pts/1000 min": ":value pkt/1000 min"
+    ":value pts/1000 min": ":value pkt/1000 min",
+    "Arranged friendlies: matchday :number →": "Umówione sparingi: kolejka :number →"
 }
