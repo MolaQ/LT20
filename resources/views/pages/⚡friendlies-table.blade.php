@@ -14,7 +14,7 @@ use Livewire\Component;
 /**
  * Tabela sparingów sezonu (11.12.2026, zakładka „Sparingi” obok Ligi Legend w wynikach): jedna tabela wszystkich,
  * którzy grali sparingi (Friendlies::ranking: 3 pkt za wygraną, 1 za remis, sparingi z botem też się liczą),
- * sparingi zalogowanego gracza w sezonie i trofeum „Mistrz sparingów” dla najlepszego na koniec sezonu
+ * sparingi zalogowanego gracza w sezonie i trofeum „Król Sparingów” dla najlepszego na koniec sezonu
  * (App\Actions\Seasons\AwardHallOfFame, bez punktów Hall of Fame).
  */
 new #[Layout('layouts::public')] class extends Component
@@ -77,7 +77,7 @@ new #[Layout('layouts::public')] class extends Component
             ->values();
     }
 
-    /** Mistrz sparingów zakończonego sezonu (trofeum w gablocie). */
+    /** Król Sparingów zakończonego sezonu (trofeum w gablocie). */
     #[Computed]
     public function champion(): ?\App\Models\HallOfFameAward
     {

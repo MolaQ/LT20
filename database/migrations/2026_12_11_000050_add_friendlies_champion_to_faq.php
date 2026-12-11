@@ -6,7 +6,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Mistrz sparingów w FAQ edytowanym w panelu (guide_items, 11.12.2026): brakujące pytania o sparingi na końcu FAQ.
+ * Król Sparingów w FAQ edytowanym w panelu (guide_items, 11.12.2026): brakujące pytania o sparingi na końcu FAQ.
  */
 return new class extends Migration
 {

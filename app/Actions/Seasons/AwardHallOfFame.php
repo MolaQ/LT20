@@ -425,7 +425,7 @@ class AwardHallOfFame
     }
 
     /**
-     * Mistrz sparingów (11.12.2026): 1. miejsce w tabeli sparingów sezonu (App\Support\Friendlies::ranking),
+     * Król Sparingów (11.12.2026): 1. miejsce w tabeli sparingów sezonu (App\Support\Friendlies::ranking),
      * trofeum do gabloty bez punktów Hall of Fame i bez rozgrywek.
      */
     private function friendlies(): void
