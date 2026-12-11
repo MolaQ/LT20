@@ -42,6 +42,7 @@
         ['players', __('Players'), $canRoles || $canRequests || $canSeasons, [
             $item('users', 'dashboard.users', __('Users'), show: $canRoles),
             $item('cpu-chip', 'dashboard.automats', __('Automats'), show: $canRoles),
+            $item('hand-raised', 'dashboard.friendlies', __('Friendlies'), show: $canRoles),
             $item('user', 'dashboard.bots', __('Bots'), show: $canSeasons),
             $item('shield-check', 'dashboard.crests', __('Team crests'), show: $canSeasons),
             $item('identification', 'dashboard.team-requests', __('Team requests'), badge: $requests, show: $canRequests),

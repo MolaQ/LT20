@@ -114,6 +114,10 @@ class Audit
             // Boty
             'bot.renamed' => __('Bot renamed'),
 
+            // Sparingi
+            'friendlies.arranged' => __('Friendly arranged by admin'),
+            'friendlies.cancelled' => __('Friendly cancelled by admin'),
+
             // Facebook
             'social.connected' => __('Facebook page connected'),
             'social.disconnected' => __('Facebook page disconnected'),

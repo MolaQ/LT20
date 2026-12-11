@@ -4284,5 +4284,21 @@
     "Percentages: chance to win from the averages of both teams in the last :n settled matchdays, attack minus the rival's defence (the rest is a draw).": "Procenty: szansa na wygraną ze średnich obu drużyn w ostatnich :n rozliczonych kolejkach, atak minus obrona rywala (reszta to remis).",
     "No friendlies": "Bez sparingów",
     "Nobody has played a friendly this season yet.": "W tym sezonie nikt jeszcze nie rozegrał sparingu.",
-    "From the most interesting: the lower the sum of both teams' numbers on the season list (current results), the higher the match. The number is shown next to the team.": "Od najciekawszych: im mniejsza suma numerów obu drużyn na liście sezonu (według bieżących wyników), tym wyżej mecz. Numer jest przy drużynie."
+    "From the most interesting: the lower the sum of both teams' numbers on the season list (current results), the higher the match. The number is shown next to the team.": "Od najciekawszych: im mniejsza suma numerów obu drużyn na liście sezonu (według bieżących wyników), tym wyżej mecz. Numer jest przy drużynie.",
+    "Cancel this friendly?": "Odwołać ten sparing?",
+    "Choose both teams.": "Wybierz obie drużyny.",
+    "Free friendly slots in this matchday": "Wolne miejsca na sparingi w tej kolejce",
+    "Free slots": "Wolne miejsca",
+    "Friendlies in this matchday": "Sparingi w tej kolejce",
+    "Friendly arranged.": "Sparing zaaranżowany.",
+    "Friendly cancelled.": "Sparing odwołany.",
+    "No bot with a free slot, or the team has no room.": "Brak bota z wolnym miejscem albo drużyna nie ma już miejsca.",
+    "No open matchday for friendlies.": "Brak otwartej kolejki na sparingi.",
+    "No teams.": "Brak drużyn.",
+    "Pool": "Pula",
+    "The best free bot": "Najlepszy wolny bot",
+    "The friendly is accepted at once and both teams get a notification. In brackets: free friendly slots in this matchday.": "Sparing jest od razu zaakceptowany, a obie drużyny dostają powiadomienie. W nawiasie: wolne miejsca na sparingi w tej kolejce.",
+    "kick-off :time": "start :time",
+    "Friendly arranged by admin": "Sparing zaaranżowany przez admina",
+    "Friendly cancelled by admin": "Sparing odwołany przez admina"
 }
