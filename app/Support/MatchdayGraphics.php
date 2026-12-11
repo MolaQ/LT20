@@ -236,8 +236,9 @@ final class MatchdayGraphics
     public const CHANCE_MATCHDAYS = 5;
 
     /**
-     * Szanse na wygraną w hitach kolejki (11.12.2026): średnia goli (TeamScore offense) każdego zespołu w meczach
-     * z ostatnich CHANCE_MATCHDAYS rozliczonych kolejek przed tą, a z dwóch średnich rozkład Poissona: procent wygranej
+     * Szanse na wygraną w hitach kolejki (11.12.2026): średnie ataku (TeamScore offense) i obrony (defense_bonus) każdego
+     * zespołu w meczach z ostatnich CHANCE_MATCHDAYS rozliczonych kolejek przed tą; oczekiwane gole = atak minus obrona
+     * rywala (jak Scoring::goals), a z nich rozkład Poissona: procent wygranej
      * gospodarza i gościa (reszta to remis). Bez meczów w tych kolejkach zespół nie ma szansy (null).
      *
      * @param  list<array<string, mixed>>  $hits
@@ -274,14 +275,14 @@ final class MatchdayGraphics
             $rows = TeamScore::whereIn('matchday_id', $ids)
                 ->where(fn ($q) => $q->whereIn('user_id', $users ?: [0])->orWhereIn('bot_id', $bots ?: [0]))
                 ->groupBy('user_id', 'bot_id')
-                ->selectRaw('user_id, bot_id, avg(offense) as goals')
+                ->selectRaw('user_id, bot_id, avg(offense) as goals, avg(defense_bonus) as defense')
                 ->toBase()->get();
             foreach ($rows as $row) {
-                $averages[$row->user_id ? 'u'.$row->user_id : 'b'.$row->bot_id] = (float) $row->goals;
+                $averages[$row->user_id ? 'u'.$row->user_id : 'b'.$row->bot_id] = [(float) $row->goals, (float) $row->defense];
             }
         }
 
-        $average = function (array $hit, string $side) use ($averages): ?float {
+        $average = function (array $hit, string $side) use ($averages): ?array {
             $key = ! empty($hit[$side.'_bot_id']) ? 'b'.$hit[$side.'_bot_id'] : 'u'.($hit[$side.'_user'] ?? 0);
 
             return $averages[$key] ?? null;
@@ -290,7 +291,9 @@ final class MatchdayGraphics
         foreach ($hits as &$hit) {
             $home = $average($hit, 'home');
             $away = $average($hit, 'away');
-            [$hit['home_chance'], $hit['away_chance']] = $home !== null && $away !== null ? self::chances($home, $away) : [null, null];
+            // Gole jak w grze (Scoring::goals): atak minus obrona rywala, tu na średnich.
+            [$hit['home_chance'], $hit['away_chance']] = $home !== null && $away !== null
+                ? self::chances($home[0] - $away[1], $away[0] - $home[1]) : [null, null];
         }
         unset($hit);
 
@@ -452,6 +455,8 @@ final class MatchdayGraphics
 
             $places = [];
             $group = EuropeanCup::isGroupRound($round);
+            // Faza pucharowa (11.12.2026): numer na liście po wyjściu z grup (miejsce w drabince, EuropeanCup::knockoutSeats).
+            $seatOf = $group ? [] : array_flip(EuropeanCup::knockoutSeats($cup));
             if ($group) {
                 // Miejsca w grupach przed tą kolejką.
                 $seeds = $cup->entries()->pluck('seed', 'id');
@@ -465,7 +470,9 @@ final class MatchdayGraphics
 
             foreach ($fixtures as $fixture) {
                 $score = $group ? self::pairScore($places, $fixture) : (int) $fixture->home_seat + (int) $fixture->away_seat;
-                $note = fn (int $entryId) => $group && $round > 1 && isset($places[$entryId]) ? $places[$entryId]['group'].$places[$entryId]['place'] : '';
+                $note = fn (int $entryId) => $group
+                    ? ($round > 1 && isset($places[$entryId]) ? $places[$entryId]['group'].$places[$entryId]['place'] : '')
+                    : (isset($seatOf[$entryId]) ? '#'.$seatOf[$entryId] : '');
                 $candidates[] = [
                     'cup' => $cup->id,
                     'order' => [self::bots($fixture), $score, CompetitionColors::rank($cup->trophyKey())],
@@ -522,7 +529,9 @@ final class MatchdayGraphics
         $rank = fn (?int $userId) => $position($userId) ?: 100000;
 
         $best = $friendlies->sortBy(fn (Friendly $f) => [$rank($f->challenger_id) + $rank($f->opponent_id), $f->id])->first();
-        $note = fn (?int $userId) => $position($userId) > 0 ? League::forPosition($position($userId))->label() : '';
+        // Numer na liście sezonu z bieżących wyników, czyli taki, jaki byłby po zakończeniu sezonu teraz (FriendlyPairing::rank).
+        $list = FriendlyPairing::rank($matchday->season_id);
+        $note = fn (?int $userId) => isset($list[$userId]) ? '#'.$list[$userId] : '';
 
         return [
             'key' => Friendlies::COLORS,
