@@ -356,7 +356,7 @@ class Squad
      *
      * @param  array<string, array<string, int>>  $matches
      * @param  array<string, array<string, int>>  $friendlies
-     * @return array<string, array<string, array{attack: int, defense: int, own_goals: int, experience: float, yellow: int, red: int}>>
+     * @return array<string, array<string, array{attack: int, defense: int, own_goals: int, experience: float, yellow: int, red: int, card_points: int}>>
      */
     public static function settle(Matchday $matchday, array $matches = [], array $friendlies = []): array
     {
