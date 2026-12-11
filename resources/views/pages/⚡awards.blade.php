@@ -319,10 +319,11 @@ new #[Layout('layouts::public')] class extends Component {
                 <div class="flex flex-wrap gap-2">
                     @foreach ($this->mine as $key => $row)
                         <button type="button" wire:click="show('{{ $key }}')" wire:key="mine-{{ $key }}"
-                            class="min-w-0 flex-[1_1_calc(50%-0.5rem)] lg:flex-[1_1_0] rounded-xl bg-ui-surface p-3 text-left shadow-sm ring-1 ring-amber-200 transition hover:ring-amber-400 dark:ring-amber-400/20">
-                            <span class="flex items-center gap-2">
+                            class="flex min-w-0 flex-[1_1_calc(50%-0.5rem)] flex-col items-stretch justify-start lg:flex-[1_1_0] rounded-xl bg-ui-surface p-3 text-left shadow-sm ring-1 ring-amber-200 transition hover:ring-amber-400 dark:ring-amber-400/20">
+                            {{-- Karty wyrównane do góry (11.12.2026): ikona, miejsce i opis w tej samej linii w każdej karcie --}}
+                            <span class="flex min-h-8 items-center gap-2">
                                 <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-(--club-primary) text-white"><x-ui.icon :name="$meta[$key]['icon']" variant="micro" /></span>
-                                <span class="truncate text-xs font-semibold text-ui-muted">{{ $meta[$key]['label'] }}</span>
+                                <span class="line-clamp-2 text-xs font-semibold leading-tight text-ui-muted" title="{{ $meta[$key]['label'] }}">{{ $meta[$key]['label'] }}</span>
                             </span>
                             <span class="mt-2 flex items-baseline gap-2">
                                 <span class="text-2xl font-black tabular-nums text-ui-ink">{{ $row['rank'] }}.</span>
