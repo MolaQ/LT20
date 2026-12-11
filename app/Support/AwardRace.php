@@ -353,6 +353,8 @@ final class AwardRace
                     'gloves' => (int) $sum->p_defense,
                     'cards' => (int) $sum->p_cards,
                     'matches' => (int) $sum->p_matches,
+                    'fair' => 0.0,
+                    'eligible' => false,
                 ];
                 $row['matches'] = (int) $sum->matches;
                 unset($row);
