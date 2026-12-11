@@ -493,8 +493,11 @@ new class extends Component
                                 <div class="flex items-center gap-2 rounded-lg bg-white/10 px-2 py-1.5 text-xs">
                                     <span class="grid size-5 shrink-0 place-items-center rounded-full bg-white/20 text-[10px] font-bold">{{ $i + 2 }}</span>
                                     <x-crest :user-id="$row['user_id'] ?? null" :size="16" />
-                                    <span class="min-w-0 flex-1 truncate font-semibold">{{ $row['team'] }}</span>
-                                    <span class="shrink-0 text-[10px] text-lech-200">{{ trans_choice(':count player with experience|:count players with experience', $row['players'], ['count' => $row['players']]) }}</span>
+                                    {{-- Nazwa drużyny najważniejsza (11.12.2026): pełna szerokość, liczba zawodników pod nią --}}
+                                    <span class="min-w-0 flex-1 leading-tight">
+                                        <span class="block truncate font-semibold">{{ $row['team'] }}</span>
+                                        <span class="block text-[10px] text-lech-200">{{ trans_choice(':count player with experience|:count players with experience', $row['players'], ['count' => $row['players']]) }}</span>
+                                    </span>
                                     <b class="w-12 shrink-0 text-right tabular-nums">{{ \App\Support\PlayerGraphics::format($row['total']) }}</b>
                                 </div>
                             @endforeach
