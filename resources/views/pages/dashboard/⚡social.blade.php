@@ -526,6 +526,12 @@ new class extends Component {
                             <span class="min-w-0 flex-1 truncate" x-text="section.label"></span>
                             <span class="tabular-nums text-xs font-semibold text-ui-muted" x-text="section.items.length"></span>
                         </button>
+                        {{-- Cała strona do zestawu na X (App\Support\XQueue::ALL): wszystkie grafiki strony, ile by ich nie było --}}
+                        <div x-show="isOpen(section.url)" class="mx-3 mb-2 flex flex-wrap items-center gap-1.5 text-xs">
+                            <span class="font-semibold text-ui-muted">{{ __('Whole page on X:') }}</span>
+                            <button type="button" x-on:click="$wire.addToX('summary', section.key, '*')" class="rounded-lg border border-ui-line px-2 py-1 font-semibold hover:bg-ui-raised">{{ __('X: after matchday') }}</button>
+                            <button type="button" x-on:click="$wire.addToX('promo', section.key, '*')" class="rounded-lg border border-ui-line px-2 py-1 font-semibold hover:bg-ui-raised">{{ __('X: promotion') }}</button>
+                        </div>
                         {{-- Kilka grafik sekcji (np. 4 grupy Ligi Mistrzów) jako jeden wpis: album na Facebooku i karuzela na Instagramie --}}
                         <div x-show="isOpen(section.url) && section.items.length > 1" class="mx-3 mb-2 flex flex-col gap-2 rounded-xl bg-ui-raised p-3 sm:flex-row sm:items-start">
                             <div class="min-w-0 flex-1 space-y-2">

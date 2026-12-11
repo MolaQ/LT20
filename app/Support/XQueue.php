@@ -26,6 +26,9 @@ final class XQueue
 
     public const SETS = [self::SUMMARY, self::PROMO];
 
+    /** Tytuł wpisu „cała strona”: wszystkie grafiki strony, ile by ich nie było (np. gwiazdy kolejki). */
+    public const ALL = '*';
+
     /** Po każdej rozegranej kolejce. */
     public const MATCHDAY = 'matchday';
 
@@ -144,6 +147,7 @@ final class XQueue
     public static function add(string $set, string $source, string $title): XQueueItem
     {
         abort_unless(in_array($set, self::SETS, true), 404);
+        $title = trim($title);
 
         return XQueueItem::firstOrCreate(
             ['set' => $set, 'source' => mb_substr($source, 0, 64), 'title' => mb_substr($title, 0, 191)],
