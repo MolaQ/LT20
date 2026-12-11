@@ -74,7 +74,7 @@ final class AwardRace
     /**
      * Pełne mecze sezonu dla Fair Play: klucze „kolejka|u{id}/b{id}|zestaw” wyznaczeń z kompletem zawodników (Designation max_players).
      *
-     * @return array<string, true>
+     * @return array<string, bool>
      */
     public static function fullSquads(int $seasonId): array
     {
@@ -296,7 +296,7 @@ final class AwardRace
                 'position' => $team->position,
                 'outcomes' => 0, 'attack' => 0, 'defense' => 0, 'mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0,
                 'yellow' => 0, 'red' => 0, 'matches' => 0, 'full' => 0, 'fair' => 0.0, 'eligible' => false,
-                'prev' => ['mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0, 'fair' => 0.0, 'eligible' => false],
+                'prev' => ['mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0, 'matches' => 0, 'fair' => 0.0, 'eligible' => false],
             ];
         }
 
@@ -362,7 +362,7 @@ final class AwardRace
             $owners = $teams->map(fn (SeasonTeam $t) => ['user_id' => $t->user_id, 'bot_id' => $t->bot_id])->all();
             foreach (self::fullMatches($season->id, $owners, $lastId) as $teamId => [$full, $prevFull]) {
                 $row = &$rows[$teamId];
-                $prevMatches = (int) ($row['prev']['matches'] ?? 0);
+                $prevMatches = (int) $row['prev']['matches'];
                 $row['full'] = $full;
                 $row['fair'] = $full > 0 ? round($row['cards'] / $full, 2) : 0.0;
                 $row['eligible'] = self::fairEligible($full, $row['matches']);
