@@ -169,7 +169,7 @@ final class FriendlyPairing
 
         foreach ($leagues as $league) {
             foreach (Standings::for($league)->values() as $row) {
-                $userId = $row['team']?->user_id;
+                $userId = $row['team']->user_id;
                 if ($userId !== null && ! isset($order[$userId])) {
                     $order[$userId] = count($order) + 1;
                 }
@@ -186,7 +186,7 @@ final class FriendlyPairing
     /**
      * Konta aktywnych automatów, które mogą grać.
      *
-     * @return list<User>
+     * @return array<int, User>
      */
     private static function automatUsers(): array
     {

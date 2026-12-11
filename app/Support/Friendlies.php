@@ -111,11 +111,13 @@ final class Friendlies
             return [];
         }
 
-        return Friendly::of($userId)->where('status', Friendly::ACCEPTED)
+        $sets = Friendly::of($userId)->where('status', Friendly::ACCEPTED)
             ->whereHas('matchday', fn ($q) => $q->where('season_id', $seasonId)->where('number', $round))
             ->get()
-            ->map(fn (Friendly $friendly) => $friendly->setFor($userId))
-            ->filter()->unique()->values()->all();
+            ->map(fn (Friendly $friendly) => (string) $friendly->setFor($userId))
+            ->all();
+
+        return array_values(array_unique(array_filter($sets, fn (string $set) => $set !== '')));
     }
 
     /** Ile meczów gracz rozgrywa w kolejce w rozgrywkach sezonu (Liga Legend bywa dwoma pojedynkami, wolny los się nie liczy). */
