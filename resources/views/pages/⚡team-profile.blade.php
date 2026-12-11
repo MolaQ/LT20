@@ -294,7 +294,7 @@ new #[Layout('layouts::public')] class extends Component {
     /**
      * Wyścig o nagrody: dla każdej nagrody i ligi drużyny miejsce i wycinek tabeli wokół niej (pusto bez rozliczonej kolejki).
      *
-     * @return array<string, array{label: string, icon: string, grad: string, rank: int, rows: list<array<string, mixed>>, leader: array<string, mixed>}>
+     * @return array<string, array{label: string, icon: string, grad: string, rank: int, rows: list<array<string, mixed>>, leader: array<string, mixed>, trophy: string}>
      */
     #[Computed]
     public function awardRace(): array
@@ -319,6 +319,7 @@ new #[Layout('layouts::public')] class extends Component {
         $competition = $competitionId ? \App\Models\Competition::find($competitionId) : null;
         if ($competition) {
             $tables['scorers'] = ['label' => __('Top scorer: :league', ['league' => \App\Support\AwardRace::leagues($season)[$competitionId]['name']]), 'icon' => 'flag', 'grad' => 'from-sky-500 to-blue-700',
+                'trophy' => 'top_scorer_'.(int) $competition->leagueTier(),
                 'rows' => \App\Support\AwardRace::scorers($competition)];
         }
 
@@ -331,7 +332,8 @@ new #[Layout('layouts::public')] class extends Component {
             if (! $mine) {
                 continue;
             }
-            $out[$key] = ['label' => $table['label'], 'icon' => $table['icon'], 'grad' => $table['grad'], 'rank' => $mine['rank'], 'rows' => $around, 'leader' => $table['rows'][0]];
+            $out[$key] = ['label' => $table['label'], 'icon' => $table['icon'], 'grad' => $table['grad'], 'rank' => $mine['rank'], 'rows' => $around, 'leader' => $table['rows'][0],
+                'trophy' => $table['trophy'] ?? $key];
         }
 
         return $out;

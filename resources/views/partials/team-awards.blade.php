@@ -8,6 +8,9 @@
         <x-ui.text>{{ __('The race for the awards starts after the first settled matchday of the season.') }}</x-ui.text>
     </x-ui.card>
 @else
+    @php
+        $awardIcons = \App\Support\HallOfFame::iconUrls();
+    @endphp
     <section data-share-target class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
         <x-ui.text class="text-sm">{{ __(':team in the race for the individual awards of the season: its place and the teams around it.', ['team' => $teamName]) }}</x-ui.text>
@@ -21,7 +24,12 @@
             <a href="{{ route('awards', $key === 'mvp' ? [] : ['award_slug' => str_replace('_', '-', $key)]) }}" wire:navigate wire:key="race-{{ $key }}"
                 class="group overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm transition hover:border-club/40">
                 <div class="flex items-center gap-2 bg-gradient-to-r {{ $block['grad'] }} px-4 py-2.5 text-white">
-                    <x-ui.icon :name="$block['icon']" variant="mini" />
+                    {{-- Trofeum nagrody zamiast ikonki (11.12.2026), bez grafiki trofeum ikonka --}}
+                    @if (isset($awardIcons[$block['trophy'] ?? $key]))
+                        <img loading="lazy" decoding="async" src="{{ $awardIcons[$block['trophy'] ?? $key] }}" alt="{{ __('Trophy') }}" class="-my-1.5 size-9 shrink-0 object-contain drop-shadow">
+                    @else
+                        <x-ui.icon :name="$block['icon']" variant="mini" />
+                    @endif
                     <span class="min-w-0 flex-1 truncate text-sm font-bold">{{ $block['label'] }}</span>
                     <span class="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-xs font-black">{{ __(':place. place', ['place' => $block['rank']]) }}</span>
                 </div>
