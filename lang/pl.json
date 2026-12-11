@@ -4173,5 +4173,8 @@
     "Friendly in matchday :number: your rival is :team": "Sparing w :number. kolejce: Twój rywal to :team",
     "Your friendly rival in matchday :number (:fixture, :date) is :team.": "Twój rywal w sparingu w :number. kolejce (:fixture, :date) to :team.",
     "You play it in the :set slot: set the squad and answer the questions of this type before kick-off. It is only for prestige, your players gain experience.": "Grasz go w miejscu rozgrywek :set: ustaw skład i odpowiedz na pytania tego typu przed meczem. To mecz dla prestiżu, a Twoi zawodnicy zbierają doświadczenie.",
-    "You get this email because you are in the friendly pool. You can leave it on the Friendlies page.": "Dostajesz ten mail, bo jesteś w puli sparingów. Możesz się z niej wypisać na stronie Sparingi."
+    "You get this email because you are in the friendly pool. You can leave it on the Friendlies page.": "Dostajesz ten mail, bo jesteś w puli sparingów. Możesz się z niej wypisać na stronie Sparingi.",
+    "Where did he play": "Gdzie zagrał",
+    ":name: where did he play best?": ":name: gdzie zagrał najlepiej?",
+    ":name: where did he play best? :list.": ":name: gdzie zagrał najlepiej? :list."
 }

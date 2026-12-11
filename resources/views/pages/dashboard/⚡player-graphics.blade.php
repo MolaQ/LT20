@@ -101,8 +101,10 @@ new class extends Component
             foreach (array_keys(PlayerGraphics::positions()) as $position) {
                 $list[] = $g('ranking', 'matchday', 'contribution', $position);
             }
+            // 11.12.2026: „Gdzie zagrał najlepiej?” w tej kolejce i „Gdzie gra najlepiej?” od początku gry (wszystkie sezony).
             foreach (PlayerGraphics::standouts($this->matchday, 'contribution', 3) as $id) {
                 $list[] = $g('player', 'matchday', 'contribution', null, $id);
+                $list[] = $g('player', 'all', 'contribution', null, $id);
             }
             $list[] = $g('teams', 'matchday', 'experience');
 
@@ -212,8 +214,10 @@ new class extends Component
                     $star = PlayerGraphics::player($graphic['player']);
                     $rows = $star ? PlayerGraphics::rows($graphic['scope'], $md, $graphic['by'], null, $star->id, PlayerGraphics::OWNERS + 1) : [];
                     $owners = $star ? PlayerGraphics::owners($graphic['scope'], $md, $star->id) : 0;
-                    $title = $star ? __(':name: where does he play best?', ['name' => $star->name]) . ' · ' . $scopeLabel : '';
-                    $text = $rows ? __(':name: where does he play best? :list.', ['name' => $star->name, 'list' => collect($rows)->map(fn ($r, $k) => ($k + 1) . '. ' . $r['club'] . ' ' . $fmt($r['value']))->implode(', ')]) : '';
+                    // Jedna kolejka: „gdzie zagrał”, sezon i cała gra: „gdzie gra” (11.12.2026).
+                    $played = $graphic['scope'] === 'matchday';
+                    $title = $star ? __($played ? ':name: where did he play best?' : ':name: where does he play best?', ['name' => $star->name]) . ' · ' . $scopeLabel : '';
+                    $text = $rows ? __($played ? ':name: where did he play best? :list.' : ':name: where does he play best? :list.', ['name' => $star->name, 'list' => collect($rows)->map(fn ($r, $k) => ($k + 1) . '. ' . $r['club'] . ' ' . $fmt($r['value']))->implode(', ')]) : '';
                 } elseif ($graphic['kind'] === 'teams') {
                     // Drużyny: suma kryterium całej kadry; w kartach i na liście nazwa drużyny, pod nią zawodnicy i występy.
                     $rows = array_map(fn ($r) => $r + ['name' => $r['club'], 'number' => null, 'position' => null,
@@ -238,7 +242,7 @@ new class extends Component
                 <div class="flex flex-col gap-2 rounded-xl border border-ui-line bg-ui-surface p-3" wire:key="pg-{{ $i }}-{{ md5(json_encode($graphic)) }}">
                     <div class="text-sm font-semibold">{{ $title }}</div>
                     @if ($graphic['kind'] === 'player')
-                        <x-player-graphic class="rounded-lg" :star="$star" :rows="$rows" :owners="$owners" :by="$graphic['by']" :scope="$scopeLabel">
+                        <x-player-graphic class="rounded-lg" :star="$star" :rows="$rows" :owners="$owners" :by="$graphic['by']" :scope="$scopeLabel" :played="$played">
                             <div class="absolute right-2 bottom-14" data-share-hide>
                                 <x-share-image :title="$title" class="bg-black/40 text-white" />
                             </div>
