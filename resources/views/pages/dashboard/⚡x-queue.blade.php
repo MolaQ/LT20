@@ -70,6 +70,18 @@ new class extends Component
         $this->dispatch('ui-toast', text: __('Removed from the set.'));
     }
 
+    /** Strona galerii, z której doda się całą stronę (wszystkie jej grafiki) do zestawu. */
+    public string $pageSource = 'players-matchday';
+
+    public function addPage(string $set): void
+    {
+        abort_unless(in_array($set, XQueue::SETS, true), 422);
+        abort_unless(in_array($this->pageSource, array_column(SocialGallery::sources(), 'key'), true), 422);
+        XQueue::add($set, $this->pageSource, XQueue::ALL);
+        $this->refresh();
+        $this->dispatch('ui-toast', variant: 'success', text: __('The whole page was added to the set.'));
+    }
+
     public function setRepeat(int $id, string $repeat): void
     {
         abort_unless(in_array($repeat, XQueue::REPEATS, true), 422);
@@ -100,6 +112,7 @@ new class extends Component
     $config = [
         'progress' => __('Loading graphics: :page (:current of :total)…'),
         'copied' => __('Image copied and a new post on X opened: paste the image (Ctrl+V) and publish.'),
+        'signature' => $signature,
         'downloaded' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post on X.'),
     ];
     $repeats = XQueue::repeatLabels();
@@ -130,6 +143,23 @@ new class extends Component
         </div>
     </x-admin-hero>
 
+    {{-- Cała strona na stałe (np. gwiazdy kolejki: raz jedna grafika, raz kilka) --}}
+    <x-ui.card class="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <label class="min-w-0 flex-1 space-y-1 text-sm">
+            <span class="font-semibold">{{ __('Add a whole page') }}</span>
+            <span class="block text-xs text-ui-muted">{{ __('All graphics of the page, however many there are (e.g. stars of the matchday). Single graphics are added in the gallery.') }}</span>
+            <select wire:model="pageSource" class="h-9 w-full rounded-lg border border-ui-line bg-ui-surface px-2 text-sm text-ui-ink">
+                @foreach ($sources as $source)
+                    <option value="{{ $source['key'] }}">{{ $source['label'] }}</option>
+                @endforeach
+            </select>
+        </label>
+        <div class="flex gap-1.5">
+            <x-ui.btn size="sm" icon="plus" wire:click="addPage('summary')">{{ __('X: after matchday') }}</x-ui.btn>
+            <x-ui.btn size="sm" icon="plus" wire:click="addPage('promo')">{{ __('X: promotion') }}</x-ui.btn>
+        </div>
+    </x-ui.card>
+
     <p x-show="loading" x-cloak class="flex items-center gap-2 text-sm text-ui-muted">
         <svg class="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25" />
@@ -152,17 +182,20 @@ new class extends Component
                     @foreach ($list['due'] as $i => $item)
                         @php
                             $key = $item->source . '|' . $item->title;
+                            $all = $item->title === XQueue::ALL;
                             $fallback = $item->title . "\n\n" . $signature;
+                            $shown = $all ? __('All graphics of the page') : $item->title;
                         @endphp
+                        {{-- Dane wpisu w x-data (Js::from w {{ }}), bo @js nie działa w atrybutach komponentów (x-ui.btn) --}}
                         <li wire:key="x-{{ $item->id }}" data-sort-key="{{ $item->id }}" data-x-source="{{ $item->source }}" data-x-title="{{ $item->title }}" draggable="true"
                             x-on:dragstart="start('{{ $item->id }}')" x-on:dragenter.prevent="enter('{{ $item->id }}')" x-on:dragover.prevent x-on:drop.prevent="drop('{{ $item->id }}')"
                             x-bind:class="over === '{{ $item->id }}' ? 'ring-2 ring-club' : ''"
-                            x-data="{ typed: null }"
-                            class="flex cursor-grab flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-surface active:cursor-grabbing">
+                            x-data="{ typed: null, k: {{ \Illuminate\Support\Js::from($key) }}, fb: {{ \Illuminate\Support\Js::from($fallback) }}, id: {{ $item->id }} }"
+                            @class(['flex cursor-grab flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-surface active:cursor-grabbing', 'sm:col-span-2 xl:col-span-3' => $all])>
                             <div class="flex items-center gap-2 border-b border-ui-line px-2.5 py-1.5">
                                 <span class="w-6 shrink-0 text-right text-xs font-bold tabular-nums text-ui-muted">{{ $i + 1 }}.</span>
                                 <div class="min-w-0 flex-1">
-                                    <p class="truncate text-sm font-semibold" title="{{ $item->title }}">{{ $item->title }}</p>
+                                    <p class="truncate text-sm font-semibold" title="{{ $shown }}">{{ $shown }}</p>
                                     <p class="truncate text-[11px] text-ui-muted">{{ $labels[$item->source] ?? $item->source }}</p>
                                 </div>
                                 <span class="flex shrink-0 flex-col">
@@ -171,24 +204,52 @@ new class extends Component
                                 </span>
                                 <button type="button" wire:click="remove({{ $item->id }})" wire:confirm="{{ __('Remove this graphic from the set?') }}" class="shrink-0 text-ui-muted hover:text-bad" title="{{ __('Remove from the set') }}" aria-label="{{ __('Remove from the set') }}"><x-ui.icon name="x-mark" variant="micro" class="size-4" /></button>
                             </div>
-                            <a x-bind:href="shot(@js($key))?.url || '#'" target="_blank" rel="noopener" class="grid aspect-[4/5] place-items-center overflow-hidden bg-ui-raised">
-                                <img x-show="shot(@js($key))?.url" x-bind:src="shot(@js($key))?.url" alt="" class="size-full object-contain" />
-                                <span x-show="!shot(@js($key))" class="px-2 text-center text-xs text-ui-muted">{{ __('Creating the image…') }}</span>
-                                <span x-show="shot(@js($key))?.missing" x-cloak class="px-3 text-center text-xs text-ui-muted">{{ __('This graphic is not on its page right now (no data yet). Skip it or try again later.') }}</span>
-                            </a>
-                            <div class="space-y-2 p-2.5">
-                                <textarea rows="3" maxlength="280" x-bind:value="text(@js($key), typed, @js($fallback))" x-on:input="typed = $event.target.value"
-                                    class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <x-ui.btn size="xs" variant="primary" icon="paper-airplane" x-on:click="post(@js($key), {{ $item->id }}, text(@js($key), typed, @js($fallback)))">{{ __('Post on X') }}</x-ui.btn>
-                                    <x-ui.btn size="xs" variant="ghost" wire:click="published({{ $item->id }})">{{ __('Skip') }}</x-ui.btn>
-                                    <select wire:change="setRepeat({{ $item->id }}, $event.target.value)" class="ms-auto h-7 rounded-lg border border-ui-line bg-ui-surface px-1.5 text-[11px] text-ui-ink" title="{{ __('When it comes back') }}">
-                                        @foreach ($repeats as $value => $label)
-                                            <option value="{{ $value }}" @selected($item->repeat === $value)>{{ $label }}</option>
-                                        @endforeach
-                                    </select>
+                            @if ($all)
+                                {{-- Cała strona: każda grafika z własnym „Opublikuj na X”; wpis schodzi po ostatniej --}}
+                                <div class="p-2.5">
+                                    <p x-show="!shot(k)" class="py-6 text-center text-xs text-ui-muted">{{ __('Creating the image…') }}</p>
+                                    <p x-show="shot(k)?.missing" x-cloak class="py-6 text-center text-xs text-ui-muted">{{ __('This page has no graphics right now (no data yet). Skip it or try again later.') }}</p>
+                                    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
+                                        <template x-for="(g, n) in many(k)" :key="g.url">
+                                            <div class="flex flex-col overflow-hidden rounded-lg border border-ui-line" x-bind:class="g.done && 'opacity-40'">
+                                                <a x-bind:href="g.url" target="_blank" rel="noopener" class="grid aspect-[4/5] place-items-center overflow-hidden bg-ui-raised"><img x-bind:src="g.url" alt="" class="size-full object-contain" /></a>
+                                                <p class="truncate px-2 pt-1 text-[11px] font-semibold" x-text="g.title" x-bind:title="g.title"></p>
+                                                <div class="mt-1 grid grid-cols-2 border-t border-ui-line text-[11px] font-semibold">
+                                                    <button type="button" x-on:click="postOne(k, id, n)" x-bind:disabled="g.done" class="py-1.5 text-club hover:bg-ui-raised disabled:opacity-40">{{ __('Post on X') }}</button>
+                                                    <button type="button" x-on:click="postOne(k, id, n, false)" x-bind:disabled="g.done" class="border-s border-ui-line py-1.5 hover:bg-ui-raised disabled:opacity-40">{{ __('Skip') }}</button>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                                        <x-ui.btn size="xs" variant="ghost" wire:click="published({{ $item->id }})">{{ __('Skip all') }}</x-ui.btn>
+                                        <select wire:change="setRepeat({{ $item->id }}, $event.target.value)" class="ms-auto h-7 rounded-lg border border-ui-line bg-ui-surface px-1.5 text-[11px] text-ui-ink" title="{{ __('When it comes back') }}">
+                                            @foreach ($repeats as $value => $label)
+                                                <option value="{{ $value }}" @selected($item->repeat === $value)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
                                 </div>
-                            </div>
+                            @else
+                                <a x-bind:href="shot(k)?.url || '#'" target="_blank" rel="noopener" class="grid aspect-[4/5] place-items-center overflow-hidden bg-ui-raised">
+                                    <img x-show="shot(k)?.url" x-bind:src="shot(k)?.url" alt="" class="size-full object-contain" />
+                                    <span x-show="!shot(k)" class="px-2 text-center text-xs text-ui-muted">{{ __('Creating the image…') }}</span>
+                                    <span x-show="shot(k)?.missing" x-cloak class="px-3 text-center text-xs text-ui-muted">{{ __('This graphic is not on its page right now (no data yet). Skip it or try again later.') }}</span>
+                                </a>
+                                <div class="space-y-2 p-2.5">
+                                    <textarea rows="3" maxlength="280" x-bind:value="text(k, typed, fb)" x-on:input="typed = $event.target.value"
+                                        class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <x-ui.btn size="xs" variant="primary" icon="paper-airplane" x-on:click="post(k, id, text(k, typed, fb))">{{ __('Post on X') }}</x-ui.btn>
+                                        <x-ui.btn size="xs" variant="ghost" wire:click="published({{ $item->id }})">{{ __('Skip') }}</x-ui.btn>
+                                        <select wire:change="setRepeat({{ $item->id }}, $event.target.value)" class="ms-auto h-7 rounded-lg border border-ui-line bg-ui-surface px-1.5 text-[11px] text-ui-ink" title="{{ __('When it comes back') }}">
+                                            @foreach ($repeats as $value => $label)
+                                                <option value="{{ $value }}" @selected($item->repeat === $value)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                            @endif
                         </li>
                     @endforeach
                 </ol>
@@ -200,7 +261,7 @@ new class extends Component
                     <ul class="divide-y divide-ui-line border-t border-ui-line">
                         @foreach ($list['waiting'] as ['item' => $item, 'returns' => $returns])
                             <li wire:key="xw-{{ $item->id }}" class="flex items-center gap-2 px-3 py-1.5 text-xs">
-                                <span class="min-w-0 flex-1 truncate font-semibold" title="{{ $item->title }}">{{ $item->title }}</span>
+                                <span class="min-w-0 flex-1 truncate font-semibold" title="{{ $item->title }}">{{ $item->title === XQueue::ALL ? __('All graphics of the page') . ': ' . ($labels[$item->source] ?? $item->source) : $item->title }}</span>
                                 <span class="shrink-0 text-ui-muted">{{ $returnsLabel($item, $returns) }}</span>
                                 <button type="button" wire:click="restore({{ $item->id }})" class="shrink-0 font-semibold text-club hover:underline">{{ __('Back to the queue') }}</button>
                                 <button type="button" wire:click="remove({{ $item->id }})" wire:confirm="{{ __('Remove this graphic from the set?') }}" class="shrink-0 text-ui-muted hover:text-bad" aria-label="{{ __('Remove from the set') }}"><x-ui.icon name="x-mark" variant="micro" class="size-3.5" /></button>

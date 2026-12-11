@@ -4226,5 +4226,12 @@
     "You can arrange :n more friendly|You can arrange :n more friendlies|You can arrange :n more friendlies": "Możesz umówić jeszcze :n sparing|Możesz umówić jeszcze :n sparingi|Możesz umówić jeszcze :n sparingów",
     "You cannot arrange another friendly": "Nie możesz umówić kolejnego sparingu",
     "(up to :max matches in a matchday).": "(razem najwyżej :max mecze w kolejce).",
-    "In friendlies your players gain only experience. It can help in cup matches: a drawn tie goes to the team whose fielded players have more experience.": "W sparingach Twoi zawodnicy zbierają tylko doświadczenie. Przyda się w meczach pucharowych: remis rozstrzyga na korzyść drużyny, której wystawieni zawodnicy mają więcej doświadczenia."
+    "In friendlies your players gain only experience. It can help in cup matches: a drawn tie goes to the team whose fielded players have more experience.": "W sparingach Twoi zawodnicy zbierają tylko doświadczenie. Przyda się w meczach pucharowych: remis rozstrzyga na korzyść drużyny, której wystawieni zawodnicy mają więcej doświadczenia.",
+    "All graphics of the page": "Wszystkie grafiki strony",
+    "This page has no graphics right now (no data yet). Skip it or try again later.": "Ta strona nie ma teraz grafik (brak danych). Pomiń ją albo spróbuj później.",
+    "Skip all": "Pomiń wszystkie",
+    "The whole page was added to the set.": "Cała strona dodana do zestawu.",
+    "Add a whole page": "Dodaj całą stronę",
+    "All graphics of the page, however many there are (e.g. stars of the matchday). Single graphics are added in the gallery.": "Wszystkie grafiki strony, ile by ich nie było (np. gwiazdy kolejki). Pojedyncze grafiki dodajesz w galerii.",
+    "Whole page on X:": "Cała strona na X:"
 }
