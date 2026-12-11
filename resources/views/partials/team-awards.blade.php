@@ -31,12 +31,12 @@
                         <x-ui.icon :name="$block['icon']" variant="mini" />
                     @endif
                     <span class="min-w-0 flex-1 truncate text-sm font-bold">{{ $block['label'] }}</span>
-                    <span class="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-xs font-black">{{ __(':place. place', ['place' => $block['rank']]) }}</span>
+                    <span class="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-xs font-black">{{ $block['rank'] !== null ? __(':place. place', ['place' => $block['rank']]) : __('No friendlies') }}</span>
                 </div>
                 <ol class="divide-y divide-ui-line text-sm">
-                    @foreach ($block['rows'] as $row)
+                    @forelse ($block['rows'] as $row)
                         @php
-                            $own = $row['rank'] === $block['rank'];
+                            $own = $block['rank'] !== null && $row['rank'] === $block['rank'];
                         @endphp
                         <li class="{{ $own ? 'bg-amber-50 font-bold shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' : '' }} flex items-center gap-3 px-4 py-1.5">
                             <span class="{{ $row['rank'] <= 3 ? 'text-amber-600 dark:text-amber-300' : 'text-ui-muted' }} w-7 text-right text-xs font-black tabular-nums">{{ $row['rank'] }}.</span>
@@ -44,9 +44,11 @@
                             <span class="{{ $row['bot'] ? 'italic' : '' }} min-w-0 flex-1 truncate">{{ $row['name'] }}</span>
                             <span class="tabular-nums">{{ \App\Support\AwardRace::show($key, $row['value']) }}</span>
                         </li>
-                    @endforeach
+                    @empty
+                        <li class="px-4 py-3 text-xs text-ui-muted">{{ __('Nobody has played a friendly this season yet.') }}</li>
+                    @endforelse
                 </ol>
-                @if ($block['rows'][0]['rank'] > 1)
+                @if ($block['leader'] !== null && ($block['rows'][0]['rank'] ?? 1) > 1)
                     <div class="border-t border-ui-line px-4 py-1.5 text-xs text-ui-muted">{{ __('Leader: :team, :value', ['team' => $block['leader']['name'], 'value' => \App\Support\AwardRace::show($key, $block['leader']['value'])]) }}</div>
                 @endif
             </a>
