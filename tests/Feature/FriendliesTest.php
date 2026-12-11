@@ -5,6 +5,7 @@ use App\Enums\Permission;
 use App\Enums\RoleName;
 use App\Enums\SeasonStatus;
 use App\Models\Automat;
+use App\Models\Bot;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\Friendly;
@@ -13,10 +14,12 @@ use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\Tip;
 use App\Models\User;
+use App\Notifications\FriendlyAssigned;
 use App\Support\Friendlies;
 use App\Support\FriendlyPairing;
 use App\Support\Modules;
 use App\Support\PlayerCompetitions;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -253,4 +256,43 @@ test('the admin turns modules on and off in the panel', function () {
     Livewire::actingAs($admin)->test('pages::dashboard.modules')->set('enabled.friendlies', false);
 
     expect(Friendlies::on())->toBeFalse();
+});
+
+test('a pool player without a rival plays the best free bot three hours before kick-off', function () {
+    $matchday = friendlyMatchday();
+    $matchday->update(['kickoff_at' => now()->addHours(2)]);
+    $human = friendlyPlayer($matchday, 1);
+    $bot = Bot::create(['sort_order' => 1, 'name' => 'Bot FC', 'is_active' => true]);
+    SeasonTeam::create(['season_id' => $matchday->season_id, 'position' => 2, 'bot_id' => $bot->id]);
+    $human->forceFill(['friendly_pool' => true])->save();
+
+    FriendlyPairing::run();
+    $friendly = Friendly::where('challenger_id', $human->id)->first();
+
+    expect($friendly?->opponent_bot_id)->toBe($bot->id)
+        ->and($friendly?->status)->toBe(Friendly::ACCEPTED)
+        ->and($friendly?->opponent_set)->toBe('league')
+        ->and(Friendlies::botSets($matchday))->toBe([$bot->id => ['league']])
+        ->and(Friendlies::label($friendly, $human->id))->toContain('Bot FC');
+});
+
+test('the friendlies page lists teams with free slots and the pool, and a pool player gets a push and an email', function () {
+    Notification::fake();
+    $matchday = friendlyMatchday();
+    $me = friendlyPlayer($matchday, 1);
+    $free = friendlyPlayer($matchday, 2);
+    $busy = friendlyPlayer($matchday, 3, ['cup', 'champions', 'legends']);
+    $pool = friendlyPlayer($matchday, 4);
+    $pool->forceFill(['friendly_pool' => true, 'email_reminder_hours' => 24])->save();
+
+    $available = collect(Friendlies::available($matchday, $me->id))->mapWithKeys(fn ($row) => [$row['user']->id => [$row['slots'], $row['auto']]]);
+    expect($available->all())->toBe([$free->id => [3, false], $pool->id => [3, true]])
+        ->and($available->has($busy->id))->toBeFalse();
+
+    Livewire::actingAs($me)->test('pages::friendlies')
+        ->assertSee(__('Free for a friendly'))
+        ->assertSee('Drużyna 4');
+
+    Friendlies::challenge($me, $matchday, $pool->fresh());
+    Notification::assertSentTo($pool, FriendlyAssigned::class);
 });

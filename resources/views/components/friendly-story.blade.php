@@ -11,7 +11,7 @@
     $me = $friendly->challenger_id === $userId ? $friendly->challenger : $friendly->opponent;
     $rival = $friendly->rivalOf($userId);
     $verdict = $mine > $theirs ? __('Win!') : ($mine < $theirs ? __('Defeat') : __('It is a draw'));
-    $rows = [[\App\Support\Friendlies::teamName($me), $mine, true], [\App\Support\Friendlies::teamName($rival), $theirs, false]];
+    $rows = [[\App\Support\Friendlies::teamName($me), $mine, true], [$friendly->rivalName($userId), $theirs, false]];
 @endphp
 
 <div data-share-target data-share-size="1080" class="relative mx-auto flex aspect-[9/16] w-[300px] flex-col overflow-hidden rounded-3xl bg-linear-to-b from-slate-900 via-slate-800 to-lech-700 p-6 text-center text-white sm:w-[340px]">

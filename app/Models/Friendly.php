@@ -15,7 +15,8 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $matchday_id
  * @property int $challenger_id
- * @property int|null $opponent_id pusty: otwarte zaproszenie z linku
+ * @property int|null $opponent_id pusty: otwarte zaproszenie z linku albo sparing z botem
+ * @property int|null $opponent_bot_id bot jako rywal (gracz z puli bez rywala, App\Support\FriendlyPairing)
  * @property string $token
  * @property string $challenger_set
  * @property string|null $opponent_set
@@ -34,7 +35,7 @@ class Friendly extends Model
 
     public const CANCELLED = 'cancelled';
 
-    protected $fillable = ['matchday_id', 'challenger_id', 'opponent_id', 'token', 'challenger_set', 'opponent_set', 'status',
+    protected $fillable = ['matchday_id', 'challenger_id', 'opponent_id', 'opponent_bot_id', 'token', 'challenger_set', 'opponent_set', 'status',
         'challenger_goals', 'opponent_goals', 'settled_at'];
 
     protected function casts(): array
@@ -62,6 +63,29 @@ class Friendly extends Model
     public function opponent(): BelongsTo
     {
         return $this->belongsTo(User::class, 'opponent_id');
+    }
+
+    /** @return BelongsTo<Bot, $this> */
+    public function opponentBot(): BelongsTo
+    {
+        return $this->belongsTo(Bot::class, 'opponent_bot_id');
+    }
+
+    /** Czy sparing ma już rywala (gracza albo bota). */
+    public function hasRival(): bool
+    {
+        return $this->opponent_id !== null || $this->opponent_bot_id !== null;
+    }
+
+    /** Nazwa rywala gracza: drużyna gracza albo nazwa bota. */
+    public function rivalName(int $userId): string
+    {
+        if ($userId === $this->challenger_id && $this->opponent_bot_id !== null) {
+            return (string) $this->opponentBot?->name;
+        }
+        $rival = $this->rivalOf($userId);
+
+        return $rival ? ($rival->team_name ?: $rival->name) : '';
     }
 
     /**

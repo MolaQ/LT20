@@ -127,6 +127,7 @@ class Guide
             [__('Promotion and relegation'), __('After the season bots go to the bottom of every table. Then teams go up and down: in leagues 1–10 four up and four down, in Liga podwórkowa the winner goes up and one team drops to each league below (bots are relegated first). Finally every bot place is taken by a human from below, so humans fill the leagues from the top and bots end up at the bottom of the list. When that human comes from a lower level of Liga podwórkowa, the best teams of the whole level get the places: first the winners of its leagues, from the best, then the second places, then the third places, compared by the table criteria and counting only human teams. Bots beyond the list (all humans in full leagues of 10, at least 520 places) rest for a season. The weakest bots of each league of the last level of Liga podwórkowa (the number is set before the season, 3 by default) go to the end of the waiting queue and the bots that have waited longest take their places, so new names come into the game. During the season a new player takes a bot place in Liga podwórkowa, filling the leagues like a snake: 1.1, 1.2, 1.3, 1.4, then 1.4 back to 1.1, and the player keeps the results of that place. The top 3 of leagues 1–10 play in Liga Mistrzów, Europy and Konferencji next season.')],
             [__('Liga Legend'), __('All teams run by people play. Every matchday each team plays two duels in a cycle: 1-2, 2-3 … and the first with the last (matchday 1 from the pre-season list, then by the current table, the higher team on the left). The table is a league table (3 points for a win, 1 for a draw, criteria as in the leagues) and counts from matchday 1. Two losses in one matchday knock the team out: its results stay in the table, but it no longer plays. A draw is not a loss. When two teams are left, they play one match. After matchday 9 the top of the whole table wins.')],
             [__('Individual awards'), __('Season MVP: correct outcomes plus your players\' attack and defence points in league matches. Golden Ball: the most goals in the whole season from all competitions (points for the tip plus your players\' attack points, without the rival\'s own goals). Golden Boot: the most attack points of your players (goals and assists) from all competitions. Golden Gloves: the most defence points of your players (clean sheets) in league matches. On a tie the team with more trophies this season wins, then the higher league place. Top scorer of a league: the most goals in its table, on a tie the higher place. All awards give Hall of Fame points.')],
+            ...self::friendlyRules(),
             [__('Inactivity and bots'), __('5 matchdays in a row without a tip (only matchdays in which you had a match; the series carries over to the next season) turn your team into a bot from the next season. Accounts with valid premium are not affected. Bots tip a random score from 0–3 : 0–3.')],
         ];
     }
@@ -155,6 +156,39 @@ class Guide
             [__('What does premium give?'), __('A preview of your rivals’ tips, statistics from the other players’ tips while you tip, your exact place among the players, team name changes without approval and more statistics. Plans start at 5 zł a week.')],
             [__('What is a Koziołek?'), __('An exact score tip, worth the full 3 points for the tip.')],
             [__('Where can I see my history?'), __('In LechTYPER under the History tab, and on your team page in the Hall of Fame.')],
+            ...self::friendlyFaq(),
+        ];
+    }
+
+    /**
+     * Zasada sparingów (11.12.2026): limit meczów, pula z automatyczną akceptacją, bot na 3 godziny przed meczem,
+     * doświadczenie zawodników. Też w migracji dla zasad z panelu.
+     *
+     * @return array<int, array{0: string, 1: string}>
+     */
+    public static function friendlyRules(?string $locale = null): array
+    {
+        $hours = intdiv(FriendlyPairing::BOT_MINUTES_BEFORE, 60);
+        $body = '<p>'.self::text('A friendly is a match outside the competitions, only for prestige: no table points, no individual awards and no Hall of Fame points. It counts in your friendly record, the friendlies ranking and the Sparring partner badge.', [], $locale).'</p><ul>'
+            .'<li>'.self::text('It is played in a competition type you have free in the matchday, with the squad and questions of that type, and scored like a league duel. You arrange it until kick-off.', [], $locale).'</li>'
+            .'<li>'.self::text('With friendlies you play at most :max matches in a matchday: playing only in the league you can have up to 3 friendlies. The same pair plays at most one friendly in a matchday.', ['max' => Friendlies::MAX_MATCHES], $locale).'</li>'
+            .'<li>'.self::text('Friendly pool: join it on the Friendlies page and every challenge to you is accepted automatically. In every matchday without a friendly you get one at once with the best team of the pool that still has room. If there is none :hours hours before kick-off, you play the best free bot, which tips and picks its squad like in any competition.', ['hours' => $hours], $locale).'</li>'
+            .'<li>'.self::text('Your fielded players get only experience and recovery from a friendly, like after a match. Their goals, assists and clean sheets decide only the friendly result and do not go into their history or statistics.', [], $locale).'</li>'
+            .'</ul>';
+
+        return [[self::text('Friendlies', [], $locale), $body]];
+    }
+
+    /**
+     * Pytania o sparingi (11.12.2026). Też w migracji dla FAQ z panelu.
+     *
+     * @return array<int, array{0: string, 1: string}>
+     */
+    public static function friendlyFaq(?string $locale = null): array
+    {
+        return [
+            [self::text('How do I get a friendly?', [], $locale), self::text('On the Friendlies page: challenge a team by its name, send a link to a friend or join the friendly pool. In the pool you get a rival automatically and challenges are accepted without clicking.', [], $locale)],
+            [self::text('Do friendlies count for anything?', [], $locale), self::text('Only for prestige: the friendly record, the friendlies ranking and the Sparring partner badge. No table points, no awards such as MVP or the Golden Ball and no Hall of Fame points. Your players get experience and recovery like after a match.', [], $locale)],
         ];
     }
 

@@ -22,6 +22,8 @@ use Throwable;
  *  - pula sparingów: gracz, który się do niej dopisze, sam akceptuje wyzwania i od razu dostaje sparing z najlepszym
  *    automatem, który ma wolne miejsce (najpierw automaty z najmniejszą liczbą sparingów w kolejce); w kolejnych
  *    kolejkach tak samo, dopóki nie ma w nich żadnego sparingu,
+ *  - na 3 godziny przed meczem gracz z puli, który nie ma sparingu, gra z najlepszym botem z wolnym miejscem
+ *    (bot typuje i wystawia skład jak w każdych rozgrywkach),
  *  - „najlepszy” i „najsłabszy” według listy sezonu z bieżących wyników: wyższa liga przed niższą, w lidze miejsce
  *    w tabeli; bez ligi na końcu.
  */
@@ -29,6 +31,9 @@ final class FriendlyPairing
 {
     /** Ile minut przed pierwszym gwizdkiem automaty łączą się w pary. */
     public const MINUTES_BEFORE = 60;
+
+    /** Ile minut przed pierwszym gwizdkiem gracz z puli bez rywala dostaje bota. */
+    public const BOT_MINUTES_BEFORE = 180;
 
     /** Z harmonogramu (automats:run, co minutę): sparingi graczy z puli, a godzinę przed meczem pary automatów. */
     public static function run(): int
@@ -45,8 +50,13 @@ final class FriendlyPairing
 
             $created = 0;
             $rank = null;
+            // Na 3 godziny przed meczem gracz z puli, który nie znalazł rywala, gra z najlepszym wolnym botem.
+            $withBots = $matchday->kickoff_at !== null && now()->gte($matchday->kickoff_at->copy()->subMinutes(self::BOT_MINUTES_BEFORE));
             foreach (User::with('roles')->where('friendly_pool', true)->whereNotIn('id', Automat::select('user_id'))->get() as $user) {
-                if (Friendlies::activeFor($user->id, $matchday)->isEmpty() && self::withAutomat($user, $matchday, $rank ??= self::rank($matchday->season_id))) {
+                if (Friendlies::activeFor($user->id, $matchday)->isNotEmpty()) {
+                    continue;
+                }
+                if (self::withAutomat($user, $matchday, $rank ??= self::rank($matchday->season_id)) || ($withBots && self::withBot($user, $matchday))) {
                     $created++;
                 }
             }
@@ -83,7 +93,8 @@ final class FriendlyPairing
             }
         }
 
-        return Friendlies::activeFor($user->id, $matchday)->isEmpty() ? self::withAutomat($user, $matchday) : null;
+        // Gracz jest na stronie i widzi rywala od razu: bez pusha i maila.
+        return Friendlies::activeFor($user->id, $matchday)->isEmpty() ? self::withAutomat($user, $matchday, null, false) : null;
     }
 
     /** Gracz wypisuje się z puli (umówione sparingi zostają). */
@@ -97,7 +108,7 @@ final class FriendlyPairing
      *
      * @param  array<int, int>|null  $rank  lista sezonu (rank()), gdy już policzona
      */
-    public static function withAutomat(User $user, Matchday $matchday, ?array $rank = null): ?Friendly
+    public static function withAutomat(User $user, Matchday $matchday, ?array $rank = null, bool $notify = true): ?Friendly
     {
         if (Friendlies::blocker($user, $matchday) !== null) {
             return null;
@@ -120,7 +131,12 @@ final class FriendlyPairing
         usort($candidates, fn (User $a, User $b) => [Friendlies::activeFor($a->id, $matchday)->count(), $rank[$a->id] ?? PHP_INT_MAX, $a->id]
             <=> [Friendlies::activeFor($b->id, $matchday)->count(), $rank[$b->id] ?? PHP_INT_MAX, $b->id]);
 
-        return self::create($user, $candidates[0], $matchday);
+        $friendly = self::create($user, $candidates[0], $matchday);
+        if ($friendly && $notify) {
+            Friendlies::notifyAssigned($user, $friendly);
+        }
+
+        return $friendly;
     }
 
     /**
@@ -165,22 +181,75 @@ final class FriendlyPairing
     public static function rank(int $seasonId): array
     {
         $order = [];
+        foreach (self::teams($seasonId) as $team) {
+            if ($team->user_id !== null && ! isset($order[$team->user_id])) {
+                $order[$team->user_id] = count($order) + 1;
+            }
+        }
+
+        return $order;
+    }
+
+    /**
+     * Zespoły sezonu (ludzie i boty) w kolejności listy sezonu z bieżących wyników: wyższa liga przed niższą, w lidze
+     * miejsce w tabeli, potem zespoły bez ligi według listy sezonu.
+     *
+     * @return list<SeasonTeam>
+     */
+    public static function teams(int $seasonId): array
+    {
+        $order = [];
         $leagues = Competition::where('season_id', $seasonId)->where('type', CompetitionType::League->value)->orderBy('tier')->orderBy('division')->orderBy('id')->get();
 
         foreach ($leagues as $league) {
             foreach (Standings::for($league)->values() as $row) {
-                $userId = $row['team']->user_id;
-                if ($userId !== null && ! isset($order[$userId])) {
-                    $order[$userId] = count($order) + 1;
-                }
+                $order[$row['team']->id] ??= $row['team'];
             }
         }
 
-        foreach (SeasonTeam::where('season_id', $seasonId)->whereNotNull('user_id')->orderBy('position')->pluck('user_id') as $userId) {
-            $order[(int) $userId] ??= count($order) + 1;
+        foreach (SeasonTeam::where('season_id', $seasonId)->orderBy('position')->get() as $team) {
+            $order[$team->id] ??= $team;
         }
 
-        return $order;
+        return array_values($order);
+    }
+
+    /**
+     * Sparing gracza z najlepszym botem sezonu (lista sezonu), który ma wolne miejsce. Bot typuje i wystawia skład
+     * jak w każdych rozgrywkach (ScoreMatchday).
+     */
+    public static function withBot(User $user, Matchday $matchday): ?Friendly
+    {
+        $mine = Friendlies::blocker($user, $matchday) === null ? (Friendlies::openSets($user->id, $matchday)[0] ?? null) : null;
+        if ($mine === null) {
+            return null;
+        }
+
+        foreach (self::teams($matchday->season_id) as $team) {
+            if ($team->bot_id === null || $team->user_id !== null
+                || Friendly::where('matchday_id', $matchday->id)->where('challenger_id', $user->id)->where('opponent_bot_id', $team->bot_id)->whereIn('status', [Friendly::PENDING, Friendly::ACCEPTED])->exists()) {
+                continue;
+            }
+            $theirs = Friendlies::botOpenSets($team, $matchday)[0] ?? null;
+            if ($theirs === null) {
+                continue;
+            }
+
+            $friendly = Friendly::create([
+                'matchday_id' => $matchday->id,
+                'challenger_id' => $user->id,
+                'opponent_bot_id' => $team->bot_id,
+                'token' => Str::random(32),
+                'challenger_set' => $mine,
+                'opponent_set' => $theirs,
+                'status' => Friendly::ACCEPTED,
+            ]);
+            Friendlies::notifyAssigned($user, $friendly);
+
+            return $friendly;
+        }
+
+        return null;
     }
 
     /**

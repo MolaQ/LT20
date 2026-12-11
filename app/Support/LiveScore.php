@@ -314,6 +314,14 @@ final class LiveScore
             $setsOfTeam[$entry->season_team_id][$competitions[$entry->competition_id]->type->scoreSet()->value] = true;
         }
 
+        // Sparingi botów (Support\FriendlyPairing): bot gra też w typie sparingu.
+        $botTeamOf = $teams->whereNotNull('bot_id')->pluck('id', 'bot_id');
+        foreach (Friendlies::botSets($matchday) as $botId => $sets) {
+            foreach (isset($botTeamOf[$botId]) ? $sets : [] as $set) {
+                $setsOfTeam[(int) $botTeamOf[$botId]][$set] = true;
+            }
+        }
+
         // Boty: losowy typ i skład raz na kolejkę (te same przy rozliczeniu).
         $botTeams = $teams->filter(fn (SeasonTeam $t) => $t->user_id === null && $t->bot_id !== null && isset($setsOfTeam[$t->id]));
         $botTips = $botTeams->isEmpty() ? [] : app(ScoreMatchday::class)->botTips($matchday, $botTeams->keys()->all());
@@ -402,9 +410,12 @@ final class LiveScore
 
         $friendlies = [];
         if (Friendlies::on()) {
-            foreach (Friendly::where('matchday_id', $matchday->id)->where('status', Friendly::ACCEPTED)->whereNotNull('opponent_id')->get() as $friendly) {
+            foreach (Friendly::where('matchday_id', $matchday->id)->where('status', Friendly::ACCEPTED)
+                ->where(fn ($q) => $q->whereNotNull('opponent_id')->orWhereNotNull('opponent_bot_id'))->get() as $friendly) {
                 $a = $side($friendly->challenger_id, null, null, (string) $friendly->challenger_set);
-                $b = $side((int) $friendly->opponent_id, null, null, (string) $friendly->opponent_set);
+                $b = $friendly->opponent_bot_id !== null
+                    ? $side(null, (int) $friendly->opponent_bot_id, isset($botTeamOf[$friendly->opponent_bot_id]) ? (int) $botTeamOf[$friendly->opponent_bot_id] : null, (string) $friendly->opponent_set)
+                    : $side((int) $friendly->opponent_id, null, null, (string) $friendly->opponent_set);
                 $friendlies[$friendly->id] = self::fixture($sides[$a], $sides[$b], $finals) + ['home_key' => $a, 'away_key' => $b];
             }
         }
