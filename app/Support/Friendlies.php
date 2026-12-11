@@ -466,7 +466,7 @@ final class Friendlies
     }
 
     /**
-     * Ranking sparingów sezonu (tabela sparingów, trofeum „Mistrz sparingów” na koniec sezonu): 3 punkty za wygraną,
+     * Ranking sparingów sezonu (tabela sparingów, trofeum „Król Sparingów” na koniec sezonu): 3 punkty za wygraną,
      * 1 za remis; przy równej liczbie punktów lepsza różnica bramek, potem więcej rozegranych. Liczą się też sparingi
      * z botem (punkty dostaje tylko gracz). Tylko gracze, którzy rozegrali w sezonie choć jeden sparing; $limit null = wszyscy.
      *

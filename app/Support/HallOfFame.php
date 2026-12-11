@@ -191,7 +191,7 @@ final class HallOfFame
         foreach (League::cases() as $league) {
             $out['top_scorer_'.$league->value] = __('Top scorer: :league', ['league' => $league->label()]);
         }
-        // Mistrz sparingów (11.12.2026): najlepszy w tabeli sparingów sezonu (Friendlies::ranking), trofeum bez punktów Hall of Fame.
+        // Król Sparingów (11.12.2026): najlepszy w tabeli sparingów sezonu (Friendlies::ranking), trofeum bez punktów Hall of Fame.
         $out[self::FRIENDLIES] = __('Friendlies champion');
 
         return $out;
@@ -212,6 +212,8 @@ final class HallOfFame
     public static function trophyScale(string $key): int
     {
         return match (true) {
+            // Król Sparingów (11.12.2026): malutka statuetka, pół wielkości najważniejszych trofeów.
+            $key === self::FRIENDLIES => 50,
             in_array($key, [CompetitionType::Legends->value, 'league_1', CompetitionType::Champions->value], true) => 100,
             in_array($key, [CompetitionType::Cup->value, CompetitionType::Europa->value, 'mvp'], true) => 85,
             $key === CompetitionType::Conference->value, str_starts_with($key, 'league_') => 75,
