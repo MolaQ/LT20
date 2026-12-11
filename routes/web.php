@@ -34,6 +34,8 @@ Route::livewire('my-stats', 'pages::my-stats')->middleware(['auth', 'verified'])
 Route::livewire('na-zywo', 'pages::my-live')->middleware(['auth', 'verified'])->name('my-live');
 Route::livewire('na-zywo/studio', 'pages::live-studio')->name('live-studio');
 Route::livewire('na-zywo/mecz/{fixture}', 'pages::my-live')->whereNumber('fixture')->name('live-duel');
+// Tabela sparingów sezonu (11.12.2026): zakładka „Sparingi” obok Ligi Legend w wynikach, dla każdego.
+Route::livewire('sparingi/tabela/{season_slug?}', 'pages::friendlies-table')->where('season_slug', 'sezon-[0-9]+')->name('friendlies.table');
 Route::livewire('sparingi', 'pages::friendlies')->middleware(['auth', 'verified'])->name('friendlies');
 Route::livewire('sparing/{token}', 'pages::friendly-invite')->name('friendly.invite');
 Route::livewire('hall-of-fame', 'pages::hall-of-fame')->name('hall-of-fame');

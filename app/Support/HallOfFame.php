@@ -50,6 +50,9 @@ final class HallOfFame
         'mvp' => 400, 'golden_ball' => 360, 'golden_boot' => 345, 'golden_gloves' => 330,
     ];
 
+    /** Trofeum za 1. miejsce w tabeli sparingów sezonu. */
+    public const FRIENDLIES = 'friendlies';
+
     /** Klucze nagród indywidualnych (te same w trofeach i w punktacji). */
     public const INDIVIDUAL = ['mvp', 'golden_ball', 'golden_boot', 'golden_gloves'];
 
@@ -188,6 +191,8 @@ final class HallOfFame
         foreach (League::cases() as $league) {
             $out['top_scorer_'.$league->value] = __('Top scorer: :league', ['league' => $league->label()]);
         }
+        // Mistrz sparingów (11.12.2026): najlepszy w tabeli sparingów sezonu (Friendlies::ranking), trofeum bez punktów Hall of Fame.
+        $out[self::FRIENDLIES] = __('Friendlies champion');
 
         return $out;
     }

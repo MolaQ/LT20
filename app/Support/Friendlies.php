@@ -466,20 +466,22 @@ final class Friendlies
     }
 
     /**
-     * Ranking sparingów sezonu: 3 punkty za wygraną, 1 za remis; przy równej liczbie punktów lepsza różnica bramek,
-     * potem więcej rozegranych. Tylko gracze, którzy rozegrali w sezonie choć jeden sparing.
+     * Ranking sparingów sezonu (tabela sparingów, trofeum „Mistrz sparingów” na koniec sezonu): 3 punkty za wygraną,
+     * 1 za remis; przy równej liczbie punktów lepsza różnica bramek, potem więcej rozegranych. Liczą się też sparingi
+     * z botem (punkty dostaje tylko gracz). Tylko gracze, którzy rozegrali w sezonie choć jeden sparing; $limit null = wszyscy.
      *
      * @return list<array{user: User, played: int, won: int, drawn: int, lost: int, for: int, against: int, points: int}>
      */
-    public static function ranking(int $seasonId, int $limit = 10): array
+    public static function ranking(int $seasonId, ?int $limit = 10): array
     {
         $rows = [];
-        $friendlies = Friendly::whereNotNull('settled_at')->whereNotNull('opponent_id')
+        $friendlies = Friendly::whereNotNull('settled_at')
+            ->where(fn ($q) => $q->whereNotNull('opponent_id')->orWhereNotNull('opponent_bot_id'))
             ->whereHas('matchday', fn ($q) => $q->where('season_id', $seasonId))
             ->get();
 
         foreach ($friendlies as $friendly) {
-            foreach ([$friendly->challenger_id, (int) $friendly->opponent_id] as $userId) {
+            foreach (array_filter([$friendly->challenger_id, (int) $friendly->opponent_id]) as $userId) {
                 [$mine, $theirs] = $friendly->scoreFor($userId) ?? [0, 0];
                 $row = $rows[$userId] ?? ['played' => 0, 'won' => 0, 'drawn' => 0, 'lost' => 0, 'for' => 0, 'against' => 0, 'points' => 0];
                 $row['played']++;
