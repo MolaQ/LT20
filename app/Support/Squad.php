@@ -532,7 +532,7 @@ class Squad
         $prev = self::REST_SCALE[0];
         foreach (self::REST_SCALE as $h => $rgb) {
             if ($hours <= $h) {
-                $t = $h === $prevH ? 0.0 : ($hours - $prevH) / ($h - $prevH);
+                $t = ($hours - $prevH) / max(1, $h - $prevH);
 
                 return array_map(fn ($a, $b) => (int) round($a + ($b - $a) * $t), $prev, $rgb);
             }
@@ -558,7 +558,7 @@ class Squad
         $max = array_key_last(self::REST_SCALE);
         $stops = [];
         foreach (self::REST_SCALE as $h => [$r, $g, $b]) {
-            $stops[] = "rgb({$r} {$g} {$b}) ".round($h / $max * 100, 1).'%';
+            $stops[] = "rgb({$r} {$g} {$b}) ".round($h / max(1, $max) * 100, 1).'%';
         }
 
         return 'background: linear-gradient(90deg, '.implode(', ', $stops).');';
