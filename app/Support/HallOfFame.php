@@ -56,6 +56,9 @@ final class HallOfFame
     /** Do klasyfikacji Fair Play trzeba co najmniej tylu minut drużyny, która w sezonie zagrała najwięcej. */
     public const FAIR_PLAY_SHARE = 0.5;
 
+    /** Trofeum Ambasadora: najwięcej zaproszonych graczy w sezonie (AwardHallOfFame::ambassador). */
+    public const AMBASSADOR = 'ambassador';
+
     /** Trofeum za 1. miejsce w tabeli sparingów sezonu. */
     public const FRIENDLIES = 'friendlies';
 
@@ -189,6 +192,8 @@ final class HallOfFame
             'hooligans' => __('Pitch hooligans'),
             // Fair Play (11.12.2026): przeciwieństwo chuliganów, najmniej kartek; bez punktów Hall of Fame.
             self::FAIR_PLAY => __('Fair Play'),
+            // Ambasador (11.12.2026): najwięcej zaproszonych graczy w sezonie; bez punktów Hall of Fame.
+            self::AMBASSADOR => __('Ambassador'),
             CompetitionType::Champions->value => CompetitionType::Champions->label(),
             CompetitionType::Europa->value => CompetitionType::Europa->label(),
             CompetitionType::Conference->value => CompetitionType::Conference->label(),

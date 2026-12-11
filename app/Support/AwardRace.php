@@ -12,6 +12,8 @@ use App\Models\Matchday;
 use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\TeamScore;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Wyścig o nagrody indywidualne na żywo (strona /nagrody i zakładka „Nagrody” na profilu drużyny).
@@ -21,6 +23,8 @@ use App\Models\TeamScore;
  *  - Złoty But: punkty ataku zawodników ze wszystkich rozgrywek,
  *  - Złote Rękawice: punkty obrony zawodników w meczach ligowych,
  *  - Boiskowi Chuligani (2.12.2026): punkty za kartki wystawionych zawodników ze wszystkich rozgrywek (cardPoints),
+ *  - Ambasador (11.12.2026): najwięcej zaproszonych graczy (link zapraszający, users.referred_by) z potwierdzonym
+ *    e-mailem, którzy w tym sezonie pierwszy raz dołączyli do gry (invites()),
  *  - Fair Play (11.12.2026): najmniej punktów za kartki na 1000 minut gry wystawionych zawodników (zawodnik, który nie
  *    gra, nie zmienia wyniku); w klasyfikacji drużyny z co najmniej HallOfFame::FAIR_PLAY_SHARE minut najbardziej
  *    zapracowanej drużyny; pozostałe na końcu tabeli z rank null („poza klasyfikacją”).
@@ -40,6 +44,7 @@ final class AwardRace
         'golden_gloves' => 'gloves',
         'hooligans' => 'cards',
         'fair_play' => 'fair',
+        'ambassador' => 'invites',
     ];
 
     /** Punkty za kartki zawodnika w meczu (Boiskowi chuligani i Fair Play, 11.12.2026): żółta 1, dwie żółte 3, czerwona 7. */
@@ -128,6 +133,40 @@ final class AwardRace
         return $out;
     }
 
+    /**
+     * Ambasador: zaproszeni gracze (users.referred_by) z potwierdzonym e-mailem, którzy w tym sezonie pierwszy raz mają
+     * zespół (bez zespołu w żadnym wcześniejszym sezonie): zapraszający => liczba, teraz i przed ostatnią kolejką
+     * (dołączenie przed jej gwizdkiem; do strzałek zmiany miejsca).
+     *
+     * @return array{0: array<int, int>, 1: array<int, int>}
+     */
+    public static function invites(Season $season, int $lastId = 0): array
+    {
+        $earlier = Season::where('number', '<', $season->number)->pluck('id')->all();
+        $query = DB::table('users')
+            ->join('season_teams', 'season_teams.user_id', '=', 'users.id')
+            ->where('season_teams.season_id', $season->id)
+            ->whereNotNull('users.referred_by')
+            ->whereNotNull('users.email_verified_at');
+        if ($earlier !== []) {
+            $query->whereNotExists(fn ($q) => $q->from('season_teams as earlier')->whereColumn('earlier.user_id', 'users.id')->whereIn('earlier.season_id', $earlier));
+        }
+        $kickoff = $lastId > 0 ? Matchday::whereKey($lastId)->value('kickoff_at') : null;
+        $before = $kickoff ? Carbon::parse($kickoff) : null;
+
+        $now = [];
+        $prev = [];
+        foreach ($query->get(['users.referred_by', 'season_teams.joined_at']) as $invite) {
+            $inviter = (int) $invite->referred_by;
+            $now[$inviter] = ($now[$inviter] ?? 0) + 1;
+            if ($before && $invite->joined_at && Carbon::parse($invite->joined_at)->lt($before)) {
+                $prev[$inviter] = ($prev[$inviter] ?? 0) + 1;
+            }
+        }
+
+        return [$now, $prev];
+    }
+
     /** @var array<string, mixed> */
     private static array $memo = [];
 
@@ -158,6 +197,9 @@ final class AwardRace
                 'short' => __('Card points per 1000 minutes played (fewer is better)'),
                 'rule' => __('The fewest card points per 1000 minutes played by the designated players, so a player who does not play changes nothing. Cards: a yellow card is :yellow point, two yellow cards :second points, a red card :red points. Ranked are teams that played at least :share% of the minutes of the busiest team.', ['yellow' => self::YELLOW_POINTS, 'second' => self::SECOND_YELLOW_POINTS, 'red' => self::RED_POINTS, 'share' => (int) round(HallOfFame::FAIR_PLAY_SHARE * 100)]),
                 'unit' => __('Pts/1000 min')],
+            'ambassador' => ['label' => __('Ambassador'), 'icon' => 'user-plus', 'grad' => 'from-cyan-500 to-blue-700',
+                'short' => __('Invited players who joined the game'),
+                'rule' => __('The most invited players (your invitation link) who confirmed their e-mail and joined the game for the first time this season.'), 'unit' => __('Players')],
         ];
     }
 
@@ -174,7 +216,7 @@ final class AwardRace
      */
     public static function data(Season $season): array
     {
-        return self::$memo['data:'.$season->id] ??= PageCache::remember('awards:v4:'.$season->id, fn () => self::build($season));
+        return self::$memo['data:'.$season->id] ??= PageCache::remember('awards:v5:'.$season->id, fn () => self::build($season));
     }
 
     /**
@@ -295,8 +337,8 @@ final class AwardRace
                 'tier' => League::forPosition($team->position)->value,
                 'position' => $team->position,
                 'outcomes' => 0, 'attack' => 0, 'defense' => 0, 'mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0,
-                'yellow' => 0, 'red' => 0, 'matches' => 0, 'minutes' => 0, 'fair' => 0.0, 'eligible' => false,
-                'prev' => ['mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0, 'matches' => 0, 'minutes' => 0, 'fair' => 0.0, 'eligible' => false],
+                'yellow' => 0, 'red' => 0, 'matches' => 0, 'minutes' => 0, 'fair' => 0.0, 'eligible' => false, 'invites' => 0,
+                'prev' => ['mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0, 'matches' => 0, 'minutes' => 0, 'fair' => 0.0, 'eligible' => false, 'invites' => 0],
             ];
         }
 
@@ -356,6 +398,7 @@ final class AwardRace
                     'minutes' => 0,
                     'fair' => 0.0,
                     'eligible' => false,
+                    'invites' => 0,
                 ];
                 $row['matches'] = (int) $sum->matches;
                 unset($row);
@@ -375,6 +418,15 @@ final class AwardRace
                 $row['eligible'] = self::fairEligible($row['minutes'], $max);
                 $row['prev']['fair'] = self::fairValue($row['prev']['cards'], $row['prev']['minutes']);
                 $row['prev']['eligible'] = self::fairEligible($row['prev']['minutes'], $prevMax);
+            }
+            unset($row);
+
+            // Ambasador: zaproszeni gracze zapraszającego (tylko zespoły graczy, boty nikogo nie zapraszają).
+            [$invites, $prevInvites] = self::invites($season, $lastId);
+            foreach ($rows as &$row) {
+                $userId = (int) $row['user_id'];
+                $row['invites'] = $invites[$userId] ?? 0;
+                $row['prev']['invites'] = $prevInvites[$userId] ?? 0;
             }
             unset($row);
         }

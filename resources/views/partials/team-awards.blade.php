@@ -19,7 +19,7 @@
         </a>
         <x-share-image :title="__('Race for the awards')" class="text-ui-muted" />
     </div>
-    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         @foreach ($race as $key => $block)
             <a href="{{ $block['url'] ?? route('awards', $key === 'mvp' ? [] : ['award_slug' => str_replace('_', '-', $key)]) }}" wire:navigate wire:key="race-{{ $key }}"
                 class="group overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm transition hover:border-club/40">
