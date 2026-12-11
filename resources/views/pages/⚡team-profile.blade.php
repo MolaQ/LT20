@@ -294,7 +294,7 @@ new #[Layout('layouts::public')] class extends Component {
     /**
      * Wyścig o nagrody: dla każdej nagrody i ligi drużyny miejsce i wycinek tabeli wokół niej (pusto bez rozliczonej kolejki).
      *
-     * @return array<string, array{label: string, icon: string, grad: string, rank: int, rows: list<array<string, mixed>>, leader: array<string, mixed>, trophy: string}>
+     * @return array<string, array{label: string, icon: string, grad: string, rank: int, rows: list<array<string, mixed>>, leader: array<string, mixed>, trophy: string, url?: string}>
      */
     #[Computed]
     public function awardRace(): array
@@ -334,6 +334,22 @@ new #[Layout('layouts::public')] class extends Component {
             }
             $out[$key] = ['label' => $table['label'], 'icon' => $table['icon'], 'grad' => $table['grad'], 'rank' => $mine['rank'], 'rows' => $around, 'leader' => $table['rows'][0],
                 'trophy' => $table['trophy'] ?? $key];
+        }
+
+        // Król Sparingów: tabela Meczów Towarzyskich sezonu (rozegrane i umówione sparingi), link do wyników sparingów.
+        if (\App\Support\Friendlies::on()) {
+            $rows = [];
+            foreach (\App\Support\Friendlies::ranking($season->id, null) as $i => $row) {
+                $rows[] = ['rank' => $i + 1, 'team_id' => $row['user']->id, 'user_id' => $row['user']->id, 'bot' => false,
+                    'name' => \App\Support\Friendlies::teamName($row['user']), 'value' => $row['points']];
+            }
+            $around = \App\Support\AwardRace::around($rows, $this->user->id);
+            $mine = collect($around)->firstWhere('team_id', $this->user->id);
+            if ($mine) {
+                $out['friendlies'] = ['label' => __('Friendlies champion'), 'icon' => 'trophy', 'grad' => 'from-fuchsia-700 to-purple-900', 'rank' => $mine['rank'],
+                    'rows' => $around, 'leader' => $rows[0], 'trophy' => HallOfFame::FRIENDLIES,
+                    'url' => route('results', ['season_slug' => 'sezon-'.$season->number, 'competition_slug' => 'sparingi'])];
+            }
         }
 
         return $out;

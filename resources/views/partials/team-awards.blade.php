@@ -1,6 +1,6 @@
 {{--
     Zakładka „Nagrody” na stronie drużyny: miejsce w wyścigu o każdą nagrodę indywidualną i króla strzelców ligi,
-    z sąsiadami w tabeli (Support\AwardRace::around) i herbami drużyn jak na /nagrody. Pełne tabele na /nagrody.
+    oraz w tabeli Meczów Towarzyskich (Król Sparingów), z sąsiadami w tabeli (Support\AwardRace::around) i herbami drużyn jak na /nagrody. Pełne tabele na /nagrody.
     Zmienne: $race (team-profile awardRace), $teamName, $mine (własna drużyna).
 --}}
 @if ($race === [])
@@ -19,9 +19,9 @@
         </a>
         <x-share-image :title="__('Race for the awards')" class="text-ui-muted" />
     </div>
-    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         @foreach ($race as $key => $block)
-            <a href="{{ route('awards', $key === 'mvp' ? [] : ['award_slug' => str_replace('_', '-', $key)]) }}" wire:navigate wire:key="race-{{ $key }}"
+            <a href="{{ $block['url'] ?? route('awards', $key === 'mvp' ? [] : ['award_slug' => str_replace('_', '-', $key)]) }}" wire:navigate wire:key="race-{{ $key }}"
                 class="group overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm transition hover:border-club/40">
                 <div class="flex items-center gap-2 bg-gradient-to-r {{ $block['grad'] }} px-4 py-2.5 text-white">
                     {{-- Trofeum nagrody zamiast ikonki (11.12.2026), bez grafiki trofeum ikonka --}}
