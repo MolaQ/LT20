@@ -1223,6 +1223,13 @@ new class extends Component {
                                                             @if ($a->red)
                                                                 <span class="inline-block h-3.5 w-2.5 rounded-[2px] bg-red-500" title="{{ __('Red card') }}"></span>
                                                             @endif
+                                                            {{-- Punkty za kartki (AwardRace::cardPoints): żółta 1, dwie żółte 3, czerwona 7 --}}
+                                                            @php
+                                                                $cardPts = \App\Support\AwardRace::cardPoints((int) $a->yellow, (bool) $a->red);
+                                                            @endphp
+                                                            @if ($cardPts > 0)
+                                                                @include('partials.card-points', ['info' => ['points' => $cardPts, 'void' => false]])
+                                                            @endif
                                                         </div>
                                                     </td>
                                                     <td class="px-2 py-1.5 text-center text-xs font-bold">
