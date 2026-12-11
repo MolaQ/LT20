@@ -15,7 +15,7 @@
 @if ($statsSeason !== [] || $statsAll !== [])
     <section data-share-target data-share-size="1080" x-data="{ view: '{{ $statsSeason !== [] ? 'season' : 'all' }}' }"
         class="overflow-hidden rounded-2xl p-1 shadow-md" wire:key="results-stats-{{ $this->competition->id }}-{{ $round }}"
-        style="{{ $statsStyle }} background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); border: 2px solid var(--c-accent);">
+        style="{{ $statsStyle }} background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.05) 0 14px, transparent 14px 28px), linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); border: 2px solid var(--c-accent);">
         <header class="flex flex-wrap items-center gap-3 px-3 pb-2 pt-2">
             <div class="min-w-0 flex-1">
                 <h3 class="font-display text-base font-bold leading-tight">{{ __('Statistics') }} · {{ $statsName }}</h3>

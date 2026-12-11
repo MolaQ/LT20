@@ -1105,7 +1105,7 @@ new #[Layout('layouts::public')] class extends Component {
                     $tableStyle = \App\Support\CompetitionColors::style($colorKey);
                 @endphp
                 <section data-share-target class="self-start overflow-hidden rounded-2xl p-1 shadow-md lg:self-stretch"
-                    style="{{ $tableStyle }} background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); border: 2px solid var(--c-accent);">
+                    style="{{ $tableStyle }} background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.05) 0 14px, transparent 14px 28px), linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); border: 2px solid var(--c-accent);">
                     <header class="flex items-center justify-between gap-2.5 px-3 pb-1.5 pt-2">
                         <div>
                             {{-- Nazwa rozgrywek w nagłówku, żeby na udostępnionej grafice było jasne, której tabeli dotyczy --}}
@@ -1489,7 +1489,7 @@ new #[Layout('layouts::public')] class extends Component {
             {{-- Obok tabeli ta sama wysokość co tabela: mecze rozkładają się równo na całą kolumnę (lg:self-stretch, flex-1 wierszy) --}}
             @if (!$this->isCup && !$this->isEuropean)
                 <section data-share-target class="flex flex-col gap-1.5 self-start overflow-hidden rounded-2xl p-2 shadow-md {{ $this->hasTable ? 'lg:self-stretch' : '' }}"
-                    style="{{ \App\Support\CompetitionColors::style($colorKey) }} background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); border: 2px solid var(--c-accent);">
+                    style="{{ \App\Support\CompetitionColors::style($colorKey) }} background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.05) 0 14px, transparent 14px 28px), linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); border: 2px solid var(--c-accent);">
                     <header class="flex items-center justify-between gap-2 px-1 pb-1">
                         <h3 class="text-sm font-semibold uppercase tracking-wider">{{ __('Matchday :number', ['number' => $round]) }}</h3>
                         <div class="flex items-center gap-2">

@@ -13,7 +13,7 @@
     ];
 @endphp
 <button type="button" wire:click="showFixture({{ $fixture->id }})" title="{{ __('Match details') }}"
-    style="{{ \App\Support\CompetitionColors::style($colorKey ?? 'cup') }} background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink);"
+    style="{{ \App\Support\CompetitionColors::style($colorKey ?? 'cup') }} background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.05) 0 14px, transparent 14px 28px), linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink);"
     class="{{ $mine ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-ui-surface' : 'ring-1 ring-black/10' }} group flex w-full flex-col overflow-hidden rounded-xl text-left text-sm shadow-md transition hover:-translate-y-px hover:shadow-lg">
     @foreach ($sides as $side)
         @php
