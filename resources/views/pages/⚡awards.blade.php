@@ -411,10 +411,11 @@ new #[Layout('layouts::public')] class extends Component {
         </section>
 
         {{-- Zakładki nagród --}}
-        <div class="flex gap-1 overflow-x-auto rounded-2xl bg-ui-raised p-1" role="tablist">
+        {{-- Zawijanie zamiast przewijania (11.12.2026): przy 7 nagrodach pasek wychodził poza ekran --}}
+        <div class="flex flex-wrap gap-1 rounded-2xl bg-ui-raised p-1" role="tablist">
             @foreach ($tabs as $key => $tab)
                 <button type="button" role="tab" wire:click="show('{{ $key }}')" aria-selected="{{ $award === $key ? 'true' : 'false' }}"
-                    @class(['inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition', 'bg-ui-surface shadow' => $award === $key, 'text-ui-muted hover:text-ui-ink' => $award !== $key])>
+                    @class(['inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition', 'bg-ui-surface shadow' => $award === $key, 'text-ui-muted hover:text-ui-ink' => $award !== $key])>
                     <x-ui.icon :name="$tab['icon']" variant="micro" /> {{ $tab['label'] }}
                 </button>
             @endforeach
