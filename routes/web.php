@@ -218,6 +218,10 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
         ->middleware('role:Admin')
         ->name('dashboard.automats');
 
+    Route::livewire('panel/sparingi', 'pages::dashboard.friendlies')
+        ->middleware('role:Admin')
+        ->name('dashboard.friendlies');
+
     // Media społecznościowe (App\Support\Facebook, App\Support\Instagram): podłączenie, automatyczne wpisy, galeria i plan.
     // Adresy panel/facebook/* zostają, bo adres powrotu z logowania jest wpisany w aplikacji Meta.
     Route::livewire('panel/media', 'pages::dashboard.social')
