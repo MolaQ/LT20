@@ -7,6 +7,7 @@ use App\Enums\League;
 use App\Enums\MatchdayStatus;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
+use App\Models\DesignatedPlayer;
 use App\Models\Matchday;
 use App\Models\Season;
 use App\Models\SeasonTeam;
@@ -19,7 +20,10 @@ use App\Models\TeamScore;
  *  - Złota Piłka: gole (ofensywa) ze wszystkich rozgrywek,
  *  - Złoty But: punkty ataku zawodników ze wszystkich rozgrywek,
  *  - Złote Rękawice: punkty obrony zawodników w meczach ligowych,
- *  - Boiskowi Chuligani (2.12.2026): kartki wystawionych zawodników ze wszystkich rozgrywek, żółta 1 pkt, czerwona 3 pkt.
+ *  - Boiskowi Chuligani (2.12.2026): punkty za kartki wystawionych zawodników ze wszystkich rozgrywek (cardPoints),
+ *  - Fair Play (11.12.2026): najmniej punktów za kartki na pełny mecz (z typem i kompletem zawodników); w klasyfikacji
+ *    drużyny z co najmniej HallOfFame::FAIR_PLAY_MATCHES pełnymi meczami, które są co najmniej FAIR_PLAY_SHARE wszystkich
+ *    meczów; pozostałe na końcu tabeli z rank null („poza klasyfikacją”).
  * Liczą się kolejki obecnego właściciela miejsca (nie bota, za którego wskoczył gracz). Remis w trakcie sezonu:
  * wyższa liga, potem wyższa pozycja na liście (kryterium trofeów rozstrzyga dopiero po sezonie).
  * Zmiana miejsca = porównanie z klasyfikacją bez ostatniej rozliczonej kolejki.
@@ -35,6 +39,7 @@ final class AwardRace
         'golden_boot' => 'boot',
         'golden_gloves' => 'gloves',
         'hooligans' => 'cards',
+        'fair_play' => 'fair',
     ];
 
     /** Punkty za kartki zawodnika w meczu (Boiskowi chuligani i Fair Play, 11.12.2026): żółta 1, dwie żółte 3, czerwona 7. */
@@ -52,6 +57,75 @@ final class AwardRace
             $yellow === 1 => self::YELLOW_POINTS,
             default => 0,
         } + ($red ? self::RED_POINTS : 0);
+    }
+
+    /** Wartość nagrody do wyświetlenia: Fair Play z dwoma miejscami po przecinku, reszta liczbą całkowitą. */
+    public static function show(string $award, mixed $value): string
+    {
+        return $award === 'fair_play' ? number_format((float) $value, 2, ',', '') : (string) (int) $value;
+    }
+
+    /** Czy drużyna mieści się w klasyfikacji Fair Play (pełne mecze z typem i kompletem zawodników). */
+    public static function fairEligible(int $full, int $matches): bool
+    {
+        return $full >= HallOfFame::FAIR_PLAY_MATCHES && $full >= HallOfFame::FAIR_PLAY_SHARE * $matches;
+    }
+
+    /**
+     * Pełne mecze sezonu dla Fair Play: klucze „kolejka|u{id}/b{id}|zestaw” wyznaczeń z kompletem zawodników (Designation max_players).
+     *
+     * @return array<string, bool>
+     */
+    public static function fullSquads(int $seasonId): array
+    {
+        return DesignatedPlayer::query()
+            ->join('matchdays', 'matchdays.id', '=', 'designated_players.matchday_id')
+            ->where('matchdays.season_id', $seasonId)
+            ->groupBy('designated_players.matchday_id', 'designated_players.user_id', 'designated_players.bot_id', 'designated_players.score_set')
+            ->havingRaw('count(*) >= ?', [Designation::value('max_players')])
+            ->selectRaw('designated_players.matchday_id as md, designated_players.user_id as u, designated_players.bot_id as b, designated_players.score_set as s')
+            ->toBase()->get()
+            ->mapWithKeys(fn ($r) => [$r->md.'|'.($r->u ? 'u'.$r->u : 'b'.$r->b).'|'.$r->s => true])->all();
+    }
+
+    /**
+     * Pełne mecze (z typem i kompletem zawodników) obecnych właścicieli miejsc: id zespołu => [wszystkie, bez kolejki $skipMatchday].
+     *
+     * @param  array<int, array{user_id: int|null, bot_id: int|null}>  $owners  id zespołu => właściciel miejsca
+     * @return array<int, array{0: int, 1: int}>
+     */
+    public static function fullMatches(int $seasonId, array $owners, int $skipMatchday = 0): array
+    {
+        if ($owners === []) {
+            return [];
+        }
+        $full = self::fullSquads($seasonId);
+        $scores = TeamScore::query()
+            ->join('matchdays', 'matchdays.id', '=', 'team_scores.matchday_id')
+            ->where('matchdays.season_id', $seasonId)
+            ->whereIn('team_scores.season_team_id', array_keys($owners))
+            ->where('team_scores.has_tip', true)
+            ->toBase()
+            ->get(['team_scores.matchday_id', 'team_scores.season_team_id', 'team_scores.user_id', 'team_scores.bot_id', 'team_scores.score_set']);
+
+        $out = [];
+        foreach ($scores as $score) {
+            $teamId = (int) $score->season_team_id;
+            $owner = $owners[$teamId] ?? null;
+            if (! $owner || (int) $score->user_id !== (int) $owner['user_id'] || (int) $score->bot_id !== (int) $owner['bot_id']) {
+                continue;
+            }
+            $key = $score->matchday_id.'|'.($score->user_id ? 'u'.$score->user_id : 'b'.$score->bot_id).'|'.$score->score_set;
+            if (isset($full[$key])) {
+                $out[$teamId] ??= [0, 0];
+                $out[$teamId][0]++;
+                if ((int) $score->matchday_id !== $skipMatchday) {
+                    $out[$teamId][1]++;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /** @var array<string, mixed> */
@@ -80,6 +154,10 @@ final class AwardRace
             'hooligans' => ['label' => __('Pitch hooligans'), 'icon' => 'hand-raised', 'grad' => 'from-rose-500 to-red-700',
                 'short' => __('Cards of your players'),
                 'rule' => __('The most cards of your players in all competitions: a yellow card is :yellow point, two yellow cards :second points, a red card :red points.', ['yellow' => self::YELLOW_POINTS, 'second' => self::SECOND_YELLOW_POINTS, 'red' => self::RED_POINTS]), 'unit' => __('Pts')],
+            'fair_play' => ['label' => __('Fair Play'), 'icon' => 'hand-thumb-up', 'grad' => 'from-emerald-500 to-green-700',
+                'short' => __('Card points per full match (fewer is better)'),
+                'rule' => __('The fewest card points per full match. A full match is one with a tip and a full squad of designated players. Cards: a yellow card is :yellow point, two yellow cards :second points, a red card :red points. Ranked are teams with at least :min full matches that make up at least :share% of all their matches.', ['yellow' => self::YELLOW_POINTS, 'second' => self::SECOND_YELLOW_POINTS, 'red' => self::RED_POINTS, 'min' => HallOfFame::FAIR_PLAY_MATCHES, 'share' => (int) round(HallOfFame::FAIR_PLAY_SHARE * 100)]),
+                'unit' => __('Pts/match')],
         ];
     }
 
@@ -96,7 +174,7 @@ final class AwardRace
      */
     public static function data(Season $season): array
     {
-        return self::$memo['data:'.$season->id] ??= PageCache::remember('awards:v2:'.$season->id, fn () => self::build($season));
+        return self::$memo['data:'.$season->id] ??= PageCache::remember('awards:v3:'.$season->id, fn () => self::build($season));
     }
 
     /**
@@ -217,8 +295,8 @@ final class AwardRace
                 'tier' => League::forPosition($team->position)->value,
                 'position' => $team->position,
                 'outcomes' => 0, 'attack' => 0, 'defense' => 0, 'mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0,
-                'yellow' => 0, 'red' => 0,
-                'prev' => ['mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0],
+                'yellow' => 0, 'red' => 0, 'matches' => 0, 'full' => 0, 'fair' => 0.0, 'eligible' => false,
+                'prev' => ['mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0, 'matches' => 0, 'fair' => 0.0, 'eligible' => false],
             ];
         }
 
@@ -244,8 +322,10 @@ final class AwardRace
                     sum(team_scores.yellow_cards) as yellow,
                     sum(team_scores.red_cards) as red,
                     sum(team_scores.card_points) as cards,
-                    sum(case when team_scores.matchday_id <> ? then team_scores.card_points else 0 end) as p_cards',
-                    [$league, $league, $league, $lastId, $lastId, $lastId, $league, $lastId, $league, $lastId, $league, $lastId])
+                    sum(case when team_scores.matchday_id <> ? then team_scores.card_points else 0 end) as p_cards,
+                    count(*) as matches,
+                    sum(case when team_scores.matchday_id <> ? then 1 else 0 end) as p_matches',
+                    [$league, $league, $league, $lastId, $lastId, $lastId, $league, $lastId, $league, $lastId, $league, $lastId, $lastId])
                 ->toBase()
                 ->get();
 
@@ -272,7 +352,24 @@ final class AwardRace
                     'boot' => (int) $sum->p_boot,
                     'gloves' => (int) $sum->p_defense,
                     'cards' => (int) $sum->p_cards,
+                    'matches' => (int) $sum->p_matches,
+                    'fair' => 0.0,
+                    'eligible' => false,
                 ];
+                $row['matches'] = (int) $sum->matches;
+                unset($row);
+            }
+
+            // Fair Play: punkty za kartki na pełny mecz (teraz i bez ostatniej kolejki).
+            $owners = $teams->map(fn (SeasonTeam $t) => ['user_id' => $t->user_id, 'bot_id' => $t->bot_id])->all();
+            foreach (self::fullMatches($season->id, $owners, $lastId) as $teamId => [$full, $prevFull]) {
+                $row = &$rows[$teamId];
+                $prevMatches = (int) $row['prev']['matches'];
+                $row['full'] = $full;
+                $row['fair'] = $full > 0 ? round($row['cards'] / $full, 2) : 0.0;
+                $row['eligible'] = self::fairEligible($full, $row['matches']);
+                $row['prev']['fair'] = $prevFull > 0 ? round($row['prev']['cards'] / $prevFull, 2) : 0.0;
+                $row['prev']['eligible'] = self::fairEligible($prevFull, $prevMatches);
                 unset($row);
             }
         }
@@ -287,6 +384,9 @@ final class AwardRace
     private static function rank(array $data, string $award): array
     {
         $column = self::AWARDS[$award] ?? 'mvp';
+        if ($column === 'fair') {
+            return self::rankFair($data);
+        }
         $sort = function (array $rows, bool $previous) use ($column): array {
             usort($rows, function (array $a, array $b) use ($column, $previous): int {
                 $va = $previous ? $a['prev'][$column] : $a[$column];
@@ -311,6 +411,48 @@ final class AwardRace
         foreach ($sort($rows, false) as $i => $row) {
             $rank = $i + 1;
             $out[] = ['rank' => $rank, 'value' => $row[$column], 'move' => isset($previous[$row['team_id']]) ? $previous[$row['team_id']] - $rank : null] + $row;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Fair Play: najpierw drużyny w klasyfikacji (mniej punktów na pełny mecz, potem więcej pełnych meczów, wyższa liga
+     * i pozycja), potem pozostałe z rank null.
+     *
+     * @param  array{last: int|null, remaining: int, rows: array<int, array<string, mixed>>}  $data
+     * @return list<array<string, mixed>>
+     */
+    private static function rankFair(array $data): array
+    {
+        $sort = function (array $rows, bool $previous): array {
+            $rows = array_values(array_filter($rows, fn (array $row) => $previous ? $row['prev']['eligible'] : $row['eligible']));
+            usort($rows, function (array $a, array $b) use ($previous): int {
+                $fa = $previous ? $a['prev']['fair'] : $a['fair'];
+                $fb = $previous ? $b['prev']['fair'] : $b['fair'];
+
+                return [$fa, $b['full'], $a['tier'], $a['position']] <=> [$fb, $a['full'], $b['tier'], $b['position']];
+            });
+
+            return $rows;
+        };
+
+        $rows = array_values($data['rows']);
+        $previous = [];
+        foreach ($sort($rows, true) as $i => $row) {
+            $previous[$row['team_id']] = $i + 1;
+        }
+
+        $out = [];
+        foreach ($sort($rows, false) as $i => $row) {
+            $rank = $i + 1;
+            $out[] = ['rank' => $rank, 'value' => $row['fair'], 'move' => isset($previous[$row['team_id']]) ? $previous[$row['team_id']] - $rank : null] + $row;
+        }
+
+        $outside = array_values(array_filter($rows, fn (array $row) => ! $row['eligible'] && $row['matches'] > 0));
+        usort($outside, fn (array $a, array $b) => [$b['full'], $a['tier'], $a['position']] <=> [$a['full'], $b['tier'], $b['position']]);
+        foreach ($outside as $row) {
+            $out[] = ['rank' => null, 'value' => $row['fair'], 'move' => null] + $row;
         }
 
         return $out;

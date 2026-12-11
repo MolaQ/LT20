@@ -324,6 +324,8 @@ new #[Layout('layouts::public')] class extends Component {
 
         $out = [];
         foreach ($tables as $key => $table) {
+            // Fair Play: drużyny poza klasyfikacją (rank null) nie mają miejsca.
+            $table['rows'] = array_values(array_filter($table['rows'], fn ($row) => $row['rank'] !== null));
             $around = \App\Support\AwardRace::around($table['rows'], $team['team_id']);
             $mine = collect($around)->firstWhere('team_id', $team['team_id']);
             if (! $mine) {

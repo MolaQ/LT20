@@ -5,15 +5,14 @@ namespace App\Actions\Seasons;
 use App\Enums\CompetitionType;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
-use App\Models\DesignatedPlayer;
 use App\Models\FinalStanding;
 use App\Models\Fixture;
 use App\Models\HallOfFameAward;
 use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\TeamScore;
+use App\Support\AwardRace;
 use App\Support\CupBracket;
-use App\Support\Designation;
 use App\Support\EuropeanCup;
 use App\Support\Friendlies;
 use App\Support\HallOfFame;
@@ -430,8 +429,7 @@ class AwardHallOfFame
             }
         }
 
-        // Boiskowi chuligani: najwięcej punktów za kartki. Fair Play (11.12.2026): najmniej punktów za kartki wśród drużyn
-        // z co najmniej FAIR_PLAY_MATCHES meczami, przy remisie wyższe miejsce (wyższa liga, potem miejsce w tabeli).
+        // Boiskowi chuligani: najwięcej punktów za kartki, przy remisie wyższe miejsce. Fair Play: fairPlay().
         // Oba trofea do gabloty, bez punktów Hall of Fame.
         $hooligans = collect($rows)->filter(fn ($row) => $row['cards'] > 0)
             ->sort(fn ($a, $b) => [$b['cards'], $a['rank']] <=> [$a['cards'], $b['rank']])->first();
@@ -451,39 +449,15 @@ class AwardHallOfFame
      */
     private function fairPlay(array $rows): void
     {
-        $max = Designation::value('max_players');
-        $full = DesignatedPlayer::query()
-            ->join('matchdays', 'matchdays.id', '=', 'designated_players.matchday_id')
-            ->where('matchdays.season_id', $this->season->id)
-            ->groupBy('designated_players.matchday_id', 'designated_players.user_id', 'designated_players.bot_id', 'designated_players.score_set')
-            ->havingRaw('count(*) >= ?', [$max])
-            ->selectRaw('designated_players.matchday_id as md, designated_players.user_id as u, designated_players.bot_id as b, designated_players.score_set as s')
-            ->toBase()->get()
-            ->mapWithKeys(fn ($r) => [$r->md.'|'.($r->u ? 'u'.$r->u : 'b'.$r->b).'|'.$r->s => true])->all();
-
-        $counts = [];
-        $scores = TeamScore::query()
-            ->join('matchdays', 'matchdays.id', '=', 'team_scores.matchday_id')
-            ->where('matchdays.season_id', $this->season->id)
-            ->whereIn('team_scores.season_team_id', array_keys($rows))
-            ->where('team_scores.has_tip', true)
-            ->toBase()
-            ->get(['team_scores.matchday_id', 'team_scores.season_team_id', 'team_scores.user_id', 'team_scores.bot_id', 'team_scores.score_set']);
-        foreach ($scores as $score) {
-            $standing = $rows[(int) $score->season_team_id]['standing'] ?? null;
-            if (! $standing || (int) $score->user_id !== (int) $standing->user_id || (int) $score->bot_id !== (int) $standing->bot_id) {
-                continue;
-            }
-            $owner = $score->user_id ? 'u'.$score->user_id : 'b'.$score->bot_id;
-            $set = $score->score_set instanceof \BackedEnum ? $score->score_set->value : (string) $score->score_set;
-            if (isset($full[$score->matchday_id.'|'.$owner.'|'.$set])) {
-                $counts[(int) $score->season_team_id] = ($counts[(int) $score->season_team_id] ?? 0) + 1;
-            }
+        $owners = [];
+        foreach ($rows as $teamId => $row) {
+            $owners[$teamId] = ['user_id' => $row['standing']->user_id, 'bot_id' => $row['standing']->bot_id];
         }
+        $counts = array_map(fn (array $c) => $c[0], AwardRace::fullMatches($this->season->id, $owners));
 
         $winner = collect($rows)
             ->map(fn ($row, $teamId) => $row + ['full' => $counts[$teamId] ?? 0])
-            ->filter(fn ($row) => $row['full'] >= HallOfFame::FAIR_PLAY_MATCHES && $row['full'] >= HallOfFame::FAIR_PLAY_SHARE * $row['matches'])
+            ->filter(fn ($row) => AwardRace::fairEligible($row['full'], $row['matches']))
             ->sort(fn ($a, $b) => [$a['cards'] / $a['full'], $b['full'], $a['rank']] <=> [$b['cards'] / $b['full'], $a['full'], $b['rank']])
             ->first();
 

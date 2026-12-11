@@ -4246,5 +4246,18 @@
     "Who becomes the Friendlies champion?": "Kto zostaje Królem Sparingów?",
     "All friendlies of the season make one table (3 points for a win, 1 for a draw, friendlies with a bot count too). Its leader at the end of the season gets the Friendlies champion trophy in the trophy cabinet, without Hall of Fame points. The table is under Results, next to Liga Legend.": "Wszystkie sparingi sezonu tworzą jedną tabelę (3 punkty za wygraną, 1 za remis, sparingi z botem też się liczą). Jej lider na koniec sezonu dostaje do gabloty trofeum Król Sparingów, bez punktów Hall of Fame. Tabela jest w Wynikach, obok Ligi Legend.",
     "Fair Play": "Fair Play",
-    "The most cards of your players in all competitions: a yellow card is :yellow point, two yellow cards :second points, a red card :red points.": "Najwięcej punktów za kartki Twoich zawodników we wszystkich rozgrywkach: żółta kartka to :yellow pkt, dwie żółte :second pkt, czerwona :red pkt."
+    "The most cards of your players in all competitions: a yellow card is :yellow point, two yellow cards :second points, a red card :red points.": "Najwięcej punktów za kartki Twoich zawodników we wszystkich rozgrywkach: żółta kartka to :yellow pkt, dwie żółte :second pkt, czerwona :red pkt.",
+    "Card points per full match (fewer is better)": "Punkty za kartki na pełny mecz (mniej = lepiej)",
+    "The fewest card points per full match. A full match is one with a tip and a full squad of designated players. Cards: a yellow card is :yellow point, two yellow cards :second points, a red card :red points. Ranked are teams with at least :min full matches that make up at least :share% of all their matches.": "Najmniej punktów za kartki na pełny mecz. Pełny mecz to mecz z typem i kompletem wyznaczonych zawodników. Kartki: żółta :yellow pkt, dwie żółte :second pkt, czerwona :red pkt. W klasyfikacji są drużyny z co najmniej :min pełnymi meczami, które stanowią co najmniej :share% wszystkich ich meczów.",
+    "Pts/match": "Pkt/mecz",
+    ":value pts/match": ":value pkt/mecz",
+    "Matches with a tip and a full squad / all matches": "Mecze z typem i kompletem zawodników / wszystkie mecze",
+    "Full matches": "Pełne mecze",
+    "Card points": "Pkt za kartki",
+    "Outside the ranking: too few full matches (with a tip and a full squad)": "Poza klasyfikacją: za mało pełnych meczów (z typem i kompletem zawodników)",
+    ":full of :matches full, needed :need": ":full/:matches pełnych, potrzeba :need",
+    "Included in the two yellow cards": "Wliczona w dwie żółte (liczy się tylko 3 pkt)",
+    ":count pts": ":count pkt",
+    "Card points in the match": "Punkty za kartki w meczu",
+    "Yellow card :yellow pt, two yellow cards :second pts, red card :red pts": "Żółta :yellow pkt, dwie żółte :second pkt, czerwona :red pkt"
 }
