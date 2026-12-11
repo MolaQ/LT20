@@ -93,27 +93,54 @@ new #[Layout('layouts::shell')] class extends Component {
 
     /**
      * Wolni do sparingu w najbliższej kolejce: drużyny z mniej niż 4 meczami, z liczbą wolnych miejsc (bez mnie).
+     * Kolejność (11.12.2026): najpierw drużyny z puli (same akceptują), potem reszta; w obu grupach od najlepszej
+     * według listy sezonu (FriendlyPairing::rank).
      *
      * @return list<array{user: User, slots: int, auto: bool}>
      */
     #[Computed]
     public function available(): array
     {
-        return $this->matchday ? Friendlies::available($this->matchday, $this->me()->id) : [];
+        if (! $this->matchday) {
+            return [];
+        }
+        $rows = Friendlies::available($this->matchday, $this->me()->id);
+        $rank = $this->seasonRank;
+        usort($rows, fn (array $a, array $b) => [$a['auto'] ? 0 : 1, $rank[$a['user']->id] ?? PHP_INT_MAX, $a['user']->id]
+            <=> [$b['auto'] ? 0 : 1, $rank[$b['user']->id] ?? PHP_INT_MAX, $b['user']->id]);
+
+        return $rows;
     }
 
     /**
-     * Drużyny w puli sparingów (same akceptują wyzwania), bez mnie: podgląd na stronie.
+     * Lista sezonu: user_id => miejsce (1 = najlepszy).
+     *
+     * @return array<int, int>
+     */
+    #[Computed]
+    public function seasonRank(): array
+    {
+        return $this->matchday ? \App\Support\FriendlyPairing::rank($this->matchday->season_id) : [];
+    }
+
+    /**
+     * Drużyny w puli sparingów (same akceptują wyzwania), bez mnie: podgląd na stronie. Kolejność (11.12.2026): najpierw
+     * te z wolnymi miejscami na sparing w najbliższej kolejce, potem reszta; w obu grupach od najlepszej (lista sezonu).
      *
      * @return Collection<int, User>
      */
     #[Computed]
     public function pool(): Collection
     {
+        $free = collect($this->available)->mapWithKeys(fn (array $row) => [$row['user']->id => $row['slots']])->all();
+        $rank = $this->seasonRank;
+
         return User::with('roles')->whereKeyNot($this->me()->id)
             ->where(fn ($q) => $q->where('friendly_pool', true)->orWhereIn('id', \App\Models\Automat::where('active', true)->select('user_id')))
-            ->orderBy('team_name')->orderBy('name')->get()
-            ->filter(fn (User $user) => Players::canPlay($user))->values();
+            ->get()
+            ->filter(fn (User $user) => Players::canPlay($user))
+            ->sortBy(fn (User $user) => [isset($free[$user->id]) ? 0 : 1, $rank[$user->id] ?? PHP_INT_MAX, $user->id])
+            ->values();
     }
 
     /** Ostatnia rozliczona kolejka bieżącego sezonu z sparingami (wyniki wszystkich sparingów). */
@@ -311,7 +338,7 @@ new #[Layout('layouts::shell')] class extends Component {
 
     private function refresh(): void
     {
-        unset($this->active, $this->room, $this->blocker, $this->incoming, $this->invite, $this->mySet, $this->results, $this->available, $this->pool);
+        unset($this->active, $this->room, $this->blocker, $this->incoming, $this->invite, $this->mySet, $this->results, $this->available, $this->pool, $this->seasonRank);
     }
 }; ?>
 
@@ -439,10 +466,17 @@ new #[Layout('layouts::shell')] class extends Component {
             <x-ui.separator />
             <p class="text-xs font-semibold uppercase tracking-wider text-ui-muted">{{ trans_choice(':n team in the pool|:n teams in the pool', $this->pool->count(), ['n' => $this->pool->count()]) }}</p>
             <div class="flex flex-wrap gap-1.5">
+                @php
+                    $poolFree = collect($this->available)->mapWithKeys(fn ($row) => [$row['user']->id => $row['slots']])->all();
+                @endphp
                 @foreach ($this->pool as $user)
-                    <span class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-ui-raised px-2.5 py-1 text-sm" wire:key="pool-{{ $user->id }}">
+                    {{-- Z wolnymi miejscami na górze (z liczbą), bez miejsc wyszarzone --}}
+                    <span @class(['inline-flex max-w-full items-center gap-1.5 rounded-full bg-ui-raised px-2.5 py-1 text-sm', 'opacity-60' => ! isset($poolFree[$user->id])]) wire:key="pool-{{ $user->id }}">
                         <x-crest :team="$user" :size="16" />
                         <span class="truncate">{{ Friendlies::teamName($user) }}</span>
+                        @if (isset($poolFree[$user->id]))
+                            <span class="shrink-0 rounded-full bg-club px-1.5 text-[10px] font-bold tabular-nums text-club-ink" title="{{ trans_choice(':n free slot|:n free slots', $poolFree[$user->id], ['n' => $poolFree[$user->id]]) }}">{{ $poolFree[$user->id] }}</span>
+                        @endif
                     </span>
                 @endforeach
             </div>
