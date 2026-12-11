@@ -2,9 +2,10 @@
     Grafika jednego zawodnika 4:5 w stylu kart (App\Support\PlayerGraphics, 03.12.2026): karta z numerem, nazwiskiem
     i drużyną, w której gra najlepiej, a obok „Gdzie gra najlepiej?” z kolejnymi drużynami według kryterium.
     Używają jej Panel → Grafiki zawodników i strona zawodnika (/stars/{zawodnik}). Slot: przycisk udostępniania.
-    Props: star (LechPlayer), rows (\App\Support\PlayerGraphics::rows), owners (ile drużyn go ma), by (kryterium), scope (podpis zakresu).
+    Props: star (LechPlayer), rows (\App\Support\PlayerGraphics::rows), owners (ile drużyn go ma), by (kryterium), scope (podpis zakresu),
+    played (11.12.2026: jedna kolejka, więc „Gdzie zagrał najlepiej?” zamiast „Gdzie gra najlepiej?”).
 --}}
-@props(['star', 'rows', 'owners', 'by', 'scope'])
+@props(['star', 'rows', 'owners', 'by', 'scope', 'played' => false])
 
 @php
     $fmt = fn ($v) => \App\Support\PlayerGraphics::format((float) $v);
@@ -32,7 +33,7 @@
         </div>
     </div>
     <div class="pg-side">
-        <h3 class="pg-poster">{{ __('Where does he play') }} <span class="pg-accent">{{ __('best?') }}</span></h3>
+        <h3 class="pg-poster">{{ $played ? __('Where did he play') : __('Where does he play') }} <span class="pg-accent">{{ __('best?') }}</span></h3>
         <p>{{ trans_choice(':count team has him in the squad|:count teams have him in the squad', $owners, ['count' => $owners]) }} · {{ \App\Support\PlayerGraphics::criteria()[$by] }}</p>
         @foreach (array_slice($rows, 1, \App\Support\PlayerGraphics::OWNERS) as $k => $row)
             <div class="pg-row">
