@@ -14,7 +14,11 @@
 <section class="lech-bar-shadow overflow-hidden rounded-2xl border border-lech-950/20 bg-ui-surface dark:border-lech-900">
     <header class="lech-bar flex flex-wrap items-center justify-between gap-2 px-5 py-3">
         <h3 class="flex items-center gap-2 font-bold">
-            <x-ui.icon name="trophy" class="size-5 text-lech-200" />
+            @if ($pathIcon = \App\Support\HallOfFame::iconUrls()[$colorKey ?? ''] ?? null)
+                <img src="{{ $pathIcon }}" alt="{{ __('Trophy') }}" class="size-9 shrink-0 object-contain drop-shadow">
+            @else
+                <x-ui.icon name="trophy" class="size-5 text-lech-200" />
+            @endif
             {{ $title }}
         </h3>
         <span class="flex items-center gap-2">

@@ -826,6 +826,22 @@
     font-size: 7.4cqw;
     line-height: 1.1;
 }
+/* Trofeum rozgrywek albo nagrody na grafice (11.12.2026): duże, w prawym górnym rogu, tytuł robi mu miejsce */
+.pg-trophy {
+    position: absolute;
+    top: 10cqw;
+    right: 4.5cqw;
+    width: 20cqw;
+    height: 20cqw;
+    object-fit: contain;
+    filter: drop-shadow(0 1.2cqw 1.6cqw rgb(0 0 0 / 0.45));
+}
+.pg-title.pg-with-trophy {
+    right: 26cqw;
+}
+.pg-title.pg-with-trophy .pg-poster {
+    white-space: normal;
+}
 .pg-title .pg-poster span,
 .pg-accent {
     color: var(--pg-gold);

@@ -16,13 +16,13 @@
     <section data-share-target class="self-start overflow-hidden rounded-2xl p-1 shadow-md lg:self-stretch" style="{{ $fCard }}">
         <header class="flex items-center justify-between gap-2.5 px-3 pb-1.5 pt-2">
             <div>
-                <h3 class="font-display text-base font-bold leading-tight">{{ __('Friendlies') }}</h3>
+                <h3 class="font-display text-base font-bold leading-tight">{{ __('Friendly matches') }}</h3>
                 <p class="text-[11px] uppercase tracking-wider opacity-80">{{ __('Table') }} · {{ $this->season->title }}</p>
             </div>
-            <x-share-image :title="__('Friendlies table').' · '.$this->season->title" class="ms-auto" />
-            <span class="comp-badge flex size-9 shrink-0 items-center justify-center rounded-full shadow">
+            <x-share-image :title="__('Friendly matches').' · '.__('Table').' · '.$this->season->title" class="ms-auto" />
+            <span class="comp-badge flex size-14 shrink-0 items-center justify-center rounded-full shadow">
                 @if ($fIcon)
-                    <img loading="lazy" decoding="async" src="{{ $fIcon }}" alt="{{ __('Trophy') }}" title="{{ __('Friendlies champion') }}" class="size-6 object-contain">
+                    <img loading="lazy" decoding="async" src="{{ $fIcon }}" alt="{{ __('Trophy') }}" title="{{ __('Friendlies champion') }}" class="size-12 object-contain drop-shadow">
                 @else
                     <x-ui.icon name="trophy" variant="micro" />
                 @endif
@@ -91,7 +91,7 @@
                 @if ($this->friendlyMatches->isNotEmpty())
                     <span class="comp-accent text-[11px] font-bold tabular-nums">{{ trans_choice(':count match|:count matches', $this->friendlyMatches->count(), ['count' => $this->friendlyMatches->count()]) }}</span>
                 @endif
-                <x-share-image :title="__('Matchday :number', ['number' => $round]).' · '.__('Friendlies')" />
+                <x-share-image :title="__('Matchday :number', ['number' => $round]).' · '.__('Friendly matches')" />
             </div>
         </header>
 

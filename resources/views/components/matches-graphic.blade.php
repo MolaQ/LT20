@@ -10,6 +10,7 @@
 
 @php
     $c = \App\Support\CompetitionColors::for($colorKey);
+    $trophy = \App\Support\HallOfFame::iconUrls()[$colorKey] ?? null;
     $letters = ['W' => __('W'), 'D' => __('D'), 'L' => __('L')];
 @endphp
 
@@ -20,9 +21,12 @@
             <span class="pg-tag">{{ $status }}</span>
             <x-app-logo-icon class="pg-logo" />
         </div>
-        <div class="pg-title">
+        @if ($trophy)
+            <img src="{{ $trophy }}" alt="" class="pg-trophy">
+        @endif
+        <div class="pg-title {{ $trophy ? 'pg-with-trophy' : '' }}">
             <div class="pg-eyebrow mg-eyebrow">{{ $team }}</div>
-            <div class="pg-poster {{ mb_strlen($title) > 16 ? 'pg-long' : '' }}">{{ $title }}</div>
+            <div class="pg-poster {{ mb_strlen($title) > ($trophy ? 11 : 16) ? 'pg-long' : '' }}">{{ $title }}</div>
         </div>
         <div class="mg-list {{ $perRound > 1 ? 'mg-two' : '' }}">
             @foreach ($rounds as $round)
