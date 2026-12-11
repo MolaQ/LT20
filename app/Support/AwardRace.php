@@ -363,10 +363,11 @@ final class AwardRace
 
             // Fair Play: punkty za kartki na 1000 minut gry (teraz i bez ostatniej kolejki); próg minut względem najlepszej drużyny.
             $owners = $teams->map(fn (SeasonTeam $t) => ['user_id' => $t->user_id, 'bot_id' => $t->bot_id])->all();
-            foreach (self::minutes($season->id, $owners, $lastId) as $teamId => [$minutes, $prevMinutes]) {
-                $rows[$teamId]['minutes'] = $minutes;
-                $rows[$teamId]['prev']['minutes'] = $prevMinutes;
+            $played = self::minutes($season->id, $owners, $lastId);
+            foreach ($rows as $teamId => &$row) {
+                [$row['minutes'], $row['prev']['minutes']] = $played[$teamId] ?? [0, 0];
             }
+            unset($row);
             $max = max(array_column($rows, 'minutes'));
             $prevMax = max(array_map(fn (array $row) => $row['prev']['minutes'], $rows));
             foreach ($rows as &$row) {
