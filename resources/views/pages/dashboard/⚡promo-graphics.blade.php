@@ -12,7 +12,7 @@ use Livewire\Component;
  * Grafiki promocyjne gry (Promocja → Grafiki promocyjne, 09.12.2026): stałe grafiki reklamujące LechTYPERA w czterech
  * formatach (4:5, 1:1, 9:16, 1.91:1) z liczbami z gry (App\Support\PromoStats). Pozyskanie nowych graczy: „Jeden typ,
  * cztery rozgrywki”, „Od podwórka do Ekstraklasy”, „Wybierz zawodników”, karuzela „Jak grać” (5 slajdów),
- * „Przegrasz z botem?”, studio na żywo i „Sezon trwa”. Aktywizacja: „Twoja drużyna czeka na typ” i „Pula sparingów”.
+ * „Przegrasz z botem?”, studio na żywo i „Sezon trwa” oraz „Nowość: sparingi”. Aktywizacja: „Twoja drużyna czeka na typ” i „Pula sparingów”.
  * Zapowiedź z typami kibiców, wyścig o nagrody, mokre szmaty i odznaki są w grafikach i podsumowaniu kolejki,
  * a grafiki gracza (mój typ, moja kolejka, zaproszenie) na jego stronach. Obrazki robi przycisk udostępniania.
  */
@@ -217,6 +217,37 @@ new class extends Component
                         @endforeach
                     </div>
                     <p class="mt-3 text-center text-[12px] leading-snug text-white/85" data-wide-hide>{{ __('New players start in Liga podwórkowa and play from the next matchday.') }}</p>
+                </x-promo-frame>
+            </x-graphic-card>
+
+            {{-- A9. Nowość: sparingi (11.12.2026): zapowiedź funkcji dla wszystkich, także tych, którzy jeszcze nie grają --}}
+            @php
+                $friendlyPoints = [
+                    ['calendar-days', __('Up to 4 matches in a matchday')],
+                    ['bolt', __('Rival matched automatically')],
+                    ['arrow-trending-up', __('Your players gain experience')],
+                ];
+            @endphp
+            <x-graphic-card :title="__('New: friendlies')" :when="__('Always')"
+                :text="__('New in LechTYPER: friendlies! Join the friendly pool, get a rival automatically and play up to 4 matches in a matchday. Friendlies give your players experience and do not count for the awards. :site', ['site' => $site]) . $hashtag">
+                <x-promo-frame :tag="__('New feature')" :cta="__('Join the pool')">
+                    <x-slot:title>{{ __('New:') }} <em>{{ __('friendlies') }}</em></x-slot:title>
+                    <div class="rounded-xl bg-white p-2.5 text-[#0b2f74] shadow-lg">
+                        <div class="text-center text-[10px] font-black uppercase tracking-widest text-[#0b2f74]/70">{{ __('Friendly') }}</div>
+                        <div class="mt-1 flex items-center justify-center gap-2">
+                            <span class="grid size-9 place-items-center rounded-xl bg-[#0b2f74] text-white"><x-ui.icon name="user" class="size-5" /></span>
+                            <span class="pg-poster text-2xl leading-none">2:1</span>
+                            <span class="grid size-9 place-items-center rounded-xl bg-amber-400"><x-ui.icon name="user-group" class="size-5" /></span>
+                        </div>
+                    </div>
+                    <div class="mt-2 space-y-1.5" data-wide-hide>
+                        @foreach ($friendlyPoints as [$icon, $label])
+                            <div class="flex items-center gap-2 rounded-xl bg-white/10 px-2 py-1.5 text-[12px] font-bold ring-1 ring-white/15">
+                                <x-ui.icon :name="$icon" class="size-4 shrink-0 text-amber-300" />
+                                <span class="min-w-0 truncate">{{ $label }}</span>
+                            </div>
+                        @endforeach
+                    </div>
                 </x-promo-frame>
             </x-graphic-card>
         </div>
