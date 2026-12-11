@@ -6,7 +6,7 @@
 --}}
 @php
     $fStyle = \App\Support\CompetitionColors::style('friendlies');
-    $fCard = $fStyle . ' background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); border: 2px solid var(--c-accent);';
+    $fCard = $fStyle . ' background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.05) 0 14px, transparent 14px 28px), linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); border: 2px solid var(--c-accent);';
     $fIcon = \App\Support\HallOfFame::iconUrls()[\App\Support\HallOfFame::FRIENDLIES] ?? null;
     $fMe = auth()->id();
     $fChampion = $this->friendliesChampion;

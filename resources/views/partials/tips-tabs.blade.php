@@ -37,7 +37,7 @@
             :color-key="$row['trophy']" :rounds="$graphicRounds" :per-round="$perRound" />
         <section class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm" wire:key="comp-{{ $loop->index }}">
             <div class="flex flex-wrap items-center gap-3 px-4 py-3"
-                style="{{ \App\Support\CompetitionColors::style($row['trophy']) }} background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); box-shadow: inset 0 -2px 0 var(--c-accent);">
+                style="{{ \App\Support\CompetitionColors::style($row['trophy']) }} background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.05) 0 14px, transparent 14px 28px), linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); box-shadow: inset 0 -2px 0 var(--c-accent);">
                 <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-ui-surface shadow-xs">
                     @if (isset($trophyIcons[$row['trophy']]))
                         <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['trophy']] }}" alt="{{ __('Trophy to win') }}" class="size-7 object-contain" title="{{ __('Trophy to win') }}">

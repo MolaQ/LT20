@@ -41,7 +41,7 @@
         @php
             $champion = $final->winner_entry_id === $final->home_entry_id ? $final->home : $final->away;
         @endphp
-        <div class="flex items-center gap-3 rounded-xl border-2 px-4 py-3" style="{{ $colorStyle }} border-color: var(--c-accent); background-image: linear-gradient(120deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink);">
+        <div class="flex items-center gap-3 rounded-xl border-2 px-4 py-3" style="{{ $colorStyle }} border-color: var(--c-accent); background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.05) 0 14px, transparent 14px 28px), linear-gradient(120deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink);">
             @php
                 $winnerIcon = \App\Support\HallOfFame::iconUrls()[$this->competition->trophyKey()] ?? null;
             @endphp
@@ -66,7 +66,7 @@
                     nagłówek tabeli i stopkę z wynikami kolejki; jasne są tylko wiersze tabeli.
                 --}}
                 <section data-share-target class="overflow-hidden rounded-2xl p-1 shadow-md" wire:key="group-{{ $group }}"
-                    style="{{ $colorStyle }} background-image: linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); border: 2px solid var(--c-accent);">
+                    style="{{ $colorStyle }} background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.05) 0 14px, transparent 14px 28px), linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); border: 2px solid var(--c-accent);">
                     <header class="flex items-center justify-end gap-2.5 px-3 pb-1.5 pt-2">
                         {{-- Nazwa rozgrywek po lewej, żeby udostępniona grafika nie zależała od kolorów --}}
                         <span class="me-auto flex min-w-0 items-center gap-1.5">
