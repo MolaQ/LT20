@@ -93,7 +93,8 @@ final class FriendlyPairing
             }
         }
 
-        return Friendlies::activeFor($user->id, $matchday)->isEmpty() ? self::withAutomat($user, $matchday) : null;
+        // Gracz jest na stronie i widzi rywala od razu: bez pusha i maila.
+        return Friendlies::activeFor($user->id, $matchday)->isEmpty() ? self::withAutomat($user, $matchday, null, false) : null;
     }
 
     /** Gracz wypisuje się z puli (umówione sparingi zostają). */
@@ -107,7 +108,7 @@ final class FriendlyPairing
      *
      * @param  array<int, int>|null  $rank  lista sezonu (rank()), gdy już policzona
      */
-    public static function withAutomat(User $user, Matchday $matchday, ?array $rank = null): ?Friendly
+    public static function withAutomat(User $user, Matchday $matchday, ?array $rank = null, bool $notify = true): ?Friendly
     {
         if (Friendlies::blocker($user, $matchday) !== null) {
             return null;
@@ -130,7 +131,12 @@ final class FriendlyPairing
         usort($candidates, fn (User $a, User $b) => [Friendlies::activeFor($a->id, $matchday)->count(), $rank[$a->id] ?? PHP_INT_MAX, $a->id]
             <=> [Friendlies::activeFor($b->id, $matchday)->count(), $rank[$b->id] ?? PHP_INT_MAX, $b->id]);
 
-        return self::create($user, $candidates[0], $matchday);
+        $friendly = self::create($user, $candidates[0], $matchday);
+        if ($friendly && $notify) {
+            Friendlies::notifyAssigned($user, $friendly);
+        }
+
+        return $friendly;
     }
 
     /**
@@ -229,7 +235,7 @@ final class FriendlyPairing
                 continue;
             }
 
-            return Friendly::create([
+            $friendly = Friendly::create([
                 'matchday_id' => $matchday->id,
                 'challenger_id' => $user->id,
                 'opponent_bot_id' => $team->bot_id,
@@ -238,6 +244,9 @@ final class FriendlyPairing
                 'opponent_set' => $theirs,
                 'status' => Friendly::ACCEPTED,
             ]);
+            Friendlies::notifyAssigned($user, $friendly);
+
+            return $friendly;
         }
 
         return null;

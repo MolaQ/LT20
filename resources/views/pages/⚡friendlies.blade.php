@@ -74,7 +74,18 @@ new #[Layout('layouts::shell')] class extends Component {
     }
 
     /**
-     * Pula sparingów: drużyny, które same akceptują wyzwania (gracze z puli i automaty), bez mnie.
+     * Wolni do sparingu w najbliższej kolejce: drużyny z mniej niż 4 meczami, z liczbą wolnych miejsc (bez mnie).
+     *
+     * @return list<array{user: User, slots: int, auto: bool}>
+     */
+    #[Computed]
+    public function available(): array
+    {
+        return $this->matchday ? Friendlies::available($this->matchday, $this->me()->id) : [];
+    }
+
+    /**
+     * Drużyny w puli sparingów (same akceptują wyzwania), bez mnie: podgląd na stronie.
      *
      * @return Collection<int, User>
      */
@@ -83,8 +94,30 @@ new #[Layout('layouts::shell')] class extends Component {
     {
         return User::with('roles')->whereKeyNot($this->me()->id)
             ->where(fn ($q) => $q->where('friendly_pool', true)->orWhereIn('id', \App\Models\Automat::where('active', true)->select('user_id')))
-            ->orderBy('team_name')->get()
+            ->orderBy('team_name')->orderBy('name')->get()
             ->filter(fn (User $user) => Players::canPlay($user))->values();
+    }
+
+    /** Ostatnia rozliczona kolejka bieżącego sezonu z sparingami (wyniki wszystkich sparingów). */
+    #[Computed]
+    public function resultsMatchday(): ?Matchday
+    {
+        $season = \App\Models\Season::current();
+
+        return $season ? Matchday::where('season_id', $season->id)
+            ->whereIn('id', Friendly::whereNotNull('settled_at')->select('matchday_id'))
+            ->orderByDesc('number')->first() : null;
+    }
+
+    /**
+     * Wyniki wszystkich sparingów tej kolejki.
+     *
+     * @return list<array{home: string, away: string, home_goals: int, away_goals: int, home_user: int, away_user: int|null, away_bot: int|null}>
+     */
+    #[Computed]
+    public function matchdayResults(): array
+    {
+        return $this->resultsMatchday ? Friendlies::results($this->resultsMatchday) : [];
     }
 
     /** Dopisanie do puli: automatyczna akceptacja i od razu sparing z najlepszym wolnym automatem. */
@@ -260,7 +293,7 @@ new #[Layout('layouts::shell')] class extends Component {
 
     private function refresh(): void
     {
-        unset($this->active, $this->blocker, $this->incoming, $this->invite, $this->mySet, $this->results, $this->pool);
+        unset($this->active, $this->blocker, $this->incoming, $this->invite, $this->mySet, $this->results, $this->available, $this->pool);
     }
 }; ?>
 
@@ -370,17 +403,59 @@ new #[Layout('layouts::shell')] class extends Component {
         @endif
         @if ($this->pool->isNotEmpty())
             <x-ui.separator />
-            @php $rivals = $active->map(fn ($f) => $f->rivalOf($me->id)?->id)->filter()->all(); @endphp
-            @foreach ($this->pool as $user)
-                <div class="flex items-center justify-between gap-2" wire:key="pool-{{ $user->id }}">
-                    <span class="min-w-0 truncate font-semibold">{{ Friendlies::teamName($user) }}</span>
-                    @if (! $this->blocker && ! in_array($user->id, $rivals, true))
-                        <x-ui.button size="sm" variant="ghost" class="w-auto" wire:click="challenge({{ $user->id }})">{{ __('Challenge') }}</x-ui.button>
-                    @endif
-                </div>
-            @endforeach
+            <p class="text-xs font-semibold uppercase tracking-wider text-ui-muted">{{ trans_choice(':n team in the pool|:n teams in the pool', $this->pool->count(), ['n' => $this->pool->count()]) }}</p>
+            <div class="flex flex-wrap gap-1.5">
+                @foreach ($this->pool as $user)
+                    <span class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-ui-raised px-2.5 py-1 text-sm" wire:key="pool-{{ $user->id }}">
+                        <x-crest :team="$user" :size="16" />
+                        <span class="truncate">{{ Friendlies::teamName($user) }}</span>
+                    </span>
+                @endforeach
+            </div>
         @endif
     </x-ui.card>
+
+    {{-- Wolni do sparingu: drużyny z mniej niż 4 meczami w najbliższej kolejce (11.12.2026) --}}
+    @if ($md && $this->available !== [])
+        <x-ui.section-title>{{ __('Free for a friendly') }}</x-ui.section-title>
+        <x-ui.card class="space-y-2" x-data="{ all: false }">
+            @php $rivals = $active->map(fn ($f) => $f->rivalOf($me->id)?->id)->filter()->all(); @endphp
+            @foreach ($this->available as $i => $row)
+                <div class="flex items-center justify-between gap-2" wire:key="free-{{ $row['user']->id }}" @if ($i >= 12) x-show="all" x-cloak @endif>
+                    <span class="flex min-w-0 items-center gap-1.5">
+                        <x-crest :team="$row['user']" :size="18" />
+                        <span class="truncate font-semibold">{{ Friendlies::teamName($row['user']) }}</span>
+                    </span>
+                    <span class="flex shrink-0 items-center gap-2">
+                        @if ($row['auto'])
+                            <x-ui.chip variant="good">{{ __('accepts at once') }}</x-ui.chip>
+                        @endif
+                        <span class="text-xs text-ui-muted tabular-nums">{{ trans_choice(':n free slot|:n free slots', $row['slots'], ['n' => $row['slots']]) }}</span>
+                        @if (! $this->blocker && ! in_array($row['user']->id, $rivals, true))
+                            <x-ui.button size="sm" variant="ghost" class="w-auto" wire:click="challenge({{ $row['user']->id }})">{{ __('Challenge') }}</x-ui.button>
+                        @endif
+                    </span>
+                </div>
+            @endforeach
+            @if (count($this->available) > 12)
+                <x-ui.button size="sm" variant="ghost" x-show="! all" x-on:click="all = true">{{ __('Show all (:n)', ['n' => count($this->available)]) }}</x-ui.button>
+            @endif
+        </x-ui.card>
+    @endif
+
+    {{-- Sparingi ostatniej rozliczonej kolejki: wyniki wszystkich --}}
+    @if ($this->matchdayResults !== [])
+        <x-ui.section-title>{{ __('Friendlies of matchday :number', ['number' => $this->resultsMatchday?->number]) }}</x-ui.section-title>
+        <x-ui.card class="divide-y divide-ui-line">
+            @foreach ($this->matchdayResults as $i => $row)
+                <div class="flex items-center gap-2 py-2 text-sm" wire:key="mdr-{{ $i }}">
+                    <span @class(['min-w-0 flex-1 truncate text-end', 'font-bold' => $row['home_user'] === $me->id])>{{ $row['home'] }}</span>
+                    <span class="shrink-0 rounded-lg bg-ui-raised px-2 py-0.5 font-display font-bold tabular-nums">{{ $row['home_goals'] }}:{{ $row['away_goals'] }}</span>
+                    <span @class(['min-w-0 flex-1 truncate', 'font-bold' => $row['away_user'] === $me->id, 'italic' => $row['away_bot'] !== null])>{{ $row['away'] }}</span>
+                </div>
+            @endforeach
+        </x-ui.card>
+    @endif
 
     {{-- Ranking sezonu: 3 pkt za wygraną, 1 za remis --}}
     @if ($this->ranking !== [])

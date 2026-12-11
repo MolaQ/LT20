@@ -245,6 +245,30 @@ new class extends Component {
                     </x-graphic-card>
                 @endif
 
+                {{-- Wyniki sparingów kolejki (11.12.2026): najwięcej goli na górze, do 8 na grafice --}}
+                @php $friendlyResults = \App\Support\Friendlies::results($md); @endphp
+                @if ($friendlyResults !== [])
+                    @php $shownFriendlies = array_slice($friendlyResults, 0, 8); @endphp
+                    <x-graphic-card :title="__('Friendly results')" :when="__('After the match')"
+                        :text="__('Friendlies of matchday :n: :list. Join the friendly pool at :site.', ['n' => $md->number, 'list' => collect($shownFriendlies)->map(fn ($r) => $r['home'] . ' ' . $r['home_goals'] . ':' . $r['away_goals'] . ' ' . $r['away'])->implode(', '), 'site' => $site]) . $hashtag"
+                        :badge="count($friendlyResults) > 8 ? __('The image shows 8 of :n friendlies.', ['n' => count($friendlyResults)]) : ''">
+                        <div class="flex h-full flex-col p-4">
+                            {!! $top !!}
+                            <div class="mt-3 text-lg font-black leading-tight">{{ __('Friendly results') }}</div>
+                            <div class="my-auto space-y-1.5" data-fit-list>
+                                @foreach ($shownFriendlies as $row)
+                                    <div class="flex items-center gap-1.5 rounded-lg bg-white/10 px-2 py-1 text-xs font-semibold">
+                                        <span class="flex min-w-0 flex-1 items-center justify-end gap-1"><span class="truncate">{{ $row['home'] }}</span><x-crest :user-id="$row['home_user']" :size="14" /></span>
+                                        <span class="shrink-0 rounded bg-white px-1.5 font-black tabular-nums text-[#0b2f74]">{{ $row['home_goals'] }}:{{ $row['away_goals'] }}</span>
+                                        <span class="flex min-w-0 flex-1 items-center gap-1"><x-crest :user-id="$row['away_user']" :bot="$row['away_bot'] !== null" :size="14" /><span class="truncate">{{ $row['away'] }}</span></span>
+                                    </div>
+                                @endforeach
+                            </div>
+                            {!! $cta !!}
+                        </div>
+                    </x-graphic-card>
+                @endif
+
                 {{-- Typy kibiców kontra rzeczywistość: najczęstsze wyniki z procentami, trafiony podświetlony --}}
                 @php $scores = MatchdaySummary::scores($md); $score = MatchdaySummary::score($md); @endphp
                 @if ($scores !== [])
