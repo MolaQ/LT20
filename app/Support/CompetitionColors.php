@@ -101,7 +101,7 @@ class CompetitionColors
     /** @return array<string, string> klucz => nazwa w panelu barw: rozgrywki, potem sparingi */
     public static function editableLabels(): array
     {
-        return self::labels() + ['friendlies' => __('Friendlies')];
+        return self::labels() + ['friendlies' => __('Friendly matches')];
     }
 
     /** @return array<string, array{bg1: string, bg2: string, accent: string, ink: string}> */

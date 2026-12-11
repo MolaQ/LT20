@@ -4260,5 +4260,6 @@
     ":count pts": ":count pkt",
     "Card points in the match": "Punkty za kartki w meczu",
     "Yellow card :yellow pt, two yellow cards :second pts, red card :red pts": "Żółta :yellow pkt, dwie żółte :second pkt, czerwona :red pkt",
-    "No friendlies in this matchday.": "Brak sparingów w tej kolejce."
+    "No friendlies in this matchday.": "Brak sparingów w tej kolejce.",
+    "Friendly matches": "Mecze Towarzyskie"
 }

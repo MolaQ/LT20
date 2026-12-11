@@ -31,7 +31,7 @@
                     {{ $this->season->title }} – {{ __('Matchday :number', ['number' => $round]) }}
                     @if ($archived) · {{ __('Season archive') }} @endif
                 </p>
-                <h1 class="text-3xl font-semibold uppercase tracking-tight sm:text-4xl">{{ __('Friendlies') }}</h1>
+                <h1 class="text-3xl font-semibold uppercase tracking-tight sm:text-4xl">{{ __('Friendly matches') }}</h1>
             </div>
         </div>
 

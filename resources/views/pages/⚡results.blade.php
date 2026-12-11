@@ -316,7 +316,7 @@ new #[Layout('layouts::public')] class extends Component {
         }
         // Sparingi na końcu, za Ligą Legend.
         if ($options !== [] && \App\Support\Friendlies::on()) {
-            $options[self::FRIENDLIES] = __('Friendlies');
+            $options[self::FRIENDLIES] = __('Friendly matches');
         }
 
         return $options;
