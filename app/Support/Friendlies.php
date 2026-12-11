@@ -589,7 +589,7 @@ final class Friendlies
             return [];
         }
 
-        return Friendly::with(['challenger:id,name,team_name', 'opponent:id,name,team_name', 'opponentBot:id,name'])
+        return array_values(Friendly::with(['challenger:id,name,team_name', 'opponent:id,name,team_name', 'opponentBot:id,name'])
             ->where('matchday_id', $matchday->id)->whereNotNull('settled_at')
             ->get()
             ->sortByDesc(fn (Friendly $f) => [(int) $f->challenger_goals + (int) $f->opponent_goals, -$f->id])
@@ -601,7 +601,7 @@ final class Friendlies
                 'home_user' => $f->challenger_id,
                 'away_user' => $f->opponent_id,
                 'away_bot' => $f->opponent_bot_id,
-            ])->values()->all();
+            ])->all());
     }
 
     /**
