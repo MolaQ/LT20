@@ -39,6 +39,17 @@ final class Instagram
 
     private const PAUSE_KEY = 'instagram:paused-until';
 
+    /**
+     * Utrata dostępu do konta Instagram (12.12.2026): token strony unieważniony, odebrane uprawnienie
+     * instagram_content_publish, konto odłączone od strony albo zablokowane przez Meta. Meta odpowiada wtedy np.
+     * „Unsupported post request. Object with ID … does not exist” (kod 100, podkod 33) albo kodem 190/10/2xx.
+     * Kolejne próby nic nie dadzą, więc przez ten czas nie wysyłamy nic na Instagram (każdy wpis od razu dostaje
+     * czytelny błąd), a ponowne połączenie strony (linkFromPage) zdejmuje blokadę.
+     */
+    public const DENIED_HOURS = 6;
+
+    private const DENIED_KEY = 'instagram:denied';
+
     /** Czy ostatnia próba publikacji skończyła się limitem albo trwającą przerwą (wtedy wpis wraca do kolejki). */
     public static bool $limited = false;
 
@@ -53,6 +64,14 @@ final class Instagram
         $until = Cache::get(self::PAUSE_KEY);
 
         return $until && Carbon::parse($until)->isFuture() ? Carbon::parse($until) : null;
+    }
+
+    /** Komunikat Meta z chwili utraty dostępu do konta albo null, gdy dostęp jest. */
+    public static function denied(): ?string
+    {
+        $message = Cache::get(self::DENIED_KEY);
+
+        return is_string($message) && $message !== '' ? $message : null;
     }
 
     public static function account(): ?SocialAccount
@@ -85,6 +104,8 @@ final class Instagram
 
             return null;
         }
+
+        Cache::forget(self::DENIED_KEY);
 
         return SocialAccount::updateOrCreate(['provider' => self::PROVIDER], [
             'account_id' => (string) $ig['id'],
@@ -122,6 +143,11 @@ final class Instagram
             if ($until = self::pausedUntil()) {
                 self::$limited = true;
                 throw new RuntimeException(__('Instagram request limit reached. Next attempt after :time.', ['time' => $until->format('H:i')]));
+            }
+
+            // Po utracie dostępu do konta nie próbujemy dalej: wszystkie wpisy dostałyby ten sam błąd.
+            if (self::denied() !== null) {
+                throw new RuntimeException(self::deniedMessage((string) self::denied()));
             }
 
             $account = self::account();
@@ -321,9 +347,21 @@ final class Instagram
                 $until = now()->addMinutes(self::PAUSE_MINUTES);
                 Cache::put(self::PAUSE_KEY, $until->toIso8601String(), $until);
             }
-            throw new RuntimeException((string) ($json['error']['message'] ?? 'HTTP '.$response->status()));
+            $message = (string) ($json['error']['message'] ?? 'HTTP '.$response->status());
+            $subcode = (int) ($json['error']['error_subcode'] ?? 0);
+            if ($code === 190 || $code === 10 || ($code >= 200 && $code < 300) || ($code === 100 && $subcode === 33)) {
+                Cache::put(self::DENIED_KEY, $message, now()->addHours(self::DENIED_HOURS));
+                throw new RuntimeException(self::deniedMessage($message));
+            }
+            throw new RuntimeException($message);
         }
 
         return $json;
+    }
+
+    /** Błąd wpisu po utracie dostępu: co zrobić i oryginalny komunikat Meta. */
+    private static function deniedMessage(string $meta): string
+    {
+        return __('Instagram: no access to the account. Reconnect the Facebook page in the panel (with Instagram ticked) and check the account in Meta Business. Meta: :message', ['message' => $meta]);
     }
 }

@@ -4303,5 +4303,7 @@
     "Friendly cancelled by admin": "Sparing odwołany przez admina",
     "Points in friendlies: 3 for a win, 1 for a draw": "Punkty w sparingach: 3 za wygraną, 1 za remis",
     ":value pts/1000 min": ":value pkt/1000 min",
-    "Arranged friendlies: matchday :number →": "Umówione sparingi: kolejka :number →"
+    "Arranged friendlies: matchday :number →": "Umówione sparingi: kolejka :number →",
+    "Instagram: no access to the account. Reconnect the Facebook page in the panel (with Instagram ticked) and check the account in Meta Business. Meta: :message": "Instagram: brak dostępu do konta. Połącz ponownie stronę w panelu (z zaznaczonym Instagramem) i sprawdź konto w Meta Business. Meta: :message",
+    "Instagram stopped accepting posts (no access to the account). Reconnect the page with Instagram ticked, then use Try again in the queue.": "Instagram przestał przyjmować wpisy (brak dostępu do konta). Połącz ponownie stronę z zaznaczonym Instagramem, potem użyj „Spróbuj ponownie” w kolejce."
 }
