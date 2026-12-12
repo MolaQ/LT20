@@ -735,6 +735,12 @@ new class extends Component {
                 @if ($igAccount = \App\Support\Instagram::account())
                     <x-ui.switch wire:model.live="instagram" :label="__('Also publish on Instagram :name', ['name' => $igAccount->name])"
                         :description="__('Every Facebook post with a graphic goes to Instagram too, with the same text.')" />
+                    @if ($igDenied = \App\Support\Instagram::denied())
+                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-bad/50 bg-bad-soft p-2">
+                            <x-ui.text class="text-xs text-bad">{{ __('Instagram stopped accepting posts (no access to the account). Reconnect the page with Instagram ticked, then use Try again in the queue.') }} <span class="text-ui-muted">Meta: {{ $igDenied }}</span></x-ui.text>
+                            <x-ui.btn size="xs" variant="ghost" icon="arrow-path" wire:click="findInstagram">{{ __('Check Instagram') }}</x-ui.btn>
+                        </div>
+                    @endif
                 @else
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <x-ui.text class="text-xs">{{ __('Instagram: no business account linked to the page yet. Link it on Facebook, then click Reconnect (and tick the Instagram account).') }}</x-ui.text>

@@ -177,6 +177,14 @@ final class SocialSchedules
             : null;
         $images = $schedule->images ? array_values(array_filter(array_map($copy, $schedule->images))) : null;
 
+        // Kopie po limicie idą co 30 minut, a nie wszystkie naraz po przerwie (wtedy od razu wpadłyby w kolejny limit).
+        $last = SocialSchedule::where('status', SocialSchedule::PENDING)->where('publish_at', '>=', $at)->get(['publish_at', 'networks'])
+            ->filter(fn (SocialSchedule $s) => $s->networks === ['instagram'])
+            ->max('publish_at');
+        if ($last) {
+            $at = Carbon::parse($last)->addMinutes(30);
+        }
+
         return SocialSchedule::create([
             'source' => $schedule->source,
             'competition_id' => $schedule->competition_id,
