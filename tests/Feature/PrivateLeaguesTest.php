@@ -175,3 +175,28 @@ test('private leagues require an authenticated verified player', function () {
         ->get(route('private-leagues'))
         ->assertRedirect(route('verification.notice'));
 });
+
+test('logging in after opening a private league invitation returns to that invitation', function () {
+    privateLeagueSeason();
+    $owner = User::factory()->create();
+    $friend = User::factory()->create();
+    $league = PrivateLeagues::create($owner, 'Paczka z pracy');
+
+    $this->get(route('private-leagues.invite', $league->invite_code))->assertOk();
+
+    $this->post(route('login.store'), ['email' => $friend->email, 'password' => 'password'])
+        ->assertRedirect(route('private-leagues.invite', $league->invite_code));
+});
+
+test('an unverified player is sent to verification before joining a private league', function () {
+    privateLeagueSeason();
+    $owner = User::factory()->create();
+    $friend = User::factory()->unverified()->create();
+    $league = PrivateLeagues::create($owner, 'Paczka z pracy');
+
+    Livewire::actingAs($friend)->test('pages::private-league-invite', ['code' => $league->invite_code])
+        ->call('join')
+        ->assertRedirect(route('verification.notice'));
+
+    expect($league->members()->whereKey($friend->id)->exists())->toBeFalse();
+});

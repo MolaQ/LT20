@@ -195,7 +195,7 @@ new #[Layout('layouts::shell')] class extends Component {
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0">
                     <p class="font-display text-2xl font-semibold uppercase">{{ $league->name }}</p>
-                    <p class="text-sm text-ui-muted">{{ trans_choice(':n player|:n players|:n players', $league->members->count(), ['n' => $league->members->count()]) }} · {{ __('Owner: :name', ['name' => $league->owner->team_name ?: $league->owner->name]) }}</p>
+                    <p class="text-sm text-ui-muted">{{ trans_choice(':count player|:count players', $league->members->count(), ['count' => $league->members->count()]) }} · {{ __('Owner: :name', ['name' => $league->owner->team_name ?: $league->owner->name]) }}</p>
                 </div>
                 @if ($league->owner_id !== $me)
                     <x-ui.button size="sm" variant="ghost" wire:click="leave" wire:confirm="{{ __('Leave this private league?') }}">{{ __('Leave league') }}</x-ui.button>
