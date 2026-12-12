@@ -38,6 +38,8 @@ Route::livewire('na-zywo/mecz/{fixture}', 'pages::my-live')->whereNumber('fixtur
 Route::livewire('sparingi/tabela/{season_slug?}', 'pages::friendlies-table')->where('season_slug', 'sezon-[0-9]+')->name('friendlies.table');
 Route::livewire('sparingi', 'pages::friendlies')->middleware(['auth', 'verified'])->name('friendlies');
 Route::livewire('sparing/{token}', 'pages::friendly-invite')->name('friendly.invite');
+Route::livewire('ligi-prywatne', 'pages::private-leagues')->middleware(['auth', 'verified'])->name('private-leagues');
+Route::livewire('liga/{code}', 'pages::private-league-invite')->where('code', '[A-Za-z0-9]{8}')->name('private-leagues.invite');
 Route::livewire('hall-of-fame', 'pages::hall-of-fame')->name('hall-of-fame');
 Route::livewire('history/{key_slug?}', 'pages::history')->name('history');
 Route::livewire('stars', 'pages::stars')->name('stars');

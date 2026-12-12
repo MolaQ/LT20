@@ -9,6 +9,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -190,5 +191,19 @@ class User extends Authenticatable implements MustVerifyEmail
     public function conversations(): HasMany
     {
         return $this->hasMany(Conversation::class);
+    }
+
+    /** @return HasMany<PrivateLeague, $this> */
+    public function ownedPrivateLeagues(): HasMany
+    {
+        return $this->hasMany(PrivateLeague::class, 'owner_id');
+    }
+
+    /** @return BelongsToMany<PrivateLeague, $this> */
+    public function privateLeagues(): BelongsToMany
+    {
+        return $this->belongsToMany(PrivateLeague::class, 'private_league_members')
+            ->withPivot(['joined_at'])
+            ->withTimestamps();
     }
 }
