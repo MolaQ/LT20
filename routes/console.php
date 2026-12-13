@@ -32,10 +32,12 @@ Schedule::command('premium:expire')->hourly();
 // Kolejka zadań (etap F: przeliczenie kolejki w tle z paskiem postępu). Na hostingu współdzielonym bez procesów w tle
 // zadania wykonuje ten sam cron co harmonogram: co minutę worker kończy pracę, gdy kolejka jest pusta.
 // Na VPS z Supervisorem ustaw QUEUE_VIA_SCHEDULER=false i uruchom stały „php artisan queue:work”.
+// Blokada workera wygasa po 15 minutach (dłużej niż najdłuższe zadanie, 10 min), a nie po domyślnych 24 godzinach:
+// proces zabity przez hosting nie może zatrzymać kolejki na całą dobę (13.12.2026).
 if (config('queue.via_scheduler') && config('queue.default') !== 'sync') {
     Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=1')
         ->everyMinute()
-        ->withoutOverlapping()
+        ->withoutOverlapping(15)
         ->runInBackground();
 }
 

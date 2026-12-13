@@ -105,6 +105,20 @@ new class extends Component {
         $this->checkRecalc();
     }
 
+    /** Przycisk „Przelicz teraz (bez kolejki)”: zadanie za długo czeka w kolejce, bo worker albo cron nie działa. */
+    public function recalculateNow(): void
+    {
+        abort_unless(auth()->user()?->can(Permission::SeasonEdit->value), 403);
+
+        if (!$this->matchday || !RecalcProgress::stalled($this->matchday->id)) {
+            return;
+        }
+
+        $this->recalcRunning = true;
+        RecalcProgress::runNow($this->matchday->id);
+        $this->checkRecalc();
+    }
+
     /** Odpytywane (wire:poll), dopóki przeliczenie trwa. */
     public function checkRecalc(): void
     {
@@ -221,6 +235,12 @@ new class extends Component {
                                         <div class="h-full rounded-full bg-lech-600 transition-all duration-500" style="width: {{ $this->recalcProgress['percent'] }}%"></div>
                                     </div>
                                     <p class="text-xs text-ui-muted">{{ $this->recalcProgress['label'] }} · {{ $this->recalcProgress['percent'] }}%</p>
+                                    @if (\App\Support\RecalcProgress::stalled($this->matchday->id))
+                                        <p class="text-xs text-ui-muted">{{ __('The queue is not responding. You can recalculate right away, it may take a minute.') }}</p>
+                                        <x-ui.btn size="sm" variant="primary" icon="bolt" wire:click="recalculateNow" wire:loading.attr="disabled" wire:target="recalculateNow">
+                                            {{ __('Recalculate now (without the queue)') }}
+                                        </x-ui.btn>
+                                    @endif
                                 </div>
                             @elseif ($this->matchday?->lech_goals !== null)
                                 @can(\App\Enums\Permission::SeasonEdit->value)
