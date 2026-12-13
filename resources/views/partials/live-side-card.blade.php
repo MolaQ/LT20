@@ -37,8 +37,12 @@
     $bonuses = [[__('Offensive bonus'), $attack, 'attack'], [__('Defensive bonus'), $defense, 'defense']];
 @endphp
 <div class="space-y-3 rounded-xl border border-lech-200 bg-lech-50/60 p-3 text-sm dark:border-lech-800 dark:bg-lech-950/40">
-    <div class="flex {{ $inner }}">
-        <span class="lech-bar max-w-full truncate rounded-md px-2.5 py-1 font-semibold">{{ $side['name'] }}</span>
+    {{-- Nazwa z herbem od strony środka (lewa karta: nazwa, herb; prawa: herb, nazwa) --}}
+    <div class="flex min-w-0 items-center gap-2 {{ $inner }}">
+        @if ($side['crest'] ?? null)
+            <x-crest :spec="$side['crest']" :size="28" :class="$left ? 'order-last' : ''" />
+        @endif
+        <span class="lech-bar min-w-0 max-w-full truncate rounded-md px-2.5 py-1 font-semibold">{{ $side['name'] }}</span>
     </div>
 
     {{-- Typ i punkty za typ --}}

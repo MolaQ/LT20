@@ -436,6 +436,8 @@ final class LiveTeam
             'team_id' => $team?->id,
             'name' => $team->name ?? '',
             'bot' => $team !== null && $team->user_id === null,
+            // Herb zespołu w nagłówku karty strony (partials/live-side-card); null, gdy moduł herbów wyłączony.
+            'crest' => $team !== null && Crests::enabled() ? Crests::of($team) : null,
             'numbers' => $numbers,
             'tip_hits' => $hits,
             'players' => $players,
