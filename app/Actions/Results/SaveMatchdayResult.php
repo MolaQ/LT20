@@ -156,10 +156,12 @@ class SaveMatchdayResult
 
     /**
      * Czy można (jeszcze) wpisać wynik tej kolejki?
+     * $lineup = true: tylko skład meczu (13.12.2026), który jest znany ok. godzinę przed meczem, więc wolno go wpisać
+     * także przed gwizdkiem (wystarczy ustalona godzina meczu). Wynik, zdarzenia i przeliczenie dalej dopiero po gwizdku.
      *
      * @throws DomainException z powodem, gdy nie
      */
-    public static function ensureEditable(Matchday $matchday): void
+    public static function ensureEditable(Matchday $matchday, bool $lineup = false): void
     {
         if ($matchday->season?->status !== SeasonStatus::Active) {
             throw new DomainException(__('Results can be entered only in the active season.'));
@@ -169,7 +171,11 @@ class SaveMatchdayResult
             throw new DomainException(__('The match is postponed. Set a new date or choose another match first.'));
         }
 
-        if ($matchday->kickoff_at === null || now()->lt($matchday->kickoff_at)) {
+        if ($matchday->kickoff_at === null) {
+            throw new DomainException(__('The result can be entered after the match starts.'));
+        }
+
+        if (! $lineup && now()->lt($matchday->kickoff_at)) {
             throw new DomainException(__('The result can be entered after the match starts.'));
         }
 
@@ -190,10 +196,10 @@ class SaveMatchdayResult
     }
 
     /** To samo co ensureEditable, ale jako tak/nie (do widoków). */
-    public static function canEdit(Matchday $matchday): bool
+    public static function canEdit(Matchday $matchday, bool $lineup = false): bool
     {
         try {
-            self::ensureEditable($matchday);
+            self::ensureEditable($matchday, $lineup);
         } catch (DomainException) {
             return false;
         }

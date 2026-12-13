@@ -163,7 +163,11 @@ new class extends Component {
         </x-ui.card>
     @else
         @if ($this->blocker)
-            <x-ui.callout variant="warning" icon="lock-closed" :heading="$this->blocker" />
+            <x-ui.callout variant="warning" icon="lock-closed" :heading="$this->blocker">
+                @if (\App\Actions\Results\SaveMatchdayResult::canEdit($this->matchday, lineup: true))
+                    <p class="text-ui-muted">{{ __('You can already enter the line-up: it is usually known about an hour before the match.') }}</p>
+                @endif
+            </x-ui.callout>
         @endif
 
         <livewire:pages::dashboard.match-report :lech-match-id="(int) $this->matchday->lech_match_id" :matchday-id="$this->matchday->id"
