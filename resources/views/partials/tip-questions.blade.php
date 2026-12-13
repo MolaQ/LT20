@@ -45,7 +45,7 @@
                 <x-ui.icon name="hand-raised" class="mt-0.5 size-6 shrink-0" />
                 <div>
                     <div class="text-sm font-bold">{{ __('Questions are not active in friendlies') }}</div>
-                    <div class="text-xs opacity-90">{{ __('A friendly is decided by your score tip for the Lech match and by the points of your fielded players (attack minus the rival\'s defence). Your score tip is the same for every match of the matchday.') }}</div>
+                    <div class="text-xs opacity-90">{{ __('A friendly is decided by your score tip for the match and by the points of your fielded players (attack minus the rival\'s defence). Your score tip is the same for every match of the matchday.') }}</div>
                 </div>
             </div>
         </div>
