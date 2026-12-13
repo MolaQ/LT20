@@ -4314,5 +4314,10 @@
     ":value pts/1000 min": ":value pkt/1000 min",
     "Arranged friendlies: matchday :number →": "Umówione sparingi: kolejka :number →",
     "Instagram: no access to the account. Reconnect the Facebook page in the panel (with Instagram ticked) and check the account in Meta Business. Meta: :message": "Instagram: brak dostępu do konta. Połącz ponownie stronę w panelu (z zaznaczonym Instagramem) i sprawdź konto w Meta Business. Meta: :message",
-    "Instagram stopped accepting posts (no access to the account). Reconnect the page with Instagram ticked, then use Try again in the queue.": "Instagram przestał przyjmować wpisy (brak dostępu do konta). Połącz ponownie stronę z zaznaczonym Instagramem, potem użyj „Spróbuj ponownie” w kolejce."
+    "Instagram stopped accepting posts (no access to the account). Reconnect the page with Instagram ticked, then use Try again in the queue.": "Instagram przestał przyjmować wpisy (brak dostępu do konta). Połącz ponownie stronę z zaznaczonym Instagramem, potem użyj „Spróbuj ponownie” w kolejce.",
+    "Bots rotating with the queue": "Boty rotujące z kolejką",
+    ":count per league": ":count z każdej ligi",
+    "rotates with the queue": "rotuje z kolejką",
+    "Bots going to the waiting queue": "Boty schodzące do kolejki oczekujących",
+    "Goes to the waiting queue, :bot comes in": "Schodzi do kolejki oczekujących, wchodzi :bot"
 }
