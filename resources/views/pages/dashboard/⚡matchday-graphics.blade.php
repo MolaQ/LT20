@@ -146,15 +146,16 @@ new class extends Component
                             $longest = max(array_map('mb_strlen', preg_split('/\s+/u', $home['name'] . ' ' . $away['name']) ?: ['']));
                             $nameSize = match (true) { $longest <= 6 => 'text-lg', $longest <= 8 => 'text-base', $longest <= 10 => 'text-sm', default => 'text-xs' };
                         @endphp
-                        <div class="my-auto flex items-center justify-between">
+                        {{-- Obie kolumny równej wysokości, nazwy dosunięte do dołu: paski barw w jednej linii przy dwuwierszowej nazwie --}}
+                        <div class="my-auto flex items-stretch justify-between">
                             @foreach ([$home, $away] as $i => $team)
                                 {{-- Bez herbów: duża nazwa w barwie napisu dla tła drużyny i pasek jej barw --}}
-                                <div class="w-[40%] text-center">
+                                <div class="flex w-[40%] flex-col justify-end text-center">
                                     <div class="{{ $nameSize }} font-black uppercase leading-none tracking-tight break-words drop-shadow" style="color: {{ $team['ink'] }}">{{ $team['name'] }}</div>
                                     <div class="mx-auto mt-2 h-1.5 w-14 rounded-full ring-1 ring-black/20" style="background: {{ $stripe($team['colors']) }}"></div>
                                 </div>
                                 @if ($i === 0)
-                                    <div class="grid size-10 shrink-0 place-items-center rounded-full bg-lech-950 text-xs font-black text-amber-300 ring-2 ring-amber-300">VS</div>
+                                    <div class="grid size-10 shrink-0 self-center place-items-center rounded-full bg-lech-950 text-xs font-black text-amber-300 ring-2 ring-amber-300">VS</div>
                                 @endif
                             @endforeach
                         </div>
