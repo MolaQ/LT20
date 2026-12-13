@@ -33,6 +33,16 @@ final class MySquads
             }
         }
 
+        // Sparingi: karta nazywa się od rywala, a miejsce w puli bez rywala „Sparing · rywal wkrótce” (barwy sparingów).
+        foreach (Friendlies::acceptedIn($userId, $matchday) as $set => $friendly) {
+            $names[$set] = Friendlies::label($friendly, $userId);
+            $colors[$set] = Friendlies::COLORS;
+        }
+        foreach (Friendlies::reservedInRound($userId, $matchday->season_id, $matchday->number) as $set) {
+            $names[$set] ??= Friendlies::waitingLabel();
+            $colors[$set] = Friendlies::COLORS;
+        }
+
         $picks = Squad::picks($userId, null, $matchday);
         $players = LechPlayer::whereIn('id', collect($picks)->flatten()->all())->get()->keyBy('id');
         $experience = Squad::clubExperience($userId, null);

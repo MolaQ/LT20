@@ -24,8 +24,11 @@ final class Engine
     /** Nazwa silnika do linijki „Napędzane przez …”; pusta = linijka ukryta (nazwa jeszcze niewybrana). */
     public const NAME = 'FanTyper';
 
-    /** Wersja silnika obok nazwy (2.2, 13.12.2026: sparingi bez pytań, jeden sparing na wolny typ rozgrywek). */
-    public const VERSION = '2.2';
+    /**
+     * Wersja silnika obok nazwy (2.2, 13.12.2026: sparingi bez pytań, jeden sparing na wolny typ rozgrywek;
+     * 2.3, 13.12.2026: sparingi bez akceptacji, losowanie rywala, pewne miejsca w puli).
+     */
+    public const VERSION = '2.3';
 
     /** Strona silnika z ofertą dla klubów; pusta = nazwa bez linku. */
     public const URL = '';

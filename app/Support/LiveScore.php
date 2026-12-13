@@ -325,8 +325,10 @@ final class LiveScore
         // Boty: losowy typ i skład raz na kolejkę (te same przy rozliczeniu).
         $botTeams = $teams->filter(fn (SeasonTeam $t) => $t->user_id === null && $t->bot_id !== null && isset($setsOfTeam[$t->id]));
         $botTips = $botTeams->isEmpty() ? [] : app(ScoreMatchday::class)->botTips($matchday, $botTeams->keys()->all());
-        if ($botTeams->isNotEmpty() && ! DesignatedPlayer::where('matchday_id', $matchday->id)->whereNotNull('bot_id')->exists()) {
-            $setsOfBot = [];
+        // Boty spoza listy sezonu w sparingach (13.12.2026) też wystawiają skład (te same przy rozliczeniu).
+        $outsideBots = array_diff_key(Friendlies::botSets($matchday), $botTeamOf->all());
+        if (($botTeams->isNotEmpty() || $outsideBots !== []) && ! DesignatedPlayer::where('matchday_id', $matchday->id)->whereNotNull('bot_id')->exists()) {
+            $setsOfBot = $outsideBots;
             foreach ($botTeams as $team) {
                 $setsOfBot[(int) $team->bot_id] = array_keys($setsOfTeam[$team->id]);
             }
@@ -363,13 +365,15 @@ final class LiveScore
         // Strona pojedynku: klub w typie rozgrywek (liczona raz, potrzebna w meczach i sparingach).
         $sides = [];
         // $friendly: strona sparingu, bez pytań (13.12.2026, w sparingach pytania nie są aktywne).
-        $side = function (?int $userId, ?int $botId, ?int $teamId, string $set, bool $friendly = false) use (&$sides, $finals, $lineups, $tips, $botTips, $questions, $opponent, $final): string {
+        $side = function (?int $userId, ?int $botId, ?int $teamId, string $set, bool $friendly = false) use (&$sides, $finals, $lineups, $tips, $botTips, $questions, $opponent, $final, $matchday): string {
             $club = Squad::clubKey($userId, $botId);
             $key = $club.'|'.$set;
             if (! isset($sides[$key])) {
                 $tip = $userId !== null ? $tips->get($userId) : ($teamId !== null ? ($botTips[$teamId] ?? null) : null);
+                // Bot spoza listy sezonu w sparingu (13.12.2026): stały losowy typ (Friendlies::botTip).
+                $pair = $tip ? [(int) $tip->lech_goals, (int) $tip->opponent_goals] : ($userId === null && $teamId === null && $botId !== null ? Friendlies::botTip($matchday, $botId) : null);
                 $sides[$key] = self::side(
-                    $tip ? [(int) $tip->lech_goals, (int) $tip->opponent_goals] : null,
+                    $pair,
                     $lineups[$club][$set] ?? null,
                     $userId !== null && ! $friendly ? ($questions[$userId][$set] ?? null) : null,
                     $finals,

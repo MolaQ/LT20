@@ -24,7 +24,8 @@ class PlayerCompetitions
     public static function types(int $userId, int $seasonId, ?int $round = null): array
     {
         $types = self::entryTypes($userId, $seasonId, $round);
-        $friendlies = $round !== null ? Friendlies::setsInRound($userId, $seasonId, $round) : [];
+        // Z sparingami: przyjęte i pewne miejsca w puli czekające na rywala (Friendlies::reservedInRound).
+        $friendlies = $round !== null ? Friendlies::friendlySetsInRound($userId, $seasonId, $round) : [];
 
         if ($friendlies === []) {
             return $types;

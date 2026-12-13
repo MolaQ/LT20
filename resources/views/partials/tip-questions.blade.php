@@ -11,7 +11,7 @@
     $answers = $this->myAnswers->get($active, collect());
     $questions = $this->questions;
     // Sparing (13.12.2026): w sparingach pytania nie są aktywne, liczy się tylko typ wyniku i skład.
-    $friendly = $this->friendlies->has($active);
+    $friendly = $this->isFriendlySet($active);
     $open = $this->isOpen && ! $friendly;
     $attack = $answers->where('side', 'attack')->count();
     $defense = $answers->where('side', 'defense')->count();

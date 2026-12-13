@@ -56,17 +56,13 @@ function friendlyPlayer(Matchday $matchday, int $position, array $types = []): U
     return $user;
 }
 
-test('a challenged player accepts and the friendly takes a free competition type', function () {
+test('a challenge is a friendly at once and takes a free competition type', function () {
     $matchday = friendlyMatchday();
     $me = friendlyPlayer($matchday, 1);
     $rival = friendlyPlayer($matchday, 2, ['cup']);
 
     $friendly = Friendlies::challenge($me, $matchday, $rival);
-    expect($friendly->status)->toBe(Friendly::PENDING)
-        ->and($friendly->challenger_set)->toBe('cup');
-
-    Friendlies::accept($friendly, $rival);
-    $friendly->refresh();
+    expect($friendly->challenger_set)->toBe('cup');
 
     expect($friendly->status)->toBe(Friendly::ACCEPTED)
         ->and($friendly->opponent_set)->toBe('champions')
@@ -107,7 +103,7 @@ test('with friendlies a player has at most four matches in a matchday', function
 
     // Tylko liga: trzy sparingi, każdy w innym wolnym typie rozgrywek.
     foreach (array_slice($rivals, 0, 3) as $rival) {
-        Friendlies::accept(Friendlies::challenge($me, $matchday, $rival), $rival);
+        Friendlies::challenge($me, $matchday, $rival);
     }
 
     expect(Friendlies::openSets($me->id, $matchday))->toBe([])
@@ -138,8 +134,11 @@ test('automats pair up an hour before kick-off and a pool player gets the best f
     }
     $human = friendlyPlayer($matchday, 4);
 
-    // Gracz z puli: od razu sparing z najlepszym automatem (pierwszym na liście sezonu).
-    $friendly = FriendlyPairing::join($human);
+    // Gracz z puli: pewne miejsca, a przy wypełnianiu (3 godziny przed meczem) najpierw najlepszy automat.
+    FriendlyPairing::join($human);
+    expect(array_map(fn ($t) => $t->value, PlayerCompetitions::types($human->id, $matchday->season_id, 1)))->toBe(['league', 'cup', 'champions', 'legends']);
+    FriendlyPairing::fill($matchday);
+    $friendly = Friendlies::activeFor($human->id, $matchday)->first();
     expect($friendly?->status)->toBe(Friendly::ACCEPTED)
         ->and($friendly?->opponent_id)->toBe($automats[1]->id)
         ->and($human->fresh()->friendly_pool)->toBeTrue();
@@ -159,7 +158,6 @@ test('the friendly is scored like a league duel and counts in the record', funct
     $me = friendlyPlayer($matchday, 1);
     $rival = friendlyPlayer($matchday, 2);
     $friendly = Friendlies::challenge($me, $matchday, $rival);
-    Friendlies::accept($friendly, $rival);
     $friendly->refresh();
 
     $matchday->update(['lech_goals' => 2, 'opponent_goals' => 1]);
@@ -202,7 +200,6 @@ test('a played friendly can be shown off as a story graphic', function () {
     $me = friendlyPlayer($matchday, 1);
     $rival = friendlyPlayer($matchday, 2);
     $friendly = Friendlies::challenge($me, $matchday, $rival);
-    Friendlies::accept($friendly, $rival);
     $friendly->refresh()->update(['challenger_goals' => 3, 'opponent_goals' => 1, 'settled_at' => now()]);
 
     Livewire::actingAs($me)->test('pages::friendlies')
@@ -232,7 +229,6 @@ test('turned off friendlies disappear and are not scored, then come back', funct
     $me = friendlyPlayer($matchday, 1);
     $rival = friendlyPlayer($matchday, 2);
     $friendly = Friendlies::challenge($me, $matchday, $rival);
-    Friendlies::accept($friendly, $rival);
 
     Modules::set(Modules::FRIENDLIES, false);
 
@@ -290,7 +286,7 @@ test('the friendlies page lists teams with free slots and the pool, and a pool p
         ->and($available->has($busy->id))->toBeFalse();
 
     Livewire::actingAs($me)->test('pages::friendlies')
-        ->assertSee(__('Free for a friendly'))
+        ->assertSee(__('Point at a rival'))
         ->assertSee('Drużyna 4');
 
     Friendlies::challenge($me, $matchday, $pool->fresh());

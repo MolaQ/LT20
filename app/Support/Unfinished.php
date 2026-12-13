@@ -28,11 +28,14 @@ final class Unfinished
         $answers = Questions::answers($userId, $matchday);
         $questions = MatchdayQuestion::where('matchday_id', $matchday->id)->get(['id', 'score_set'])->groupBy('score_set');
         $friendlies = Friendlies::acceptedIn($userId, $matchday);
+        $waiting = Friendlies::reservedInRound($userId, $matchday->season_id, $matchday->number);
 
         $out = [];
         foreach ($types as $type) {
             $set = $type->scoreSet()->value;
-            $asked = $questions->get($set)?->count() ?? 0;
+            // W sparingach pytania nie są aktywne (13.12.2026), więc nie brakuje w nich odpowiedzi.
+            $friendly = $friendlies->has($set) || in_array($set, $waiting, true);
+            $asked = $friendly ? 0 : ($questions->get($set)?->count() ?? 0);
             $answered = $answers->get($set)?->count() ?? 0;
             $missingSquad = ($picks[$set] ?? []) === [];
             $missingQuestions = max(0, $asked - $answered);
@@ -40,7 +43,7 @@ final class Unfinished
             if ($missingSquad || $missingQuestions > 0) {
                 $out[] = [
                     'set' => $set,
-                    'label' => $friendlies->has($set) ? Friendlies::label($friendlies[$set], $userId) : $type->scoreSetLabel(),
+                    'label' => $friendlies->has($set) ? Friendlies::label($friendlies[$set], $userId) : (in_array($set, $waiting, true) ? Friendlies::waitingLabel() : $type->scoreSetLabel()),
                     'squad' => $missingSquad,
                     'questions' => $missingQuestions,
                 ];

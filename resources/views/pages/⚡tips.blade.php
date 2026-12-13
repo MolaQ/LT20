@@ -461,14 +461,37 @@ new #[Layout('layouts::public')] class extends Component {
         $friendlies = $this->friendlies;
 
         return collect(\App\Support\PlayerCompetitions::types(auth()->id(), $this->matchday->season_id, $this->matchday->number))
-            ->mapWithKeys(fn ($set) => [$set->value => $friendlies->has($set->value) ? [
+            ->mapWithKeys(fn ($set) => [$set->value => in_array($set->value, $this->waitingFriendlies, true) && ! $friendlies->has($set->value) ? [
+                // Pewne miejsce w puli sparingów, rywal jeszcze nieznany (Friendlies::reservedInRound).
+                'label' => \App\Support\Friendlies::waitingLabel(),
+                'style' => \App\Support\CompetitionColors::style(\App\Support\Friendlies::COLORS),
+            ] : ($friendlies->has($set->value) ? [
                 // Sparing w wolnym typie rozgrywek: własna nazwa i stonowane barwy.
                 'label' => \App\Support\Friendlies::label($friendlies[$set->value], (int) auth()->id()),
                 'style' => \App\Support\CompetitionColors::style(\App\Support\Friendlies::COLORS),
             ] : [
                 'label' => $set->scoreSetLabel(),
                 'style' => \App\Support\CompetitionColors::style($colors[$set->value] ?? 'league_1'),
-            ]])->all();
+            ])])->all();
+    }
+
+    /**
+     * Pewne miejsca gracza z puli sparingów bez rywala (13.12.2026): typy rozgrywek z kartą „Sparing · rywal wkrótce”.
+     *
+     * @return list<string>
+     */
+    #[Computed]
+    public function waitingFriendlies(): array
+    {
+        return $this->matchday && auth()->check()
+            ? \App\Support\Friendlies::reservedInRound((int) auth()->id(), $this->matchday->season_id, $this->matchday->number)
+            : [];
+    }
+
+    /** Czy typ rozgrywek to sparing (przyjęty albo pewne miejsce w puli): bez pytań. */
+    public function isFriendlySet(string $set): bool
+    {
+        return $this->friendlies->has($set) || in_array($set, $this->waitingFriendlies, true);
     }
 
     /**
@@ -493,6 +516,18 @@ new #[Layout('layouts::public')] class extends Component {
     public function competitionTiles(): array
     {
         $tiles = $this->myEntries;
+        foreach ($this->waitingFriendlies as $set) {
+            if (! $this->friendlies->has($set)) {
+                $tiles[] = [
+                    'name' => \App\Support\Friendlies::waitingLabel(),
+                    'type' => \App\Enums\CompetitionType::from($set),
+                    'competition_id' => 'friendly-soon-'.$set,
+                    'trophy' => \App\Support\Friendlies::COLORS,
+                    'status' => __('Rival at the latest 3 hours before the match. Set your squad now.'),
+                    'friendly' => true,
+                ];
+            }
+        }
         foreach ($this->friendlies as $set => $friendly) {
             $tiles[] = [
                 'name' => \App\Support\Friendlies::label($friendly, (int) auth()->id()),
@@ -586,7 +621,7 @@ new #[Layout('layouts::public')] class extends Component {
     {
         $question = $this->questions->firstWhere('id', $questionId);
 
-        if (!$question || !$this->canPlay || $this->friendlies->has((string) $question->score_set)) {
+        if (!$question || !$this->canPlay || $this->isFriendlySet((string) $question->score_set)) {
             return;
         }
 
@@ -608,7 +643,7 @@ new #[Layout('layouts::public')] class extends Component {
     {
         $question = $this->questions->firstWhere('id', $questionId);
 
-        if (!$question || !$this->canPlay || $this->friendlies->has((string) $question->score_set)) {
+        if (!$question || !$this->canPlay || $this->isFriendlySet((string) $question->score_set)) {
             return;
         }
 
