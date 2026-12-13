@@ -127,6 +127,7 @@
     @if ($legacy)
         {{-- Wspólne okna stron publicznych: pojedynek i mecz Lecha. --}}
         <livewire:pages::home.duel-modal />
+        <livewire:pages::home.friendly-modal />
         <livewire:pages::home.lech-match-modal />
     @endif
 </body>

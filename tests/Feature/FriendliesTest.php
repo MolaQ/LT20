@@ -166,7 +166,7 @@ test('the friendly is scored like a league duel and counts in the record', funct
     Tip::create(['matchday_id' => $matchday->id, 'user_id' => $me->id, 'lech_goals' => 2, 'opponent_goals' => 1, 'saved_at' => now()]);
     Tip::create(['matchday_id' => $matchday->id, 'user_id' => $rival->id, 'lech_goals' => 0, 'opponent_goals' => 3, 'saved_at' => now()]);
 
-    Friendlies::settle($matchday->fresh(), [], [], Tip::where('matchday_id', $matchday->id)->get()->keyBy('user_id'));
+    Friendlies::settle($matchday->fresh(), [], Tip::where('matchday_id', $matchday->id)->get()->keyBy('user_id'));
     $friendly->refresh();
 
     expect($friendly->isSettled())->toBeTrue()

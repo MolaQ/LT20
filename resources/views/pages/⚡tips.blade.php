@@ -586,7 +586,7 @@ new #[Layout('layouts::public')] class extends Component {
     {
         $question = $this->questions->firstWhere('id', $questionId);
 
-        if (!$question || !$this->canPlay) {
+        if (!$question || !$this->canPlay || $this->friendlies->has((string) $question->score_set)) {
             return;
         }
 
@@ -608,7 +608,7 @@ new #[Layout('layouts::public')] class extends Component {
     {
         $question = $this->questions->firstWhere('id', $questionId);
 
-        if (!$question || !$this->canPlay) {
+        if (!$question || !$this->canPlay || $this->friendlies->has((string) $question->score_set)) {
             return;
         }
 

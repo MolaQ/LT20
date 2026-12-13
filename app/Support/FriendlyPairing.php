@@ -17,7 +17,7 @@ use Throwable;
 /**
  * Automatyczne sparingi (decyzje MolaQ z 11.12.2026):
  *  - automaty same akceptują każde wyzwanie, a godzinę przed meczem łączą się w pary między sobą: najpierw każdy
- *    po jednym sparingu, potem po dwa itd., aż do limitu meczów w kolejce (Friendlies::MAX_MATCHES); para gra
+ *    po jednym sparingu, potem po dwa itd., aż do wolnych typów rozgrywek (Friendlies::MAX_FRIENDLIES); para gra
  *    w kolejce najwyżej raz, a przy nieparzystej liczbie najsłabszy automat zostaje bez sparingu (bez botów),
  *  - pula sparingów: gracz, który się do niej dopisze, sam akceptuje wyzwania i od razu dostaje sparing z najlepszym
  *    automatem, który ma wolne miejsce (najpierw automaty z najmniejszą liczbą sparingów w kolejce); w kolejnych
@@ -150,7 +150,7 @@ final class FriendlyPairing
         usort($automats, fn (User $a, User $b) => [$rank[$a->id] ?? PHP_INT_MAX, $a->id] <=> [$rank[$b->id] ?? PHP_INT_MAX, $b->id]);
 
         $created = 0;
-        for ($level = 1; $level <= Friendlies::MAX_MATCHES; $level++) {
+        for ($level = 1; $level <= Friendlies::MAX_FRIENDLIES; $level++) {
             $queue = array_values(array_filter($automats, fn (User $automat) => Friendlies::activeFor($automat->id, $matchday)->count() < $level
                 && Friendlies::blocker($automat, $matchday) === null));
 

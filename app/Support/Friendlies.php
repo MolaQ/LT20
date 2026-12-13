@@ -3,10 +3,12 @@
 namespace App\Support;
 
 use App\Enums\MatchdayStatus;
+use App\Enums\PlayerPosition;
 use App\Models\Automat;
 use App\Models\BotTip;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
+use App\Models\DesignatedPlayer;
 use App\Models\Fixture;
 use App\Models\Friendly;
 use App\Models\Matchday;
@@ -24,24 +26,26 @@ use Throwable;
 
 /**
  * Sparingi (mecze towarzyskie, 27.11.2026). Zasady:
- *  - sparing zajmuje wolny typ rozgrywek w kolejce; każdy gra w swoim wolnym typie, z jego pytaniami i składem,
- *  - najwyżej 4 mecze gracza w kolejce razem ze sparingami (11.12.2026): gracz tylko w lidze może mieć 3 sparingi,
+ *  - sparing zajmuje wolny typ rozgrywek w kolejce; każdy gra w swoim wolnym typie, z własnym składem,
+ *  - jeden wolny typ rozgrywek = jedno miejsce na sparing (13.12.2026, wcześniej limit 4 meczów): gracz tylko w lidze
+ *    ma 3 sparingi, po odpadnięciu z Pucharu Polski przy grze w Lidze Legend (dwa pojedynki) ma jeszcze sparing,
  *    a kto gra we wszystkich czterech typach rozgrywek, nie ma żadnego; sparingi umawia się do pierwszego gwizdka,
  *  - wyzwanie do gracza albo otwarty link (przyjmuje pierwszy, kto go otworzy i może zagrać); ta sama para gra
  *    w kolejce najwyżej jeden sparing; wyzwany musi przyjąć, chyba że jest automatem albo w puli sparingów
  *    (sam akceptuje, App\Support\FriendlyPairing),
- *  - wynik liczony jak pojedynek ligowy (ScoreMatchday): atak (typ, zawodnicy, pytania) minus obrona rywala,
+ *  - wynik liczony jak pojedynek ligowy (ScoreMatchday): atak (typ i zawodnicy) minus obrona rywala; pytania
+ *    w sparingach nie są aktywne (13.12.2026), żeby obie strony grały według tych samych zasad,
  *  - tylko prestiż: bilans na profilu, bez punktów do tabel, nagród i Hall of Fame. Zawodnicy ze sparingu dostają
  *    tylko doświadczenie i odpoczywają jak po meczu; ich gole, asysty i czyste konta decydują tylko o wyniku
  *    sparingu i nie trafiają do ich historii (Squad::settle).
  */
 final class Friendlies
 {
-    /** Barwy kafelka sparingu (klucz CompetitionColors): stonowany grafit, żeby nie udawał rozgrywek. */
-    public const COLORS = 'league_8';
+    /** Barwy sparingu (klucz CompetitionColors, 13.12.2026): fioletowe barwy sparingów, edytowalne w panelu barw. */
+    public const COLORS = 'friendlies';
 
-    /** Najwięcej meczów gracza w kolejce razem ze sparingami. */
-    public const MAX_MATCHES = 4;
+    /** Najwięcej sparingów gracza w kolejce: tyle, ile typów rozgrywek (gdy nie gra w żadnych rozgrywkach). */
+    public const MAX_FRIENDLIES = 4;
 
     /** Czy moduł sparingów jest włączony (panel: Moduły). Wyłączony: bez stron, kafelków i rozliczania. */
     public static function on(): bool
@@ -143,8 +147,8 @@ final class Friendlies
     }
 
     /**
-     * Typy rozgrywek, w których gracz może jeszcze zagrać sparing w kolejce: wolne typy bez zajętych przez jego sparingi,
-     * najwyżej tyle, żeby razem z rozgrywkami sezonu i sparingami miał MAX_MATCHES meczów.
+     * Typy rozgrywek, w których gracz może jeszcze zagrać sparing w kolejce: wolne typy bez zajętych przez jego sparingi.
+     * Każdy wolny typ to jedno miejsce (13.12.2026), bez względu na liczbę meczów w rozgrywkach (Liga Legend: dwa).
      *
      * @return list<string>
      */
@@ -152,10 +156,8 @@ final class Friendlies
     {
         $active = self::activeFor($userId, $matchday);
         $taken = $active->map(fn (Friendly $friendly) => $friendly->setFor($userId))->all();
-        $free = array_values(array_diff(self::freeSets($userId, $matchday), $taken));
-        $room = self::MAX_MATCHES - self::competitionMatches($userId, $matchday) - $active->count();
 
-        return array_slice($free, 0, max(0, $room));
+        return array_values(array_diff(self::freeSets($userId, $matchday), $taken));
     }
 
     /** Czy ta para ma już w kolejce sparing (czekający albo przyjęty). */
@@ -190,7 +192,7 @@ final class Friendlies
             return __('You play in all four competition types in this matchday, so there is no room for a friendly.');
         }
         if (self::openSets($user->id, $matchday) === []) {
-            return __('You have no room for another friendly in this matchday (up to :max matches per matchday).', ['max' => self::MAX_MATCHES]);
+            return __('You have no free competition type left for another friendly in this matchday.');
         }
 
         return null;
@@ -395,7 +397,7 @@ final class Friendlies
 
     /**
      * Typy rozgrywek, w których bot (jego zespół w sezonie) może zagrać sparing w kolejce: wolne typy bez zajętych
-     * przez jego sparingi, najwyżej do MAX_MATCHES meczów razem z rozgrywkami sezonu.
+     * przez jego sparingi (jeden wolny typ = jedno miejsce, 13.12.2026).
      *
      * @return list<string>
      */
@@ -409,25 +411,16 @@ final class Friendlies
         $friendlies = Friendly::where('matchday_id', $matchday->id)->where('opponent_bot_id', $team->bot_id)
             ->where('status', Friendly::ACCEPTED)->pluck('opponent_set')->filter()->all();
 
-        $fixtures = $entries->isEmpty() ? 0 : Fixture::where('round', $matchday->number)
-            ->whereIn('competition_id', $entries->pluck('competition_id'))
-            ->where(fn ($q) => $q->whereIn('home_entry_id', $entries->pluck('id'))->orWhereIn('away_entry_id', $entries->pluck('id')))
-            ->get()->reject(fn (Fixture $fixture) => $fixture->isBye())->count();
-
-        $free = array_values(array_diff(Questions::sets(), $taken, $friendlies));
-        $room = self::MAX_MATCHES - max($fixtures, count($taken)) - count($friendlies);
-
-        return array_slice($free, 0, max(0, $room));
+        return array_values(array_diff(Questions::sets(), $taken, $friendlies));
     }
 
     /**
      * Wyniki sparingów kolejki (z ScoreMatchday): jak pojedynek ligowy, każdy w swoim typie rozgrywek.
      *
      * @param  array<string, array<string, array<string, mixed>>>  $lineups  klub => typ => dorobek zawodników (Squad::settle)
-     * @param  array<int, array<int|string, array<string, bool|int>>>  $questionBonus  user_id => typ => bonus z pytań
      * @param  Collection<int, Tip>  $tips  typy graczy według user_id
      */
-    public static function settle(Matchday $matchday, array $lineups, array $questionBonus, Collection $tips): int
+    public static function settle(Matchday $matchday, array $lineups, Collection $tips): int
     {
         if (! self::on()) {
             return 0;
@@ -446,10 +439,10 @@ final class Friendlies
                 $tip = $userId !== null ? $tips->get($userId) : $botTips->get($botTeams[$botId] ?? 0);
                 $points = $tip ? Scoring::tip($tip->lech_goals, $tip->opponent_goals, (int) $matchday->lech_goals, (int) $matchday->opponent_goals)['points'] : 0;
                 $lineup = $lineups[Squad::clubKey($userId, $botId)][$set] ?? [];
-                $questions = $userId !== null ? ($questionBonus[$userId][$set] ?? []) : [];
+                // Bez pytań (13.12.2026): w sparingach liczy się tylko typ i skład.
                 $sides[] = [
-                    'offense' => $points + ($lineup['attack'] ?? 0) + ($questions['attack'] ?? 0),
-                    'defense' => ($lineup['defense'] ?? 0) + ($questions['defense'] ?? 0),
+                    'offense' => $points + ($lineup['attack'] ?? 0),
+                    'defense' => $lineup['defense'] ?? 0,
                     'own_goals' => $lineup['own_goals'] ?? 0,
                 ];
             }
@@ -459,6 +452,72 @@ final class Friendlies
                 'challenger_goals' => Scoring::goals($a['offense'] + $b['own_goals'], $b['defense']),
                 'opponent_goals' => Scoring::goals($b['offense'] + $a['own_goals'], $a['defense']),
                 'settled_at' => now(),
+            ]);
+        }
+
+        return $friendlies->count();
+    }
+
+    /**
+     * Skład strony sparingu z dorobkiem z raportu meczu Lecha (13.12.2026): w designated_players sparingu atak i obrona
+     * są zerowane (Squad::settle), więc liczymy je tu tak samo jak Squad::pickValues: zagrał = gole + asysty w ataku,
+     * czyste konto bramkarza i obrońcy w obronie; wybór z blokadą (counted = false) nic nie daje.
+     *
+     * @return array{picks: list<array{name: string, number: int|null, attack: int, defense: int, counted: bool}>, attack: int, defense: int, own_goals: int}
+     */
+    public static function lineup(Matchday $matchday, ?int $userId, ?int $botId, string $set): array
+    {
+        $picks = DesignatedPlayer::with('player')->where('matchday_id', $matchday->id)->where('score_set', $set)
+            ->when($userId !== null, fn ($q) => $q->where('user_id', $userId), fn ($q) => $q->where('bot_id', $botId))
+            ->get();
+        $report = $matchday->lech_match_id ? Squad::report($matchday) : [];
+        $cleanGk = Designation::value('clean_sheet_goalkeeper');
+        $cleanDf = Designation::value('clean_sheet_defender');
+
+        $out = ['picks' => [], 'attack' => 0, 'defense' => 0, 'own_goals' => 0];
+        foreach ($picks as $pick) {
+            $r = $report[$pick->lech_player_id] ?? null;
+            $played = $pick->counted !== false && $r !== null && $r['played'];
+            $attack = $played ? (int) $r['goals'] + (int) $r['assists'] : 0;
+            $goalkeeper = $pick->player?->position === PlayerPosition::Goalkeeper;
+            $defense = $played && $r['clean_sheet'] === true ? (int) ($goalkeeper ? $cleanGk : $cleanDf) : 0;
+            $out['picks'][] = ['name' => (string) $pick->player?->name, 'number' => $pick->player?->number, 'attack' => $attack, 'defense' => $defense, 'counted' => $pick->counted !== false];
+            $out['attack'] += $attack;
+            $out['defense'] += $defense;
+            $out['own_goals'] += $played ? (int) $r['own_goals'] : 0;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Ponowne rozliczenie sparingów kolejki bez pytań (13.12.2026, migracja po zmianie zasad): typ i skład z lineup(),
+     * bez zmian w zawodnikach (doświadczenie i odpoczynek zostają). Zwraca liczbę przeliczonych sparingów.
+     */
+    public static function rescore(Matchday $matchday): int
+    {
+        if ($matchday->lech_goals === null || $matchday->opponent_goals === null) {
+            return 0;
+        }
+        $friendlies = Friendly::where('matchday_id', $matchday->id)->where('status', Friendly::ACCEPTED)->whereNotNull('settled_at')
+            ->where(fn ($q) => $q->whereNotNull('opponent_id')->orWhereNotNull('opponent_bot_id'))->get();
+        $tips = Tip::where('matchday_id', $matchday->id)->get()->keyBy('user_id');
+        $botTeams = SeasonTeam::where('season_id', $matchday->season_id)->whereNotNull('bot_id')->pluck('id', 'bot_id');
+        $botTips = BotTip::where('matchday_id', $matchday->id)->get()->keyBy('season_team_id');
+
+        foreach ($friendlies as $friendly) {
+            $sides = [];
+            $opponent = $friendly->opponent_bot_id !== null ? [null, (int) $friendly->opponent_bot_id] : [(int) $friendly->opponent_id, null];
+            foreach ([[(int) $friendly->challenger_id, null, (string) $friendly->challenger_set], [$opponent[0], $opponent[1], (string) $friendly->opponent_set]] as [$userId, $botId, $set]) {
+                $tip = $userId !== null ? $tips->get($userId) : $botTips->get($botTeams[$botId] ?? 0);
+                $points = $tip ? Scoring::tip($tip->lech_goals, $tip->opponent_goals, (int) $matchday->lech_goals, (int) $matchday->opponent_goals)['points'] : 0;
+                $lineup = self::lineup($matchday, $userId, $botId, $set);
+                $sides[] = ['offense' => $points + $lineup['attack'], 'defense' => $lineup['defense'], 'own_goals' => $lineup['own_goals']];
+            }
+            [$a, $b] = $sides;
+            $friendly->update([
+                'challenger_goals' => Scoring::goals($a['offense'] + $b['own_goals'], $b['defense']),
+                'opponent_goals' => Scoring::goals($b['offense'] + $a['own_goals'], $a['defense']),
             ]);
         }
 
@@ -523,7 +582,7 @@ final class Friendlies
     }
 
     /**
-     * Drużyny, które mogą jeszcze zagrać sparing w kolejce (mniej niż MAX_MATCHES meczów), z liczbą wolnych miejsc:
+     * Drużyny, które mogą jeszcze zagrać sparing w kolejce (mają wolny typ rozgrywek), z liczbą wolnych miejsc:
      * gracze z zespołem w sezonie i gracze z puli, bez $exceptUserId. Liczone zbiorczo (kilka zapytań na całą listę).
      * „auto”: sam akceptuje wyzwania (pula albo automat, bez pokazywania, który to).
      *
@@ -542,27 +601,12 @@ final class Friendlies
             ->get(['id', 'competition_id', 'season_team_id']);
 
         $types = [];
-        $userOfEntry = [];
         foreach ($entries as $entry) {
             $userId = $teams[$entry->season_team_id] ?? null;
             if ($userId === null) {
                 continue;
             }
-            $userOfEntry[$entry->id] = (int) $userId;
             $types[(int) $userId][$competitions[$entry->competition_id]->type->scoreSet()->value] = true;
-        }
-
-        $matches = [];
-        $fixtures = Fixture::whereIn('competition_id', $competitions->keys())->where('round', $matchday->number)->whereNotNull('home_entry_id')->get();
-        foreach ($fixtures as $fixture) {
-            if ($fixture->isBye()) {
-                continue;
-            }
-            foreach ([$fixture->home_entry_id, $fixture->away_entry_id] as $entryId) {
-                if ($entryId !== null && isset($userOfEntry[$entryId])) {
-                    $matches[$userOfEntry[$entryId]] = ($matches[$userOfEntry[$entryId]] ?? 0) + 1;
-                }
-            }
         }
 
         $friendlies = [];
@@ -584,8 +628,7 @@ final class Friendlies
             if (! Players::canPlay($user)) {
                 continue;
             }
-            $played = max($matches[$user->id] ?? 0, count($types[$user->id] ?? []));
-            $slots = min(count(Questions::sets()) - count($types[$user->id] ?? []), self::MAX_MATCHES - $played) - ($friendlies[$user->id] ?? 0);
+            $slots = count(Questions::sets()) - count($types[$user->id] ?? []) - ($friendlies[$user->id] ?? 0);
             if ($slots > 0) {
                 $out[] = ['user' => $user, 'slots' => $slots, 'auto' => $user->friendly_pool || in_array($user->id, $automats, true)];
             }
