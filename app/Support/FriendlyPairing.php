@@ -335,6 +335,7 @@ final class FriendlyPairing
                 'challenger_set' => $mine,
                 'opponent_set' => $theirs,
                 'status' => Friendly::ACCEPTED,
+                'origin' => Friendly::ORIGIN_POOL,
             ]);
             Friendlies::notifyAssigned($user, $friendly);
 
@@ -375,6 +376,7 @@ final class FriendlyPairing
             'challenger_set' => $mine,
             'opponent_set' => $theirs,
             'status' => Friendly::ACCEPTED,
+            'origin' => Friendly::ORIGIN_POOL,
         ]);
 
         Automats::refresh($challenger->id, $matchday);

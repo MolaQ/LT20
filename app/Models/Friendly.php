@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property string $challenger_set
  * @property string|null $opponent_set
  * @property string $status pending, accepted, declined, cancelled
+ * @property string|null $origin draw, challenge, rematch, link, pool, admin (13.12.2026)
  * @property int|null $challenger_goals
  * @property int|null $opponent_goals
  * @property Carbon|null $settled_at
@@ -36,7 +37,34 @@ class Friendly extends Model
     public const CANCELLED = 'cancelled';
 
     protected $fillable = ['matchday_id', 'challenger_id', 'opponent_id', 'opponent_bot_id', 'token', 'challenger_set', 'opponent_set', 'status',
-        'challenger_goals', 'opponent_goals', 'settled_at'];
+        'origin', 'challenger_goals', 'opponent_goals', 'settled_at'];
+
+    /** Skąd się wziął sparing (kolumna origin, 13.12.2026). */
+    public const ORIGIN_DRAW = 'draw';
+
+    public const ORIGIN_CHALLENGE = 'challenge';
+
+    public const ORIGIN_REMATCH = 'rematch';
+
+    public const ORIGIN_LINK = 'link';
+
+    public const ORIGIN_POOL = 'pool';
+
+    public const ORIGIN_ADMIN = 'admin';
+
+    /** Opis pochodzenia sparingu do panelu (bez zdradzania automatów). */
+    public function originLabel(): string
+    {
+        return match ($this->origin) {
+            self::ORIGIN_DRAW => __('drawn'),
+            self::ORIGIN_CHALLENGE => __('pointed at'),
+            self::ORIGIN_REMATCH => __('rematch'),
+            self::ORIGIN_LINK => __('link for a friend'),
+            self::ORIGIN_POOL => __('assigned from the pool'),
+            self::ORIGIN_ADMIN => __('arranged by admin'),
+            default => __('before origins were recorded'),
+        };
+    }
 
     protected function casts(): array
     {

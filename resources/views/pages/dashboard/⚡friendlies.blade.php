@@ -53,10 +53,53 @@ new class extends Component {
         return $this->view()->title(__('Friendlies'));
     }
 
+    /** Oglądana kolejka (13.12.2026): null = najbliższa otwarta, inna tylko do podglądu. */
+    public ?int $matchdayId = null;
+
+    /** Najbliższa kolejka, w której można umawiać sparingi (tylko w niej panel pozwala coś zmienić). */
+    #[Computed]
+    public function next(): ?Matchday
+    {
+        return Friendlies::nextMatchday();
+    }
+
     #[Computed]
     public function matchday(): ?Matchday
     {
-        return Friendlies::nextMatchday();
+        $chosen = $this->matchdayId ? Matchday::find($this->matchdayId) : null;
+
+        return $chosen ?? $this->next;
+    }
+
+    /** Czy oglądana kolejka jest tylko do podglądu (rozliczona albo już po pierwszym gwizdku). */
+    #[Computed]
+    public function readonly(): bool
+    {
+        return $this->matchday === null || $this->matchday->id !== $this->next?->id;
+    }
+
+    /**
+     * Kolejki sezonu do wyboru: ze sparingami albo najbliższa, od najnowszej.
+     *
+     * @return \Illuminate\Support\Collection<int, Matchday>
+     */
+    #[Computed]
+    public function matchdays(): \Illuminate\Support\Collection
+    {
+        $season = \App\Models\Season::current();
+        if (! $season) {
+            return collect();
+        }
+
+        return Matchday::where('season_id', $season->id)
+            ->where(fn ($q) => $q->whereIn('id', Friendly::where('status', Friendly::ACCEPTED)->select('matchday_id'))->when($this->next, fn ($w) => $w->orWhere('id', $this->next->id)))
+            ->orderByDesc('number')->get();
+    }
+
+    public function updatedMatchdayId(): void
+    {
+        $this->matchdayId = $this->matchdayId ?: null;
+        unset($this->matchday, $this->readonly, $this->teams, $this->filtered);
     }
 
     /**
@@ -71,6 +114,7 @@ new class extends Component {
         if (! $md) {
             return [];
         }
+        $readonly = $this->readonly;
         $list = FriendlyPairing::rank($md->season_id);
         // Gracze z puli bez zespołu w sezonie (pula zostaje między sezonami, 13.12.2026): na końcu listy, gdy mają wolne miejsce.
         foreach (User::where('friendly_pool', true)->whereNotIn('id', array_keys($list))->orderBy('team_name')->pluck('id') as $id) {
@@ -78,7 +122,7 @@ new class extends Component {
         }
         $users = User::with('roles')->whereIn('id', array_keys($list))->get()->keyBy('id');
         $friendlies = Friendly::with(['challenger:id,name,team_name', 'opponent:id,name,team_name', 'opponentBot:id,name'])
-            ->where('matchday_id', $md->id)->whereIn('status', [Friendly::PENDING, Friendly::ACCEPTED])->get();
+            ->where('matchday_id', $md->id)->whereIn('status', $readonly ? [Friendly::ACCEPTED] : [Friendly::PENDING, Friendly::ACCEPTED])->get();
 
         $out = [];
         foreach ($list as $userId => $no) {
@@ -86,7 +130,8 @@ new class extends Component {
             if (! $user) {
                 continue;
             }
-            $open = count(Friendlies::openSets($userId, $md));
+            // Podgląd innej kolejki: bez wolnych miejsc (liczą się tylko dla najbliższej), tylko drużyny ze sparingiem.
+            $open = $readonly ? 0 : count(Friendlies::openSets($userId, $md));
             $theirs = $friendlies->filter(fn (Friendly $f) => in_array($userId, [(int) $f->challenger_id, (int) $f->opponent_id], true))->values();
             // Bez wolnego miejsca i bez sparingu w kolejce (np. gra we wszystkich czterech typach rozgrywek): ukryta.
             if ($open === 0 && $theirs->isEmpty()) {
@@ -98,7 +143,7 @@ new class extends Component {
                 'open' => $open,
                 'pool' => (bool) $user->friendly_pool,
                 'friendlies' => $theirs,
-                'blocker' => Friendlies::blocker($user, $md),
+                'blocker' => $readonly ? null : Friendlies::blocker($user, $md),
             ];
         }
 
@@ -134,7 +179,7 @@ new class extends Component {
     public function arrange(): void
     {
         abort_unless(auth()->user()?->hasRole('Admin'), 403);
-        $md = $this->matchday;
+        $md = $this->next;
         $home = $this->homeId ? User::find($this->homeId) : null;
         if (! $md || ! $home || $this->awayId === null) {
             $this->dispatch('ui-toast', text: __('Choose both teams.'), variant: 'danger');
@@ -148,9 +193,10 @@ new class extends Component {
                 if (! $friendly) {
                     throw new DomainException(__('No bot with a free slot, or the team has no room.'));
                 }
+                $friendly->update(['origin' => Friendly::ORIGIN_ADMIN]);
             } else {
                 $away = User::findOrFail($this->awayId);
-                $friendly = Friendlies::challenge($home, $md, $away);
+                $friendly = Friendlies::challenge($home, $md, $away, Friendly::ORIGIN_ADMIN);
                 if ($friendly->status === Friendly::PENDING) {
                     Friendlies::accept($friendly, $away);
                     Friendlies::notifyAssigned($away, $friendly->refresh());
@@ -187,7 +233,7 @@ new class extends Component {
     public function fillNow(): void
     {
         abort_unless(auth()->user()?->hasRole('Admin'), 403);
-        $md = $this->matchday;
+        $md = $this->next;
         if (! $md) {
             return;
         }
@@ -202,7 +248,7 @@ new class extends Component {
     {
         abort_unless(auth()->user()?->hasRole('Admin'), 403);
         $friendly = Friendly::find($id);
-        if (! $friendly || $friendly->settled_at !== null || ! $this->matchday || $friendly->matchday_id !== $this->matchday->id) {
+        if (! $friendly || $friendly->settled_at !== null || ! $this->next || $friendly->matchday_id !== $this->next->id) {
             return;
         }
         $friendly->update(['status' => Friendly::CANCELLED]);
@@ -219,6 +265,7 @@ new class extends Component {
 
 @php
     $md = $this->matchday;
+    $readonly = $this->readonly;
     $teams = $this->teams;
     $purple = \App\Support\CompetitionColors::style(Friendlies::COLORS);
     $arranged = collect($teams)->flatMap(fn ($t) => $t['friendlies'])->unique('id');
@@ -253,9 +300,24 @@ new class extends Component {
                         {{ __('No open matchday for friendlies.') }}
                     @endif
                 </p>
-                <h1 class="font-display text-3xl font-semibold uppercase leading-none">{{ __('Friendlies') }}</h1>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h1 class="font-display text-3xl font-semibold uppercase leading-none">{{ __('Friendlies') }}</h1>
+                    {{-- Wybór kolejki: najbliższa do zarządzania, pozostałe tylko do podglądu --}}
+                    @if ($this->matchdays->isNotEmpty())
+                        <select wire:model.live="matchdayId" class="h-10 rounded-xl border border-white/30 bg-black/30 px-3 text-sm font-semibold text-white">
+                            @foreach ($this->matchdays as $option)
+                                <option value="{{ $option->id === $this->next?->id ? '' : $option->id }}" class="text-zinc-900">
+                                    {{ __('Matchday :number', ['number' => $option->number]) }}{{ $option->id === $this->next?->id ? ' · '.__('open') : ' · '.__('preview only') }}
+                                </option>
+                            @endforeach
+                        </select>
+                    @endif
+                </div>
+                @if ($readonly && $md)
+                    <p class="mt-2 text-sm opacity-90">{{ __('Preview only: friendlies of this matchday cannot be changed.') }}</p>
+                @endif
             </div>
-            @if ($md)
+            @if ($md && ! $readonly)
                 <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     @foreach ($stats as [$label, $value])
                         <div class="rounded-xl bg-black/25 px-3 py-2 ring-1 ring-white/15">
@@ -272,7 +334,7 @@ new class extends Component {
         <x-ui.callout variant="warning">{{ __('Friendlies are turned off.') }}</x-ui.callout>
     @endif
 
-    @if ($md)
+    @if ($md && ! $readonly)
         {{-- Umawianie --}}
         <x-ui.card>
             <div class="flex flex-col gap-3">
@@ -313,7 +375,9 @@ new class extends Component {
                 </div>
             </div>
         </x-ui.card>
+    @endif
 
+    @if ($md)
         {{-- Zespoły: filtr, szukanie i sortowane kolumny --}}
         <x-ui.card>
             <div class="flex flex-col gap-3">
@@ -354,7 +418,7 @@ new class extends Component {
                                         @if ($t['open'] > 0) style="{{ $purple }}" @endif>{{ $t['open'] }}</span>
                                 </x-ui.table.cell>
                                 <x-ui.table.cell align="center">
-                                    <button type="button" wire:click="togglePool({{ $t['user']->id }})" wire:confirm="{{ $t['pool'] ? __('Remove :team from the friendly pool?', ['team' => Friendlies::teamName($t['user'])]) : __('Add :team to the friendly pool?', ['team' => Friendlies::teamName($t['user'])]) }}"
+                                    <button type="button" @disabled($readonly) wire:click="togglePool({{ $t['user']->id }})" wire:confirm="{{ $t['pool'] ? __('Remove :team from the friendly pool?', ['team' => Friendlies::teamName($t['user'])]) : __('Add :team to the friendly pool?', ['team' => Friendlies::teamName($t['user'])]) }}"
                                         class="mx-auto grid size-8 place-items-center rounded-lg hover:bg-ui-raised" title="{{ $t['pool'] ? __('Remove from the pool') : __('Add to the pool') }}">
                                         @if ($t['pool'])
                                             <x-ui.icon name="check-circle" variant="mini" class="size-5 text-emerald-500" />
@@ -366,12 +430,16 @@ new class extends Component {
                                 <x-ui.table.cell>
                                     <span class="flex flex-wrap gap-1.5">
                                         @foreach ($t['friendlies'] as $f)
+                                            @php $score = $f->scoreFor($t['user']->id); @endphp
                                             <span class="comp-chip inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-semibold" style="{{ $purple }}" wire:key="ff-{{ $t['user']->id }}-{{ $f->id }}">
-                                                {{ $f->rivalName($t['user']->id) ?: __('Link for a friend') }}
-                                                @if ($f->status === Friendly::PENDING)
-                                                    <span class="opacity-75">({{ __('waiting') }})</span>
+                                                @if ($score)
+                                                    <b class="tabular-nums">{{ $score[0] }}:{{ $score[1] }}</b>
                                                 @endif
-                                                <button type="button" wire:click="cancelFriendly({{ $f->id }})" wire:confirm="{{ __('Cancel this friendly?') }}" class="opacity-75 hover:opacity-100" title="{{ __('Cancel') }}">×</button>
+                                                {{ $f->rivalName($t['user']->id) ?: __('Link for a friend') }}
+                                                <span class="font-normal opacity-75">· {{ $f->status === Friendly::PENDING ? __('waiting for someone to open the link') : $f->originLabel() }}</span>
+                                                @if (! $readonly)
+                                                    <button type="button" wire:click="cancelFriendly({{ $f->id }})" wire:confirm="{{ __('Cancel this friendly?') }}" class="opacity-75 hover:opacity-100" title="{{ __('Cancel') }}">×</button>
+                                                @endif
                                             </span>
                                         @endforeach
                                     </span>

@@ -262,7 +262,7 @@ final class Friendlies
      *
      * @throws DomainException
      */
-    public static function challenge(User $me, Matchday $matchday, ?User $opponent = null): Friendly
+    public static function challenge(User $me, Matchday $matchday, ?User $opponent = null, ?string $origin = null): Friendly
     {
         if ($reason = self::blocker($me, $matchday)) {
             throw new DomainException($reason);
@@ -287,6 +287,7 @@ final class Friendlies
             'token' => Str::random(32),
             'challenger_set' => self::openSets($me->id, $matchday)[0],
             'status' => Friendly::PENDING,
+            'origin' => $opponent ? ($origin ?? Friendly::ORIGIN_CHALLENGE) : Friendly::ORIGIN_LINK,
         ]);
 
         // Bez akceptacji (13.12.2026): wyzwanie do drużyny (wskazanie albo losowanie) od razu staje się sparingiem,

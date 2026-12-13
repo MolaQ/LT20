@@ -4393,5 +4393,16 @@
     "Add to the pool": "Dopisz do puli",
     "Team added to the friendly pool by admin": "Drużyna dopisana do puli sparingów przez admina",
     "Team removed from the friendly pool by admin": "Drużyna wypisana z puli sparingów przez admina",
-    "Pool rivals assigned by admin": "Rywale z puli przydzieleni przez admina"
+    "Pool rivals assigned by admin": "Rywale z puli przydzieleni przez admina",
+    "drawn": "losowanie",
+    "pointed at": "wskazanie",
+    "rematch": "rewanż",
+    "link for a friend": "link dla znajomego",
+    "assigned from the pool": "przydział z puli",
+    "arranged by admin": "umówiony przez admina",
+    "before origins were recorded": "sprzed zapisu pochodzenia",
+    "open": "otwarta",
+    "preview only": "podgląd",
+    "Preview only: friendlies of this matchday cannot be changed.": "Tylko podgląd: sparingów tej kolejki nie można zmieniać.",
+    "waiting for someone to open the link": "czeka, aż ktoś otworzy link"
 }
