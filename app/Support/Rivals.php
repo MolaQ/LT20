@@ -19,7 +19,6 @@ use App\Models\Tip;
 use App\Models\User;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\JoinClause;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -347,7 +346,7 @@ final class Rivals
         $filter = fn (QueryBuilder $q) => $rival->user_id ? $q->where('rs.user_id', $rival->user_id) : $q->whereNull('rs.user_id')->where('rs.bot_id', $rival->bot_id);
 
         $items = $mine === [] || $theirs === [] ? [] : self::fixtureMeetings($viewer->id, $mine, $theirs, $filter);
-        $friendlies = Friendly::where('status', Friendly::ACCEPTED)->whereNotNull('settled_at')
+        $friendlies = Friendly::with('matchday')->where('status', Friendly::ACCEPTED)->whereNotNull('settled_at')
             ->where(fn ($q) => $rival->user_id
                 ? $q->where(fn ($w) => $w->where('challenger_id', $viewer->id)->where('opponent_id', $rival->user_id))
                     ->orWhere(fn ($w) => $w->where('challenger_id', $rival->user_id)->where('opponent_id', $viewer->id))
@@ -372,7 +371,7 @@ final class Rivals
         }
         $mine = CompetitionEntry::whereIn('season_team_id', PlayerStats::ownerTeamIds($viewerId, null))->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
         $items = $mine === [] ? [] : self::fixtureMeetings($viewerId, $mine, null, fn (QueryBuilder $q) => $q->whereIn('rs.user_id', $rivalIds));
-        $friendlies = Friendly::where('status', Friendly::ACCEPTED)->whereNotNull('settled_at')
+        $friendlies = Friendly::with('matchday')->where('status', Friendly::ACCEPTED)->whereNotNull('settled_at')
             ->where(fn ($q) => $q->where(fn ($w) => $w->where('challenger_id', $viewerId)->whereIn('opponent_id', $rivalIds))
                 ->orWhere(fn ($w) => $w->whereIn('challenger_id', $rivalIds)->where('opponent_id', $viewerId)))
             ->get();
@@ -446,21 +445,23 @@ final class Rivals
     /**
      * Rozliczone sparingi widza jako spotkania do bilansu.
      *
-     * @param  Collection<int, Friendly>  $friendlies
+     * @param  iterable<int, Friendly>  $friendlies
      * @return list<array<string, mixed>>
      */
-    private static function friendlyMeetings(int $viewerId, $friendlies): array
+    private static function friendlyMeetings(int $viewerId, iterable $friendlies): array
     {
-        $friendlies->loadMissing('matchday.season');
         $out = [];
+        $seasons = [];
         foreach ($friendlies as $friendly) {
+            $matchday = $friendly->matchday;
+            $season = $matchday ? ($seasons[$matchday->season_id] ??= Season::find($matchday->season_id)) : null;
             [$for, $against] = $friendly->scoreFor($viewerId) ?? [0, 0];
             $out[] = [
                 'rival' => (int) ($friendly->challenger_id === $viewerId ? $friendly->opponent_id : $friendly->challenger_id),
-                'sort' => [(int) $friendly->matchday?->season?->number, (int) $friendly->matchday?->number, 1, (int) $friendly->id],
-                'season' => (string) $friendly->matchday?->season?->roman_number,
+                'sort' => [(int) $season?->number, (int) $matchday?->number, 1, (int) $friendly->id],
+                'season' => (string) $season?->roman_number,
                 'competition' => __('Friendly'),
-                'round' => (int) $friendly->matchday?->number,
+                'round' => (int) $matchday?->number,
                 'score' => $for.':'.$against,
                 'outcome' => $for > $against ? 'W' : ($for === $against ? 'D' : 'L'),
                 'friendly' => true,
