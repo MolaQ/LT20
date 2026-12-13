@@ -134,12 +134,16 @@
                 $bonusSides = [[__('Offensive bonus'), 'offense_bonus'], [__('Defensive bonus'), 'defense_bonus']];
             @endphp
             <div class="space-y-3 rounded-xl border border-lech-200 bg-lech-50/60 p-3 text-sm dark:border-lech-800 dark:bg-lech-950/40" wire:key="side-{{ $loop->index }}">
-                <div class="flex {{ $inner }}">
+                {{-- Nazwa z herbem od strony środka okna (lewa karta: nazwa, herb; prawa: herb, nazwa) --}}
+                <div class="flex min-w-0 items-center gap-2 {{ $inner }}">
+                    @if ($side['crest'] ?? null)
+                        <x-crest :spec="$side['crest']" :size="28" :class="$left ? 'order-last' : ''" />
+                    @endif
                     @if ($side['profile'] ?? null)
                         <a href="{{ $side['profile'] }}" wire:navigate
-                            class="lech-bar max-w-full truncate rounded-md px-2.5 py-1 font-semibold transition hover:opacity-90 {{ $side['bot'] ? 'italic' : '' }}">{{ $side['name'] }}</a>
+                            class="lech-bar min-w-0 max-w-full truncate rounded-md px-2.5 py-1 font-semibold transition hover:opacity-90 {{ $side['bot'] ? 'italic' : '' }}">{{ $side['name'] }}</a>
                     @else
-                        <span class="max-w-full truncate rounded-md bg-ui-line px-2.5 py-1 font-semibold text-ui-ink {{ $side['virtual'] || $side['bot'] ? 'italic' : '' }}">{{ $side['name'] }}</span>
+                        <span class="min-w-0 max-w-full truncate rounded-md bg-ui-line px-2.5 py-1 font-semibold text-ui-ink {{ $side['virtual'] || $side['bot'] ? 'italic' : '' }}">{{ $side['name'] }}</span>
                     @endif
                 </div>
 
