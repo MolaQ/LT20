@@ -1552,7 +1552,7 @@ new #[Layout('layouts::public')] class extends Component {
 
             {{-- ============ Mecze kolejki (ligi, podwórkowa, Liga Legend) ============ --}}
             {{-- Karta w barwach rozgrywek jak stopka grupy pucharów europejskich: wynik w wyróżnionym kafelku na środku. --}}
-            {{-- Obok tabeli ta sama wysokość co tabela: mecze rozkładają się równo na całą kolumnę (lg:self-stretch, flex-1 wierszy) --}}
+            {{-- Obok tabeli ta sama wysokość co tabela: mecze rozkładają się równo na całą kolumnę (lg:self-stretch, siatka o stałej liczbie wierszy) --}}
             @if (!$this->isCup && !$this->isEuropean)
                 <section data-share-target class="flex flex-col gap-1.5 self-start overflow-hidden rounded-2xl p-2 shadow-md {{ $this->hasTable ? 'lg:self-stretch' : '' }}"
                     style="{{ \App\Support\CompetitionColors::style($colorKey) }} background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.05) 0 14px, transparent 14px 28px), linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); border: 2px solid var(--c-accent);">
@@ -1567,6 +1567,10 @@ new #[Layout('layouts::public')] class extends Component {
                     </header>
 
                     @if ($this->matches && $this->matches->isNotEmpty())
+                        {{-- Obok tabeli wiersze dzielą wysokość na stałą liczbę miejsc (pełna strona), więc na ostatniej, niepełnej stronie
+                             mecze mają tę samą wysokość co na pełnej i trzymają się góry zamiast rozciągać się na całą kolumnę. --}}
+                        <div class="flex flex-col gap-1.5 {{ $this->hasTable ? 'lg:grid lg:flex-1' : '' }}"
+                            @if ($this->hasTable) style="grid-template-rows: repeat({{ $this->matches->hasPages() ? $this->matches->perPage() : $this->matches->count() }}, 1fr);" @endif>
                         @foreach ($this->matches as $fixture)
                             @php
                                 $mine = $this->highlighted($fixture->home?->season_team_id) || $this->highlighted($fixture->away?->season_team_id);
@@ -1574,7 +1578,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 $awayWon = $fixture->isPlayed() && $fixture->away_goals > $fixture->home_goals;
                             @endphp
                             <button type="button" wire:click="showFixture({{ $fixture->id }})" title="{{ __('Match details') }}" wire:key="fx-{{ $fixture->id }}"
-                                class="{{ $mine ? 'ring-2 ring-amber-400' : '' }} {{ $this->hasTable ? 'lg:flex-1' : '' }} grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-black/20 px-2 py-1.5 text-sm transition hover:bg-black/30">
+                                class="{{ $mine ? 'ring-2 ring-amber-400' : '' }} grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-black/20 px-2 py-1.5 text-sm transition hover:bg-black/30">
                                 <span class="flex min-w-0 items-center justify-end gap-1 {{ $homeWon ? 'font-bold' : 'opacity-85' }}"><x-champion-trophies :team="$fixture->home?->seasonTeam" :size="14" /><span class="truncate {{ $fixture->home?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $fixture->home?->seasonTeam->name ?? __('Seat :number', ['number' => $fixture->home_seat]) }}</span></span>
                                 @if ($fixture->isPlayed())
                                     <span class="comp-badge {{ $fixture->is_live ? 'live-dash' : '' }} min-w-14 rounded-md px-2 py-0.5 text-center text-base font-black tabular-nums shadow" @if ($fixture->is_live) title="{{ __('Live: can still change') }}" @endif>{{ $fixture->home_goals }}:{{ $fixture->away_goals }}</span>
@@ -1593,6 +1597,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 </span>
                             </button>
                         @endforeach
+                        </div>
 
                         @if ($this->matches->hasPages())
                             {{-- Własny, zwarty pager: domyślne linki Laravela nie mieszczą się w wąskiej kolumnie. --}}
