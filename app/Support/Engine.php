@@ -26,9 +26,11 @@ final class Engine
 
     /**
      * Wersja silnika obok nazwy (2.2, 13.12.2026: sparingi bez pytań, jeden sparing na wolny typ rozgrywek;
-     * 2.3, 13.12.2026: sparingi bez akceptacji, losowanie rywala, pewne miejsca w puli).
+     * 2.3, 13.12.2026: sparingi bez akceptacji, losowanie rywala, pewne miejsca w puli). Trzecia cyfra rośnie przy każdej
+     * zmianie (13.12.2026), żeby po aktualizacji było widać w stopce, że nowa paczka się wgrała.
+     * 2.3.1: automaty w puli sparingów, nowy panel sparingów, pasek meczów.
      */
-    public const VERSION = '2.3';
+    public const VERSION = '2.3.1';
 
     /** Strona silnika z ofertą dla klubów; pusta = nazwa bez linku. */
     public const URL = '';

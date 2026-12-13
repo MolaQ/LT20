@@ -117,6 +117,9 @@ class Audit
             // Sparingi
             'friendlies.arranged' => __('Friendly arranged by admin'),
             'friendlies.cancelled' => __('Friendly cancelled by admin'),
+            'friendlies.pool_joined' => __('Team added to the friendly pool by admin'),
+            'friendlies.pool_left' => __('Team removed from the friendly pool by admin'),
+            'friendlies.filled' => __('Pool rivals assigned by admin'),
 
             // Facebook
             'social.connected' => __('Facebook page connected'),

@@ -144,7 +144,8 @@ final class Friendlies
     public static function reservedInRound(int $userId, int $seasonId, int $round): array
     {
         $user = self::on() ? User::with('roles')->find($userId) : null;
-        $matchday = $user && $user->friendly_pool ? self::nextMatchday() : null;
+        // Automat (też w puli) nie potrzebuje kart: dostaje rywali przy wypełnianiu puli, a skład ustawia, gdy gra.
+        $matchday = $user && $user->friendly_pool && ! Automat::where('user_id', $userId)->exists() ? self::nextMatchday() : null;
         if ($user === null || $matchday === null || (int) $matchday->season_id !== $seasonId || (int) $matchday->number !== $round || ! Players::canPlay($user)) {
             return [];
         }
@@ -261,7 +262,7 @@ final class Friendlies
      *
      * @throws DomainException
      */
-    public static function challenge(User $me, Matchday $matchday, ?User $opponent = null): Friendly
+    public static function challenge(User $me, Matchday $matchday, ?User $opponent = null, ?string $origin = null): Friendly
     {
         if ($reason = self::blocker($me, $matchday)) {
             throw new DomainException($reason);
@@ -286,6 +287,7 @@ final class Friendlies
             'token' => Str::random(32),
             'challenger_set' => self::openSets($me->id, $matchday)[0],
             'status' => Friendly::PENDING,
+            'origin' => $opponent ? ($origin ?? Friendly::ORIGIN_CHALLENGE) : Friendly::ORIGIN_LINK,
         ]);
 
         // Bez akceptacji (13.12.2026): wyzwanie do drużyny (wskazanie albo losowanie) od razu staje się sparingiem,

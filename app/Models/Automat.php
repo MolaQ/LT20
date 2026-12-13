@@ -46,6 +46,16 @@ class Automat extends Model
 
     protected $attributes = ['tip_mode' => self::MODE_POPULAR, 'tip_lech' => 2, 'tip_opponent' => 1, 'minutes_before' => 60, 'active' => true];
 
+    /** Aktywny automat jest zawsze w puli sparingów (13.12.2026), tak jakby gracz sam kliknął „Dołącz do puli”. */
+    protected static function booted(): void
+    {
+        static::saved(function (self $automat): void {
+            if ($automat->active) {
+                User::whereKey($automat->user_id)->where('friendly_pool', false)->update(['friendly_pool' => true]);
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

@@ -229,7 +229,7 @@ new #[Layout('layouts::shell')] class extends Component {
         $winner = $best[random_int(0, count($best) - 1)]['user'];
 
         try {
-            Friendlies::challenge($this->me(), $this->matchday, $winner);
+            Friendlies::challenge($this->me(), $this->matchday, $winner, Friendly::ORIGIN_DRAW);
         } catch (DomainException $e) {
             $this->dispatch('ui-toast', variant: 'danger', text: $e->getMessage());
 
@@ -338,14 +338,14 @@ new #[Layout('layouts::shell')] class extends Component {
     }
 
     /** Wyzwanie gracza (id) albo otwarty link (null). */
-    public function challenge(?int $userId = null): void
+    public function challenge(?int $userId = null, ?string $origin = null): void
     {
         if (! $this->matchday) {
             return;
         }
         $opponent = $userId ? User::find($userId) : null;
         try {
-            Friendlies::challenge($this->me(), $this->matchday, $opponent);
+            Friendlies::challenge($this->me(), $this->matchday, $opponent, $origin === Friendly::ORIGIN_REMATCH ? Friendly::ORIGIN_REMATCH : null);
             $this->search = '';
             $this->dispatch('ui-toast', variant: 'success', text: $opponent ? __('Friendly arranged: :team.', ['team' => Friendlies::teamName($opponent)]) : __('Link ready. Send it to a friend!'));
         } catch (DomainException $e) {
@@ -360,7 +360,7 @@ new #[Layout('layouts::shell')] class extends Component {
         $friendly = Friendly::of($this->me()->id)->find($friendlyId);
         $rival = $friendly?->rivalOf($this->me()->id);
         if ($rival) {
-            $this->challenge($rival->id);
+            $this->challenge($rival->id, Friendly::ORIGIN_REMATCH);
         }
     }
 

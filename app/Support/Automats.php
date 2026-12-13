@@ -31,7 +31,7 @@ use Random\Randomizer;
  *    z botem (najbardziej doświadczeni z raportów meczów, własna kolejność, losowo albo nikt), a skład poprawiony
  *    w panelu na najbliższą kolejkę ma pierwszeństwo; po max_players w typie, zawodnik tylko w jednym typie,
  *  - pytania: najczęstsze odpowiedzi graczy; dwie z największą zgodnością jako atak (OF), dwie kolejne jako obrona (DEF).
- * Typy, skład i odpowiedzi innych automatów się nie liczą. Zapis typu idzie zwykłą drogą (SaveTip), więc automat
+ * Typ wpisany wcześniej na koncie automatu zostaje (13.12.2026). Typy, skład i odpowiedzi innych automatów się nie liczą. Zapis typu idzie zwykłą drogą (SaveTip), więc automat
  * pojawia się w „Właśnie typowali” jak każdy gracz.
  */
 final class Automats
@@ -87,7 +87,10 @@ final class Automats
         $user = $automat->user;
 
         if ($matchday->isOpenForTips() && $matchday->isFilled() && Players::canPlay($user)) {
-            self::attempt($automat, 'tip', fn () => app(SaveTip::class)->handle($user, $matchday, ...self::tipFor($automat, $matchday)));
+            // Automat to konto zwykłego gracza (13.12.2026): typ wpisany wcześniej na tym koncie zostaje, automat go nie nadpisuje.
+            if (! Tip::where('matchday_id', $matchday->id)->where('user_id', $user->id)->exists()) {
+                self::attempt($automat, 'tip', fn () => app(SaveTip::class)->handle($user, $matchday, ...self::tipFor($automat, $matchday)));
+            }
             self::attempt($automat, 'squad', fn () => self::pickSquad($automat, $matchday));
             self::attempt($automat, 'questions', fn () => self::answerQuestions($user, $matchday));
         }
