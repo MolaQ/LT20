@@ -33,10 +33,11 @@
     </div>
 
     {{-- Tablica wyników: nazwy zespołów to przyciski do profili --}}
-    <div class="lech-banner grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-xl px-4 py-5">
+    {{-- Herby i nazwy od góry (items-start): puchary albo dopisek tylko po jednej stronie nie przesuwają drugiej --}}
+    <div class="lech-banner grid grid-cols-[1fr_auto_1fr] items-start gap-3 rounded-xl px-4 py-5">
         @foreach ([$home, null, $away] as $side)
             @if ($side === null)
-                <div class="text-center font-display text-2xl font-bold tabular-nums">{{ $card['score'] ?? '–' }}</div>
+                <div class="self-center text-center font-display text-2xl font-bold tabular-nums">{{ $card['score'] ?? '–' }}</div>
             @else
                 <div class="min-w-0 space-y-1 {{ $loop->first ? 'text-right' : '' }}">
                     @if ($side['crest'] ?? null)

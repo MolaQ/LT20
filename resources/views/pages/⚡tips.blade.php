@@ -852,10 +852,12 @@ new #[Layout('layouts::public')] class extends Component {
                 <p class="relative py-8 text-center opacity-85">{{ $md->is_draft && $md->isFilled() ? __('The matchday is being prepared. Tipping opens once the admin publishes it.') : __('The opponent and date are not set yet, so tipping is not open.') }}</p>
             @else
                 @php $needsTip = $this->isOpen && !$this->tip; @endphp
-                <div class="relative my-auto grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-6">
+                {{-- Obie strony równej wysokości (items-stretch): paski barw i nazwy od góry, liczniki zawsze w jednej linii
+                     na dole, nawet gdy nazwa jednej drużyny łamie się na dwie linie („Lech Poznań”) --}}
+                <div class="relative my-auto grid grid-cols-[1fr_auto_1fr] items-stretch gap-3 sm:gap-6">
                     @foreach ($tipSides as $index => $side)
                         @if ($index === 1)
-                            <div class="grid size-11 place-items-center rounded-full bg-white/15 text-xs font-black uppercase tracking-widest ring-1 ring-white/25 sm:size-14 sm:text-sm">vs</div>
+                            <div class="grid size-11 self-center place-items-center rounded-full bg-white/15 text-xs font-black uppercase tracking-widest ring-1 ring-white/25 sm:size-14 sm:text-sm">vs</div>
                         @endif
                         <div class="flex min-w-0 flex-col items-center gap-1.5 text-center">
                             @if ($stripe = \App\Models\Rival::stripe($side['lech'] ? \App\Models\Rival::LECH_COLORS : \App\Models\Rival::colorsFor($side['name'])))
@@ -863,7 +865,7 @@ new #[Layout('layouts::public')] class extends Component {
                             @endif
                             <span class="{{ $side['lech'] ? 'drop-shadow-[0_0_14px_rgb(96_165_250/0.8)]' : '' }} max-w-full font-display text-lg font-bold leading-tight sm:text-2xl xl:text-3xl">{{ $side['name'] }}</span>
                             @unless ($needsTip)
-                                <x-ui.counter inline class="tip-counter mt-1" wire:model.live="{{ $side['model'] }}" :max="\App\Support\TipRules::MAX_GOALS" :disabled="!$this->isOpen" />
+                                <x-ui.counter inline class="tip-counter mt-auto pt-1" wire:model.live="{{ $side['model'] }}" :max="\App\Support\TipRules::MAX_GOALS" :disabled="!$this->isOpen" />
                             @endunless
                         </div>
                     @endforeach

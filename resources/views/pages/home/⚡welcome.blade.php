@@ -442,10 +442,11 @@ new #[Layout('layouts::public')] class extends Component {
                     <div class="ui-stripes pointer-events-none absolute inset-0"></div>
                     {{-- Tablica: gospodarz (zawsze z lewej, więc bez plakietek dom/wyjazd), wynik albo „vs”, gość --}}
                     <div class="relative my-auto flex flex-col gap-6">
-                    <div class="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-8">
+                    {{-- Paski barw i nazwy od góry (items-start), żeby dwuwierszowa nazwa nie przesuwała jednej strony --}}
+                    <div class="relative grid grid-cols-[1fr_auto_1fr] items-start gap-3 sm:gap-8">
                         @foreach ($sides as $index => $side)
                             @if ($index === 1)
-                                <div class="flex flex-col items-center gap-1">
+                                <div class="flex flex-col items-center gap-1 self-center">
                                     @if ($played)
                                         <div class="{{ $lechWon ? 'bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-200' : ($lechLost ? 'bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-200' : 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200') }} flex items-center gap-2 rounded-xl px-4 py-1.5 font-display text-3xl font-bold tabular-nums sm:text-4xl">
                                             <span>{{ $sides[0]['goals'] }}</span><span class="opacity-60">:</span><span>{{ $sides[1]['goals'] }}</span>
@@ -641,10 +642,10 @@ new #[Layout('layouts::public')] class extends Component {
                     <span class="flex items-center gap-1.5"><x-ui.icon name="bolt" variant="micro" class="comp-accent" />{{ __('Duel of the matchday') }}</span>
                     <span class="truncate opacity-80">{{ $duel['competition'] }} &middot; {{ __('Matchday :number', ['number' => $this->matchday->number]) }}</span>
                 </div>
-                <div class="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-6">
+                <div class="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 sm:gap-6">
                     @foreach ([['home', 'items-end text-right'], ['away', 'items-start text-left']] as [$side, $align])
                         @if ($side === 'away')
-                            <div class="text-center">
+                            <div class="self-center text-center">
                                 @if ($duelPlayed)
                                     <span class="comp-badge inline-block min-w-14 rounded-xl px-2 py-1 font-display text-2xl font-black tabular-nums shadow sm:min-w-20 sm:px-3 sm:text-3xl">{{ $duel['home_goals'] }}:{{ $duel['away_goals'] }}</span>
                                 @else
