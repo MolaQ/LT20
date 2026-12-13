@@ -1,14 +1,18 @@
 {{--
     Gablota trofeów (profil zespołu, profil bota, podgląd w panelu Hall of Fame). Puchary stoją na półce (wyrównane do dołu),
     a ich wysokość idzie za hierarchią (HallOfFame::trophyScale): Liga Legend, mistrz Ekstraklasy i Liga Mistrzów największe,
-    nagrody indywidualne najmniejsze. $items: lista {key, label, count, seasons}; $icons: klucz => adres ikony.
+    nagrody indywidualne najmniejsze. Wielkości (procent) ustawia się w panelu Hall of Fame.
+    $items: lista {key, label, count, seasons}; $icons: klucz => adres ikony;
+    $scales: opcjonalnie klucz => procent (podgląd w panelu przed zapisem).
 --}}
-@props(['items' => [], 'icons' => []])
+@props(['items' => [], 'icons' => [], 'scales' => []])
 
 <div {{ $attributes->class('grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4') }}>
     @foreach ($items as $item)
         @php
-            $scale = \App\Support\HallOfFame::trophyScale($item['key']);
+            $scale = isset($scales[$item['key']]) && is_numeric($scales[$item['key']])
+                ? max(\App\Support\HallOfFame::SCALE_MIN, min(\App\Support\HallOfFame::SCALE_MAX, (int) $scales[$item['key']]))
+                : \App\Support\HallOfFame::trophyScale($item['key']);
             $height = (int) round(96 * $scale / 100);
         @endphp
         <div class="flex flex-col items-center gap-2 rounded-xl border border-ui-line p-4 text-center" wire:key="cab-{{ $item['key'] }}">

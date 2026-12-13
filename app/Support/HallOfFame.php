@@ -95,6 +95,7 @@ final class HallOfFame
     public static function forget(): void
     {
         self::$values = null;
+        self::$scales = null;
         self::$before = [];
     }
 
@@ -218,11 +219,22 @@ final class HallOfFame
         return $index === false ? PHP_INT_MAX : $index;
     }
 
+    /** Przedrostek klucza wielkości pucharu w tabeli hall_of_fame_settings (np. „scale:league_1”). */
+    public const SCALE_PREFIX = 'scale:';
+
+    /** Dozwolony zakres wielkości pucharu w gablocie (procent wysokości półki). */
+    public const SCALE_MIN = 10;
+
+    public const SCALE_MAX = 100;
+
+    /** @var array<string, int>|null */
+    private static ?array $scales = null;
+
     /**
-     * Wielkość pucharu w gablocie w procentach (hierarchia trofeów): najważniejsze trofea drużynowe są największe,
-     * nagrody indywidualne i królowie strzelców najmniejsze.
+     * Domyślna wielkość pucharu w gablocie w procentach (hierarchia trofeów): najważniejsze trofea drużynowe są największe,
+     * nagrody indywidualne i królowie strzelców najmniejsze. Wartość z panelu (trophyScale) ma pierwszeństwo.
      */
-    public static function trophyScale(string $key): int
+    public static function defaultTrophyScale(string $key): int
     {
         return match (true) {
             // Król Sparingów (11.12.2026): malutka statuetka, pół wielkości najważniejszych trofeów.
@@ -232,6 +244,36 @@ final class HallOfFame
             $key === CompetitionType::Conference->value, str_starts_with($key, 'league_') => 75,
             default => 62,
         };
+    }
+
+    /** Wielkość pucharu w gablocie w procentach: ustawiona w panelu Hall of Fame albo domyślna. */
+    public static function trophyScale(string $key): int
+    {
+        return self::trophyScales()[$key] ?? self::defaultTrophyScale($key);
+    }
+
+    /**
+     * Wielkości wszystkich trofeów (klucz => procent), z panelu albo domyślne.
+     *
+     * @return array<string, int>
+     */
+    public static function trophyScales(): array
+    {
+        if (self::$scales === null) {
+            $saved = Schema::hasTable('hall_of_fame_settings')
+                ? DB::table('hall_of_fame_settings')->where('key', 'like', self::SCALE_PREFIX.'%')->pluck('value', 'key')->all()
+                : [];
+
+            self::$scales = [];
+            foreach (array_keys(self::trophies()) as $key) {
+                $value = $saved[self::SCALE_PREFIX.$key] ?? null;
+                self::$scales[$key] = $value === null
+                    ? self::defaultTrophyScale($key)
+                    : max(self::SCALE_MIN, min(self::SCALE_MAX, (int) round((float) $value)));
+            }
+        }
+
+        return self::$scales;
     }
 
     /** @return array<string, string> klucz trofeum => adres ikony */
