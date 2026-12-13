@@ -309,6 +309,18 @@ new class extends Component {
         $this->checkRecalc();
     }
 
+    /** Przycisk „Przelicz teraz (bez kolejki)”: zadanie za długo czeka w kolejce, bo worker albo cron nie działa. */
+    public function recalculateNow(): void
+    {
+        if (!$this->guard() || !$this->matchday || !\App\Support\RecalcProgress::stalled($this->matchday->id)) {
+            return;
+        }
+
+        $this->recalcRunning = true;
+        \App\Support\RecalcProgress::runNow($this->matchday->id);
+        $this->checkRecalc();
+    }
+
     /** Odpytywane co chwilę (wire:poll), dopóki przeliczenie trwa. */
     public function checkRecalc(): void
     {
@@ -826,6 +838,14 @@ new class extends Component {
                                     </div>
                                     @if (($progress['status'] ?? '') === 'queued')
                                         <x-ui.text class="text-xs">{{ __('The recalculation starts within a minute (queue worker or cron).') }}</x-ui.text>
+                                        @if (\App\Support\RecalcProgress::stalled($md->id))
+                                            {{-- Worker albo cron nie działa: przeliczenie od razu, w tym żądaniu (RecalcProgress::runNow) --}}
+                                            <x-ui.text class="text-xs">{{ __('The queue is not responding. You can recalculate right away, it may take a minute.') }}</x-ui.text>
+                                            <x-ui.btn class="w-full" size="sm" variant="primary" icon="bolt" wire:click="recalculateNow" wire:loading.attr="disabled" wire:target="recalculateNow">
+                                                <span wire:loading.remove wire:target="recalculateNow">{{ __('Recalculate now (without the queue)') }}</span>
+                                                <span wire:loading wire:target="recalculateNow">{{ __('Recalculating without the queue') }}…</span>
+                                            </x-ui.btn>
+                                        @endif
                                     @endif
                                 </div>
                             @else

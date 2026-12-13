@@ -6,6 +6,7 @@ use App\Jobs\RecalculateMatchday;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /**
  * Postęp przeliczenia kolejki w tle (pasek postępu w panelu admina). Zapis w cache, bo zadanie działa
@@ -17,6 +18,9 @@ final class RecalcProgress
 {
     private const TTL = 3600;
 
+    /** Po tylu sekundach w kolejce panel proponuje przeliczenie od razu, bez workera (13.12.2026). */
+    public const STALL_AFTER = 90;
+
     /**
      * Magazyn plikowy, a nie domyślny: przeliczenie działa w transakcji bazy, więc wpisy do cache w bazie
      * byłyby widoczne dopiero po jej końcu i pasek stałby w miejscu.
@@ -26,7 +30,7 @@ final class RecalcProgress
         return Cache::store(config('cache.stores.file') ? 'file' : null);
     }
 
-    /** @return array{percent: int, label: string, status: string, message: string}|null */
+    /** @return array{percent: int, label: string, status: string, message: string, at?: int}|null */
     public static function get(int $matchdayId): ?array
     {
         return self::store()->get(self::key($matchdayId));
@@ -39,7 +43,38 @@ final class RecalcProgress
             'label' => $label,
             'status' => $status,
             'message' => $message,
+            'at' => time(),
         ], self::TTL);
+    }
+
+    /**
+     * Zadanie czeka w kolejce dłużej niż STALL_AFTER: worker albo cron na serwerze nie działa (13.12.2026, kolejka 6
+     * stała na „Czeka w kolejce”). Panel pokazuje wtedy przycisk przeliczenia od razu (runNow).
+     */
+    public static function stalled(int $matchdayId): bool
+    {
+        $progress = self::get($matchdayId);
+
+        return ($progress['status'] ?? null) === 'queued' && time() - (int) ($progress['at'] ?? time()) >= self::STALL_AFTER;
+    }
+
+    /**
+     * Przeliczenie od razu, w tym żądaniu, bez workera kolejki. To samo zadanie co w kolejce (z blokadą w
+     * RecalculateMatchday), więc gdy worker jednak ruszy, nie przeliczy kolejki równolegle.
+     */
+    public static function runNow(int $matchdayId): void
+    {
+        @set_time_limit(900);
+        ignore_user_abort(true);
+
+        self::set($matchdayId, 3, __('Recalculating without the queue'));
+
+        try {
+            app()->call([new RecalculateMatchday($matchdayId), 'handle']);
+        } catch (Throwable $e) {
+            report($e);
+            self::set($matchdayId, 100, __('Stopped'), 'failed', __('Recalculation failed. Details are in the logs.'));
+        }
     }
 
     /** Wysyła przeliczenie kolejki do kolejki zadań. Przy QUEUE_CONNECTION=sync kończy się od razu. */

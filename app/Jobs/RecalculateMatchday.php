@@ -10,6 +10,7 @@ use Illuminate\Bus\Batchable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
@@ -39,6 +40,21 @@ class RecalculateMatchday implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        // Jedno przeliczenie kolejki naraz: z workera albo z przycisku „Przelicz teraz (bez kolejki)” (RecalcProgress::runNow).
+        $lock = Cache::lock('recalculate-matchday:'.$this->matchdayId, $this->timeout + 60);
+        if (! $lock->get()) {
+            return;
+        }
+
+        try {
+            $this->recalculate($action);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function recalculate(SaveMatchdayResult $action): void
+    {
         $matchday = Matchday::findOrFail($this->matchdayId);
         RecalcProgress::set($matchday->id, 5, __('Starting'));
 
