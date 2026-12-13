@@ -286,7 +286,7 @@ test('the friendlies page lists teams with free slots and the pool, and a pool p
         ->and($available->has($busy->id))->toBeFalse();
 
     Livewire::actingAs($me)->test('pages::friendlies')
-        ->assertSee(__('Free for a friendly'))
+        ->assertSee(__('Point at a rival'))
         ->assertSee('Drużyna 4');
 
     Friendlies::challenge($me, $matchday, $pool->fresh());

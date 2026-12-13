@@ -145,7 +145,7 @@ new #[Layout('layouts::shell')] class extends Component {
      * @return list<array{set: string, kind: string, title: string, sub: string}>
      */
     #[Computed]
-    public function slots(): array
+    public function places(): array
     {
         $md = $this->matchday;
         if (! $md) {
@@ -389,7 +389,7 @@ new #[Layout('layouts::shell')] class extends Component {
 
     private function refresh(): void
     {
-        unset($this->active, $this->room, $this->blocker, $this->invite, $this->mySet, $this->results, $this->available, $this->seasonRank, $this->slots, $this->drawPool, $this->meetings);
+        unset($this->active, $this->room, $this->blocker, $this->invite, $this->mySet, $this->results, $this->available, $this->seasonRank, $this->places, $this->drawPool, $this->meetings);
     }
 }; ?>
 
@@ -432,17 +432,17 @@ new #[Layout('layouts::shell')] class extends Component {
                     @endforeach
                 </div>
             </div>
-            @if ($this->slots !== [])
+            @if ($this->places !== [])
                 <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    @foreach ($this->slots as $slot)
-                        <div wire:key="slot-{{ $slot['set'] }}" @class([
+                    @foreach ($this->places as $place)
+                        <div wire:key="slot-{{ $place['set'] }}" @class([
                             'min-w-0 rounded-2xl px-3 py-2.5',
-                            'bg-black/25 ring-1 ring-white/15' => $slot['kind'] === 'entry',
-                            'bg-[var(--c-accent)] text-[var(--c-bg2)]' => $slot['kind'] === 'taken',
-                            'border-2 border-dashed border-[var(--c-accent)] bg-white/10' => in_array($slot['kind'], ['soon', 'link', 'free'], true),
+                            'bg-black/25 ring-1 ring-white/15' => $place['kind'] === 'entry',
+                            'bg-[var(--c-accent)] text-[var(--c-bg2)]' => $place['kind'] === 'taken',
+                            'border-2 border-dashed border-[var(--c-accent)] bg-white/10' => in_array($place['kind'], ['soon', 'link', 'free'], true),
                         ])>
-                            <b class="block truncate text-sm" title="{{ $slot['title'] }}">{{ $slot['title'] }}</b>
-                            <span class="block truncate text-xs opacity-80">{{ $slot['sub'] }}</span>
+                            <b class="block truncate text-sm" title="{{ $place['title'] }}">{{ $place['title'] }}</b>
+                            <span class="block truncate text-xs opacity-80">{{ $place['sub'] }}</span>
                         </div>
                     @endforeach
                 </div>
