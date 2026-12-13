@@ -89,6 +89,20 @@ new class extends Component {
         return !$this->matchday || SaveMatchdayResult::canEdit($this->matchday);
     }
 
+    /**
+     * Skład meczu (13.12.2026): składy są znane ok. godzinę przed meczem, więc jedenastkę i ławkę można wpisać
+     * także przed gwizdkiem. Wynik, protokół i etap meczu dalej dopiero po rozpoczęciu (editable).
+     */
+    #[Computed]
+    public function lineupEditable(): bool
+    {
+        if (!$this->lechMatch || !auth()->user()?->can(Permission::SeasonEdit->value)) {
+            return false;
+        }
+
+        return !$this->matchday || SaveMatchdayResult::canEdit($this->matchday, lineup: true);
+    }
+
     /** Występy w kolejności dodania, klucz = id zawodnika. */
     #[Computed]
     public function appearances()
@@ -325,7 +339,7 @@ new class extends Component {
     /** Klik w kolumnie: dodaje zawodnika (pierwsze 11 do wyjściowej jedenastki, potem rezerwowi) albo go usuwa. */
     public function togglePlayer(int $playerId): void
     {
-        if (!$this->guard() || !isset($this->playersById[$playerId])) {
+        if (!$this->guardLineup() || !isset($this->playersById[$playerId])) {
             return;
         }
 
@@ -374,7 +388,7 @@ new class extends Component {
     public function copyPreviousLineup(): void
     {
         $previous = $this->previousMatch;
-        if (!$this->guard() || !$previous || $this->appearances->isNotEmpty()) {
+        if (!$this->guardLineup() || !$previous || $this->appearances->isNotEmpty()) {
             return;
         }
 
@@ -401,7 +415,7 @@ new class extends Component {
     /** Przeniesienie między wyjściową jedenastką a rezerwowymi. */
     public function toggleRole(int $playerId): void
     {
-        $a = $this->appearance($playerId);
+        $a = $this->guardLineup() ? $this->appearances->get($playerId) : null;
         if (!$a) {
             return;
         }
@@ -511,11 +525,6 @@ new class extends Component {
      | POMOCNICZE
      * ================================================================*/
 
-    private function appearance(int $playerId): ?MatchAppearance
-    {
-        return $this->guard() ? $this->appearances->get($playerId) : null;
-    }
-
     /** Koniec meczu na osi: 90 minut albo koniec dogrywki. */
     private function end(): int
     {
@@ -617,9 +626,23 @@ new class extends Component {
         return true;
     }
 
+    /** Jak guard(), ale dla składu: przed rozpoczęciem meczu też wolno. */
+    private function guardLineup(): bool
+    {
+        abort_unless(auth()->user()?->can(Permission::SeasonEdit->value), 403);
+
+        if (!$this->lineupEditable) {
+            $this->dispatch('ui-toast', variant: 'danger', text: __('This match report cannot be changed now.'));
+
+            return false;
+        }
+
+        return true;
+    }
+
     private function refresh(): void
     {
-        unset($this->lechMatch, $this->matchday, $this->editable, $this->appearances, $this->events, $this->totals, $this->columns, $this->playersById, $this->warnings, $this->previousMatch);
+        unset($this->lechMatch, $this->matchday, $this->editable, $this->lineupEditable, $this->appearances, $this->events, $this->totals, $this->columns, $this->playersById, $this->warnings, $this->previousMatch);
     }
 }; ?>
 
@@ -631,6 +654,7 @@ new class extends Component {
             $match = $this->lechMatch;
             $md = $this->matchday;
             $editable = $this->editable;
+            $lineupEditable = $this->lineupEditable;
             $appearances = $this->appearances;
             $players = $this->playersById;
             $totals = $this->totals;
@@ -965,7 +989,7 @@ new class extends Component {
                         {{ __('Bench') }}: {{ $subs->count() }}
                     </span>
                     <x-ui.text class="text-xs">{{ __('Click players in the coach\'s order: the first eleven start, the next ones sit on the bench.') }}</x-ui.text>
-                    @if ($editable && $appearances->isEmpty() && ($previous = $this->previousMatch))
+                    @if ($lineupEditable && $appearances->isEmpty() && ($previous = $this->previousMatch))
                         {{-- Skład z poprzedniego meczu: najczęściej trener zmienia 1–2 zawodników, resztę poprawiasz klikiem --}}
                         <x-ui.btn size="sm" variant="primary" icon="arrow-path" wire:click="copyPreviousLineup" class="max-lg:w-full">
                             {{ __('Line-up from the previous match') }} ({{ $previous->opponent }})
@@ -990,7 +1014,7 @@ new class extends Component {
                                     @endphp
                                     <li wire:key="pick-{{ $player->id }}">
                                         {{-- Wybrany: jasne tło i znacznik XI (jedenastka) albo Ł (ławka) --}}
-                                        <button type="button" wire:click="togglePlayer({{ $player->id }})" @disabled(!$editable)
+                                        <button type="button" wire:click="togglePlayer({{ $player->id }})" @disabled(!$lineupEditable)
                                             class="{{ $a ? 'border-lech-600 bg-lech-50 font-semibold text-lech-900 dark:bg-lech-500/10 dark:text-lech-100' : 'border-transparent text-ui-ink hover:bg-ui-raised' }} flex w-full items-center gap-2 border-l-4 px-2 py-2.5 text-left text-sm transition disabled:cursor-default lg:py-1.5">
                                             <span class="w-5 shrink-0 text-right text-xs tabular-nums text-zinc-400">{{ $player->number }}</span>
                                             <span class="min-w-0 flex-1 truncate">{{ $player->name }}</span>
@@ -1199,7 +1223,7 @@ new class extends Component {
                                                         <div class="flex items-center gap-1.5 whitespace-nowrap">
                                                             <span class="w-4 text-[10px] font-semibold uppercase text-zinc-400">{{ $player->position->short() }}</span>
                                                             <span class="font-medium">{{ $player->name }}</span>
-                                                            @if ($editable)
+                                                            @if ($lineupEditable)
                                                                 <button type="button" wire:click="toggleRole({{ $a->lech_player_id }})" class="rounded px-1 text-[10px] font-semibold text-club hover:bg-lech-50 "
                                                                     title="{{ $a->started ? __('To the bench') : __('To the eleven') }}">{{ $a->started ? '↓' . __('Sub') : '↑' . __('XI') }}</button>
                                                             @endif
@@ -1245,7 +1269,7 @@ new class extends Component {
                                                     </td>
                                                     <td class="px-2 py-1.5 text-center font-bold tabular-nums text-club">{{ \App\Support\ClubStats::experience($a->experience) }}</td>
                                                     <td class="px-1 py-1.5 text-center">
-                                                        @if ($editable)
+                                                        @if ($lineupEditable)
                                                             <x-ui.btn size="xs" variant="ghost" icon="x-mark" wire:click="togglePlayer({{ $a->lech_player_id }})" :aria-label="__('Remove')" />
                                                         @endif
                                                     </td>
