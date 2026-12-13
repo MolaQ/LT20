@@ -30,7 +30,7 @@ final class RecalcProgress
         return Cache::store(config('cache.stores.file') ? 'file' : null);
     }
 
-    /** @return array{percent: int, label: string, status: string, message: string}|null */
+    /** @return array{percent: int, label: string, status: string, message: string, at?: int}|null */
     public static function get(int $matchdayId): ?array
     {
         return self::store()->get(self::key($matchdayId));
