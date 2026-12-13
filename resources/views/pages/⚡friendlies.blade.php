@@ -139,6 +139,20 @@ new #[Layout('layouts::shell')] class extends Component {
     }
 
     /**
+     * Rachunki do wyrównania (13.12.2026): drużyny z listy, z którymi przegrałem ostatnie spotkanie albo mam ujemny
+     * bilans (Rivals::grudges): user_id => powód.
+     *
+     * @return array<int, string>
+     */
+    #[Computed]
+    public function grudges(): array
+    {
+        $ids = [...array_map(fn (array $row) => $row['user']->id, $this->available), ...$this->results->pluck('id')->all()];
+
+        return \App\Support\Rivals::grudges($this->me()->id, array_values(array_unique($ids)));
+    }
+
+    /**
      * Moje miejsca w najbliższej kolejce, po typach rozgrywek: rozgrywki sezonu, umówiony sparing, link czekający
      * na znajomego, pewne miejsce w puli (rywal wkrótce) albo wolne miejsce.
      *
@@ -389,7 +403,7 @@ new #[Layout('layouts::shell')] class extends Component {
 
     private function refresh(): void
     {
-        unset($this->active, $this->room, $this->blocker, $this->invite, $this->mySet, $this->results, $this->available, $this->seasonRank, $this->places, $this->drawPool, $this->meetings);
+        unset($this->active, $this->room, $this->blocker, $this->invite, $this->mySet, $this->results, $this->available, $this->seasonRank, $this->places, $this->drawPool, $this->meetings, $this->grudges);
     }
 }; ?>
 
@@ -408,6 +422,7 @@ new #[Layout('layouts::shell')] class extends Component {
     // Bęben: twarze drużyn z puli (do 40), wylosowana zawsze jest wśród nich.
     $faces = array_slice($drawPool, 0, 40);
     // Bilans z rywalem: „jeszcze nie graliście” albo „grał z Tobą n×”.
+    $grudges = $this->grudges;
     $history = fn (int $id) => ($met[$id] ?? 0) === 0 ? ['good', __('not played yet')] : ['default', __('played you :n×', ['n' => $met[$id]])];
 @endphp
 
@@ -551,6 +566,9 @@ new #[Layout('layouts::shell')] class extends Component {
                                 <div class="min-w-0">
                                     <b class="block truncate font-display text-2xl uppercase leading-tight">{{ Friendlies::teamName($row['user']) }}</b>
                                     <small class="text-xs opacity-80" x-text="done ? @js(__('Your rival!')) : @js(__('drawing…'))"></small>
+                                    @if (isset($grudges[$row['user']->id]))
+                                        <span x-show="done" x-cloak class="mt-1 inline-flex rounded-full bg-black/30 px-2 py-0.5 text-[11px] font-bold text-amber-300">{{ __('Chance for :reason', ['reason' => $grudges[$row['user']->id]]) }}</span>
+                                    @endif
                                 </div>
                             </div>
                         @endforeach
@@ -582,11 +600,14 @@ new #[Layout('layouts::shell')] class extends Component {
                 <div class="flex flex-col gap-1.5">
                     @forelse ($list as $i => $row)
                         @php [$tone, $text] = $history($row['user']->id); @endphp
-                        <div class="flex items-center gap-2 rounded-xl border border-ui-line px-2.5 py-2" wire:key="pick-{{ $row['user']->id }}" @if ($i >= 6) x-show="all" x-cloak @endif>
+                        <div @class(['flex items-center gap-2 rounded-xl border border-ui-line px-2.5 py-2', 'border-l-4 border-l-amber-400' => isset($grudges[$row['user']->id])]) wire:key="pick-{{ $row['user']->id }}" @if ($i >= 6) x-show="all" x-cloak @endif>
                             <x-crest :team="$row['user']" :size="22" />
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-semibold">{{ Friendlies::teamName($row['user']) }}</p>
                                 <div class="mt-0.5 flex flex-wrap gap-1">
+                                    @if (isset($grudges[$row['user']->id]))
+                                        <x-ui.chip variant="gold">{{ $grudges[$row['user']->id] }}</x-ui.chip>
+                                    @endif
                                     <x-ui.chip :variant="$tone">{{ $text }}</x-ui.chip>
                                     @if ($row['auto'])
                                         <x-ui.chip>{{ __('in the pool') }}</x-ui.chip>

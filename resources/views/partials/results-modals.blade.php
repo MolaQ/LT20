@@ -121,13 +121,11 @@
                                     {{ __('Head to head: :won W, :drawn D, :lost L', ['won' => $h2h['won'], 'drawn' => $h2h['drawn'], 'lost' => $h2h['lost']]) }}
                                 @endif
                             </div>
-                            @foreach (array_slice($h2h['meetings'], 0, 5) as $meeting)
-                                <div class="mt-1 flex items-center gap-2 text-xs">
-                                    <span class="{{ $formClasses[$meeting['outcome']] }} flex size-5 items-center justify-center rounded text-[10px] font-bold text-white">{{ __($meeting['outcome']) }}</span>
-                                    <span class="w-10 font-semibold tabular-nums">{{ $meeting['score'] }}</span>
-                                    <span class="text-ui-muted">{{ $meeting['season'] }} &middot; {{ $meeting['competition'] }} &middot; {{ __('Matchday :number', ['number' => $meeting['round']]) }}</span>
-                                </div>
-                            @endforeach
+                            <div class="mt-2 flex flex-col gap-1">
+                                @foreach (array_slice($h2h['meetings'], 0, 5) as $meeting)
+                                    @include('partials.h2h-meeting', ['meeting' => $meeting, 'formClasses' => $formClasses])
+                                @endforeach
+                            </div>
                         </div>
                     @endif
                 @else
