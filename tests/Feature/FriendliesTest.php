@@ -125,7 +125,7 @@ test('an automat and a player in the friendly pool accept a challenge at once', 
         ->and(Friendlies::challenge($me, $matchday, $pool->fresh())->status)->toBe(Friendly::ACCEPTED);
 });
 
-test('automats pair up an hour before kick-off and a pool player gets the best free automat', function () {
+test('automats are in the pool, pair up and fill every free slot of a pool player', function () {
     $matchday = friendlyMatchday();
     $automats = [];
     foreach ([1, 2, 3] as $position) {
@@ -138,10 +138,12 @@ test('automats pair up an hour before kick-off and a pool player gets the best f
     FriendlyPairing::join($human);
     expect(array_map(fn ($t) => $t->value, PlayerCompetitions::types($human->id, $matchday->season_id, 1)))->toBe(['league', 'cup', 'champions', 'legends']);
     FriendlyPairing::fill($matchday);
-    $friendly = Friendlies::activeFor($human->id, $matchday)->first();
-    expect($friendly?->status)->toBe(Friendly::ACCEPTED)
-        ->and($friendly?->opponent_id)->toBe($automats[1]->id)
-        ->and($human->fresh()->friendly_pool)->toBeTrue();
+    // Automaty są w puli jak gracze (13.12.2026): każde wolne miejsce gracza dostaje rywala-automat.
+    $rivals = Friendlies::activeFor($human->id, $matchday)->map(fn (Friendly $f) => $f->rivalOf($human->id)?->id)->sort()->values()->all();
+    expect($rivals)->toBe(collect($automats)->pluck('id')->sort()->values()->all())
+        ->and(Friendlies::openSets($human->id, $matchday))->toBe([])
+        ->and($human->fresh()->friendly_pool)->toBeTrue()
+        ->and($automats[1]->fresh()->friendly_pool)->toBeTrue();
 
     // Pary automatów: każdy gra z każdym najwyżej raz w kolejce, po kolei aż do limitu meczów.
     FriendlyPairing::automats($matchday);

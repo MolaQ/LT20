@@ -144,7 +144,8 @@ final class Friendlies
     public static function reservedInRound(int $userId, int $seasonId, int $round): array
     {
         $user = self::on() ? User::with('roles')->find($userId) : null;
-        $matchday = $user && $user->friendly_pool ? self::nextMatchday() : null;
+        // Automat (też w puli) nie potrzebuje kart: dostaje rywali przy wypełnianiu puli, a skład ustawia, gdy gra.
+        $matchday = $user && $user->friendly_pool && ! Automat::where('user_id', $userId)->exists() ? self::nextMatchday() : null;
         if ($user === null || $matchday === null || (int) $matchday->season_id !== $seasonId || (int) $matchday->number !== $round || ! Players::canPlay($user)) {
             return [];
         }
