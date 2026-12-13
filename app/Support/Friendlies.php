@@ -22,6 +22,8 @@ use DomainException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
 use Throwable;
 
 /**
@@ -30,9 +32,10 @@ use Throwable;
  *  - jeden wolny typ rozgrywek = jedno miejsce na sparing (13.12.2026, wcześniej limit 4 meczów): gracz tylko w lidze
  *    ma 3 sparingi, po odpadnięciu z Pucharu Polski przy grze w Lidze Legend (dwa pojedynki) ma jeszcze sparing,
  *    a kto gra we wszystkich czterech typach rozgrywek, nie ma żadnego; sparingi umawia się do pierwszego gwizdka,
- *  - wyzwanie do gracza albo otwarty link (przyjmuje pierwszy, kto go otworzy i może zagrać); ta sama para gra
- *    w kolejce najwyżej jeden sparing; wyzwany musi przyjąć, chyba że jest automatem albo w puli sparingów
- *    (sam akceptuje, App\Support\FriendlyPairing),
+ *  - wyzwanie do drużyny (wskazanie albo losowanie) od razu jest sparingiem, bez akceptacji i bez cofania
+ *    (13.12.2026); otwarty link przyjmuje pierwszy, kto go otworzy i może zagrać; ta sama para gra w kolejce
+ *    najwyżej jeden sparing; gracz z puli ma pewne miejsca, które najpóźniej 3 godziny przed meczem dostają
+ *    rywala (App\Support\FriendlyPairing),
  *  - wynik liczony jak pojedynek ligowy (ScoreMatchday): atak (typ i zawodnicy) minus obrona rywala; pytania
  *    w sparingach nie są aktywne (13.12.2026), żeby obie strony grały według tych samych zasad,
  *  - tylko prestiż: bilans na profilu, bez punktów do tabel, nagród i Hall of Fame. Zawodnicy ze sparingu dostają
@@ -128,6 +131,41 @@ final class Friendlies
             ->all();
 
         return array_values(array_unique(array_filter($sets, fn (string $set) => $set !== '')));
+    }
+
+    /**
+     * Pewne miejsca w puli (13.12.2026): gracz z puli sparingów ma w najbliższej kolejce zagwarantowany sparing w każdym
+     * wolnym typie rozgrywek, w którym jeszcze nie ma przyjętego sparingu. Od razu widzi kartę „Sparing · rywal wkrótce”
+     * i ustawia skład, a rywala dostaje najpóźniej 3 godziny przed meczem (FriendlyPairing::run). Wybory w miejscu,
+     * zawsze dostaje rywala: gracza z puli, automat albo bota (także spoza listy sezonu), więc nigdy nie zostaje puste.
+     *
+     * @return list<string>
+     */
+    public static function reservedInRound(int $userId, int $seasonId, int $round): array
+    {
+        $user = self::on() ? User::with('roles')->find($userId) : null;
+        $matchday = $user && $user->friendly_pool ? self::nextMatchday() : null;
+        if ($user === null || $matchday === null || (int) $matchday->season_id !== $seasonId || (int) $matchday->number !== $round || ! Players::canPlay($user)) {
+            return [];
+        }
+
+        return array_values(array_diff(self::freeSets($userId, $matchday), self::setsInRound($userId, $seasonId, $round)));
+    }
+
+    /** Nazwa miejsca w puli, które czeka na rywala (karta w typowaniu i składach). */
+    public static function waitingLabel(): string
+    {
+        return __('Friendly · rival soon');
+    }
+
+    /**
+     * Sparingowe typy rozgrywek gracza w kolejce: przyjęte sparingi i miejsca w puli czekające na rywala.
+     *
+     * @return list<string>
+     */
+    public static function friendlySetsInRound(int $userId, int $seasonId, int $round): array
+    {
+        return array_values(array_unique([...self::setsInRound($userId, $seasonId, $round), ...self::reservedInRound($userId, $seasonId, $round)]));
     }
 
     /** Ile meczów gracz rozgrywa w kolejce w rozgrywkach sezonu (Liga Legend bywa dwoma pojedynkami, wolny los się nie liczy). */
@@ -250,23 +288,19 @@ final class Friendlies
             'status' => Friendly::PENDING,
         ]);
 
-        // Automat i gracz z puli sparingów przyjmują od razu (gracz z puli dostaje push i mail).
-        if ($opponent && self::acceptsAutomatically($opponent)) {
-            self::accept($friendly, $opponent);
+        // Bez akceptacji (13.12.2026): wyzwanie do drużyny (wskazanie albo losowanie) od razu staje się sparingiem,
+        // a wyzwany dostaje push i mail. Czeka tylko otwarty link, dopóki ktoś go nie otworzy.
+        if ($opponent) {
+            try {
+                self::accept($friendly, $opponent, false);
+            } catch (DomainException $e) {
+                $friendly->delete();
+
+                throw $e;
+            }
             self::notifyAssigned($opponent, $friendly);
 
             return $friendly->refresh();
-        }
-
-        if ($opponent && Push::enabled() && $opponent->wantsPush('friendly')) {
-            $opponent->notify(new PushMessage(
-                'Friendly challenge',
-                ':team challenges you to a friendly in matchday :number. Accept it before kick-off!',
-                route('friendlies'),
-                'friendly-'.$friendly->id,
-                [],
-                ['team' => self::teamName($me), 'number' => $matchday->number],
-            ));
         }
 
         return $friendly;
@@ -277,7 +311,7 @@ final class Friendlies
      *
      * @throws DomainException
      */
-    public static function accept(Friendly $friendly, User $me): void
+    public static function accept(Friendly $friendly, User $me, bool $notifyChallenger = true): void
     {
         if (! self::on()) {
             throw new DomainException(__('Friendlies are turned off.'));
@@ -312,7 +346,7 @@ final class Friendlies
         Automats::refresh($me->id, $matchday);
 
         $challenger = $friendly->challenger;
-        if ($challenger && Push::enabled() && $challenger->wantsPush('friendly')) {
+        if ($notifyChallenger && $challenger && Push::enabled() && $challenger->wantsPush('friendly')) {
             $challenger->notify(new PushMessage(
                 'Friendly accepted',
                 ':team accepted your friendly in matchday :number. Set your squad and questions!',
@@ -353,22 +387,6 @@ final class Friendlies
             }
         } catch (Throwable $e) {
             Log::warning('Friendly '.$friendly->id.' notification: '.$e->getMessage());
-        }
-    }
-
-    /** Wyzwany odmawia. */
-    public static function decline(Friendly $friendly, User $me): void
-    {
-        if ($friendly->status === Friendly::PENDING && $friendly->opponent_id === $me->id) {
-            $friendly->update(['status' => Friendly::DECLINED]);
-        }
-    }
-
-    /** Wyzywający wycofuje wyzwanie, dopóki nikt go nie przyjął. */
-    public static function cancel(Friendly $friendly, User $me): void
-    {
-        if ($friendly->status === Friendly::PENDING && $friendly->challenger_id === $me->id) {
-            $friendly->update(['status' => Friendly::CANCELLED]);
         }
     }
 
@@ -416,19 +434,23 @@ final class Friendlies
     }
 
     /**
-     * Typy rozgrywek, w których bot (jego zespół w sezonie) może zagrać sparing w kolejce: wolne typy bez zajętych
-     * przez jego sparingi (jeden wolny typ = jedno miejsce, 13.12.2026).
+     * Typy rozgrywek, w których bot może zagrać sparing w kolejce: wolne typy bez zajętych przez jego sparingi (jeden
+     * wolny typ = jedno miejsce, 13.12.2026). Bot spoza listy sezonu (pauzujący) ma wolne wszystkie cztery typy.
      *
      * @return list<string>
      */
-    public static function botOpenSets(SeasonTeam $team, Matchday $matchday): array
+    public static function botOpenSets(int $botId, Matchday $matchday): array
     {
-        $alive = fn ($q) => $q->whereNull('eliminated_round')->orWhere('eliminated_round', '>=', $matchday->number);
-        $entries = CompetitionEntry::where('season_team_id', $team->id)->where($alive)->get();
-        $taken = Competition::whereIn('id', $entries->pluck('competition_id'))->get()
-            ->map(fn (Competition $competition) => $competition->type->scoreSet()->value)->unique()->values()->all();
+        $teamId = SeasonTeam::where('season_id', $matchday->season_id)->where('bot_id', $botId)->value('id');
+        $taken = [];
+        if ($teamId) {
+            $alive = fn ($q) => $q->whereNull('eliminated_round')->orWhere('eliminated_round', '>=', $matchday->number);
+            $entries = CompetitionEntry::where('season_team_id', $teamId)->where($alive)->get();
+            $taken = Competition::whereIn('id', $entries->pluck('competition_id'))->get()
+                ->map(fn (Competition $competition) => $competition->type->scoreSet()->value)->unique()->values()->all();
+        }
 
-        $friendlies = Friendly::where('matchday_id', $matchday->id)->where('opponent_bot_id', $team->bot_id)
+        $friendlies = Friendly::where('matchday_id', $matchday->id)->where('opponent_bot_id', $botId)
             ->where('status', Friendly::ACCEPTED)->pluck('opponent_set')->filter()->all();
 
         return array_values(array_diff(Questions::sets(), $taken, $friendlies));
@@ -448,16 +470,12 @@ final class Friendlies
 
         $friendlies = Friendly::where('matchday_id', $matchday->id)->where('status', Friendly::ACCEPTED)
             ->where(fn ($q) => $q->whereNotNull('opponent_id')->orWhereNotNull('opponent_bot_id'))->get();
-        // Boty typują jak w każdych rozgrywkach (BotTip zespołu bota w sezonie, ScoreMatchday::botTips).
-        $botTeams = SeasonTeam::where('season_id', $matchday->season_id)->whereNotNull('bot_id')->pluck('id', 'bot_id');
-        $botTips = BotTip::where('matchday_id', $matchday->id)->get()->keyBy('season_team_id');
-
         foreach ($friendlies as $friendly) {
             $sides = [];
             $opponent = $friendly->opponent_bot_id !== null ? [null, (int) $friendly->opponent_bot_id] : [(int) $friendly->opponent_id, null];
             foreach ([[$friendly->challenger_id, null, $friendly->challenger_set], [$opponent[0], $opponent[1], (string) $friendly->opponent_set]] as [$userId, $botId, $set]) {
-                $tip = $userId !== null ? $tips->get($userId) : $botTips->get($botTeams[$botId] ?? 0);
-                $points = $tip ? Scoring::tip($tip->lech_goals, $tip->opponent_goals, (int) $matchday->lech_goals, (int) $matchday->opponent_goals)['points'] : 0;
+                $tip = $userId !== null ? (($t = $tips->get($userId)) ? [(int) $t->lech_goals, (int) $t->opponent_goals] : null) : self::botTip($matchday, (int) $botId);
+                $points = $tip ? Scoring::tip($tip[0], $tip[1], (int) $matchday->lech_goals, (int) $matchday->opponent_goals)['points'] : 0;
                 $lineup = $lineups[Squad::clubKey($userId, $botId)][$set] ?? [];
                 // Bez pytań (13.12.2026): w sparingach liczy się tylko typ i skład.
                 $sides[] = [
@@ -476,6 +494,26 @@ final class Friendlies
         }
 
         return $friendlies->count();
+    }
+
+    /**
+     * Typ bota w sparingu: bot z listy sezonu typuje jak w rozgrywkach (BotTip, ScoreMatchday::botTips), a bot spoza
+     * listy (pauzujący, 13.12.2026) ma stały losowy typ na kolejkę. [bramki Lecha, bramki rywala] albo null.
+     *
+     * @return array{0: int, 1: int}|null
+     */
+    public static function botTip(Matchday $matchday, int $botId): ?array
+    {
+        $teamId = SeasonTeam::where('season_id', $matchday->season_id)->where('bot_id', $botId)->value('id');
+        if ($teamId) {
+            $tip = BotTip::where('matchday_id', $matchday->id)->where('season_team_id', $teamId)->first();
+
+            return $tip ? [(int) $tip->lech_goals, (int) $tip->opponent_goals] : null;
+        }
+
+        $random = new Randomizer(new Mt19937(crc32('friendly-tip-'.$matchday->id.'-'.$botId)));
+
+        return [$random->getInt(0, BotTip::MAX_GOALS), $random->getInt(0, BotTip::MAX_GOALS)];
     }
 
     /**
@@ -522,15 +560,13 @@ final class Friendlies
         $friendlies = Friendly::where('matchday_id', $matchday->id)->where('status', Friendly::ACCEPTED)->whereNotNull('settled_at')
             ->where(fn ($q) => $q->whereNotNull('opponent_id')->orWhereNotNull('opponent_bot_id'))->get();
         $tips = Tip::where('matchday_id', $matchday->id)->get()->keyBy('user_id');
-        $botTeams = SeasonTeam::where('season_id', $matchday->season_id)->whereNotNull('bot_id')->pluck('id', 'bot_id');
-        $botTips = BotTip::where('matchday_id', $matchday->id)->get()->keyBy('season_team_id');
 
         foreach ($friendlies as $friendly) {
             $sides = [];
             $opponent = $friendly->opponent_bot_id !== null ? [null, (int) $friendly->opponent_bot_id] : [(int) $friendly->opponent_id, null];
             foreach ([[(int) $friendly->challenger_id, null, (string) $friendly->challenger_set], [$opponent[0], $opponent[1], (string) $friendly->opponent_set]] as [$userId, $botId, $set]) {
-                $tip = $userId !== null ? $tips->get($userId) : $botTips->get($botTeams[$botId] ?? 0);
-                $points = $tip ? Scoring::tip($tip->lech_goals, $tip->opponent_goals, (int) $matchday->lech_goals, (int) $matchday->opponent_goals)['points'] : 0;
+                $tip = $userId !== null ? (($t = $tips->get($userId)) ? [(int) $t->lech_goals, (int) $t->opponent_goals] : null) : self::botTip($matchday, (int) $botId);
+                $points = $tip ? Scoring::tip($tip[0], $tip[1], (int) $matchday->lech_goals, (int) $matchday->opponent_goals)['points'] : 0;
                 $lineup = self::lineup($matchday, $userId, $botId, $set);
                 $sides[] = ['offense' => $points + $lineup['attack'], 'defense' => $lineup['defense'], 'own_goals' => $lineup['own_goals']];
             }

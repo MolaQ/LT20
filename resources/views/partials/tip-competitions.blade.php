@@ -16,7 +16,7 @@
 <div id="tip-competitions" data-share-target class="flex flex-1 scroll-mt-24 flex-col gap-3">
     @php
         // Sparing (27.11.2026) zajmuje wolny typ rozgrywek: kafelek rozgrywek, z których gracz odpadł, zostaje wyszarzony.
-        $friendlySets = $this->friendlies->keys()->all();
+        $friendlySets = [...$this->friendlies->keys()->all(), ...$this->waitingFriendlies];
         $isPlaying = fn ($e) => isset($this->questionSets[$e['type']->scoreSet()->value]) && (($e['friendly'] ?? false) || ! in_array($e['type']->scoreSet()->value, $friendlySets, true));
         $playingCount = collect($this->competitionTiles)->filter($isPlaying)->count();
     @endphp
@@ -37,7 +37,8 @@
                 $playing = $isPlaying($entry);
                 $isActive = $playing && $setValue === $active;
                 $line = $lines->get($setValue);
-                $questions = count($line['questions'] ?? []);
+                // W sparingach pytania nie są aktywne (13.12.2026).
+                $questions = ($entry['friendly'] ?? false) ? 0 : count($line['questions'] ?? []);
             @endphp
             <button type="button" @if ($playing) wire:click="pickSet('{{ $setValue }}')" @else disabled @endif wire:key="tip-comp-{{ $entry['competition_id'] }}"
                 style="{{ \App\Support\CompetitionColors::style($entry['trophy']) }}" @if ($isActive) aria-current="true" @endif

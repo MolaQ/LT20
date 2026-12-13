@@ -1,8 +1,6 @@
 <?php
 
-use App\Models\BotTip;
 use App\Models\Friendly;
-use App\Models\SeasonTeam;
 use App\Models\Tip;
 use App\Support\Friendlies;
 use App\Support\Rivals;
@@ -56,12 +54,13 @@ new class extends Component {
         foreach ($parties as $index => $party) {
             $tip = null;
             if ($party['user_id'] !== null) {
-                $tip = Tip::where('matchday_id', $matchday->id)->where('user_id', $party['user_id'])->first();
+                $own = Tip::where('matchday_id', $matchday->id)->where('user_id', $party['user_id'])->first();
+                $tip = $own ? [(int) $own->lech_goals, (int) $own->opponent_goals] : null;
             } elseif ($party['bot_id'] !== null) {
-                $teamId = SeasonTeam::where('season_id', $matchday->season_id)->where('bot_id', $party['bot_id'])->value('id');
-                $tip = $teamId ? BotTip::where('matchday_id', $matchday->id)->where('season_team_id', $teamId)->first() : null;
+                // Bot z listy sezonu albo spoza niej (Friendlies::botTip).
+                $tip = Friendlies::botTip($matchday, $party['bot_id']);
             }
-            $points = $tip && $hasResult ? Scoring::tip((int) $tip->lech_goals, (int) $tip->opponent_goals, (int) $matchday->lech_goals, (int) $matchday->opponent_goals)['points'] : null;
+            $points = $tip && $hasResult ? Scoring::tip($tip[0], $tip[1], (int) $matchday->lech_goals, (int) $matchday->opponent_goals)['points'] : null;
 
             // Skład od pierwszego gwizdka, dorobek z raportu meczu (Friendlies::lineup, jak przy rozliczeniu).
             $lineup = $phase === Rivals::OPEN ? ['picks' => [], 'attack' => 0, 'defense' => 0, 'own_goals' => 0]
@@ -75,7 +74,7 @@ new class extends Component {
                 'goals' => $party['goals'],
                 // Typ widać po rozliczeniu, wcześniej tylko czy jest.
                 'tipped' => $tip !== null,
-                'tip' => $tip && $played ? $matchday->orderScore($tip->lech_goals, $tip->opponent_goals) : null,
+                'tip' => $tip && $played ? $matchday->orderScore($tip[0], $tip[1]) : null,
                 'points' => $played ? $points : null,
                 'players' => $lineup['picks'],
                 'attack' => $lineup['attack'],
