@@ -37,7 +37,7 @@ const showPreview = (blob, file, labels) => {
 
     const box = document.createElement('div');
     box.style.cssText =
-        'display:flex;flex-direction:column;gap:12px;max-width:min(640px,100%);max-height:100%;padding:16px;border-radius:16px;background:var(--ui-surface,#fff);color:var(--ui-ink,#0d1a33);box-shadow:0 20px 50px rgba(0,0,0,.3)';
+        'display:flex;flex-direction:column;gap:12px;max-width:min(640px,100%);max-height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:16px;border-radius:16px;background:var(--ui-surface,#fff);color:var(--ui-ink,#0d1a33);box-shadow:0 20px 50px rgba(0,0,0,.3)';
 
     const heading = document.createElement('div');
     heading.textContent = labels.title;
@@ -267,6 +267,8 @@ const showPreview = (blob, file, labels) => {
     overlay.addEventListener('click', (e) => e.target === overlay && close());
     document.addEventListener('keydown', onKey);
     box.append(heading, img, note, textBox, ...(scheduleRow ? [scheduleRow] : []), buttons);
+    // Na telefonie okno bywa wyższe od ekranu: części nie ściskają się, tylko całe okno się przewija.
+    for (const child of box.children) child.style.flexShrink = '0';
     overlay.appendChild(box);
     document.body.appendChild(overlay);
     buttons.lastChild.focus();
