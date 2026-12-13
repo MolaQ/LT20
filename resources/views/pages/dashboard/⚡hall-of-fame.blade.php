@@ -31,9 +31,13 @@ new class extends Component {
 
     public $icon = null;
 
+    /** Wielkość pucharu w gablocie: klucz trofeum => procent (tekst z formularza). */
+    public array $scales = [];
+
     public function mount(): void
     {
         $this->values = array_map(fn($v) => (string) $v, HallOfFame::values());
+        $this->scales = array_map(fn($v) => (string) $v, HallOfFame::trophyScales());
     }
 
     public function render(): View
@@ -111,6 +115,48 @@ new class extends Component {
     public function resetValues(): void
     {
         $this->values = array_map(fn($v) => (string) $v, HallOfFame::DEFAULTS);
+        $this->dispatch('ui-toast', text: __('Default values restored in the form. Save to keep them.'));
+    }
+
+    /** Zapis wielkości pucharów w gablocie (wiersze „scale:<klucz>” w hall_of_fame_settings). */
+    public function saveScales(): void
+    {
+        $this->authorizeAbility(Permission::SeasonEdit);
+
+        $trophies = HallOfFame::trophies();
+        $rules = [];
+        foreach (array_keys($trophies) as $key) {
+            $rules['scales.' . $key] = ['required', 'integer', 'min:' . HallOfFame::SCALE_MIN, 'max:' . HallOfFame::SCALE_MAX];
+        }
+        $this->validate($rules, [], collect($trophies)->mapWithKeys(fn($label, $key) => ['scales.' . $key => $label])->all());
+
+        $before = HallOfFame::trophyScales();
+        $now = now();
+
+        DB::table('hall_of_fame_settings')->upsert(
+            collect($trophies)->keys()->map(fn($key) => [
+                'key' => HallOfFame::SCALE_PREFIX . $key,
+                'value' => (int) $this->scales[$key],
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])->values()->all(),
+            ['key'],
+            ['value', 'updated_at'],
+        );
+
+        HallOfFame::forget();
+        $after = HallOfFame::trophyScales();
+
+        $changed = array_keys(array_filter($after, fn($v, $k) => ($before[$k] ?? null) !== $v, ARRAY_FILTER_USE_BOTH));
+        Audit::log('hall_of_fame.scales', null, array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)), __('Hall of Fame'));
+
+        $this->dispatch('ui-toast', variant: 'success', text: __('Trophy sizes saved.'));
+    }
+
+    public function resetScales(): void
+    {
+        $this->scales = collect(HallOfFame::trophies())->map(fn($label, $key) => (string) HallOfFame::defaultTrophyScale($key))->all();
+        $this->resetValidation();
         $this->dispatch('ui-toast', text: __('Default values restored in the form. Save to keep them.'));
     }
 
@@ -275,6 +321,7 @@ new class extends Component {
                 <x-ui.btn icon="eye" x-on:click="$dispatch('ui-sheet', { name: 'cabinet-preview' })">{{ __('Cabinet preview') }}</x-ui.btn>
             </div>
         </div>
+        <x-ui.text>{{ __('Trophy size in the cabinet is a percentage of the shelf height (:min-:max%). The cabinet preview shows the values from the form before saving.', ['min' => \App\Support\HallOfFame::SCALE_MIN, 'max' => \App\Support\HallOfFame::SCALE_MAX]) }}</x-ui.text>
 
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             @foreach (\App\Support\HallOfFame::trophies() as $key => $label)
@@ -291,7 +338,19 @@ new class extends Component {
 
                     <span class="min-w-0 flex-1 text-sm">
                         {{ $label }}
-                        <span class="block text-xs text-ui-muted">{{ __('Size in the cabinet: :percent%', ['percent' => \App\Support\HallOfFame::trophyScale($key)]) }}</span>
+                        {{-- Wielkość w gablocie (procent wysokości półki), regulowana; kropka = inna niż domyślna --}}
+                        @php($defaultScale = \App\Support\HallOfFame::defaultTrophyScale($key))
+                        <label class="mt-1 flex items-center gap-1.5 text-xs text-ui-muted">
+                            {{ __('Size in the cabinet') }}
+                            <input type="number" min="{{ \App\Support\HallOfFame::SCALE_MIN }}" max="{{ \App\Support\HallOfFame::SCALE_MAX }}" step="1"
+                                wire:model.blur="scales.{{ $key }}" @cannot(\App\Enums\Permission::SeasonEdit->value) disabled @endcannot
+                                class="w-16 rounded-md border border-ui-line bg-ui-surface px-1.5 py-0.5 text-xs tabular-nums">%
+                            <span x-show="$wire.scales[@js($key)] !== undefined && Number($wire.scales[@js($key)]) !== {{ $defaultScale }}" x-cloak
+                                class="size-2 rounded-full bg-(--club-accent)" title="{{ __('Default') }}: {{ $defaultScale }}%"></span>
+                        </label>
+                        @error('scales.' . $key)
+                            <span class="block text-xs text-red-600">{{ $message }}</span>
+                        @enderror
                     </span>
 
                     @can(\App\Enums\Permission::SeasonEdit->value)
@@ -305,6 +364,13 @@ new class extends Component {
                 </div>
             @endforeach
         </div>
+
+        @can(\App\Enums\Permission::SeasonEdit->value)
+            <div class="flex flex-wrap gap-2">
+                <x-ui.btn variant="primary" icon="check" wire:click="saveScales">{{ __('Save sizes') }}</x-ui.btn>
+                <x-ui.btn variant="ghost" wire:click="resetScales">{{ __('Restore default sizes') }}</x-ui.btn>
+            </div>
+        @endcan
     </x-ui.card>
 
     {{-- Podgląd pełnej gabloty: wszystkie trofea w kolejności ważności, w wielkościach z hierarchii --}}
@@ -313,7 +379,7 @@ new class extends Component {
             <x-ui.heading size="lg">{{ __('Cabinet preview') }}</x-ui.heading>
             <x-ui.text>{{ __('A team cabinet with every trophy, in the order and sizes used on team pages.') }}</x-ui.text>
             <div class="max-h-[70vh] overflow-y-auto">
-                <x-trophy-cabinet :icons="$this->icons"
+                <x-trophy-cabinet :icons="$this->icons" :scales="$scales"
                     :items="collect(\App\Support\HallOfFame::trophies())->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'count' => 1, 'seasons' => ['I']])->values()->all()" />
             </div>
         </div>
