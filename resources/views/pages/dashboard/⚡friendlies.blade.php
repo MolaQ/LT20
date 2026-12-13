@@ -23,7 +23,7 @@ new class extends Component {
 
     public string $search = '';
 
-    /** Sortowanie tabeli (13.12.2026): kolumna i kierunek. */
+    /** Sortowanie tabeli (13.12.2026): kolumna i kierunek. Domyślnie wariant A: najwięcej wolnych miejsc. */
     public string $sort = 'open';
 
     public string $dir = 'desc';
@@ -31,7 +31,22 @@ new class extends Component {
     /** Filtr: all, open (z wolnym miejscem), pool (w puli), arranged (z umówionym sparingiem). */
     public string $show = 'all';
 
-    private const SORTS = ['no', 'name', 'open', 'pool', 'friendlies'];
+    private const SORTS = ['auto', 'no', 'name', 'open', 'pool', 'friendlies', 'played'];
+
+    /**
+     * Gotowe kolejności (13.12.2026): A najwięcej wolnych miejsc, B lista sezonu, C najpierw drużyny bez sparingu
+     * w kolejce (auto), potem najwięcej wolnych miejsc, potem lista sezonu.
+     */
+    private const ORDERS = ['a' => ['open', 'desc'], 'b' => ['no', 'asc'], 'c' => ['auto', 'asc']];
+
+    public function order(string $variant): void
+    {
+        if (! isset(self::ORDERS[$variant])) {
+            return;
+        }
+        [$this->sort, $this->dir] = self::ORDERS[$variant];
+        unset($this->filtered);
+    }
 
     /** Kliknięcie nagłówka: ta sama kolumna odwraca kierunek, inna sortuje od nowa (liczby malejąco). */
     public function sortBy(string $column): void
@@ -43,7 +58,7 @@ new class extends Component {
             $this->dir = $this->dir === 'asc' ? 'desc' : 'asc';
         } else {
             $this->sort = $column;
-            $this->dir = in_array($column, ['open', 'pool', 'friendlies'], true) ? 'desc' : 'asc';
+            $this->dir = in_array($column, ['open', 'pool', 'friendlies', 'played'], true) ? 'desc' : 'asc';
         }
         unset($this->filtered);
     }
@@ -105,7 +120,7 @@ new class extends Component {
     /**
      * Zespoły graczy w kolejności listy sezonu: numer, gracz, wolne miejsca, pula, sparingi kolejki, powód blokady.
      *
-     * @return list<array{no: int, user: User, open: int, pool: bool, friendlies: \Illuminate\Support\Collection<int, Friendly>, blocker: ?string}>
+     * @return list<array{no: int, user: User, open: int, pool: bool, friendlies: \Illuminate\Support\Collection<int, Friendly>, played: int, blocker: ?string}>
      */
     #[Computed]
     public function teams(): array
@@ -123,6 +138,11 @@ new class extends Component {
         $users = User::with('roles')->whereIn('id', array_keys($list))->get()->keyBy('id');
         $friendlies = Friendly::with(['challenger:id,name,team_name', 'opponent:id,name,team_name', 'opponentBot:id,name'])
             ->where('matchday_id', $md->id)->whereIn('status', $readonly ? [Friendly::ACCEPTED] : [Friendly::PENDING, Friendly::ACCEPTED])->get();
+        // Rozegrane sparingi w lidze sparingowej sezonu (tabela sparingów).
+        $played = [];
+        foreach (Friendlies::ranking($md->season_id, null) as $row) {
+            $played[$row['user']->id] = $row['played'];
+        }
 
         $out = [];
         foreach ($list as $userId => $no) {
@@ -143,6 +163,7 @@ new class extends Component {
                 'open' => $open,
                 'pool' => (bool) $user->friendly_pool,
                 'friendlies' => $theirs,
+                'played' => $played[$userId] ?? 0,
                 'blocker' => $readonly ? null : Friendlies::blocker($user, $md),
             ];
         }
@@ -150,7 +171,7 @@ new class extends Component {
         return $out;
     }
 
-    /** @return list<array{no: int, user: User, open: int, pool: bool, friendlies: \Illuminate\Support\Collection<int, Friendly>, blocker: ?string}> */
+    /** @return list<array{no: int, user: User, open: int, pool: bool, friendlies: \Illuminate\Support\Collection<int, Friendly>, played: int, blocker: ?string}> */
     #[Computed]
     public function filtered(): array
     {
@@ -168,7 +189,9 @@ new class extends Component {
             'open' => $t['open'],
             'pool' => (int) $t['pool'],
             'friendlies' => $t['friendlies']->count(),
-            default => $t['no'],
+            'played' => $t['played'],
+            'no' => $t['no'],
+            default => [$t['friendlies']->isEmpty() ? 0 : 1, -$t['open'], $t['no']],
         };
         usort($rows, fn (array $a, array $b) => ($this->dir === 'desc' ? $key($b) <=> $key($a) : $key($a) <=> $key($b)) ?: $a['no'] <=> $b['no']);
 
@@ -281,6 +304,7 @@ new class extends Component {
         ['name', __('Team'), 'start'],
         ['open', __('Free slots'), 'center'],
         ['pool', __('Pool'), 'center'],
+        ['played', __('Friendlies league'), 'center'],
         ['friendlies', __('Friendlies in this matchday'), 'start'],
     ];
 @endphp
@@ -393,6 +417,17 @@ new class extends Component {
                             'bg-ui-raised text-ui-muted hover:text-ui-ink' => $show !== $key,
                         ]) @if ($show === $key) style="{{ $purple }}" @endif>{{ $label }}</button>
                     @endforeach
+                    <span class="ms-auto flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs text-ui-muted">{{ __('Order') }}:</span>
+                        @foreach (['a' => ['open', 'desc', __('A: most free slots')], 'b' => ['no', 'asc', __('B: season list')], 'c' => ['auto', 'asc', __('C: no friendly first')]] as $key => [$by, $way, $label])
+                            @php $on = $sort === $by && $dir === $way; @endphp
+                            <button type="button" wire:click="order('{{ $key }}')" @class([
+                                'rounded-full px-3 py-1.5 text-xs font-bold transition',
+                                'comp-chip' => $on,
+                                'bg-ui-raised text-ui-muted hover:text-ui-ink' => ! $on,
+                            ]) @if ($on) style="{{ $purple }}" @endif>{{ $label }}</button>
+                        @endforeach
+                    </span>
                 </div>
                 <x-ui.table>
                     <x-ui.table.columns>
@@ -427,6 +462,7 @@ new class extends Component {
                                         @endif
                                     </button>
                                 </x-ui.table.cell>
+                                <x-ui.table.cell align="center" class="tabular-nums">{{ $t['played'] }}</x-ui.table.cell>
                                 <x-ui.table.cell>
                                     <span class="flex flex-wrap gap-1.5">
                                         @foreach ($t['friendlies'] as $f)
@@ -436,7 +472,7 @@ new class extends Component {
                                                     <b class="tabular-nums">{{ $score[0] }}:{{ $score[1] }}</b>
                                                 @endif
                                                 {{ $f->rivalName($t['user']->id) ?: __('Link for a friend') }}
-                                                <span class="font-normal opacity-75">· {{ $f->status === Friendly::PENDING ? __('waiting for someone to open the link') : $f->originLabel() }}</span>
+                                                <span class="font-normal opacity-75">· {{ $f->status === Friendly::PENDING && ! $f->hasRival() ? __('waiting for someone to open the link') : $f->originLabel() }}</span>
                                                 @if (! $readonly)
                                                     <button type="button" wire:click="cancelFriendly({{ $f->id }})" wire:confirm="{{ __('Cancel this friendly?') }}" class="opacity-75 hover:opacity-100" title="{{ __('Cancel') }}">×</button>
                                                 @endif
@@ -446,7 +482,7 @@ new class extends Component {
                                 </x-ui.table.cell>
                             </x-ui.table.row>
                         @empty
-                            <x-ui.table.row><x-ui.table.cell colspan="5" align="center" class="py-6 text-ui-muted">{{ __('No teams.') }}</x-ui.table.cell></x-ui.table.row>
+                            <x-ui.table.row><x-ui.table.cell colspan="6" align="center" class="py-6 text-ui-muted">{{ __('No teams.') }}</x-ui.table.cell></x-ui.table.row>
                         @endforelse
                     </x-ui.table.rows>
                 </x-ui.table>

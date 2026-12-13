@@ -4404,5 +4404,10 @@
     "open": "otwarta",
     "preview only": "podgląd",
     "Preview only: friendlies of this matchday cannot be changed.": "Tylko podgląd: sparingów tej kolejki nie można zmieniać.",
-    "waiting for someone to open the link": "czeka, aż ktoś otworzy link"
+    "waiting for someone to open the link": "czeka, aż ktoś otworzy link",
+    "Friendlies league": "Liga sparingowa",
+    "Order": "Kolejność",
+    "A: most free slots": "A: najwięcej wolnych miejsc",
+    "B: season list": "B: lista sezonu",
+    "C: no friendly first": "C: najpierw bez sparingu"
 }
