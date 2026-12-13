@@ -157,8 +157,14 @@
         </div>
     @else
         {{-- Faza pucharowa: karty meczów (zwycięzca przejmuje lepsze miejsce pary) --}}
-        <x-ui.card class="space-y-3">
-            <x-ui.heading>{{ \App\Support\EuropeanCup::stageLabel($round) }}</x-ui.heading>
+        {{-- Przycisk „Obrazek na sociale” jak w karcie rundy Pucharu Polski: zdjęcie całej rundy (data-share-target) --}}
+        <x-ui.card data-share-target class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <x-ui.heading>{{ \App\Support\EuropeanCup::stageLabel($round) }}</x-ui.heading>
+                @if ($fixtures->isNotEmpty())
+                    <x-share-image :title="\App\Support\EuropeanCup::stageLabel($round).' · '.($this->competition->name ?: $this->competition->type->label())" class="text-ui-muted" />
+                @endif
+            </div>
             @if ($fixtures->isNotEmpty())
                 <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                     @foreach ($fixtures as $fixture)
