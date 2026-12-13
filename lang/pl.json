@@ -4375,5 +4375,11 @@
     "On the Friendlies page: draw a rival, point at a team by its name, send a link to a friend or join the friendly pool. In the pool every free slot is a sure friendly and gets a rival automatically 3 hours before kick-off at the latest.": "Na stronie Sparingi: wylosuj rywala, wskaż drużynę po nazwie, wyślij link znajomemu albo dołącz do puli sparingów. W puli każde wolne miejsce to pewny sparing, który najpóźniej 3 godziny przed meczem dostaje rywala automatycznie.",
     "revenge for :score (:competition)": "rewanż za :score (:competition)",
     "record :won–:drawn–:lost": "bilans :won–:drawn–:lost",
-    "Chance for :reason": "Okazja: :reason"
+    "Chance for :reason": "Okazja: :reason",
+    "Teams with a free slot": "Drużyny z wolnym miejscem",
+    "In the pool": "W puli",
+    "Arranged friendlies": "Umówione sparingi",
+    "pool rivals assigned from :time": "przydział z puli od :time",
+    "With a free slot": "Z wolnym miejscem",
+    "With a friendly": "Ze sparingiem"
 }

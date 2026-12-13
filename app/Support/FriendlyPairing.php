@@ -23,7 +23,7 @@ use Throwable;
  *    i od razu ustawia na nie skład; od 3 godzin przed meczem każde wolne miejsce dostaje rywala: najpierw inny
  *    gracz z puli (najpierw pary, które jeszcze ze sobą nie grały), potem automat, a na końcu bot (z listy sezonu,
  *    a gdy zabraknie, także pauzujący), więc żadne miejsce nie zostaje puste,
- *  - automaty godzinę przed meczem łączą się w pary między sobą: najpierw każdy po jednym sparingu, potem po dwa itd.,
+ *  - automaty są zawsze w puli (jak gracz po kliknięciu „Dołącz do puli”), a godzinę przed meczem dodatkowo łączą się w pary między sobą: najpierw każdy po jednym sparingu, potem po dwa itd.,
  *    aż do wolnych typów rozgrywek; para gra w kolejce najwyżej raz,
  *  - „najlepszy” i „najsłabszy” według listy sezonu z bieżących wyników: wyższa liga przed niższą, w lidze miejsce
  *    w tabeli; bez ligi na końcu.
@@ -162,7 +162,8 @@ final class FriendlyPairing
      */
     public static function fill(Matchday $matchday): int
     {
-        $users = User::with('roles')->where('friendly_pool', true)->whereNotIn('id', Automat::select('user_id'))->get()
+        // Automaty też są w puli (13.12.2026) i mają pewne miejsca jak gracze.
+        $users = User::with('roles')->where('friendly_pool', true)->get()
             ->filter(fn (User $user) => Players::canPlay($user))->values();
         if ($users->isEmpty()) {
             return 0;

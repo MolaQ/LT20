@@ -23,6 +23,31 @@ new class extends Component {
 
     public string $search = '';
 
+    /** Sortowanie tabeli (13.12.2026): kolumna i kierunek. */
+    public string $sort = 'no';
+
+    public string $dir = 'asc';
+
+    /** Filtr: all, open (z wolnym miejscem), pool (w puli), arranged (z umówionym sparingiem). */
+    public string $show = 'all';
+
+    private const SORTS = ['no', 'name', 'open', 'pool', 'friendlies'];
+
+    /** Kliknięcie nagłówka: ta sama kolumna odwraca kierunek, inna sortuje od nowa (liczby malejąco). */
+    public function sortBy(string $column): void
+    {
+        if (! in_array($column, self::SORTS, true)) {
+            return;
+        }
+        if ($this->sort === $column) {
+            $this->dir = $this->dir === 'asc' ? 'desc' : 'asc';
+        } else {
+            $this->sort = $column;
+            $this->dir = in_array($column, ['open', 'pool', 'friendlies'], true) ? 'desc' : 'asc';
+        }
+        unset($this->filtered);
+    }
+
     public function render(): View
     {
         return $this->view()->title(__('Friendlies'));
@@ -47,20 +72,29 @@ new class extends Component {
             return [];
         }
         $list = FriendlyPairing::rank($md->season_id);
-        $users = User::whereIn('id', array_keys($list))->get()->keyBy('id');
+        // Gracze z puli bez zespołu w sezonie (pula zostaje między sezonami, 13.12.2026): na końcu listy, gdy mają wolne miejsce.
+        foreach (User::where('friendly_pool', true)->whereNotIn('id', array_keys($list))->orderBy('team_name')->pluck('id') as $id) {
+            $list[(int) $id] = count($list) + 1;
+        }
+        $users = User::with('roles')->whereIn('id', array_keys($list))->get()->keyBy('id');
         $friendlies = Friendly::with(['challenger:id,name,team_name', 'opponent:id,name,team_name', 'opponentBot:id,name'])
             ->where('matchday_id', $md->id)->whereIn('status', [Friendly::PENDING, Friendly::ACCEPTED])->get();
 
+        $ranked = FriendlyPairing::rank($md->season_id);
         $out = [];
         foreach ($list as $userId => $no) {
             $user = $users->get($userId);
             if (! $user) {
                 continue;
             }
+            $open = count(Friendlies::openSets($userId, $md));
+            if (! isset($ranked[$userId]) && $open === 0) {
+                continue;
+            }
             $out[] = [
                 'no' => $no,
                 'user' => $user,
-                'open' => count(Friendlies::openSets($userId, $md)),
+                'open' => $open,
                 'pool' => (bool) $user->friendly_pool,
                 'friendlies' => $friendlies->filter(fn (Friendly $f) => in_array($userId, [(int) $f->challenger_id, (int) $f->opponent_id], true))->values(),
                 'blocker' => Friendlies::blocker($user, $md),
@@ -75,8 +109,24 @@ new class extends Component {
     public function filtered(): array
     {
         $q = mb_strtolower(trim($this->search));
+        $rows = array_values(array_filter($this->teams, fn (array $t) => ($q === '' || str_contains(mb_strtolower(Friendlies::teamName($t['user'])), $q))
+            && match ($this->show) {
+                'open' => $t['open'] > 0,
+                'pool' => $t['pool'],
+                'arranged' => $t['friendlies']->isNotEmpty(),
+                default => true,
+            }));
 
-        return $q === '' ? $this->teams : array_values(array_filter($this->teams, fn (array $t) => str_contains(mb_strtolower(Friendlies::teamName($t['user'])), $q)));
+        $key = fn (array $t) => match ($this->sort) {
+            'name' => mb_strtolower(Friendlies::teamName($t['user'])),
+            'open' => $t['open'],
+            'pool' => (int) $t['pool'],
+            'friendlies' => $t['friendlies']->count(),
+            default => $t['no'],
+        };
+        usort($rows, fn (array $a, array $b) => ($this->dir === 'desc' ? $key($b) <=> $key($a) : $key($a) <=> $key($b)) ?: $a['no'] <=> $b['no']);
+
+        return $rows;
     }
 
     /** Umawia sparing: dwóch graczy (od razu przyjęty) albo gracz z najlepszym wolnym botem. */
@@ -131,108 +181,170 @@ new class extends Component {
         unset($this->teams, $this->filtered);
         $this->dispatch('ui-toast', text: __('Friendly cancelled.'), variant: 'success');
     }
+
+    public function updatedShow(): void
+    {
+        unset($this->filtered);
+    }
 }; ?>
 
-<div class="space-y-6">
-    <div>
-        <x-ui.heading size="xl">{{ __('Friendlies') }}</x-ui.heading>
-        <x-ui.text class="text-sm">
-            @if ($this->matchday)
-                {{ __('Matchday :number', ['number' => $this->matchday->number]) }} · {{ __('kick-off :time', ['time' => $this->matchday->kickoff_at?->timezone(config('app.timezone'))->format('d.m H:i')]) }}
-            @else
-                {{ __('No open matchday for friendlies.') }}
+@php
+    $md = $this->matchday;
+    $teams = $this->teams;
+    $purple = \App\Support\CompetitionColors::style(Friendlies::COLORS);
+    $arranged = collect($teams)->flatMap(fn ($t) => $t['friendlies'])->unique('id');
+    $stats = [
+        [__('Teams with a free slot'), collect($teams)->where('open', '>', 0)->count()],
+        [__('Free slots'), collect($teams)->sum('open')],
+        [__('In the pool'), collect($teams)->where('pool', true)->count()],
+        [__('Arranged friendlies'), $arranged->where('status', Friendly::ACCEPTED)->count()],
+    ];
+    $fillAt = $md?->kickoff_at?->copy()->subMinutes(FriendlyPairing::BOT_MINUTES_BEFORE);
+    $heads = [
+        ['no', '#', 'end'],
+        ['name', __('Team'), 'start'],
+        ['open', __('Free slots'), 'center'],
+        ['pool', __('Pool'), 'center'],
+        ['friendlies', __('Friendlies in this matchday'), 'start'],
+    ];
+@endphp
+
+<div class="space-y-5">
+    {{-- Nagłówek w barwach sparingów: kolejka, przydział z puli i liczby (13.12.2026) --}}
+    <section class="comp-banner rounded-2xl p-5" style="{{ $purple }}">
+        <div class="relative z-10 flex flex-col gap-4">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-wider opacity-80">
+                    @if ($md)
+                        {{ __('Matchday :number', ['number' => $md->number]) }} · {{ __('kick-off :time', ['time' => $md->kickoff_at?->timezone(config('app.timezone'))->format('d.m H:i')]) }}
+                        @if ($fillAt)
+                            · {{ __('pool rivals assigned from :time', ['time' => $fillAt->timezone(config('app.timezone'))->format('d.m H:i')]) }}
+                        @endif
+                    @else
+                        {{ __('No open matchday for friendlies.') }}
+                    @endif
+                </p>
+                <h1 class="font-display text-3xl font-semibold uppercase leading-none">{{ __('Friendlies') }}</h1>
+            </div>
+            @if ($md)
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    @foreach ($stats as [$label, $value])
+                        <div class="rounded-xl bg-black/25 px-3 py-2 ring-1 ring-white/15">
+                            <b class="block font-display text-2xl tabular-nums leading-none">{{ $value }}</b>
+                            <span class="text-[11px] font-semibold uppercase tracking-wide opacity-80">{{ $label }}</span>
+                        </div>
+                    @endforeach
+                </div>
             @endif
-        </x-ui.text>
-    </div>
+        </div>
+    </section>
 
     @if (! Friendlies::on())
         <x-ui.callout variant="warning">{{ __('Friendlies are turned off.') }}</x-ui.callout>
     @endif
 
-    @if ($this->matchday)
+    @if ($md)
         {{-- Umawianie --}}
-        <x-ui.card class="space-y-3">
-            <x-ui.heading>{{ __('Arrange a friendly') }}</x-ui.heading>
-            <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                <label class="space-y-1 text-sm">
-                    <span class="font-medium">{{ __('Team') }}</span>
-                    <select wire:model.live="homeId" class="w-full rounded-lg border border-ui-line bg-ui-surface px-3 py-2 text-sm">
-                        <option value="">—</option>
-                        @foreach ($this->teams as $t)
-                            @if ($t['open'] > 0)
-                                <option value="{{ $t['user']->id }}">#{{ $t['no'] }} {{ Friendlies::teamName($t['user']) }} ({{ $t['open'] }})</option>
-                            @endif
-                        @endforeach
-                    </select>
-                </label>
-                <label class="space-y-1 text-sm">
-                    <span class="font-medium">{{ __('Rival') }}</span>
-                    <select wire:model.live="awayId" class="w-full rounded-lg border border-ui-line bg-ui-surface px-3 py-2 text-sm">
-                        <option value="">—</option>
-                        <option value="0">{{ __('The best free bot') }}</option>
-                        @foreach ($this->teams as $t)
-                            @if ($t['open'] > 0 && $t['user']->id !== $homeId)
-                                <option value="{{ $t['user']->id }}">#{{ $t['no'] }} {{ Friendlies::teamName($t['user']) }} ({{ $t['open'] }})</option>
-                            @endif
-                        @endforeach
-                    </select>
-                </label>
-                <x-ui.button variant="primary" wire:click="arrange">{{ __('Arrange') }}</x-ui.button>
+        <x-ui.card>
+            <div class="flex flex-col gap-3">
+                <x-ui.heading>{{ __('Arrange a friendly') }}</x-ui.heading>
+                <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                    <label class="flex flex-col gap-1 text-sm">
+                        <span class="font-medium">{{ __('Team') }}</span>
+                        <select wire:model.live="homeId" class="h-11 w-full rounded-xl border border-ui-line bg-ui-surface px-3 text-sm">
+                            <option value="">—</option>
+                            @foreach ($teams as $t)
+                                @if ($t['open'] > 0)
+                                    <option value="{{ $t['user']->id }}">#{{ $t['no'] }} {{ Friendlies::teamName($t['user']) }} ({{ $t['open'] }})</option>
+                                @endif
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        <span class="font-medium">{{ __('Rival') }}</span>
+                        <select wire:model.live="awayId" class="h-11 w-full rounded-xl border border-ui-line bg-ui-surface px-3 text-sm">
+                            <option value="">—</option>
+                            <option value="0">{{ __('The best free bot') }}</option>
+                            @foreach ($teams as $t)
+                                @if ($t['open'] > 0 && $t['user']->id !== $homeId)
+                                    <option value="{{ $t['user']->id }}">#{{ $t['no'] }} {{ Friendlies::teamName($t['user']) }} ({{ $t['open'] }})</option>
+                                @endif
+                            @endforeach
+                        </select>
+                    </label>
+                    <button type="button" wire:click="arrange" class="comp-chip inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold" style="{{ $purple }}">
+                        <x-ui.icon name="hand-raised" variant="mini" class="size-4" />{{ __('Arrange') }}
+                    </button>
+                </div>
+                <x-ui.text class="text-xs">{{ __('The friendly is accepted at once and both teams get a notification. In brackets: free friendly slots in this matchday.') }}</x-ui.text>
             </div>
-            <x-ui.text class="text-xs">{{ __('The friendly is accepted at once and both teams get a notification. In brackets: free friendly slots in this matchday.') }}</x-ui.text>
         </x-ui.card>
 
-        {{-- Zespoły --}}
-        <x-ui.card class="space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <x-ui.heading>{{ __('Teams') }} <span class="font-normal text-ui-muted">({{ count($this->teams) }})</span></x-ui.heading>
-                <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Search')" class="max-w-xs" />
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead class="text-left text-[11px] font-semibold uppercase tracking-wide text-ui-muted">
-                        <tr>
-                            <th class="px-2 py-1.5 text-right">#</th>
-                            <th class="px-2 py-1.5">{{ __('Team') }}</th>
-                            <th class="px-2 py-1.5 text-center" title="{{ __('Free friendly slots in this matchday') }}">{{ __('Free slots') }}</th>
-                            <th class="px-2 py-1.5 text-center">{{ __('Pool') }}</th>
-                            <th class="px-2 py-1.5">{{ __('Friendlies in this matchday') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-ui-line">
+        {{-- Zespoły: filtr, szukanie i sortowane kolumny --}}
+        <x-ui.card>
+            <div class="flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <x-ui.heading>{{ __('Teams') }} <span class="font-normal text-ui-muted">({{ count($this->filtered) }})</span></x-ui.heading>
+                    <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Search')" class="max-w-xs" />
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    @foreach (['all' => __('All'), 'open' => __('With a free slot'), 'pool' => __('In the pool'), 'arranged' => __('With a friendly')] as $key => $label)
+                        <button type="button" wire:click="$set('show', '{{ $key }}')" @class([
+                            'rounded-full px-3 py-1.5 text-xs font-bold transition',
+                            'comp-chip' => $show === $key,
+                            'bg-ui-raised text-ui-muted hover:text-ui-ink' => $show !== $key,
+                        ]) @if ($show === $key) style="{{ $purple }}" @endif>{{ $label }}</button>
+                    @endforeach
+                </div>
+                <x-ui.table>
+                    <x-ui.table.columns>
+                        @foreach ($heads as [$key, $label, $align])
+                            <x-ui.table.column :align="$align" sortable :sorted="$sort === $key" :direction="$dir" wire:click="sortBy('{{ $key }}')">{{ $label }}</x-ui.table.column>
+                        @endforeach
+                    </x-ui.table.columns>
+                    <x-ui.table.rows>
                         @forelse ($this->filtered as $t)
-                            <tr wire:key="fteam-{{ $t['user']->id }}">
-                                <td class="px-2 py-1.5 text-right tabular-nums text-ui-muted">{{ $t['no'] }}.</td>
-                                <td class="px-2 py-1.5">
-                                    <span class="flex items-center gap-1.5">
-                                        <x-crest :team="$t['user']" :size="18" />
+                            <x-ui.table.row wire:key="fteam-{{ $t['user']->id }}">
+                                <x-ui.table.cell align="end" class="tabular-nums text-ui-muted">{{ $t['no'] }}.</x-ui.table.cell>
+                                <x-ui.table.cell>
+                                    <span class="flex items-center gap-2">
+                                        <x-crest :team="$t['user']" :size="20" />
                                         <a href="{{ route('team.show', $t['user']) }}" wire:navigate class="font-semibold hover:text-club hover:underline">{{ Friendlies::teamName($t['user']) }}</a>
                                     </span>
                                     @if ($t['blocker'] && $t['open'] === 0)
-                                        <span class="block text-[11px] text-ui-muted">{{ $t['blocker'] }}</span>
+                                        <span class="mt-0.5 block text-[11px] text-ui-muted">{{ $t['blocker'] }}</span>
                                     @endif
-                                </td>
-                                <td class="px-2 py-1.5 text-center">
-                                    <span class="{{ $t['open'] > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200' : 'bg-ui-raised text-ui-muted' }} rounded-full px-2 py-0.5 text-xs font-bold tabular-nums">{{ $t['open'] }}</span>
-                                </td>
-                                <td class="px-2 py-1.5 text-center">{{ $t['pool'] ? '✓' : '' }}</td>
-                                <td class="px-2 py-1.5">
+                                </x-ui.table.cell>
+                                <x-ui.table.cell align="center">
+                                    <span @class(['inline-grid min-w-7 place-items-center rounded-full px-2 py-0.5 text-xs font-bold tabular-nums', 'comp-chip' => $t['open'] > 0, 'bg-ui-raised text-ui-muted' => $t['open'] === 0])
+                                        @if ($t['open'] > 0) style="{{ $purple }}" @endif>{{ $t['open'] }}</span>
+                                </x-ui.table.cell>
+                                <x-ui.table.cell align="center">
+                                    @if ($t['pool'])
+                                        <x-ui.icon name="check-circle" variant="mini" class="mx-auto size-5 text-emerald-500" />
+                                    @else
+                                        <span class="text-ui-muted">–</span>
+                                    @endif
+                                </x-ui.table.cell>
+                                <x-ui.table.cell>
                                     <span class="flex flex-wrap gap-1.5">
                                         @foreach ($t['friendlies'] as $f)
-                                            <span class="inline-flex items-center gap-1 rounded-md bg-ui-raised px-2 py-0.5 text-xs" wire:key="ff-{{ $t['user']->id }}-{{ $f->id }}">
-                                                {{ $f->rivalName($t['user']->id) }}
-                                                <span class="text-ui-muted">{{ $f->status === Friendly::PENDING ? '('.__('waiting').')' : '' }}</span>
-                                                <button type="button" wire:click="cancelFriendly({{ $f->id }})" wire:confirm="{{ __('Cancel this friendly?') }}" class="text-red-600 hover:underline" title="{{ __('Cancel') }}">×</button>
+                                            <span class="comp-chip inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-semibold" style="{{ $purple }}" wire:key="ff-{{ $t['user']->id }}-{{ $f->id }}">
+                                                {{ $f->rivalName($t['user']->id) ?: __('Link for a friend') }}
+                                                @if ($f->status === Friendly::PENDING)
+                                                    <span class="opacity-75">({{ __('waiting') }})</span>
+                                                @endif
+                                                <button type="button" wire:click="cancelFriendly({{ $f->id }})" wire:confirm="{{ __('Cancel this friendly?') }}" class="opacity-75 hover:opacity-100" title="{{ __('Cancel') }}">×</button>
                                             </span>
                                         @endforeach
                                     </span>
-                                </td>
-                            </tr>
+                                </x-ui.table.cell>
+                            </x-ui.table.row>
                         @empty
-                            <tr><td colspan="5" class="px-2 py-4 text-center text-ui-muted">{{ __('No teams.') }}</td></tr>
+                            <x-ui.table.row><x-ui.table.cell colspan="5" align="center" class="py-6 text-ui-muted">{{ __('No teams.') }}</x-ui.table.cell></x-ui.table.row>
                         @endforelse
-                    </tbody>
-                </table>
+                    </x-ui.table.rows>
+                </x-ui.table>
             </div>
         </x-ui.card>
     @endif
