@@ -128,8 +128,10 @@ final class FriendlyPairing
         }
 
         $rank ??= self::rank($matchday->season_id);
-        usort($candidates, fn (User $a, User $b) => [Friendlies::activeFor($a->id, $matchday)->count(), $rank[$a->id] ?? PHP_INT_MAX, $a->id]
-            <=> [Friendlies::activeFor($b->id, $matchday)->count(), $rank[$b->id] ?? PHP_INT_MAX, $b->id]);
+        // Najpierw rywale, z którymi gracz jeszcze nie grał w sezonie (13.12.2026), potem najmniej zajęci i najlepsi.
+        $met = Friendlies::meetings($user->id, $matchday->season_id);
+        usort($candidates, fn (User $a, User $b) => [$met[$a->id] ?? 0, Friendlies::activeFor($a->id, $matchday)->count(), $rank[$a->id] ?? PHP_INT_MAX, $a->id]
+            <=> [$met[$b->id] ?? 0, Friendlies::activeFor($b->id, $matchday)->count(), $rank[$b->id] ?? PHP_INT_MAX, $b->id]);
 
         $friendly = self::create($user, $candidates[0], $matchday);
         if ($friendly && $notify) {
@@ -156,15 +158,21 @@ final class FriendlyPairing
 
             while (count($queue) > 1) {
                 $first = array_shift($queue);
+                // Rywal: najbliższy na liście spośród tych, z którymi w sezonie grał najmniej razy (13.12.2026).
+                $met = Friendlies::meetings($first->id, $matchday->season_id);
+                $best = null;
                 foreach ($queue as $index => $rival) {
-                    if (! Friendlies::paired($first->id, $rival->id, $matchday)) {
-                        if (self::create($first, $rival, $matchday)) {
-                            $created++;
-                        }
-                        unset($queue[$index]);
-                        $queue = array_values($queue);
-                        break;
+                    if (! Friendlies::paired($first->id, $rival->id, $matchday)
+                        && ($best === null || ($met[$rival->id] ?? 0) < ($met[$queue[$best]->id] ?? 0))) {
+                        $best = $index;
                     }
+                }
+                if ($best !== null) {
+                    if (self::create($first, $queue[$best], $matchday)) {
+                        $created++;
+                    }
+                    unset($queue[$best]);
+                    $queue = array_values($queue);
                 }
             }
         }

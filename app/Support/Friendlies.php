@@ -160,6 +160,26 @@ final class Friendlies
         return array_values(array_diff(self::freeSets($userId, $matchday), $taken));
     }
 
+    /**
+     * Ile sparingów gracz ma z każdym rywalem w sezonie (rozegrane i umówione, 13.12.2026): user_id rywala => liczba.
+     * Do wyboru rywala: najpierw drużyny, z którymi jeszcze nie grał.
+     *
+     * @return array<int, int>
+     */
+    public static function meetings(int $userId, int $seasonId): array
+    {
+        $out = [];
+        $friendlies = Friendly::of($userId)->where('status', Friendly::ACCEPTED)->whereNotNull('opponent_id')
+            ->whereHas('matchday', fn ($q) => $q->where('season_id', $seasonId))
+            ->get(['challenger_id', 'opponent_id']);
+        foreach ($friendlies as $friendly) {
+            $rival = (int) $friendly->challenger_id === $userId ? (int) $friendly->opponent_id : (int) $friendly->challenger_id;
+            $out[$rival] = ($out[$rival] ?? 0) + 1;
+        }
+
+        return $out;
+    }
+
     /** Czy ta para ma już w kolejce sparing (czekający albo przyjęty). */
     public static function paired(int $userId, int $rivalId, Matchday $matchday, ?Friendly $except = null): bool
     {
