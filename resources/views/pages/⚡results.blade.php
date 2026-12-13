@@ -175,13 +175,31 @@ new #[Layout('layouts::public')] class extends Component {
         }
 
         if ($this->round < 1 || $this->round > Matchday::PER_SEASON) {
-            $this->round = max(1, (int) Matchday::where('season_id', $this->season?->id ?? 0)
-                ->where('status', \App\Enums\MatchdayStatus::Played)->max('number'));
+            $played = (int) Matchday::where('season_id', $this->season?->id ?? 0)
+                ->where('status', \App\Enums\MatchdayStatus::Played)->max('number');
+            $this->round = max(1, $played);
+            // Po rozliczeniu kolejki (13.12.2026) od razu następna kolejka, o ile w wybranych rozgrywkach ma już mecze
+            // (Liga podwórkowa i Liga Legend losują pary dopiero przy rozliczeniu, puchary grają nie w każdej kolejce).
+            // W trakcie kolejki to ta właśnie trwająca, więc widać tabelę na żywo.
+            if ($played > 0 && $played < Matchday::PER_SEASON && $this->key !== self::FRIENDLIES && $this->hasNextRoundFixtures($played + 1)) {
+                $this->round = $played + 1;
+            }
             // Sparingi (12.12.2026): bez wybranej kolejki od razu kolejka z umówionymi, jeszcze nierozegranymi sparingami.
             if ($this->key === self::FRIENDLIES && ($next = $this->friendlyNextRound()) !== null) {
                 $this->round = $next;
             }
         }
+    }
+
+    /** Czy kolejka $round istnieje w sezonie i wybrane rozgrywki mają w niej już mecze (np. wylosowane pary). */
+    private function hasNextRoundFixtures(int $round): bool
+    {
+        if (!$this->season || !Matchday::where('season_id', $this->season->id)->where('number', $round)->exists()) {
+            return false;
+        }
+        $competition = Competition::where('season_id', $this->season->id)->get()->first(fn(Competition $c) => $this->keyOf($c) === $this->key);
+
+        return $competition !== null && Fixture::where('competition_id', $competition->id)->where('round', $round)->exists();
     }
 
     public function render(): View
