@@ -12,6 +12,7 @@
 @endphp
 <div style="{{ \App\Support\CompetitionColors::style('friendlies') }} background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.05) 0 14px, transparent 14px 28px), linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink);"
     class="{{ $mine ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-ui-surface' : 'ring-1 ring-black/10' }} flex w-full flex-col overflow-hidden rounded-xl text-sm shadow-md">
+    {{-- Szczegóły sparingu (13.12.2026): przycisk pod kartą otwiera pages::home.friendly-modal --}}
     @foreach ($sides as $i => $side)
         @php
             $other = $sides[1 - $i];
@@ -36,4 +37,5 @@
             <span class="comp-badge min-w-7 rounded px-1.5 py-0.5 text-center font-black tabular-nums">{{ $played ? (int) $side['goals'] : '–' }}</span>
         </div>
     @endforeach
+    <button type="button" wire:click="$dispatch('show-friendly', { id: {{ $friendly->id }} })" class="border-t border-t-white/10 px-2.5 py-1 text-left text-xs font-semibold opacity-80 transition hover:bg-white/10 hover:opacity-100">{{ __('Match details') }} →</button>
 </div>

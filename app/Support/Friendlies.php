@@ -3,10 +3,12 @@
 namespace App\Support;
 
 use App\Enums\MatchdayStatus;
+use App\Enums\PlayerPosition;
 use App\Models\Automat;
 use App\Models\BotTip;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
+use App\Models\DesignatedPlayer;
 use App\Models\Fixture;
 use App\Models\Friendly;
 use App\Models\Matchday;
@@ -450,6 +452,72 @@ final class Friendlies
                 'challenger_goals' => Scoring::goals($a['offense'] + $b['own_goals'], $b['defense']),
                 'opponent_goals' => Scoring::goals($b['offense'] + $a['own_goals'], $a['defense']),
                 'settled_at' => now(),
+            ]);
+        }
+
+        return $friendlies->count();
+    }
+
+    /**
+     * Skład strony sparingu z dorobkiem z raportu meczu Lecha (13.12.2026): w designated_players sparingu atak i obrona
+     * są zerowane (Squad::settle), więc liczymy je tu tak samo jak Squad::pickValues: zagrał = gole + asysty w ataku,
+     * czyste konto bramkarza i obrońcy w obronie; wybór z blokadą (counted = false) nic nie daje.
+     *
+     * @return array{picks: list<array{name: string, number: int|null, attack: int, defense: int, counted: bool}>, attack: int, defense: int, own_goals: int}
+     */
+    public static function lineup(Matchday $matchday, ?int $userId, ?int $botId, string $set): array
+    {
+        $picks = DesignatedPlayer::with('player')->where('matchday_id', $matchday->id)->where('score_set', $set)
+            ->when($userId !== null, fn ($q) => $q->where('user_id', $userId), fn ($q) => $q->where('bot_id', $botId))
+            ->get();
+        $report = $matchday->lech_match_id ? Squad::report($matchday) : [];
+        $cleanGk = Designation::value('clean_sheet_goalkeeper');
+        $cleanDf = Designation::value('clean_sheet_defender');
+
+        $out = ['picks' => [], 'attack' => 0, 'defense' => 0, 'own_goals' => 0];
+        foreach ($picks as $pick) {
+            $r = $report[$pick->lech_player_id] ?? null;
+            $played = $pick->counted !== false && $r !== null && $r['played'];
+            $attack = $played ? (int) $r['goals'] + (int) $r['assists'] : 0;
+            $goalkeeper = $pick->player?->position === PlayerPosition::Goalkeeper;
+            $defense = $played && $r['clean_sheet'] === true ? (int) ($goalkeeper ? $cleanGk : $cleanDf) : 0;
+            $out['picks'][] = ['name' => (string) $pick->player?->name, 'number' => $pick->player?->number, 'attack' => $attack, 'defense' => $defense, 'counted' => $pick->counted !== false];
+            $out['attack'] += $attack;
+            $out['defense'] += $defense;
+            $out['own_goals'] += $played ? (int) $r['own_goals'] : 0;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Ponowne rozliczenie sparingów kolejki bez pytań (13.12.2026, migracja po zmianie zasad): typ i skład z lineup(),
+     * bez zmian w zawodnikach (doświadczenie i odpoczynek zostają). Zwraca liczbę przeliczonych sparingów.
+     */
+    public static function rescore(Matchday $matchday): int
+    {
+        if ($matchday->lech_goals === null || $matchday->opponent_goals === null) {
+            return 0;
+        }
+        $friendlies = Friendly::where('matchday_id', $matchday->id)->where('status', Friendly::ACCEPTED)->whereNotNull('settled_at')
+            ->where(fn ($q) => $q->whereNotNull('opponent_id')->orWhereNotNull('opponent_bot_id'))->get();
+        $tips = Tip::where('matchday_id', $matchday->id)->get()->keyBy('user_id');
+        $botTeams = SeasonTeam::where('season_id', $matchday->season_id)->whereNotNull('bot_id')->pluck('id', 'bot_id');
+        $botTips = BotTip::where('matchday_id', $matchday->id)->get()->keyBy('season_team_id');
+
+        foreach ($friendlies as $friendly) {
+            $sides = [];
+            $opponent = $friendly->opponent_bot_id !== null ? [null, (int) $friendly->opponent_bot_id] : [(int) $friendly->opponent_id, null];
+            foreach ([[(int) $friendly->challenger_id, null, (string) $friendly->challenger_set], [$opponent[0], $opponent[1], (string) $friendly->opponent_set]] as [$userId, $botId, $set]) {
+                $tip = $userId !== null ? $tips->get($userId) : $botTips->get($botTeams[$botId] ?? 0);
+                $points = $tip ? Scoring::tip($tip->lech_goals, $tip->opponent_goals, (int) $matchday->lech_goals, (int) $matchday->opponent_goals)['points'] : 0;
+                $lineup = self::lineup($matchday, $userId, $botId, $set);
+                $sides[] = ['offense' => $points + $lineup['attack'], 'defense' => $lineup['defense'], 'own_goals' => $lineup['own_goals']];
+            }
+            [$a, $b] = $sides;
+            $friendly->update([
+                'challenger_goals' => Scoring::goals($a['offense'] + $b['own_goals'], $b['defense']),
+                'opponent_goals' => Scoring::goals($b['offense'] + $a['own_goals'], $a['defense']),
             ]);
         }
 
