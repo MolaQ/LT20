@@ -328,12 +328,11 @@ new #[Layout('layouts::public')] class extends Component {
 
         {{-- Pasek meczów Lecha: wszystkie kolejki sezonu w równych kafelkach. Mieszczą się w jednym rzędzie na szerokim ekranie,
              węższe ekrany przesuwają je w bok bez widocznego suwaka: palcem albo strzałkami po bokach (bieżąca kolejka
-             przewija się sama na środek). Mecze jeszcze niewpisane są wyszarzone. --}}
+             przewija się sama na środek, gdy układ jest już policzony, żeby nie została ucięta). Mecze jeszcze niewpisane są wyszarzone. --}}
         @if ($this->strip->isNotEmpty())
-            <div class="relative" x-data="{ left: false, right: false, check() { const n = this.$refs.strip; this.left = n.scrollLeft > 4; this.right = n.scrollLeft + n.clientWidth < n.scrollWidth - 4 }, go(dir) { const n = this.$refs.strip; n.scrollBy({ left: dir * n.clientWidth * 0.8, behavior: 'smooth' }) } }"
-                x-init="$nextTick(() => check())" @resize.window.debounce.150ms="check()">
-            <nav x-ref="strip" @scroll.debounce.50ms="check()" class="-mx-4 -my-1 flex snap-x gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" aria-label="{{ __('Lech matches') }}" data-no-swipe
-                x-init="const c = $el.querySelector('[data-current]'); if (c && $el.scrollWidth > $el.clientWidth) $el.scrollLeft = c.offsetLeft - $el.offsetLeft - ($el.clientWidth - c.clientWidth) / 2">
+            <div class="relative" x-data="{ left: false, right: false, check() { const n = this.$refs.strip; this.left = n.scrollLeft > 4; this.right = n.scrollLeft + n.clientWidth < n.scrollWidth - 4 }, go(dir) { const n = this.$refs.strip; n.scrollBy({ left: dir * n.clientWidth * 0.8, behavior: 'smooth' }) }, focus() { const n = this.$refs.strip, c = n.querySelector('[data-current]'); if (!c || n.scrollWidth <= n.clientWidth) return; const nr = n.getBoundingClientRect(), cr = c.getBoundingClientRect(); n.scrollLeft += cr.left - nr.left - (nr.width - cr.width) / 2 } }"
+                x-init="$nextTick(() => requestAnimationFrame(() => { focus(); check() })); window.addEventListener('load', () => { focus(); check() }, { once: true })" @resize.window.debounce.150ms="check()">
+            <nav x-ref="strip" @scroll.debounce.50ms="check()" class="-mx-4 -my-1 flex snap-x gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" aria-label="{{ __('Lech matches') }}" data-no-swipe>
                 @foreach ($this->strip as $number => $item)
                     @if ($item)
                         @php
