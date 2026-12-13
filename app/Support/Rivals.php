@@ -9,6 +9,7 @@ use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\DesignatedPlayer;
 use App\Models\Fixture;
+use App\Models\Friendly;
 use App\Models\Matchday;
 use App\Models\QuestionAnswer;
 use App\Models\Season;
@@ -18,6 +19,7 @@ use App\Models\Tip;
 use App\Models\User;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -330,10 +332,10 @@ final class Rivals
     }
 
     /**
-     * Bilans bezpośredni z rywalem (człowiek albo bot) ze wszystkich sezonów i rozgrywek
-     * oraz historia spotkań od ostatniego do pierwszego.
+     * Bilans bezpośredni z rywalem (człowiek albo bot) ze wszystkich sezonów i rozgrywek, razem ze sparingami
+     * (13.12.2026, oznaczone 'friendly'), oraz historia spotkań od ostatniego do pierwszego.
      *
-     * @return array{won: int, drawn: int, lost: int, meetings: array<int, array{season: string, competition: string, round: int, score: string, outcome: string}>}
+     * @return array{won: int, drawn: int, lost: int, meetings: array<int, array{season: string, competition: string, round: int, score: string, outcome: string, friendly: bool, color: string}>}
      */
     public static function headToHead(User $viewer, SeasonTeam $rival): array
     {
@@ -342,40 +344,153 @@ final class Rivals
         // Wpisy rozgrywek obu stron zawężają mecze (indeksy home/away_entry_id), właściciela kolejki sprawdza team_scores.
         $mine = CompetitionEntry::whereIn('season_team_id', PlayerStats::ownerTeamIds($viewer->id, null))->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
         $theirs = CompetitionEntry::whereIn('season_team_id', PlayerStats::ownerTeamIds($rival->user_id, $rival->bot_id))->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+        $filter = fn (QueryBuilder $q) => $rival->user_id ? $q->where('rs.user_id', $rival->user_id) : $q->whereNull('rs.user_id')->where('rs.bot_id', $rival->bot_id);
 
-        if ($mine === [] || $theirs === []) {
-            return ['won' => 0, 'drawn' => 0, 'lost' => 0, 'meetings' => []];
+        $items = $mine === [] || $theirs === [] ? [] : self::fixtureMeetings($viewer->id, $mine, $theirs, $filter);
+        $friendlies = Friendly::where('status', Friendly::ACCEPTED)->whereNotNull('settled_at')
+            ->where(fn ($q) => $rival->user_id
+                ? $q->where(fn ($w) => $w->where('challenger_id', $viewer->id)->where('opponent_id', $rival->user_id))
+                    ->orWhere(fn ($w) => $w->where('challenger_id', $rival->user_id)->where('opponent_id', $viewer->id))
+                : $q->where('challenger_id', $viewer->id)->where('opponent_bot_id', $rival->bot_id))
+            ->get();
+        $items = [...$items, ...self::friendlyMeetings($viewer->id, $friendlies)];
+
+        return self::summary($items);
+    }
+
+    /**
+     * Rachunki do wyrównania (13.12.2026): rywale (user_id), z którymi gracz przegrał ostatnie spotkanie albo ma ujemny
+     * bilans, we wszystkich rozgrywkach i sparingach. user_id => powód do plakietki („rewanż za 1:3 w Pucharze Polski”).
+     *
+     * @param  array<int, int>  $rivalIds
+     * @return array<int, string>
+     */
+    public static function grudges(int $viewerId, array $rivalIds): array
+    {
+        if ($rivalIds === []) {
+            return [];
+        }
+        $mine = CompetitionEntry::whereIn('season_team_id', PlayerStats::ownerTeamIds($viewerId, null))->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+        $items = $mine === [] ? [] : self::fixtureMeetings($viewerId, $mine, null, fn (QueryBuilder $q) => $q->whereIn('rs.user_id', $rivalIds));
+        $friendlies = Friendly::where('status', Friendly::ACCEPTED)->whereNotNull('settled_at')
+            ->where(fn ($q) => $q->where(fn ($w) => $w->where('challenger_id', $viewerId)->whereIn('opponent_id', $rivalIds))
+                ->orWhere(fn ($w) => $w->whereIn('challenger_id', $rivalIds)->where('opponent_id', $viewerId)))
+            ->get();
+        $items = [...$items, ...self::friendlyMeetings($viewerId, $friendlies)];
+
+        $byRival = [];
+        foreach ($items as $item) {
+            $byRival[$item['rival']][] = $item;
         }
 
+        $out = [];
+        foreach ($byRival as $rivalId => $list) {
+            $h2h = self::summary($list);
+            $last = $h2h['meetings'][0];
+            if ($last['outcome'] === 'L') {
+                $out[$rivalId] = __('revenge for :score (:competition)', ['score' => $last['score'], 'competition' => $last['competition']]);
+            } elseif ($h2h['lost'] > $h2h['won']) {
+                $out[$rivalId] = __('record :won–:drawn–:lost', ['won' => $h2h['won'], 'drawn' => $h2h['drawn'], 'lost' => $h2h['lost']]);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Mecze o stawkę widza (z rywalami z $filter na team_scores rs) jako spotkania do bilansu.
+     *
+     * @param  array<int, int>  $mine
+     * @param  array<int, int>|null  $theirs  wpisy rozgrywek rywala (null: dowolni rywale z $filter)
+     * @param  \Closure(QueryBuilder): mixed  $filter
+     * @return list<array<string, mixed>>
+     */
+    private static function fixtureMeetings(int $viewerId, array $mine, ?array $theirs, \Closure $filter): array
+    {
         $rows = DB::query()->fromSub(
-            self::h2hSide($viewer->id, $rival, $mine, $theirs, 'home_entry_id', 'away_entry_id', 'c.season_id, c.name as competition_name, c.type as competition_type, f.round, f.id as fid,
+            self::h2hSide($viewerId, $filter, $mine, $theirs, 'home_entry_id', 'away_entry_id', 'rs.user_id as rival, c.id as cid, c.season_id, c.name as competition_name, c.type as competition_type, f.round, f.id as fid,
                 f.home_goals as mine, f.away_goals as theirs, f.decided_by_time,
                 CASE WHEN f.winner_entry_id IS NULL THEN 0 WHEN f.winner_entry_id = f.home_entry_id THEN 1 ELSE -1 END as tb, se.number as sn')
-                ->unionAll(self::h2hSide($viewer->id, $rival, $mine, $theirs, 'away_entry_id', 'home_entry_id', 'c.season_id, c.name as competition_name, c.type as competition_type, f.round, f.id as fid,
+                ->unionAll(self::h2hSide($viewerId, $filter, $mine, $theirs, 'away_entry_id', 'home_entry_id', 'rs.user_id as rival, c.id as cid, c.season_id, c.name as competition_name, c.type as competition_type, f.round, f.id as fid,
                 f.away_goals as mine, f.home_goals as theirs, f.decided_by_time,
                 CASE WHEN f.winner_entry_id IS NULL THEN 0 WHEN f.winner_entry_id = f.away_entry_id THEN 1 ELSE -1 END as tb, se.number as sn')),
             'x')
-            ->orderByDesc('sn')->orderByDesc('round')->orderByDesc('fid')
             ->get();
 
         $seasons = Season::whereIn('id', $rows->pluck('season_id')->unique())->get()->keyBy('id');
-        $out = ['won' => 0, 'drawn' => 0, 'lost' => 0, 'meetings' => []];
+        $competitions = Competition::whereIn('id', $rows->pluck('cid')->unique())->get()->keyBy('id');
+        $out = [];
         foreach ($rows as $row) {
             $for = (int) $row->mine;
             $against = (int) $row->theirs;
-
             // Remis rozstrzygnięty czasem typu (puchar) liczymy jako wygraną albo porażkę.
             $outcome = $for === $against && (int) $row->tb !== 0
                 ? ((int) $row->tb > 0 ? 'W' : 'L')
                 : ($for > $against ? 'W' : ($for === $against ? 'D' : 'L'));
-
-            $out[['W' => 'won', 'D' => 'drawn', 'L' => 'lost'][$outcome]]++;
-            $out['meetings'][] = [
+            $out[] = [
+                'rival' => (int) $row->rival,
+                'sort' => [(int) $row->sn, (int) $row->round, 0, (int) $row->fid],
                 'season' => (string) $seasons->get((int) $row->season_id)?->roman_number,
                 'competition' => $row->competition_name ?: (CompetitionType::tryFrom((string) $row->competition_type)?->label() ?? ''),
                 'round' => (int) $row->round,
                 'score' => $for.':'.$against.($row->decided_by_time ? ' '.__('(pen.)') : ''),
                 'outcome' => $outcome,
+                'friendly' => false,
+                'color' => $competitions->get((int) $row->cid)?->trophyKey() ?? 'league_1',
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Rozliczone sparingi widza jako spotkania do bilansu.
+     *
+     * @param  Collection<int, Friendly>  $friendlies
+     * @return list<array<string, mixed>>
+     */
+    private static function friendlyMeetings(int $viewerId, $friendlies): array
+    {
+        $friendlies->loadMissing('matchday.season');
+        $out = [];
+        foreach ($friendlies as $friendly) {
+            [$for, $against] = $friendly->scoreFor($viewerId) ?? [0, 0];
+            $out[] = [
+                'rival' => (int) ($friendly->challenger_id === $viewerId ? $friendly->opponent_id : $friendly->challenger_id),
+                'sort' => [(int) $friendly->matchday?->season?->number, (int) $friendly->matchday?->number, 1, (int) $friendly->id],
+                'season' => (string) $friendly->matchday?->season?->roman_number,
+                'competition' => __('Friendly'),
+                'round' => (int) $friendly->matchday?->number,
+                'score' => $for.':'.$against,
+                'outcome' => $for > $against ? 'W' : ($for === $against ? 'D' : 'L'),
+                'friendly' => true,
+                'color' => Friendlies::COLORS,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Bilans ze spotkań, od ostatniego do pierwszego.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return array{won: int, drawn: int, lost: int, meetings: array<int, array{season: string, competition: string, round: int, score: string, outcome: string, friendly: bool, color: string}>}
+     */
+    private static function summary(array $items): array
+    {
+        usort($items, fn (array $a, array $b) => $b['sort'] <=> $a['sort']);
+        $out = ['won' => 0, 'drawn' => 0, 'lost' => 0, 'meetings' => []];
+        foreach ($items as $item) {
+            $out[['W' => 'won', 'D' => 'drawn', 'L' => 'lost'][$item['outcome']]]++;
+            $out['meetings'][] = [
+                'season' => (string) $item['season'],
+                'competition' => (string) $item['competition'],
+                'round' => (int) $item['round'],
+                'score' => (string) $item['score'],
+                'outcome' => (string) $item['outcome'],
+                'friendly' => (bool) $item['friendly'],
+                'color' => (string) $item['color'],
             ];
         }
 
@@ -385,13 +500,14 @@ final class Rivals
     /**
      * Mecze widza z rywalem jedną stroną (widz gospodarzem albo gościem).
      *
+     * @param  \Closure(QueryBuilder): mixed  $rivalFilter  zawężenie strony rywala (team_scores rs)
      * @param  array<int, int>  $mineIds  wpisy rozgrywek widza
-     * @param  array<int, int>  $theirIds  wpisy rozgrywek rywala
+     * @param  array<int, int>|null  $theirIds  wpisy rozgrywek rywala (null: bez zawężenia)
      * @param  literal-string  $select
      */
-    private static function h2hSide(int $viewerId, SeasonTeam $rival, array $mineIds, array $theirIds, string $mine, string $theirs, string $select): QueryBuilder
+    private static function h2hSide(int $viewerId, \Closure $rivalFilter, array $mineIds, ?array $theirIds, string $mine, string $theirs, string $select): QueryBuilder
     {
-        return DB::table('fixtures as f')
+        $query = DB::table('fixtures as f')
             ->join('competitions as c', 'c.id', '=', 'f.competition_id')
             ->join('seasons as se', 'se.id', '=', 'c.season_id')
             ->join('matchdays as fm', fn (JoinClause $j) => $j->on('fm.season_id', '=', 'c.season_id')->on('fm.number', '=', 'f.round'))
@@ -404,11 +520,12 @@ final class Rivals
                 ->on('rs.season_team_id', '=', 're.season_team_id')
                 ->on('rs.score_set', '=', DB::raw(GameStars::SCORE_SET_SQL)))
             ->whereIn('f.'.$mine, $mineIds)
-            ->whereIn('f.'.$theirs, $theirIds)
+            ->when($theirIds !== null, fn ($q) => $q->whereIn('f.'.$theirs, $theirIds))
             ->whereNotNull('f.home_goals')
-            ->where('ms.user_id', $viewerId)
-            ->when($rival->user_id, fn ($q) => $q->where('rs.user_id', $rival->user_id), fn ($q) => $q->whereNull('rs.user_id')->where('rs.bot_id', $rival->bot_id))
-            ->selectRaw($select);
+            ->where('ms.user_id', $viewerId);
+        $rivalFilter($query);
+
+        return $query->selectRaw($select);
     }
 
     /** Rozstrzygnięcie z perspektywy Lecha. */

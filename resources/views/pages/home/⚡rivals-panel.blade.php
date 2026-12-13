@@ -216,11 +216,7 @@ new class extends Component {
                                             </span>
                                         </div>
                                         @forelse (array_slice($h2h['meetings'], 0, 5) as $meeting)
-                                            <div class="flex items-center gap-2 text-xs">
-                                                <span class="{{ $formClasses[$meeting['outcome']] }} flex size-5 shrink-0 items-center justify-center rounded text-[10px] font-bold text-white">{{ __($meeting['outcome']) }}</span>
-                                                <span class="w-9 shrink-0 font-semibold tabular-nums">{{ $meeting['score'] }}</span>
-                                                <span class="truncate text-ui-muted">{{ $meeting['season'] }} · {{ $meeting['competition'] }}</span>
-                                            </div>
+                                            @include('partials.h2h-meeting', ['meeting' => $meeting, 'formClasses' => $formClasses])
                                         @empty
                                             <div class="text-xs text-ui-muted">{{ __('First meeting') }}</div>
                                         @endforelse
