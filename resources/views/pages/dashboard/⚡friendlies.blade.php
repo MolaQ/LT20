@@ -24,9 +24,9 @@ new class extends Component {
     public string $search = '';
 
     /** Sortowanie tabeli (13.12.2026): kolumna i kierunek. */
-    public string $sort = 'no';
+    public string $sort = 'open';
 
-    public string $dir = 'asc';
+    public string $dir = 'desc';
 
     /** Filtr: all, open (z wolnym miejscem), pool (w puli), arranged (z umówionym sparingiem). */
     public string $show = 'all';
@@ -80,7 +80,6 @@ new class extends Component {
         $friendlies = Friendly::with(['challenger:id,name,team_name', 'opponent:id,name,team_name', 'opponentBot:id,name'])
             ->where('matchday_id', $md->id)->whereIn('status', [Friendly::PENDING, Friendly::ACCEPTED])->get();
 
-        $ranked = FriendlyPairing::rank($md->season_id);
         $out = [];
         foreach ($list as $userId => $no) {
             $user = $users->get($userId);
@@ -88,7 +87,9 @@ new class extends Component {
                 continue;
             }
             $open = count(Friendlies::openSets($userId, $md));
-            if (! isset($ranked[$userId]) && $open === 0) {
+            $theirs = $friendlies->filter(fn (Friendly $f) => in_array($userId, [(int) $f->challenger_id, (int) $f->opponent_id], true))->values();
+            // Bez wolnego miejsca i bez sparingu w kolejce (np. gra we wszystkich czterech typach rozgrywek): ukryta.
+            if ($open === 0 && $theirs->isEmpty()) {
                 continue;
             }
             $out[] = [
@@ -96,7 +97,7 @@ new class extends Component {
                 'user' => $user,
                 'open' => $open,
                 'pool' => (bool) $user->friendly_pool,
-                'friendlies' => $friendlies->filter(fn (Friendly $f) => in_array($userId, [(int) $f->challenger_id, (int) $f->opponent_id], true))->values(),
+                'friendlies' => $theirs,
                 'blocker' => Friendlies::blocker($user, $md),
             ];
         }
@@ -166,6 +167,34 @@ new class extends Component {
         $this->reset('homeId', 'awayId');
         unset($this->teams, $this->filtered);
         $this->dispatch('ui-toast', text: __('Friendly arranged.'), variant: 'success');
+    }
+
+    /** Dopisuje drużynę do puli sparingów albo ją z niej wypisuje (jak przycisk gracza na stronie Sparingi). */
+    public function togglePool(int $userId): void
+    {
+        abort_unless(auth()->user()?->hasRole('Admin'), 403);
+        $user = User::find($userId);
+        if (! $user) {
+            return;
+        }
+        $user->friendly_pool ? FriendlyPairing::leave($user) : FriendlyPairing::join($user);
+        Audit::log($user->fresh()?->friendly_pool ? 'friendlies.pool_joined' : 'friendlies.pool_left', $user, [], []);
+        unset($this->teams, $this->filtered);
+        $this->dispatch('ui-toast', text: __('Friendly pool updated.'), variant: 'success');
+    }
+
+    /** Przydziela rywali wszystkim wolnym miejscom drużyn z puli od razu (zwykle robi to harmonogram 3 godziny przed meczem). */
+    public function fillNow(): void
+    {
+        abort_unless(auth()->user()?->hasRole('Admin'), 403);
+        $md = $this->matchday;
+        if (! $md) {
+            return;
+        }
+        $created = FriendlyPairing::fill($md);
+        Audit::log('friendlies.filled', null, [], ['matchday' => $md->id, 'created' => $created]);
+        unset($this->teams, $this->filtered);
+        $this->dispatch('ui-toast', text: trans_choice(':n friendly arranged.|:n friendlies arranged.|:n friendlies arranged.', $created, ['n' => $created]), variant: 'success');
     }
 
     /** Odwołuje sparing przed gwizdkiem kolejki (nierozliczony). */
@@ -277,6 +306,11 @@ new class extends Component {
                     </button>
                 </div>
                 <x-ui.text class="text-xs">{{ __('The friendly is accepted at once and both teams get a notification. In brackets: free friendly slots in this matchday.') }}</x-ui.text>
+                <x-ui.separator />
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <x-ui.text class="text-xs">{{ __('Assign rivals to all free slots of teams in the pool now, without waiting for the 3 hours before the match.') }}</x-ui.text>
+                    <x-ui.button size="sm" variant="ghost" class="w-auto" wire:click="fillNow" wire:confirm="{{ __('Assign rivals to all free pool slots now?') }}">{{ __('Assign pool rivals now') }}</x-ui.button>
+                </div>
             </div>
         </x-ui.card>
 
@@ -320,11 +354,14 @@ new class extends Component {
                                         @if ($t['open'] > 0) style="{{ $purple }}" @endif>{{ $t['open'] }}</span>
                                 </x-ui.table.cell>
                                 <x-ui.table.cell align="center">
-                                    @if ($t['pool'])
-                                        <x-ui.icon name="check-circle" variant="mini" class="mx-auto size-5 text-emerald-500" />
-                                    @else
-                                        <span class="text-ui-muted">–</span>
-                                    @endif
+                                    <button type="button" wire:click="togglePool({{ $t['user']->id }})" wire:confirm="{{ $t['pool'] ? __('Remove :team from the friendly pool?', ['team' => Friendlies::teamName($t['user'])]) : __('Add :team to the friendly pool?', ['team' => Friendlies::teamName($t['user'])]) }}"
+                                        class="mx-auto grid size-8 place-items-center rounded-lg hover:bg-ui-raised" title="{{ $t['pool'] ? __('Remove from the pool') : __('Add to the pool') }}">
+                                        @if ($t['pool'])
+                                            <x-ui.icon name="check-circle" variant="mini" class="size-5 text-emerald-500" />
+                                        @else
+                                            <x-ui.icon name="plus-circle" variant="mini" class="size-5 text-ui-muted" />
+                                        @endif
+                                    </button>
                                 </x-ui.table.cell>
                                 <x-ui.table.cell>
                                     <span class="flex flex-wrap gap-1.5">

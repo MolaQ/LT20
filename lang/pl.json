@@ -4381,5 +4381,17 @@
     "Arranged friendlies": "Umówione sparingi",
     "pool rivals assigned from :time": "przydział z puli od :time",
     "With a free slot": "Z wolnym miejscem",
-    "With a friendly": "Ze sparingiem"
+    "With a friendly": "Ze sparingiem",
+    "Friendly pool updated.": "Pula sparingów zaktualizowana.",
+    ":n friendly arranged.|:n friendlies arranged.|:n friendlies arranged.": "Umówiono :n sparing.|Umówiono :n sparingi.|Umówiono :n sparingów.",
+    "Assign rivals to all free slots of teams in the pool now, without waiting for the 3 hours before the match.": "Przydziel rywali wszystkim wolnym miejscom drużyn z puli od razu, bez czekania do 3 godzin przed meczem.",
+    "Assign rivals to all free pool slots now?": "Przydzielić teraz rywali wszystkim wolnym miejscom w puli?",
+    "Assign pool rivals now": "Przydziel rywali z puli teraz",
+    "Remove :team from the friendly pool?": "Wypisać :team z puli sparingów?",
+    "Add :team to the friendly pool?": "Dopisać :team do puli sparingów?",
+    "Remove from the pool": "Wypisz z puli",
+    "Add to the pool": "Dopisz do puli",
+    "Team added to the friendly pool by admin": "Drużyna dopisana do puli sparingów przez admina",
+    "Team removed from the friendly pool by admin": "Drużyna wypisana z puli sparingów przez admina",
+    "Pool rivals assigned by admin": "Rywale z puli przydzieleni przez admina"
 }
