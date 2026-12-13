@@ -283,7 +283,7 @@ class ScoreMatchday
             }
 
             // Sparingi kolejki: wynik jak pojedynek ligowy, bez wpływu na tabele.
-            Friendlies::settle($matchday, $lineups, $questionBonus, $humanTips);
+            Friendlies::settle($matchday, $lineups, $humanTips);
 
             $eliminated = $legends ? LegendsLeague::eliminate($legends, $matchday->number) : 0;
 

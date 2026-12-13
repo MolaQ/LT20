@@ -362,7 +362,8 @@ final class LiveScore
 
         // Strona pojedynku: klub w typie rozgrywek (liczona raz, potrzebna w meczach i sparingach).
         $sides = [];
-        $side = function (?int $userId, ?int $botId, ?int $teamId, string $set) use (&$sides, $finals, $lineups, $tips, $botTips, $questions, $opponent, $final): string {
+        // $friendly: strona sparingu, bez pytań (13.12.2026, w sparingach pytania nie są aktywne).
+        $side = function (?int $userId, ?int $botId, ?int $teamId, string $set, bool $friendly = false) use (&$sides, $finals, $lineups, $tips, $botTips, $questions, $opponent, $final): string {
             $club = Squad::clubKey($userId, $botId);
             $key = $club.'|'.$set;
             if (! isset($sides[$key])) {
@@ -370,7 +371,7 @@ final class LiveScore
                 $sides[$key] = self::side(
                     $tip ? [(int) $tip->lech_goals, (int) $tip->opponent_goals] : null,
                     $lineups[$club][$set] ?? null,
-                    $userId !== null ? ($questions[$userId][$set] ?? null) : null,
+                    $userId !== null && ! $friendly ? ($questions[$userId][$set] ?? null) : null,
                     $finals,
                     $opponent,
                     $final,
@@ -412,10 +413,10 @@ final class LiveScore
         if (Friendlies::on()) {
             foreach (Friendly::where('matchday_id', $matchday->id)->where('status', Friendly::ACCEPTED)
                 ->where(fn ($q) => $q->whereNotNull('opponent_id')->orWhereNotNull('opponent_bot_id'))->get() as $friendly) {
-                $a = $side($friendly->challenger_id, null, null, (string) $friendly->challenger_set);
+                $a = $side($friendly->challenger_id, null, null, (string) $friendly->challenger_set, true);
                 $b = $friendly->opponent_bot_id !== null
-                    ? $side(null, (int) $friendly->opponent_bot_id, isset($botTeamOf[$friendly->opponent_bot_id]) ? (int) $botTeamOf[$friendly->opponent_bot_id] : null, (string) $friendly->opponent_set)
-                    : $side((int) $friendly->opponent_id, null, null, (string) $friendly->opponent_set);
+                    ? $side(null, (int) $friendly->opponent_bot_id, isset($botTeamOf[$friendly->opponent_bot_id]) ? (int) $botTeamOf[$friendly->opponent_bot_id] : null, (string) $friendly->opponent_set, true)
+                    : $side((int) $friendly->opponent_id, null, null, (string) $friendly->opponent_set, true);
                 $friendlies[$friendly->id] = self::fixture($sides[$a], $sides[$b], $finals) + ['home_key' => $a, 'away_key' => $b];
             }
         }

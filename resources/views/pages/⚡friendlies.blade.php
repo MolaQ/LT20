@@ -67,7 +67,7 @@ new #[Layout('layouts::shell')] class extends Component {
     }
 
     /**
-     * Ile meczów gram w kolejce w rozgrywkach sezonu i ile sparingów mogę jeszcze umówić (razem najwyżej MAX_MATCHES).
+     * Ile meczów gram w kolejce w rozgrywkach sezonu i ile sparingów mogę jeszcze umówić (jeden na każdy wolny typ rozgrywek).
      *
      * @return array{matches: int, left: int}|null
      */
@@ -92,7 +92,7 @@ new #[Layout('layouts::shell')] class extends Component {
     }
 
     /**
-     * Wolni do sparingu w najbliższej kolejce: drużyny z mniej niż 4 meczami, z liczbą wolnych miejsc (bez mnie).
+     * Wolni do sparingu w najbliższej kolejce: drużyny z wolnym typem rozgrywek, z liczbą wolnych miejsc (bez mnie).
      * Kolejność (11.12.2026): najpierw drużyny z puli (same akceptują), potem reszta; w obu grupach od najlepszej
      * według listy sezonu (FriendlyPairing::rank).
      *
@@ -420,7 +420,7 @@ new #[Layout('layouts::shell')] class extends Component {
         @endif
     @endforeach
 
-    {{-- Ile sparingów mogę umówić (11.12.2026): razem z meczami w rozgrywkach najwyżej 4 w kolejce; zawodnicy zbierają tylko doświadczenie --}}
+    {{-- Ile sparingów mogę umówić (11.12.2026): od 13.12.2026 jeden sparing na każdy wolny typ rozgrywek; zawodnicy zbierają tylko doświadczenie --}}
     @if ($room = $this->room)
         <x-ui.callout icon="information-circle">
             <p class="text-sm">
@@ -430,7 +430,7 @@ new #[Layout('layouts::shell')] class extends Component {
                 @else
                     <b>{{ __('You cannot arrange another friendly') }}</b>
                 @endif
-                {{ __('(up to :max matches in a matchday).', ['max' => Friendlies::MAX_MATCHES]) }}
+                {{ __('(one friendly for each competition type you do not play in).') }}
             </p>
             <p class="mt-1 text-sm">{{ __('In friendlies your players gain only experience. It can help in cup matches: a drawn tie goes to the team whose fielded players have more experience.') }}</p>
         </x-ui.callout>
@@ -483,7 +483,7 @@ new #[Layout('layouts::shell')] class extends Component {
         @endif
     </x-ui.card>
 
-    {{-- Wolni do sparingu: drużyny z mniej niż 4 meczami w najbliższej kolejce (11.12.2026) --}}
+    {{-- Wolni do sparingu: drużyny z wolnym typem rozgrywek w najbliższej kolejce (13.12.2026) --}}
     @if ($md && $this->available !== [])
         <x-ui.section-title>{{ __('Free for a friendly') }}</x-ui.section-title>
         <x-ui.card class="space-y-2" x-data="{ all: false }">

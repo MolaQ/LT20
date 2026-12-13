@@ -10,7 +10,9 @@
     $active = $this->activeQuestionSet();
     $answers = $this->myAnswers->get($active, collect());
     $questions = $this->questions;
-    $open = $this->isOpen;
+    // Sparing (13.12.2026): w sparingach pytania nie są aktywne, liczy się tylko typ wyniku i skład.
+    $friendly = $this->friendlies->has($active);
+    $open = $this->isOpen && ! $friendly;
     $attack = $answers->where('side', 'attack')->count();
     $defense = $answers->where('side', 'defense')->count();
     $settled = $questions->contains(fn ($q) => $q->correct !== null || $q->voided);
@@ -37,8 +39,25 @@
         <div class="-mt-1.5 text-xs text-ui-muted">{{ __('Matchday :number', ['number' => $md->number]) }} · {{ $md->opponent }}</div>
     @endif
 
+    @if ($friendly)
+        <div class="comp-banner rounded-xl p-3" style="{{ \App\Support\CompetitionColors::style(\App\Support\Friendlies::COLORS) }}">
+            <div class="relative z-10 flex items-start gap-3">
+                <x-ui.icon name="hand-raised" class="mt-0.5 size-6 shrink-0" />
+                <div>
+                    <div class="text-sm font-bold">{{ __('Questions are not active in friendlies') }}</div>
+                    <div class="text-xs opacity-90">{{ __('A friendly is decided by your score tip for the Lech match and by the points of your fielded players (attack minus the rival\'s defence). Your score tip is the same for every match of the matchday.') }}</div>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @if ($friendly && $questions->isNotEmpty())
+        <div class="pointer-events-none select-none" style="opacity: .35; filter: grayscale(1)" inert aria-hidden="true">
+    @endif
     @if ($questions->isEmpty())
-        <x-ui.text class="text-sm">{{ __('No questions for this competition in this matchday.') }}</x-ui.text>
+        @unless ($friendly)
+            <x-ui.text class="text-sm">{{ __('No questions for this competition in this matchday.') }}</x-ui.text>
+        @endunless
     @else
         {{-- Bonus: po rozstrzygnięciu wynik, wcześniej to, co do zgarnięcia, i ryzyko (ile pytań z odpowiedzią) --}}
         <div class="flex flex-col gap-1 rounded-xl bg-ui-raised/60 px-3 py-2">
@@ -128,5 +147,8 @@
                 @endif
             </div>
         @endforeach
+    @endif
+    @if ($friendly && $questions->isNotEmpty())
+        </div>
     @endif
 </section>
