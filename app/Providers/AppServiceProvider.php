@@ -14,6 +14,7 @@ use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Translation\Translator;
 use Illuminate\Validation\Rules\Password;
@@ -43,6 +44,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        // Po wdrożeniu nowej wersji (nowe pliki z public/build) przejście wire:navigate przeładowuje całą stronę,
+        // zamiast zostawiać w przeglądarce stary JS (14.12.2026: nowy widok galerii działał ze starym skryptem).
+        Vite::useScriptTagAttributes(['data-navigate-track' => 'reload']);
+        Vite::useStyleTagAttributes(['data-navigate-track' => 'reload']);
 
         // Ustawienia klubu z panelu „Klub i marka” nadpisują config('club.*') (App\Support\ClubSettings).
         ClubSettings::apply();
