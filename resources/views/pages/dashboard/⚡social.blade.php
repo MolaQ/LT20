@@ -464,6 +464,11 @@ new class extends Component {
                     'max' => \App\Support\Instagram::CAROUSEL_MAX,
                     'copied' => __('Image copied: paste it (Ctrl+V) into a post on X or Facebook or a WhatsApp message.'),
                     'copyFailed' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post.'),
+                    // Publikacja na X z galerii (14.12.2026): oznaczenia graczy jak w kolejce X.
+                    'siteUrl' => rtrim((string) config('app.url'), '/'),
+                    'maxMentions' => \App\Support\XAccounts::MAX_MENTIONS,
+                    'xCopied' => __('Image copied and a new post on X opened: paste the image (Ctrl+V) and publish.'),
+                    'xDownloaded' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post on X.'),
                 ];
             @endphp
             <x-ui.card class="space-y-4" wire:ignore x-data="fbGallery({{ \Illuminate\Support\Js::from(\App\Support\SocialGallery::sources()) }}, {{ \Illuminate\Support\Js::from($galleryConfig) }})">
@@ -589,10 +594,13 @@ new class extends Component {
                                     {{-- Pełny tytuł (do trzech linijek), dopiski z tytułu jako etykiety; klik w etykietę filtruje --}}
                                     <div class="space-y-1 px-2 pt-1.5" x-bind:title="item.title">
                                         <p class="line-clamp-3 break-words text-xs font-semibold leading-snug" x-text="item.name"></p>
-                                        <div x-show="item.tags.length > 0" class="flex flex-wrap gap-1">
+                                        <div x-show="item.tags.length > 0 || item.handles.length > 0" class="flex flex-wrap gap-1">
                                             <template x-for="t in item.tags" :key="t">
                                                 <button type="button" x-on:click="tag = t" class="rounded-full bg-ui-raised px-1.5 py-0.5 text-[10px] font-semibold text-ui-muted hover:text-club" x-text="t"></button>
                                             </template>
+                                            {{-- Ilu graczy z grafiki ma zweryfikowane konto X (oznaczenia w tekście na X) --}}
+                                            <span x-show="item.handles.length > 0" class="rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+                                                x-bind:title="item.handles.map((h) => '@' + h).join(' ')" x-text="'@ ' + item.handles.length"></span>
                                         </div>
                                     </div>
                                     <div class="mt-1.5 grid grid-cols-3 border-t border-ui-line text-[11px] font-semibold">
@@ -600,6 +608,12 @@ new class extends Component {
                                         <a x-bind:href="item.thumb || '#'" x-bind:download="'lechtyper-' + item.key + '.png'" class="border-x border-ui-line py-1.5 text-center hover:bg-ui-raised">{{ __('Download') }}</a>
                                         <button type="button" x-on:click="enqueue(item)" x-bind:disabled="!item.blob || item.busy" class="py-1.5 text-club hover:bg-ui-raised disabled:opacity-40">{{ __('+ Queue') }}</button>
                                     </div>
+                                    {{-- Od razu na X: obrazek do schowka, nowy post z tekstem i oznaczeniami (14.12.2026) --}}
+                                    <button type="button" x-on:click="postX(item)" x-bind:disabled="!item.blob"
+                                        class="flex items-center justify-center gap-1 border-t border-ui-line bg-ui-ink py-1.5 text-[11px] font-bold text-ui-bg hover:opacity-90 disabled:opacity-40">
+                                        <svg class="size-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>
+                                        {{ __('Post on X') }}
+                                    </button>
                                     {{-- Zestawy do ręcznej publikacji na X (App\Support\XQueue, strona Publikacja na X) --}}
                                     <div class="grid grid-cols-2 border-t border-ui-line text-[11px] font-semibold">
                                         <button type="button" x-on:click="$wire.addToX('summary', item.sourceKey, item.title)" x-bind:disabled="!item.sourceKey" class="py-1.5 hover:bg-ui-raised disabled:opacity-40" title="{{ __('Add to the set published on X after every matchday') }}">{{ __('X: after matchday') }}</button>
@@ -607,6 +621,10 @@ new class extends Component {
                                     </div>
                                     <button type="button" x-on:click="more = !more" class="border-t border-ui-line py-1 text-[11px] text-ui-muted hover:bg-ui-raised" x-text="more ? @js(__('Less')) : @js(__('More'))"></button>
                                     <div x-show="more" x-cloak class="space-y-1.5 border-t border-ui-line p-2">
+                                        <p class="text-[10px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Text on X') }}</p>
+                                        <textarea x-model="item.xText" rows="4" maxlength="2000"
+                                            class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
+                                        <p class="text-[10px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Text on Facebook and Instagram') }}</p>
                                         <textarea x-model="item.message" rows="3" maxlength="2000"
                                             class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
                                         <input type="datetime-local" x-model="item.at"

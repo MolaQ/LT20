@@ -253,13 +253,13 @@ new class extends Component
                 <div class="flex flex-col gap-2 rounded-xl border border-ui-line bg-ui-surface p-3" wire:key="pg-{{ $i }}-{{ md5(json_encode($graphic)) }}">
                     <div class="text-sm font-semibold">{{ $title }}</div>
                     @if ($graphic['kind'] === 'player')
-                        <x-player-graphic class="rounded-lg" :star="$star" :rows="$rows" :owners="$owners" :by="$graphic['by']" :scope="$scopeLabel" :played="$played">
+                        <x-player-graphic class="rounded-lg" :data-share-text="$text" :star="$star" :rows="$rows" :owners="$owners" :by="$graphic['by']" :scope="$scopeLabel" :played="$played">
                             <div class="absolute right-2 bottom-14" data-share-hide>
                                 <x-share-image :title="$title" class="bg-black/40 text-white" />
                             </div>
                         </x-player-graphic>
                     @else
-                    <div class="pg rounded-lg" data-share-target data-share-size="1080">
+                    <div class="pg rounded-lg" data-share-target data-share-size="1080" data-share-text="{{ $text }}">
                         <div class="pg-head">
                             <span class="pg-tag">{{ $scopeLabel }}</span>
                             <x-app-logo-icon class="pg-logo" />
