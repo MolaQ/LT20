@@ -21,6 +21,23 @@ new class extends Component
     /** Filtr: all, verified (z kontem X), blocked (wyłączona zgoda). */
     public string $show = 'all';
 
+    /** Sortowanie (14.12.2026): team, handle, verified, consent; kierunek asc/desc. */
+    public string $sort = 'handle';
+
+    public string $dir = 'asc';
+
+    private const SORTS = ['team', 'handle', 'verified', 'consent'];
+
+    public function sortBy(string $column): void
+    {
+        if (! in_array($column, self::SORTS, true)) {
+            return;
+        }
+        $this->dir = $this->sort === $column && $this->dir === 'asc' ? 'desc' : 'asc';
+        $this->sort = $column;
+        $this->resetPage(pageName: 'xPage');
+    }
+
     /** @var array<int, string> wpisywane loginy: user_id => login */
     public array $handles = [];
 
@@ -41,12 +58,12 @@ new class extends Component
 
     public function updatedSearch(): void
     {
-        $this->resetPage();
+        $this->resetPage(pageName: 'xPage');
     }
 
     public function updatedShow(): void
     {
-        $this->resetPage();
+        $this->resetPage(pageName: 'xPage');
     }
 
     /** @return array{verified: int, mentionable: int, blocked: int} */
@@ -70,7 +87,12 @@ new class extends Component
             ->when($q !== '', fn ($w) => $w->where(fn ($s) => $s->where('team_name', 'like', '%'.$q.'%')->orWhere('name', 'like', '%'.$q.'%')->orWhere('x_handle', 'like', '%'.ltrim($q, '@').'%')))
             ->when($this->show === 'verified', fn ($w) => $w->whereNotNull('x_handle'))
             ->when($this->show === 'blocked', fn ($w) => $w->where('x_mentions', false))
-            ->orderByRaw('x_handle is null')->orderBy('team_name')
+            ->when($this->sort === 'team', fn ($w) => $w->orderBy('team_name', $this->dir))
+            // Login: najpierw z kontem (alfabetycznie), puste na końcu niezależnie od kierunku.
+            ->when($this->sort === 'handle', fn ($w) => $w->orderByRaw('x_handle is null')->orderBy('x_handle', $this->dir))
+            ->when($this->sort === 'verified', fn ($w) => $w->orderByRaw('x_verified_at is null')->orderBy('x_verified_at', $this->dir))
+            ->when($this->sort === 'consent', fn ($w) => $w->orderBy('x_mentions', $this->dir))
+            ->orderBy('team_name')
             ->paginate(20, pageName: 'xPage');
     }
 
@@ -131,10 +153,9 @@ new class extends Component
 
             <x-ui.table :paginate="$this->users">
                 <x-ui.table.columns>
-                    <x-ui.table.column>{{ __('Team') }}</x-ui.table.column>
-                    <x-ui.table.column>{{ __('X account') }}</x-ui.table.column>
-                    <x-ui.table.column>{{ __('Verified by') }}</x-ui.table.column>
-                    <x-ui.table.column align="center">{{ __('Consent to tagging') }}</x-ui.table.column>
+                    @foreach ([['team', __('Team'), 'start'], ['handle', __('X account'), 'start'], ['verified', __('Verified by'), 'start'], ['consent', __('Consent to tagging'), 'center']] as [$key, $label, $align])
+                        <x-ui.table.column :align="$align" sortable :sorted="$sort === $key" :direction="$dir" wire:click="sortBy('{{ $key }}')">{{ $label }}</x-ui.table.column>
+                    @endforeach
                 </x-ui.table.columns>
                 <x-ui.table.rows>
                     @forelse ($this->users as $user)
