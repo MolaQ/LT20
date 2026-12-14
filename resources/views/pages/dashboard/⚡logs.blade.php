@@ -26,6 +26,10 @@ new class extends Component {
     #[Url(except: 'desc')]
     public string $sortDirection = 'desc';
 
+    // Kolumna sortowania (14.12.2026): data, zdarzenie, kto zmienił, czego dotyczy.
+    #[Url(except: 'date')]
+    public string $sortBy = 'date';
+
     public function render(): View
     {
         return $this->view()->title(__('Change log'));
@@ -51,8 +55,11 @@ new class extends Component {
                         ->orWhere('properties', 'like', $term);
                 });
             })
-            ->orderBy('created_at', $direction)
-            ->orderBy('id', $direction)
+            ->when($this->sortBy === 'event', fn($q) => $q->orderBy('event', $direction))
+            ->when($this->sortBy === 'actor', fn($q) => $q->orderBy('actor_name', $direction))
+            ->when($this->sortBy === 'target', fn($q) => $q->orderBy('target_name', $direction))
+            ->orderBy('created_at', $this->sortBy === 'date' ? $direction : 'desc')
+            ->orderBy('id', $this->sortBy === 'date' ? $direction : 'desc')
             ->paginate(15, pageName: 'logsPage');
     }
 
@@ -61,9 +68,23 @@ new class extends Component {
         return (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $value);
     }
 
-    public function sort(): void
+    public function sort(string $column = 'date'): void
     {
-        $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
+        if (! in_array($column, ['date', 'event', 'actor', 'target'], true)) {
+            return;
+        }
+        $this->sortDirection = $this->sortBy === $column
+            ? ($this->sortDirection === 'asc' ? 'desc' : 'asc')
+            : ($column === 'date' ? 'desc' : 'asc');
+        $this->sortBy = $column;
+        $this->resetPage('logsPage');
+    }
+
+    /** Szybki okres (14.12.2026): dziś, 7 albo 30 dni wstecz. */
+    public function period(int $days): void
+    {
+        $this->dateFrom = now()->subDays(max(0, $days))->toDateString();
+        $this->dateTo = '';
         $this->resetPage('logsPage');
     }
 
@@ -142,8 +163,9 @@ new class extends Component {
         </div>
     </x-admin-hero>
 
-    {{-- Filtry --}}
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+    {{-- Filtry w jednej karcie, z szybkim okresem (14.12.2026) --}}
+    <div class="space-y-3 rounded-2xl border border-ui-line bg-ui-surface p-3 sm:p-4">
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div class="lg:col-span-2">
             <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass"
                 :placeholder="__('Search by user, team or description...')" clearable />
@@ -160,23 +182,26 @@ new class extends Component {
         <x-ui.input type="date" wire:model.live="dateTo" :aria-label="__('To')" />
     </div>
 
-    @if ($search !== '' || $event !== '' || $dateFrom !== '' || $dateTo !== '')
-        <div>
-            <x-ui.btn size="sm" variant="ghost" icon="x-mark" wire:click="resetFilters">
+    <div class="flex flex-wrap items-center gap-1.5">
+        @foreach ([0 => __('Today'), 7 => __('In 7 days'), 30 => __('In 30 days')] as $days => $label)
+            @php $on = $dateFrom === now()->subDays($days)->toDateString() && $dateTo === ''; @endphp
+            <button type="button" wire:click="period({{ $days }})"
+                class="{{ $on ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised' }} rounded-full border px-3 py-1 text-xs transition">{{ $label }}</button>
+        @endforeach
+        @if ($search !== '' || $event !== '' || $dateFrom !== '' || $dateTo !== '')
+            <x-ui.btn size="xs" variant="ghost" icon="x-mark" wire:click="resetFilters" class="ms-auto">
                 {{ __('Clear filters') }}
             </x-ui.btn>
-        </div>
-    @endif
+        @endif
+    </div>
+    </div>
 
     {{-- Tabela --}}
     <x-ui.table :paginate="$this->logs">
         <x-ui.table.columns>
-            <x-ui.table.column sortable sorted direction="{{ $sortDirection }}" wire:click="sort">
-                {{ __('When') }}
-            </x-ui.table.column>
-            <x-ui.table.column>{{ __('Event') }}</x-ui.table.column>
-            <x-ui.table.column>{{ __('Done by') }}</x-ui.table.column>
-            <x-ui.table.column>{{ __('Concerns') }}</x-ui.table.column>
+            @foreach (['date' => __('When'), 'event' => __('Event'), 'actor' => __('Done by'), 'target' => __('Concerns')] as $key => $label)
+                <x-ui.table.column sortable :sorted="$sortBy === $key" :direction="$sortDirection" wire:click="sort('{{ $key }}')">{{ $label }}</x-ui.table.column>
+            @endforeach
             <x-ui.table.column>{{ __('Details') }}</x-ui.table.column>
             <x-ui.table.column class="hidden xl:table-cell">{{ __('IP address') }}</x-ui.table.column>
         </x-ui.table.columns>
