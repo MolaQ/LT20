@@ -514,6 +514,34 @@ new class extends Component {
                     <button type="button" x-on:click="loadGroup()" class="rounded-lg px-2.5 py-1 text-xs font-semibold text-club hover:bg-ui-surface">{{ __('Load all') }}</button>
                 </div>
 
+                {{-- Filtry (14.12.2026): szukanie po tytule i dopiski z tytułów (zakres: kolejka, sezon, wszystkie sezony…) --}}
+                <div x-show="groupItems.length > 0" x-cloak class="space-y-2 rounded-xl border border-ui-line p-2.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="relative min-w-0 flex-1 sm:max-w-xs">
+                            <span class="sr-only">{{ __('Search') }}</span>
+                            <svg class="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-ui-muted" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.45 4.39l3.08 3.08a.75.75 0 1 1-1.06 1.06l-3.08-3.08A7 7 0 0 1 2 9Z" clip-rule="evenodd" />
+                            </svg>
+                            <input type="search" x-model.debounce.200ms="query" placeholder="{{ __('Search by name, player or club…') }}"
+                                class="h-9 w-full rounded-lg border border-ui-line bg-ui-surface ps-8 pe-2.5 text-sm text-ui-ink focus:border-club focus:outline-none" />
+                        </label>
+                        <span class="text-xs tabular-nums text-ui-muted" x-text="@js(__(':shown of :total graphics')).replace(':shown', shown).replace(':total', groupItems.length)"></span>
+                        <button type="button" x-show="filtering" x-on:click="clearFilters()" class="text-xs font-semibold text-club hover:underline">{{ __('Clear filters') }}</button>
+                    </div>
+                    <div x-show="tags.length > 0" class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-semibold text-ui-muted">{{ __('Show:') }}</span>
+                        <button type="button" x-on:click="tag = ''" class="rounded-full border px-2.5 py-0.5 text-xs transition"
+                            x-bind:class="tag === '' ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">{{ __('All') }}</button>
+                        <template x-for="t in tags" :key="t.name">
+                            <button type="button" x-on:click="tag = tag === t.name ? '' : t.name" class="rounded-full border px-2.5 py-0.5 text-xs transition"
+                                x-bind:class="tag === t.name ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
+                                <span x-text="t.name"></span> <span class="tabular-nums opacity-70" x-text="t.n"></span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+                <p x-show="filtering && shown === 0" x-cloak class="text-sm text-ui-muted">{{ __('No graphics match the filters.') }}</p>
+
                 <template x-for="section in sections" :key="section.url">
                     {{-- Sekcja zwinięta domyślnie: nagłówek z liczbą grafik rozwija i zwija listę --}}
                     <section class="rounded-xl border border-ui-line">
@@ -523,7 +551,7 @@ new class extends Component {
                                 <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z" clip-rule="evenodd" />
                             </svg>
                             <span class="rounded-full bg-ui-raised px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ui-muted" x-text="section.group"></span>
-                            <span class="min-w-0 flex-1 truncate" x-text="section.label"></span>
+                            <span class="min-w-0 flex-1 break-words" x-text="section.label"></span>
                             <span class="tabular-nums text-xs font-semibold text-ui-muted" x-text="section.items.length"></span>
                         </button>
                         {{-- Cała strona do zestawu na X (App\Support\XQueue::ALL): wszystkie grafiki strony, ile by ich nie było --}}
@@ -558,7 +586,15 @@ new class extends Component {
                                         <span x-show="!item.thumb && !item.error" class="px-2 text-center text-xs text-ui-muted">{{ __('Creating the image…') }}</span>
                                         <span x-show="item.error" class="px-2 text-center text-xs text-bad">{{ __('Could not create the image. Try again.') }}</span>
                                     </a>
-                                    <p class="truncate px-2 pt-1.5 text-xs font-semibold" x-text="item.title" x-bind:title="item.title"></p>
+                                    {{-- Pełny tytuł (do trzech linijek), dopiski z tytułu jako etykiety; klik w etykietę filtruje --}}
+                                    <div class="space-y-1 px-2 pt-1.5" x-bind:title="item.title">
+                                        <p class="line-clamp-3 break-words text-xs font-semibold leading-snug" x-text="item.name"></p>
+                                        <div x-show="item.tags.length > 0" class="flex flex-wrap gap-1">
+                                            <template x-for="t in item.tags" :key="t">
+                                                <button type="button" x-on:click="tag = t" class="rounded-full bg-ui-raised px-1.5 py-0.5 text-[10px] font-semibold text-ui-muted hover:text-club" x-text="t"></button>
+                                            </template>
+                                        </div>
+                                    </div>
                                     <div class="mt-1.5 grid grid-cols-3 border-t border-ui-line text-[11px] font-semibold">
                                         <button type="button" x-on:click="copy(item)" x-bind:disabled="!item.blob" class="py-1.5 hover:bg-ui-raised disabled:opacity-40">{{ __('Copy') }}</button>
                                         <a x-bind:href="item.thumb || '#'" x-bind:download="'lechtyper-' + item.key + '.png'" class="border-x border-ui-line py-1.5 text-center hover:bg-ui-raised">{{ __('Download') }}</a>

@@ -4456,5 +4456,9 @@
     "Posts tag players from the graphic who have a verified X account and did not turn tagging off: in random order, at most :max, only as many as fit in the post.": "Posty oznaczają graczy z grafiki, którzy mają zweryfikowane konto X i nie wyłączyli oznaczania: w losowej kolejności, najwyżej :max i tylu, ilu zmieści się w poście.",
     "All-time rankings": "Rankingi wszech czasów",
     "Most goals in the game": "Najwięcej goli w grze",
-    "Game goals": "Gole w grze"
+    "Game goals": "Gole w grze",
+    "Search by name, player or club…": "Szukaj po nazwie, zawodniku albo klubie…",
+    ":shown of :total graphics": ":shown z :total grafik",
+    "Show:": "Pokaż:",
+    "No graphics match the filters.": "Żadna grafika nie pasuje do filtrów."
 }

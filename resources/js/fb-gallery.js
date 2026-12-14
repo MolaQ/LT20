@@ -19,6 +19,50 @@ document.addEventListener('alpine:init', () => {
         loaded: [],
         // Wpis z całą sekcją naraz (album i karuzela): tekst, termin i stan wysyłki po adresie sekcji.
         albums: {},
+        // Filtry galerii (14.12.2026): szukanie po tytule i dopisek z tytułu (część po „ · ”, np. „Wszystkie sezony”).
+        query: '',
+        tag: '',
+
+        get filtering() {
+            return this.query.trim() !== '' || this.tag !== '';
+        },
+
+        clearFilters() {
+            this.query = '';
+            this.tag = '';
+        },
+
+        matches(item) {
+            const q = this.query.trim().toLowerCase();
+            if (q && !(item.title + ' ' + item.source).toLowerCase().includes(q)) {
+                return false;
+            }
+
+            return !this.tag || item.tags.includes(this.tag);
+        },
+
+        // Grafiki wczytane w wybranej grupie (przed filtrami).
+        get groupItems() {
+            const urls = sources.filter((s) => !this.group || s.group === this.group).map((s) => s.url);
+
+            return this.items.filter((i) => urls.includes(i.url));
+        },
+
+        // Dopiski do filtrowania: te, które ma więcej niż jedna grafika w grupie, najczęstsze najpierw.
+        get tags() {
+            const counts = {};
+            this.groupItems.forEach((i) => i.tags.forEach((t) => (counts[t] = (counts[t] || 0) + 1)));
+
+            return Object.entries(counts)
+                .filter(([, n]) => n > 1)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 16)
+                .map(([name, n]) => ({ name, n }));
+        },
+
+        get shown() {
+            return this.groupItems.filter((i) => this.matches(i)).length;
+        },
 
         album(section) {
             if (!this.albums[section.url]) {
@@ -44,7 +88,7 @@ document.addEventListener('alpine:init', () => {
         get sections() {
             return sources
                 .filter((s) => !this.group || s.group === this.group)
-                .map((s) => ({ ...s, items: this.items.filter((i) => i.url === s.url) }))
+                .map((s) => ({ ...s, items: this.items.filter((i) => i.url === s.url && this.matches(i)) }))
                 .filter((s) => s.items.length > 0);
         },
 
@@ -56,7 +100,12 @@ document.addEventListener('alpine:init', () => {
 
         // Na start nic się nie wczytuje: najpierw wybór grupy albo jednej strony (np. Ekstraklasa), bo wszystkie
         // grafiki naraz to kilkadziesiąt stron i długie czekanie.
-        init() {},
+        // Po zmianie filtra sekcje z wynikami same się rozwijają, żeby od razu było widać, co pasuje.
+        init() {
+            const expand = () => this.filtering && this.sections.forEach((s) => !this.isOpen(s.url) && this.open.push(s.url));
+            this.$watch('query', expand);
+            this.$watch('tag', expand);
+        },
 
         // Odśwież: od nowa tylko strony, które ktoś już wybrał.
         load() {
@@ -74,6 +123,7 @@ document.addEventListener('alpine:init', () => {
         // „Wszystkie” pokazuje to, co już wczytane.
         selectGroup(name) {
             this.group = name;
+            this.tag = '';
             const pages = this.pages(name);
             if (pages.length === 1) {
                 this.pickPage(pages[0].url);
@@ -150,9 +200,13 @@ document.addEventListener('alpine:init', () => {
                             continue;
                         }
                         const title = button.dataset.shareTitle;
+                        // Tytuł „Nazwa · Sezon 3 · Kolejka 12”: nazwa osobno, dopiski jako etykiety i filtry.
+                        const [name, ...tags] = title.split(' · ').map((part) => part.trim()).filter(Boolean);
                         const item = {
                             key: this.items.length + 1,
                             title,
+                            name: name || title,
+                            tags,
                             source: source.label,
                             // Stały klucz strony (App\Support\SocialGallery): po nim grafika trafia do zestawu na X.
                             sourceKey: source.key,
