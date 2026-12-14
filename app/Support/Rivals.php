@@ -145,7 +145,7 @@ final class Rivals
      * przed zamknięciem typowania i przed wynikami widać tylko to, co pozwala etap i premium oglądającego,
      * a po wynikach pełne rozliczenie obu stron (typ, punkty za typ, bonusy, wynik ofensywny i bramki).
      *
-     * @return array{phase: string, premium: bool, played: bool, score: ?string, sides: array<int, array<string, mixed>>}
+     * @return array{phase: string, premium: bool, played: bool, score: ?string, by_time: bool, sides: array<int, array<string, mixed>>}
      */
     public static function fixture(Fixture $fixture, ?Matchday $matchday, ?User $viewer): array
     {
@@ -218,6 +218,7 @@ final class Rivals
             'premium' => $premium,
             'played' => $fixture->isPlayed(),
             'score' => $fixture->isPlayed() ? $fixture->score() : null,
+            'by_time' => $fixture->isPlayed() && (bool) $fixture->decided_by_time,
             'sides' => $sides,
         ];
     }

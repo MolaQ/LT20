@@ -4409,5 +4409,8 @@
     "Order": "Kolejność",
     "A: most free slots": "A: najwięcej wolnych miejsc",
     "B: season list": "B: lista sezonu",
-    "C: no friendly first": "C: najpierw bez sparingu"
+    "C: no friendly first": "C: najpierw bez sparingu",
+    "Total experience": "Łączne doświadczenie",
+    ":team wins on penalties: its fielded players have more experience in the club (:mine against :theirs).": ":team wygrywa po karnych: wystawieni zawodnicy mają więcej doświadczenia w klubie (:mine wobec :theirs).",
+    ":team wins on penalties: equal experience (:exp), so the earlier saved tip decides (save no. :mine against :theirs).": ":team wygrywa po karnych: doświadczenie równe (:exp), więc rozstrzyga wcześniej zapisany typ (zapis nr :mine wobec :theirs)."
 }
