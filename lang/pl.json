@@ -4340,7 +4340,6 @@
     "Free slot": "Wolne miejsce",
     "Friendly accepted. Set your squad!": "Sparing przyjęty. Ustaw skład!",
     "Friendly · rival soon": "Sparing · rywal wkrótce",
-    "If you have no friendly 3 hours before the match, we assign you a rival automatically.": "Jeśli na 3 godziny przed meczem nie masz sparingu, przydzielimy Ci rywala automatycznie.",
     "Link for a friend": "Link dla znajomego",
     "One friendly for each competition type you do not play in": "Jeden sparing na każdy typ rozgrywek, w którym nie grasz",
     "Other teams see you as \"in the pool\" and can draw you or point at you.": "Inni widzą Cię jako „w puli” i mogą Cię wylosować albo wskazać.",
@@ -4417,5 +4416,7 @@
     "All matches of :stage": "Wszystkie mecze: :stage",
     "Stage: pick the matchday": "Etap: wybór kolejki",
     "Stage: all its matches": "Etap: wszystkie mecze",
-    "Score: duel details": "Wynik: szczegóły pojedynku"
+    "Score: duel details": "Wynik: szczegóły pojedynku",
+    "If you have no friendly 3 hours before the match, you get a rival automatically.": "Jeśli na 3 godziny przed meczem nie masz sparingu, dostaniesz rywala automatycznie.",
+    ":count friendly|:count friendlies|:count friendlies": ":count sparing|:count sparingi|:count sparingów"
 }
