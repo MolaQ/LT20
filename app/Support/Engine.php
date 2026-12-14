@@ -30,7 +30,7 @@ final class Engine
      * zmianie (13.12.2026), żeby po aktualizacji było widać w stopce, że nowa paczka się wgrała.
      * 2.3.1: automaty w puli sparingów, nowy panel sparingów, pasek meczów.
      */
-    public const VERSION = '2.3.5';
+    public const VERSION = '2.3.6';
 
     /** Strona silnika z ofertą dla klubów; pusta = nazwa bez linku. */
     public const URL = '';

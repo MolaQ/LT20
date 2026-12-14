@@ -1112,6 +1112,15 @@ new #[Layout('layouts::public')] class extends Component {
         </nav>
 
         @if ($this->isFriendlies)
+            {{-- Pasek kolejek jak w pozostałych rozgrywkach (14.12.2026) --}}
+            @include('partials.stage-strip', [
+                'title' => __('Matchdays'),
+                'rounds' => \App\Models\Matchday::PER_SEASON,
+                'stageLabel' => fn (int $stage) => __('Matchday :number', ['number' => $stage]),
+                'stageUrl' => fn (int $stage) => $this->pageUrl($stage),
+                'current' => $round,
+                'colorKey' => \App\Support\HallOfFame::FRIENDLIES,
+            ])
             {{-- Sparingi (11.12.2026): tabela jak w ligach i sparingi kolejki jak mecze kolejki --}}
             @include('partials.friendlies-results', ['round' => $round])
         @else
