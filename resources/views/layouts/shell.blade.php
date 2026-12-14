@@ -123,6 +123,10 @@
     </div>
     <x-ui.more-sheet :extra="$aside" />
     <x-ui.confirm />
+    @auth
+        {{-- Jednorazowa informacja o oznaczeniach na X (14.12.2026) --}}
+        <livewire:pages::home.x-notice />
+    @endauth
 
     @if ($legacy)
         {{-- Wspólne okna stron publicznych: pojedynek i mecz Lecha. --}}

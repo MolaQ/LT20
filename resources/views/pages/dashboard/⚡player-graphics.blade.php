@@ -13,7 +13,8 @@ use Livewire\Component;
  * Grafiki zawodników do mediów społecznościowych (Panel → Grafiki zawodników, 03.12.2026, App\Support\PlayerGraphics).
  * Parametry w adresie: zakres (kolejka, sezon, wszystkie sezony), kolejka, pozycja, kryterium i zawodnik.
  * Bez zawodnika: ranking par drużyna + zawodnik („Najskuteczniejsi obrońcy kolejki”); z zawodnikiem: kto ma go najlepszego.
- * Zestawy (pack) dla galerii w panelu mediów: „matchday” (gwiazdy ostatniej kolejki) i „season” (rankingi sezonu i całej gry),
+ * Zestawy (pack) dla galerii w panelu mediów: „matchday” (gwiazdy ostatniej kolejki), „season” (to samo dla sezonu)
+ * i „all” (dla wszystkich sezonów, 14.12.2026),
  * kilka grafik z jednego wczytania strony. Obrazki robi przycisk udostępniania (pobranie, publikacja, planowanie).
  */
 new class extends Component
@@ -51,7 +52,7 @@ new class extends Component
         $this->scope = in_array($this->scope, PlayerGraphics::SCOPES, true) ? $this->scope : 'matchday';
         $this->by = in_array($this->by, PlayerGraphics::CRITERIA, true) ? $this->by : 'contribution';
         $this->position = array_key_exists($this->position, PlayerGraphics::positions()) ? $this->position : '';
-        $this->pack = in_array($this->pack, ['matchday', 'season'], true) ? $this->pack : '';
+        $this->pack = in_array($this->pack, ['matchday', 'season', 'all'], true) ? $this->pack : '';
     }
 
     public function render(): View
@@ -107,18 +108,28 @@ new class extends Component
                 $list[] = $g('player', 'all', 'contribution', null, $id);
             }
             $list[] = $g('teams', 'matchday', 'experience');
+            $list[] = $g('ranking', 'matchday', 'scored');
 
             return $list;
         }
-        if ($this->pack === 'season') {
-            return [
-                $g('ranking', 'all', 'experience'),
-                $g('ranking', 'season', 'experience'),
-                $g('ranking', 'season', 'contribution'),
-                $g('ranking', 'season', 'goals'),
-                $g('ranking', 'season', 'assists'),
-                $g('ranking', 'season', 'clean_sheets'),
-            ];
+        if (in_array($this->pack, ['season', 'all'], true)) {
+            // 14.12.2026: te same grafiki co po kolejce (ranking, pozycje, wyróżnieni zawodnicy, drużyny), tylko dla sezonu
+            // albo wszystkich sezonów, oraz rankingi pozostałych kryteriów.
+            $scope = $this->pack;
+            $list = [$g('ranking', $scope, 'contribution')];
+            foreach (array_keys(PlayerGraphics::positions()) as $position) {
+                $list[] = $g('ranking', $scope, 'contribution', $position);
+            }
+            foreach (PlayerGraphics::standouts($this->matchday, 'contribution', 3, $scope) as $id) {
+                $list[] = $g('player', $scope, 'contribution', null, $id);
+            }
+            $list[] = $g('teams', $scope, 'experience');
+            // Gole w grze (gole + asysty, 14.12.2026): w grze asysta też daje gola.
+            foreach (['experience', 'scored', 'clean_sheets'] as $by) {
+                $list[] = $g('ranking', $scope, $by);
+            }
+
+            return $list;
         }
 
         $kind = match (true) {
@@ -198,7 +209,7 @@ new class extends Component
         </div>
         <div class="flex flex-wrap items-center gap-2 text-sm">
             <span class="text-ui-muted">{{ __('Sets for the gallery:') }}</span>
-            @foreach (['' => __('My parameters'), 'matchday' => __('Stars of the matchday'), 'season' => __('Season rankings')] as $key => $label)
+            @foreach (['' => __('My parameters'), 'matchday' => __('Stars of the matchday'), 'season' => __('Season rankings'), 'all' => __('All-time rankings')] as $key => $label)
                 <button type="button" wire:click="$set('pack', '{{ $key }}')"
                     class="{{ $pack === $key ? 'bg-(--club-primary) text-white' : 'border border-ui-line hover:bg-ui-raised' }} rounded-full px-3 py-1 font-semibold">{{ $label }}</button>
             @endforeach

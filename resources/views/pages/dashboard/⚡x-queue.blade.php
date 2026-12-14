@@ -113,6 +113,7 @@ new class extends Component
         'progress' => __('Loading graphics: :page (:current of :total)…'),
         'copied' => __('Image copied and a new post on X opened: paste the image (Ctrl+V) and publish.'),
         'signature' => $signature,
+        'maxMentions' => \App\Support\XAccounts::MAX_MENTIONS,
         'downloaded' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post on X.'),
     ];
     $repeats = XQueue::repeatLabels();
@@ -142,6 +143,13 @@ new class extends Component
             <a href="{{ route('dashboard.social') }}" wire:navigate class="rounded-lg bg-white/10 px-3 py-1.5 font-semibold text-white hover:bg-white/20">{{ __('Add graphics in the gallery') }}</a>
         </div>
     </x-admin-hero>
+    {{-- Oznaczenia graczy (14.12.2026, App\Support\XAccounts) --}}
+    <x-ui.callout icon="link">
+        {{ __('Posts tag players from the graphic who have a verified X account and did not turn tagging off: in random order, at most :max, only as many as fit in the post.', ['max' => \App\Support\XAccounts::MAX_MENTIONS]) }}
+        @if (\App\Support\XAccounts::canVerify(auth()->user()))
+            <a href="{{ route('dashboard.x-accounts') }}" wire:navigate class="font-semibold text-club hover:underline">{{ __('X accounts') }} →</a>
+        @endif
+    </x-ui.callout>
 
     {{-- Cała strona na stałe (np. gwiazdy kolejki: raz jedna grafika, raz kilka) --}}
     <x-ui.card class="flex flex-col gap-2 sm:flex-row sm:items-end">

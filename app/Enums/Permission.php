@@ -44,6 +44,9 @@ enum Permission: string
     // Pisanie newsów na stronę główną
     case NewsCreate = 'news-create';
 
+    // Weryfikacja kont graczy na X (oznaczenia w postach na X, 14.12.2026)
+    case XVerify = 'x-verify';
+
     /** Wszystkie wartości jako tablica tekstów, np. do seedera. */
     public static function values(): array
     {

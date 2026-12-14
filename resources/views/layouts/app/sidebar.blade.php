@@ -12,6 +12,7 @@
     $canRequests = $user->can(\App\Enums\Permission::TeamChangeName->value);
     $canLogs = $user->can(\App\Enums\Permission::LogView->value);
     $canNews = $user->can(\App\Enums\Permission::NewsCreate->value);
+    $canX = \App\Support\XAccounts::canVerify($user);
     $messages = $canRoles ? \App\Support\Messages::unreadForAdmin() + \App\Support\DirectMessages::openReports() : 0;
     $requests = $canRequests ? \App\Models\TeamNameChangeRequest::pending()->count() : 0;
 
@@ -49,13 +50,15 @@
             $item('envelope', 'dashboard.messages', __('Messages'), badge: $messages, show: $canRoles),
             $item('banknotes', 'dashboard.payments', __('Payments'), show: $canRoles),
         ]],
-        ['content', __('Content and marketing'), $canNews || $canSeasons || $canRoles, [
+        ['content', __('Content and marketing'), $canNews || $canSeasons || $canRoles || $canX, [
             $item('newspaper', 'dashboard.news', __('News'), show: $canNews),
             // Grafiki i publikacje (06.12.2026): jedno miejsce z galerią i kolejką; osobne strony grafik tylko dla tych,
             // którzy nie widzą mediów (galeria wczytuje je w tle, więc trasy zostają).
             $item('megaphone', 'dashboard.social', __('Graphics and posts'), show: $canRoles),
             // Publikacja na X (11.12.2026): ręczna kolejka grafik po kolejce i promocji (App\Support\XQueue).
             $item('paper-airplane', 'dashboard.x-queue', __('Publishing on X'), show: $canRoles),
+            // Konta graczy na X (14.12.2026): weryfikacja loginów do oznaczeń w postach.
+            $item('link', 'dashboard.x-accounts', __('X accounts'), show: $canX),
             $item('photo', 'dashboard.matchday-graphics', __('Matchday graphics'), show: $canSeasons && ! $canRoles),
             $item('star', 'dashboard.player-graphics', __('Player graphics'), show: $canSeasons && ! $canRoles),
             // Grafiki promocyjne (09.12.2026) dla wszystkich z sezonami: format (4:5, 1:1, 9:16, 1.91:1) wybiera się na stronie.

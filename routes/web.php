@@ -228,6 +228,10 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
         ->middleware('role:Admin')
         ->name('dashboard.social');
     Route::redirect('panel/facebook', '/panel/media');
+    // Konta graczy na X (App\Support\XAccounts, 14.12.2026): weryfikują osoby z uprawnieniem x-verify.
+    Route::livewire('panel/konta-x', 'pages::dashboard.x-accounts')
+        ->middleware('permission:'.Permission::XVerify->value)
+        ->name('dashboard.x-accounts');
     // Kolejka ręcznej publikacji na X (App\Support\XQueue, 11.12.2026): grafiki po kolejce i promocja gry.
     Route::livewire('panel/x', 'pages::dashboard.x-queue')
         ->middleware('role:Admin')

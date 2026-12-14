@@ -48,6 +48,11 @@ use Spatie\Permission\Traits\HasRoles;
  * @property int $profile_views
  * @property Carbon|null $inactivity_reset_at
  * @property Carbon|null $last_seen_at ostatnia aktywność (App\Http\Middleware\TrackLastSeen)
+ * @property string|null $x_handle login na X bez @, wpisany i zweryfikowany przez uprawnioną osobę (App\Support\XAccounts)
+ * @property Carbon|null $x_verified_at
+ * @property int|null $x_verified_by
+ * @property bool $x_mentions zgoda na oznaczanie w postach na X (domyślnie tak, gracz wyłącza w profilu)
+ * @property Carbon|null $x_notice_seen_at kiedy gracz zamknął okno z informacją o oznaczeniach (pokazujemy raz)
  * @property Carbon|null $comeback_mail_at ostatni mail „wróć do gry” (App\Support\Comeback)
  * @property bool|null $show_as_supporter pokazuj na ścianie wspierających (domyślnie tak)
  * @property string|null $signup_source skąd przyszło konto: serwis (Facebook…), invite (link zapraszający), host strony albo null (App\Support\Referrals)
@@ -95,6 +100,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_reminder_hours' => 'integer',
             'email_recap' => 'boolean',
             'show_as_supporter' => 'boolean',
+            'x_verified_at' => 'datetime',
+            'x_mentions' => 'boolean',
+            'x_notice_seen_at' => 'datetime',
         ];
     }
 

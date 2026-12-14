@@ -120,6 +120,8 @@ class Audit
             'friendlies.pool_joined' => __('Team added to the friendly pool by admin'),
             'friendlies.pool_left' => __('Team removed from the friendly pool by admin'),
             'friendlies.filled' => __('Pool rivals assigned by admin'),
+            'x.verified' => __('X account verified'),
+            'x.removed' => __('X account removed'),
 
             // Facebook
             'social.connected' => __('Facebook page connected'),

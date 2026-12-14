@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\Permission;
+use App\Enums\RoleName;
+use App\Models\SeasonTeam;
+use App\Models\User;
+
+/**
+ * Konta graczy na X (14.12.2026): osoba z uprawnieniem x-verify wpisuje zweryfikowany login gracza, a posty publikowane
+ * na X z kolejki (pages::dashboard.x-queue) oznaczają graczy z grafiki: @login, w losowej kolejności, do limitu znaków.
+ * Gracz domyślnie się zgadza i może wyłączyć oznaczanie w profilu; raz widzi okno z informacją (pages::home.x-notice).
+ * Loginy trafiają do strony (atrybut data-x-handle przy herbie) tylko dla Admina, który publikuje na X.
+ */
+final class XAccounts
+{
+    /** Login na X: 1-15 znaków, litery, cyfry i podkreślenie. */
+    public const PATTERN = '/^[A-Za-z0-9_]{1,15}$/';
+
+    /** Najwięcej oznaczeń w jednym poście (X ogranicza zasięg postów z wieloma @). */
+    public const MAX_MENTIONS = 5;
+
+    /** Login z wpisu admina: bez @, spacji i adresu profilu (x.com/login, twitter.com/login). */
+    public static function normalize(?string $value): string
+    {
+        $value = trim((string) $value);
+        $value = (string) preg_replace('~^(https?://)?(www\.)?(x|twitter)\.com/~i', '', $value);
+
+        return ltrim((string) strtok($value, '/?#'), '@') ?: '';
+    }
+
+    public static function valid(string $handle): bool
+    {
+        return (bool) preg_match(self::PATTERN, $handle);
+    }
+
+    /** Czy osoba może wpisywać i weryfikować konta na X. */
+    public static function canVerify(?User $user): bool
+    {
+        return $user !== null && ($user->hasRole(RoleName::Admin->value) || $user->can(Permission::XVerify->value));
+    }
+
+    /** Zapis loginu (pusty = usunięcie) z autorem i czasem weryfikacji oraz wpisem w dzienniku zmian. */
+    public static function verify(User $user, ?string $handle, User $by): void
+    {
+        $handle = self::normalize($handle);
+        $old = $user->x_handle;
+        $user->forceFill([
+            'x_handle' => $handle !== '' ? $handle : null,
+            'x_verified_at' => $handle !== '' ? now() : null,
+            'x_verified_by' => $handle !== '' ? $by->id : null,
+        ])->save();
+        if ($old !== $user->x_handle) {
+            Audit::log($handle !== '' ? 'x.verified' : 'x.removed', $user, ['x_handle' => $old], ['x_handle' => $user->x_handle]);
+        }
+    }
+
+    /**
+     * Gracze do oznaczenia: zweryfikowany login i zgoda (user_id => login).
+     *
+     * @return array<int, string>
+     */
+    public static function map(): array
+    {
+        return once(fn () => User::query()->whereNotNull('x_handle')->whereNotNull('x_verified_at')->where('x_mentions', true)
+            ->pluck('x_handle', 'id')->map(fn ($h) => (string) $h)->all());
+    }
+
+    /** Czy oglądający publikuje na X (tylko wtedy strona dostaje loginy). */
+    public static function forViewer(): bool
+    {
+        return (bool) auth()->user()?->hasRole(RoleName::Admin->value);
+    }
+
+    /** Login gracza drużyny do atrybutu data-x-handle (null: bot, brak zgody, brak loginu albo zwykły oglądający). */
+    public static function handleFor(mixed $team = null, ?int $userId = null): ?string
+    {
+        if (! self::forViewer()) {
+            return null;
+        }
+        $id = match (true) {
+            $team instanceof SeasonTeam => $team->user_id,
+            $team instanceof User => $team->getKey(),
+            default => $userId,
+        };
+
+        return $id ? (self::map()[(int) $id] ?? null) : null;
+    }
+}
