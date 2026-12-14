@@ -28,10 +28,20 @@ new class extends Component {
     /**
      * Mount the component.
      */
+    /** Zgoda na oznaczanie na X (14.12.2026, App\Support\XAccounts): domyślnie tak, zapis od razu po przełączeniu. */
+    public bool $xMentions = true;
+
     public function mount(): void
     {
         $this->name = Auth::user()->name;
         $this->email = Auth::user()->email;
+        $this->xMentions = (bool) Auth::user()->x_mentions;
+    }
+
+    public function updatedXMentions(): void
+    {
+        Auth::user()->forceFill(['x_mentions' => $this->xMentions, 'x_notice_seen_at' => Auth::user()->x_notice_seen_at ?? now()])->save();
+        $this->dispatch('ui-toast', variant: 'success', text: $this->xMentions ? __('The game may tag you on X.') : __('The game will not tag you on X.'));
     }
 
     /**
@@ -127,6 +137,21 @@ new class extends Component {
 
                 <x-ui.btn variant="primary" type="submit" data-test="update-profile-button">{{ __('Save') }}</x-ui.btn>
             </form>
+
+            {{-- Oznaczanie na X (14.12.2026): zgoda gracza, login wpisuje i weryfikuje administracja --}}
+            <x-ui.separator class="my-6" />
+            <div class="space-y-3" id="x">
+                <x-ui.heading>{{ __('Tagging on X') }}</x-ui.heading>
+                <x-ui.switch wire:model.live="xMentions" :label="__('The game may tag me on X')"
+                    :description="__('When our X account posts a graphic with your team (results, tables, top games), it can add your @login. Only if the administration has verified your X account.')" />
+                <x-ui.text size="sm">
+                    @if (Auth::user()->x_handle)
+                        {{ __('Verified X account: @:handle', ['handle' => Auth::user()->x_handle]) }}
+                    @else
+                        {{ __('No X account is verified for you. Want to be tagged? Send us your X login in a message.') }}
+                    @endif
+                </x-ui.text>
+            </div>
 
             @if ($this->showDeleteUser)
                 <livewire:pages::settings.delete-user-form />

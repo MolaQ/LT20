@@ -10,6 +10,12 @@
         $crestSpec = $spec ?? ($team !== null ? \App\Support\Crests::of($team) : \App\Support\Crests::ofUser($userId ? (int) $userId : null, (bool) $bot));
     }
 @endphp
+@php
+    // Login gracza na X dla kolejki publikacji (App\Support\XAccounts, 14.12.2026): tylko Admin, tylko gracze ze zgodą.
+    $xHandle = $bot ? null : \App\Support\XAccounts::handleFor($team, $userId ? (int) $userId : null);
+@endphp
 @if ($crestSpec)
-    <span {{ $attributes->class('inline-flex shrink-0 items-center justify-center') }} aria-hidden="true">{!! \App\Support\Crest::svg($crestSpec, (int) $size) !!}</span>
+    <span {{ $attributes->class('inline-flex shrink-0 items-center justify-center') }} aria-hidden="true" @if ($xHandle) data-x-handle="{{ $xHandle }}" @endif>{!! \App\Support\Crest::svg($crestSpec, (int) $size) !!}</span>
+@elseif ($xHandle)
+    <span hidden data-x-handle="{{ $xHandle }}"></span>
 @endif
