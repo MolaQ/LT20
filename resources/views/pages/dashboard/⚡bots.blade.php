@@ -17,6 +17,8 @@ use Livewire\WithPagination;
  * Uprawnienia: podgląd season-list, zmiana nazwy season-edit.
  * Nowy wygląd (2.12.2026): baner z liczbami, filtr (wszystkie, ze zmienioną nazwą, pauzujące) i zmiana nazwy
  * wprost w wierszu: pole zapisuje się samo po wyjściu z niego (renameInline), ołówek otwiera dotychczasowe okno.
+ * Sortowalna tabela (14.12.2026): numer, nazwa, miejsce na liście sezonu (z ligą), punkty w Galerii sław i stan
+ * (gra albo pauzuje od…), herb przy nazwie.
  */
 new class extends Component {
     use WithPagination;
@@ -27,6 +29,25 @@ new class extends Component {
     // Filtr: '' wszystkie, 'renamed' ze zmienioną nazwą, 'resting' pauzujące (poza 512 miejscami listy).
     #[Url(as: 'filter', except: '')]
     public string $filter = '';
+
+    #[Url(except: 'slot')]
+    public string $sort = 'slot';
+
+    #[Url(except: 'asc')]
+    public string $dir = 'asc';
+
+    private const SORTS = ['slot', 'name', 'position', 'fame', 'status'];
+
+    public function sortBy(string $column): void
+    {
+        if (! in_array($column, self::SORTS, true)) {
+            return;
+        }
+        // Punkty w Galerii sław od razu od największych, reszta rosnąco.
+        $this->dir = $this->sort === $column ? ($this->dir === 'asc' ? 'desc' : 'asc') : ($column === 'fame' ? 'desc' : 'asc');
+        $this->sort = $column;
+        $this->resetPage('botsPage');
+    }
 
     // --- formularz zmiany nazwy ---
     public ?int $botId = null;
@@ -66,12 +87,28 @@ new class extends Component {
     #[Computed]
     public function bots()
     {
-        return Bot::query()
+        $seasonId = \App\Models\Season::current()?->id ?? 0;
+        $dir = $this->dir === 'desc' ? 'desc' : 'asc';
+
+        $query = Bot::query()
+            ->select('bots.*')
+            ->addSelect(['list_position' => \App\Models\SeasonTeam::select('position')->whereColumn('bot_id', 'bots.id')->where('season_id', $seasonId)->limit(1)])
+            ->addSelect(['fame_points' => \App\Models\HallOfFameAward::selectRaw('coalesce(sum(points), 0)')->whereColumn('bot_id', 'bots.id')])
             ->when($this->search !== '', fn($q) => $q->where('name', 'like', '%' . $this->search . '%'))
             ->when($this->filter === 'renamed', fn($q) => $q->whereIn('id', $this->stats['renamedIds']))
-            ->when($this->filter === 'resting', fn($q) => $q->where('is_active', false))
-            ->orderBy('sort_order')
-            ->paginate(25, pageName: 'botsPage');
+            ->when($this->filter === 'resting', fn($q) => $q->where('is_active', false));
+
+        match ($this->sort) {
+            'name' => $query->orderBy('name', $dir),
+            // Boty spoza listy zawsze na końcu.
+            'position' => $query->orderByRaw('list_position is null')->orderBy('list_position', $dir),
+            'fame' => $query->orderBy('fame_points', $dir),
+            // Grające najpierw (albo pauzujące, malejąco), pauzujące od najdłużej czekającego.
+            'status' => $query->orderBy('is_active', $dir === 'asc' ? 'desc' : 'asc')->orderBy('waiting_since'),
+            default => $query->orderBy('sort_order', $dir),
+        };
+
+        return $query->orderBy('sort_order')->paginate(25, pageName: 'botsPage');
     }
 
     /* ==================================================================
@@ -233,9 +270,9 @@ new class extends Component {
     {{-- Tabela --}}
     <x-ui.table :paginate="$this->bots">
         <x-ui.table.columns>
-            <x-ui.table.column>#</x-ui.table.column>
-            <x-ui.table.column>{{ __('Bot name') }}</x-ui.table.column>
-            <x-ui.table.column>{{ __('Status') }}</x-ui.table.column>
+            @foreach (['slot' => ['#', 'start'], 'name' => [__('Bot name'), 'start'], 'position' => [__('Place on the list'), 'start'], 'fame' => [__('Hall of Fame'), 'end'], 'status' => [__('Status'), 'start']] as $key => [$label, $align])
+                <x-ui.table.column :align="$align" sortable :sorted="$sort === $key" :direction="$dir" wire:click="sortBy('{{ $key }}')">{{ $label }}</x-ui.table.column>
+            @endforeach
             <x-ui.table.column />
         </x-ui.table.columns>
 
@@ -246,6 +283,9 @@ new class extends Component {
                         <span class="grid h-7 min-w-9 place-items-center rounded-lg bg-ui-raised px-1 text-xs font-bold tabular-nums text-ui-muted">{{ $bot->sort_order }}</span>
                     </x-ui.table.cell>
                     <x-ui.table.cell>
+                        <div class="flex items-center gap-2">
+                        <x-crest :team="$bot" :size="28" />
+                        <div class="min-w-0 flex-1">
                         @can(\App\Enums\Permission::SeasonEdit->value)
                             {{-- Nazwa do poprawienia w miejscu: zapis po wyjściu z pola (Enter też), krótkie „Zapisano” --}}
                             <div class="flex items-center gap-2" x-data="{ saved: false, save(el) {
@@ -256,22 +296,47 @@ new class extends Component {
                                     class="min-h-9 w-full min-w-40 rounded-lg border border-transparent bg-transparent px-2 text-sm font-medium hover:border-ui-line focus:border-club focus:bg-ui-surface focus:outline-none">
                                 <x-ui.icon x-show="saved" x-cloak name="check-circle" variant="mini" class="size-5 shrink-0 text-green-600" />
                                 <a href="{{ route('bot.show', $bot) }}" wire:navigate class="shrink-0 text-ui-muted hover:text-club" title="{{ __('Bot profile') }}">
-                                    <x-ui.icon name="arrow-top-right-on-square" variant="micro" />
+                                    <x-ui.icon name="link" variant="micro" />
                                 </a>
                             </div>
                         @else
                             <x-ui.link :href="route('bot.show', $bot)" wire:navigate>{{ $bot->name }}</x-ui.link>
                         @endcan
+                        </div>
+                        </div>
                     </x-ui.table.cell>
                     <x-ui.table.cell>
-                        @if ($bot->isRenamed())
-                            <x-ui.badge size="sm" color="amber">{{ __('Renamed') }}</x-ui.badge>
+                        @if ($bot->list_position)
+                            <div class="flex items-center gap-2 whitespace-nowrap">
+                                <span class="font-bold tabular-nums">{{ $bot->list_position }}.</span>
+                                <span class="rounded-full bg-ui-raised px-2 py-0.5 text-[11px] font-semibold text-ui-muted">{{ \App\Enums\League::forPosition((int) $bot->list_position)->label() }}</span>
+                            </div>
                         @else
-                            <x-ui.badge size="sm" color="zinc">{{ __('Default') }}</x-ui.badge>
+                            <span class="text-ui-muted">—</span>
                         @endif
-                        @if (! $bot->is_active)
-                            <x-ui.badge size="sm" color="red" :title="__('Beyond place 512 of the list: rests this season, can replace a banned player')">{{ __('Resting') }}</x-ui.badge>
+                    </x-ui.table.cell>
+                    <x-ui.table.cell align="end">
+                        @if ((float) $bot->fame_points > 0)
+                            <span class="inline-flex items-center gap-1 font-bold tabular-nums">
+                                <x-ui.icon name="trophy" variant="micro" class="text-amber-500" />{{ round((float) $bot->fame_points, 1) }}
+                            </span>
+                        @else
+                            <span class="text-ui-muted">—</span>
                         @endif
+                    </x-ui.table.cell>
+                    <x-ui.table.cell>
+                        <div class="flex flex-wrap items-center gap-1">
+                            @if ($bot->is_active)
+                                <x-ui.badge size="sm" color="green">{{ __('Playing') }}</x-ui.badge>
+                            @else
+                                <x-ui.badge size="sm" color="red" :title="__('Beyond place 512 of the list: rests this season, can replace a banned player')">
+                                    {{ $bot->waiting_since ? __('Resting since :date', ['date' => $bot->waiting_since->translatedFormat('j M Y')]) : __('Resting') }}
+                                </x-ui.badge>
+                            @endif
+                            @if ($bot->isRenamed())
+                                <x-ui.badge size="sm" color="amber">{{ __('Renamed') }}</x-ui.badge>
+                            @endif
+                        </div>
                     </x-ui.table.cell>
                     <x-ui.table.cell align="end">
                         @can(\App\Enums\Permission::SeasonEdit->value)
@@ -288,7 +353,7 @@ new class extends Component {
                 </x-ui.table.row>
             @empty
                 <x-ui.table.row>
-                    <x-ui.table.cell colspan="4" class="py-10 text-center text-ui-muted">
+                    <x-ui.table.cell colspan="6" class="py-10 text-center text-ui-muted">
                         {{ __('No bots match your search.') }}
                     </x-ui.table.cell>
                 </x-ui.table.row>
