@@ -67,6 +67,30 @@ final class XAccounts
             ->pluck('x_handle', 'id')->map(fn ($h) => (string) $h)->all());
     }
 
+    /**
+     * Nazwy drużyn graczy do oznaczenia (user_id => nazwa drużyny albo gracza, jak w tabelach i opisach grafik).
+     * Po nich tekst posta na X zamienia nazwę drużyny na @login (14.12.2026).
+     *
+     * @return array<int, string>
+     */
+    public static function teams(): array
+    {
+        return once(fn () => User::query()->whereIn('id', array_keys(self::map()))->get(['id', 'name', 'team_name'])
+            ->mapWithKeys(fn (User $u) => [(int) $u->id => (string) ($u->team_name ?: $u->name)])->all());
+    }
+
+    /** Nazwa drużyny gracza z loginem (do zamiany na @login w tekście na X). */
+    public static function teamFor(mixed $team = null, ?int $userId = null): ?string
+    {
+        $id = match (true) {
+            $team instanceof SeasonTeam => $team->user_id,
+            $team instanceof User => $team->getKey(),
+            default => $userId,
+        };
+
+        return $id ? (self::teams()[(int) $id] ?? null) : null;
+    }
+
     /** Czy oglądający publikuje na X (tylko wtedy strona dostaje loginy). */
     public static function forViewer(): bool
     {

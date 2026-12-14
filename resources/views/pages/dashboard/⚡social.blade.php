@@ -600,7 +600,7 @@ new class extends Component {
                                             </template>
                                             {{-- Ilu graczy z grafiki ma zweryfikowane konto X (oznaczenia w tekście na X) --}}
                                             <span x-show="item.handles.length > 0" class="rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
-                                                x-bind:title="item.handles.map((h) => '@' + h).join(' ')" x-text="'@ ' + item.handles.length"></span>
+                                                x-bind:title="item.handles.map((h) => '@' + h.handle).join(' ')" x-text="'@ ' + item.handles.length"></span>
                                         </div>
                                     </div>
                                     <div class="mt-1.5 grid grid-cols-3 border-t border-ui-line text-[11px] font-semibold">
