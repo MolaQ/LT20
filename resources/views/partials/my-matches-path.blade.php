@@ -6,7 +6,7 @@
     Parametry: $title, $status, $rounds (liczba kolejek), $perRound (meczów w kolejce), $path (kolejka => lista meczów),
     $entryId (wpis gracza), $eliminated (kolejka odpadnięcia albo null), $stageLabel (fn(int): string),
     $stageUrl (fn(int): string, link etykiety kolejki) albo $stageAction (metoda komponentu wywoływana z numerem kolejki),
-    opcjonalnie $stageExtra (fn(int): string, tekst pod etykietą), $current (wybrana kolejka),
+    opcjonalnie $stageExtra (fn(int): string, tekst pod etykietą), $knockout (puchar: „Awans” / „Odpada”), $current (wybrana kolejka),
     $colorKey (barwy rozgrywek grafiki), $competitionName i $teamName (podpisy grafiki).
     07.12.2026: przycisk udostępniania robi grafikę 4:5 z meczami jeden pod drugim (x-matches-graphic).
     Używany na /results (ligi, podwórkowa, Liga Legend, puchary europejskie) i na /tips („Twoje mecze ligowe”).
@@ -75,13 +75,22 @@
                 @endphp
                 <li class="flex flex-col gap-1.5" wire:key="path-{{ $stage }}" @if ($stage === ($current ?? null)) data-current @endif>
                     @php
-                        $stageClass = ($stage === $current ? 'text-club' : 'text-ui-muted hover:text-lech-700') . ' truncate text-center text-xs font-semibold uppercase tracking-wide';
+                        // Etykieta kolejki jako przycisk z ikoną listy (14.12.2026): widać, że otwiera całą kolejkę. Dwie linie, bez ucinania.
+                        $stageClass = ($stage === $current ? 'border-lech-600 bg-lech-600 text-white dark:border-lech-500' : 'border-ui-line bg-ui-raised text-ui-muted hover:border-lech-400 hover:text-club')
+                            . ' flex min-h-9 items-center justify-center gap-1 rounded-lg border px-1.5 py-1 text-center text-[11px] font-semibold uppercase leading-tight tracking-wide transition';
+                        $stageTitle = isset($stageAction) ? __('Show this matchday') : __('All matches of :stage', ['stage' => $stageLabel($stage)]);
                     @endphp
                     @if (isset($stageAction))
                         {{-- /tips: etykieta wybiera kolejkę do typowania (zamiast kafelków kolejek) --}}
-                        <button type="button" wire:click="{{ $stageAction }}({{ $stage }})" class="{{ $stageClass }}">{{ $stageLabel($stage) }}</button>
+                        <button type="button" wire:click="{{ $stageAction }}({{ $stage }})" class="{{ $stageClass }}" title="{{ $stageTitle }}">
+                            <x-ui.icon name="list-bullet" variant="micro" class="size-3.5 shrink-0 opacity-70" />
+                            <span class="line-clamp-2">{{ $stageLabel($stage) }}</span>
+                        </button>
                     @else
-                        <a href="{{ $stageUrl($stage) }}" wire:navigate class="{{ $stageClass }}">{{ $stageLabel($stage) }}</a>
+                        <a href="{{ $stageUrl($stage) }}" wire:navigate class="{{ $stageClass }}" title="{{ $stageTitle }}">
+                            <x-ui.icon name="list-bullet" variant="micro" class="size-3.5 shrink-0 opacity-70" />
+                            <span class="line-clamp-2">{{ $stageLabel($stage) }}</span>
+                        </a>
                     @endif
                     @if (isset($stageExtra))
                         {{-- Dodatkowa linia pod etykietą, np. mecz Lecha w tej kolejce --}}
@@ -103,9 +112,9 @@
                                 $fx->decided_by_time => $fx->winner_entry_id === $entryId
                                     ? ['bg-green-500', 'text-green-700 dark:text-green-400', __('Through on penalties')]
                                     : ['bg-red-500', 'text-red-600 dark:text-red-400', __('Out on penalties')],
-                                $myGoals > $theirGoals => ['bg-green-500', 'text-green-700 dark:text-green-400', __('Victory')],
+                                $myGoals > $theirGoals => ['bg-green-500', 'text-green-700 dark:text-green-400', ($knockout ?? false) ? __('Through') : __('Victory')],
                                 $myGoals === $theirGoals => ['bg-zinc-400', 'text-ui-muted', __('Tie')],
-                                default => ['bg-red-500', 'text-red-600 dark:text-red-400', __('Defeat')],
+                                default => ['bg-red-500', 'text-red-600 dark:text-red-400', ($knockout ?? false) ? __('Out') : __('Defeat')],
                             };
                         @endphp
                         @if ($fx)
@@ -138,4 +147,9 @@
             @endforeach
         </ol>
     </x-ui.scroller>
+    {{-- Podpowiedź (14.12.2026): co otwiera etykieta kolejki, a co kafelek meczu --}}
+    <p class="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pb-3 text-xs text-ui-muted">
+        <span class="inline-flex items-center gap-1"><x-ui.icon name="list-bullet" variant="micro" class="size-3.5" />{{ isset($stageAction) ? __('Stage: pick the matchday') : __('Stage: all its matches') }}</span>
+        <span class="inline-flex items-center gap-1"><x-ui.icon name="magnifying-glass" variant="micro" class="size-3.5" />{{ __('Score: duel details') }}</span>
+    </p>
 </section>

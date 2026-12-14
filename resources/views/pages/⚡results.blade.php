@@ -1416,7 +1416,7 @@ new #[Layout('layouts::public')] class extends Component {
                         </div>
                     @endif
 
-                    {{-- Twoja droga w pucharze: karta na rundę z paskiem koloru (zielony = awans, czerwony = odpadnięcie, bursztynowy = przed wynikiem) --}}
+                    {{-- Twoja droga w pucharze (14.12.2026): ten sam pasek co w ligach i Europie (etykieta rundy = cała runda, kafelek = okno pojedynku) --}}
                     @if ($path)
                         @php
                             $pathLabel = fn (int $stage) => match ($stage) {
@@ -1425,62 +1425,31 @@ new #[Layout('layouts::public')] class extends Component {
                             };
                             $lastStage = max(array_keys($path));
                             $lastFx = $path[$lastStage];
-                            $lastMine = $lastFx->home?->season_team_id === $myId ? $lastFx->home_entry_id : $lastFx->away_entry_id;
+                            $myEntryId = $lastFx->home?->season_team_id === $myId ? $lastFx->home_entry_id : $lastFx->away_entry_id;
+                            $knockedOut = $lastFx->isPlayed() && $lastFx->winner_entry_id !== $myEntryId;
                             $pathStatus = match (true) {
                                 !$lastFx->isPlayed() => __('Still in: :round', ['round' => \App\Support\CupBracket::roundName($lastStage)]),
-                                $lastFx->winner_entry_id !== $lastMine => __('Knocked out: :round', ['round' => \App\Support\CupBracket::roundName($lastStage)]),
+                                $knockedOut => __('Knocked out: :round', ['round' => \App\Support\CupBracket::roundName($lastStage)]),
                                 $lastStage === $rounds => __('Cup winner'),
                                 default => __('Through to: :round', ['round' => \App\Support\CupBracket::roundName($lastStage + 1)]),
                             };
                         @endphp
-                        <section class="lech-bar-shadow overflow-hidden rounded-2xl border border-lech-950/20 bg-ui-surface dark:border-lech-900">
-                            <header class="lech-bar flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-                                <h3 class="flex items-center gap-2 font-bold">
-                                    <x-ui.icon name="trophy" class="size-5 text-lech-200" />
-                                    {{ __('Your cup path') }}
-                                </h3>
-                                <span class="text-sm font-semibold text-lech-200">{{ $pathStatus }}</span>
-                            </header>
-                            <x-ui.scroller class="p-4">
-                                <ol class="grid gap-2" style="grid-template-columns: repeat({{ $rounds }}, minmax(4.5rem, 1fr));">
-                                    @foreach (range(1, $rounds) as $stage)
-                                        @php
-                                            $fx = $path[$stage] ?? null;
-                                            $isHome = $fx && $fx->home?->season_team_id === $myId;
-                                            $myEntryId = $fx ? ($isHome ? $fx->home_entry_id : $fx->away_entry_id) : null;
-                                            $opponent = $fx ? ($isHome ? $fx->away : $fx->home) : null;
-                                            $myGoals = $fx ? ($isHome ? $fx->home_goals : $fx->away_goals) : null;
-                                            $theirGoals = $fx ? ($isHome ? $fx->away_goals : $fx->home_goals) : null;
-                                            [$strip, $stateClass, $stateText] = match (true) {
-                                                $fx === null => ['bg-ui-line', 'text-zinc-400', '—'],
-                                                !$fx->isPlayed() => ['bg-amber-400', 'text-amber-700 dark:text-amber-300', __('Not played yet')],
-                                                $fx->winner_entry_id === $myEntryId => ['bg-green-500', 'text-green-700 dark:text-green-400', $fx->decided_by_time ? __('Through on penalties') : __('Through')],
-                                                default => ['bg-red-500', 'text-red-600 dark:text-red-400', $fx->decided_by_time ? __('Out on penalties') : __('Out')],
-                                            };
-                                        @endphp
-                                        <li>
-                                            <a @if ($fx) href="{{ $this->pageUrl($stage) }}" wire:navigate @endif
-                                                title="{{ \App\Support\CupBracket::roundName($stage) }}"
-                                                class="{{ $stage === $round ? 'ring-2 ring-lech-600 dark:ring-lech-400' : '' }} {{ $fx ? 'hover:shadow-md' : 'opacity-60' }} relative flex h-full flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-surface transition">
-                                                <span class="{{ $strip }} relative block h-1.5"></span>
-                                                @if ($opponent?->seasonTeam)
-                                                    {{-- Herb rywala jako przygaszony znak wodny w rogu kafelka (wariant C, 09.12.2026) --}}
-                                                    <x-crest :team="$opponent->seasonTeam" :size="80" class="pointer-events-none absolute -bottom-4 -right-3.5 opacity-20" />
-                                                @endif
-                                                <span class="relative flex flex-1 flex-col items-center gap-0.5 px-2 py-2 text-center">
-                                                    <span class="text-xs font-semibold uppercase tracking-wide text-ui-muted">{{ $pathLabel($stage) }}</span>
-                                                    <span class="text-2xl font-black tabular-nums text-lech-900 dark:text-white">
-                                                        {{ $fx && $fx->isPlayed() ? $myGoals . ':' . $theirGoals : '–' }}
-                                                    </span>
-                                                    <span class="w-full truncate text-xs text-ui-muted {{ $opponent?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $opponent?->seasonTeam->name ?? ($fx ? __('Opponent not known yet') : '') }}</span>
-                                                    <span class="{{ $stateClass }} text-xs font-semibold">{{ $stateText }}</span>
-                                                </span>
-                                            </a>
-                                        </li>
-                                    @endforeach
-                                </ol>
-                            </x-ui.scroller>
-                        </section>
+                        @include('partials.my-matches-path', [
+                            'title' => __('Your cup path'),
+                            'status' => $pathStatus,
+                            'rounds' => $rounds,
+                            'perRound' => 1,
+                            'knockout' => true,
+                            'path' => array_map(fn ($fx) => [$fx], $path),
+                            'entryId' => $myEntryId,
+                            'eliminated' => $knockedOut ? $lastStage : null,
+                            'stageLabel' => $pathLabel,
+                            'stageUrl' => fn (int $stage) => $this->pageUrl($stage),
+                            'current' => $round,
+                            'colorKey' => $colorKey,
+                            'competitionName' => $this->competition->name ?: $this->competition->type->label(),
+                            'teamName' => \App\Models\SeasonTeam::find($myId)?->name ?? '',
+                        ])
                     @endif
                     <x-ui.card data-share-target class="space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1528,7 +1497,7 @@ new #[Layout('layouts::public')] class extends Component {
                     {{-- Objaśnienia kursywą pod drabinką i legenda kolorów --}}
                     <div class="space-y-1 px-1 text-xs italic text-ui-muted">
                         <p>
-                            {{ __('The favourite plays on the left and the winner takes the better seed of the pair. A draw goes to the team whose tip was saved first (every save gets its own number; bots and missing tips come last, then the higher seed), shown as “after penalties”.') }}
+                            {{ __('The favourite plays on the left and the winner takes the better seed of the pair. A draw goes to the team whose fielded players have more experience in the club, then to the team whose tip was saved first (every save gets its own number; bots and missing tips come last, then the higher seed), shown as “after penalties”.') }}
                             {{ __('The number next to the team is its seed in this round.') }}
                         </p>
                         <p class="flex flex-wrap gap-4 not-italic">
