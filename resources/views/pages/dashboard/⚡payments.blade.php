@@ -29,6 +29,26 @@ new class extends Component {
     #[Url(as: 'q', except: '')]
     public string $search = '';
 
+    // Sortowanie listy wpłat (14.12.2026): data, gracz, rodzaj, kwota, status.
+    #[Url(except: 'date')]
+    public string $sort = 'date';
+
+    #[Url(except: 'desc')]
+    public string $dir = 'desc';
+
+    private const SORTS = ['date', 'player', 'kind', 'amount', 'status'];
+
+    public function sortBy(string $column): void
+    {
+        if (! in_array($column, self::SORTS, true)) {
+            return;
+        }
+        // Data i kwota od razu od największych, reszta alfabetycznie.
+        $this->dir = $this->sort === $column ? ($this->dir === 'asc' ? 'desc' : 'asc') : (in_array($column, ['date', 'amount'], true) ? 'desc' : 'asc');
+        $this->sort = $column;
+        $this->resetPage();
+    }
+
     // Wybór gracza w oknach (wpłata, premium).
     public string $userSearch = '';
     public ?int $userId = null;
@@ -81,11 +101,20 @@ new class extends Component {
     {
         $term = trim($this->search);
 
-        return Payment::with('user:id,name,email,team_name', 'creator:id,name')
+        $dir = $this->dir === 'asc' ? 'asc' : 'desc';
+        $query = Payment::with('user:id,name,email,team_name', 'creator:id,name')
             ->when($this->status !== '', fn($q) => $q->where('status', $this->status))
-            ->when($term !== '', fn($q) => $q->whereHas('user', fn($u) => $u->where('name', 'like', "%{$term}%")->orWhere('email', 'like', "%{$term}%")->orWhere('team_name', 'like', "%{$term}%")))
-            ->latest('id')
-            ->paginate(25);
+            ->when($term !== '', fn($q) => $q->whereHas('user', fn($u) => $u->where('name', 'like', "%{$term}%")->orWhere('email', 'like', "%{$term}%")->orWhere('team_name', 'like', "%{$term}%")));
+
+        match ($this->sort) {
+            'player' => $query->orderBy(\App\Models\User::select('name')->whereColumn('users.id', 'payments.user_id')->limit(1), $dir),
+            'kind' => $query->orderBy('kind', $dir)->orderBy('plan', $dir),
+            'amount' => $query->orderBy('amount', $dir),
+            'status' => $query->orderBy('status', $dir),
+            default => $query->orderByRaw('coalesce(paid_at, created_at) ' . $dir),
+        };
+
+        return $query->orderByDesc('id')->paginate(25);
     }
 
     /**
@@ -420,11 +449,9 @@ new class extends Component {
 
             <x-ui.table :paginate="$this->payments">
                 <x-ui.table.columns>
-                    <x-ui.table.column>{{ __('Date') }}</x-ui.table.column>
-                    <x-ui.table.column>{{ __('Player') }}</x-ui.table.column>
-                    <x-ui.table.column>{{ __('Type') }}</x-ui.table.column>
-                    <x-ui.table.column align="end">{{ __('Amount') }}</x-ui.table.column>
-                    <x-ui.table.column>{{ __('Status') }}</x-ui.table.column>
+                    @foreach (['date' => [__('Date'), 'start'], 'player' => [__('Player'), 'start'], 'kind' => [__('Type'), 'start'], 'amount' => [__('Amount'), 'end'], 'status' => [__('Status'), 'start']] as $key => [$label, $align])
+                        <x-ui.table.column :align="$align" sortable :sorted="$sort === $key" :direction="$dir" wire:click="sortBy('{{ $key }}')">{{ $label }}</x-ui.table.column>
+                    @endforeach
                     <x-ui.table.column></x-ui.table.column>
                 </x-ui.table.columns>
 
@@ -435,8 +462,15 @@ new class extends Component {
                                 {{ ($payment->paid_at ?? $payment->created_at)->format('d.m.Y H:i') }}
                             </x-ui.table.cell>
                             <x-ui.table.cell>
-                                <div class="text-sm font-medium">{{ $payment->user?->name ?? __('Anonymous kibol') }}</div>
-                                <div class="text-xs text-ui-muted">{{ $payment->user?->email }}</div>
+                                <div class="flex items-center gap-2">
+                                    @if ($payment->user)
+                                        <x-crest :user-id="$payment->user->id" :size="26" />
+                                    @endif
+                                    <div class="min-w-0">
+                                        <div class="truncate text-sm font-medium">{{ $payment->user?->name ?? __('Anonymous kibol') }}</div>
+                                        <div class="truncate text-xs text-ui-muted">{{ $payment->user?->email }}</div>
+                                    </div>
+                                </div>
                             </x-ui.table.cell>
                             <x-ui.table.cell class="text-sm">
                                 {{ $payment->kindLabel() }}
@@ -453,7 +487,7 @@ new class extends Component {
                                     <div class="text-xs text-zinc-400">{{ $payment->note }}</div>
                                 @endif
                             </x-ui.table.cell>
-                            <x-ui.table.cell align="end" class="tabular-nums">{{ $payment->amountLabel() }}</x-ui.table.cell>
+                            <x-ui.table.cell align="end" class="whitespace-nowrap font-bold tabular-nums">{{ $payment->amountLabel() }}</x-ui.table.cell>
                             <x-ui.table.cell>
                                 <x-ui.badge size="sm" :color="$payment->statusColor()">{{ $payment->statusLabel() }}</x-ui.badge>
                             </x-ui.table.cell>
@@ -467,7 +501,7 @@ new class extends Component {
                         </x-ui.table.row>
                     @empty
                         <x-ui.table.row>
-                            <x-ui.table.cell colspan="6">{{ __('No payments yet.') }}</x-ui.table.cell>
+                            <x-ui.table.cell colspan="6" class="py-10 text-center text-ui-muted">{{ __('No payments yet.') }}</x-ui.table.cell>
                         </x-ui.table.row>
                     @endforelse
                 </x-ui.table.rows>
