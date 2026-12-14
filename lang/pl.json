@@ -4418,5 +4418,6 @@
     "Stage: all its matches": "Etap: wszystkie mecze",
     "Score: duel details": "Wynik: szczegóły pojedynku",
     "If you have no friendly 3 hours before the match, you get a rival automatically.": "Jeśli na 3 godziny przed meczem nie masz sparingu, dostaniesz rywala automatycznie.",
-    ":count friendly|:count friendlies|:count friendlies": ":count sparing|:count sparingi|:count sparingów"
+    ":count friendly|:count friendlies|:count friendlies": ":count sparing|:count sparingi|:count sparingów",
+    "Stages": "Etapy"
 }

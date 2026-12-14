@@ -1154,6 +1154,16 @@ new #[Layout('layouts::public')] class extends Component {
                 'competitionName' => $this->competition->name ?: $this->competition->type->label(),
                 'teamName' => $pathEntry->seasonTeam?->name ?? '',
             ])
+        @elseif ($this->hasTable || $this->isEuropean)
+            {{-- Bez własnego zespołu w rozgrywkach (i dla gości): pasek kolejek/etapów w tym samym wyglądzie (14.12.2026) --}}
+            @include('partials.stage-strip', [
+                'title' => $this->hasTable ? __('Matchdays') : __('Stages'),
+                'rounds' => $this->isEuropean ? \App\Support\EuropeanCup::ROUNDS : \App\Models\Matchday::PER_SEASON,
+                'stageLabel' => fn (int $stage) => $this->hasTable ? __('Matchday :number', ['number' => $stage]) : \App\Support\EuropeanCup::stageLabel($stage),
+                'stageUrl' => fn (int $stage) => $this->pageUrl($stage),
+                'current' => $round,
+                'colorKey' => $colorKey,
+            ])
         @endif
 
         @if ($this->live && $this->matchday)
@@ -1376,27 +1386,20 @@ new #[Layout('layouts::public')] class extends Component {
                     $cupGrid = 'flex flex-wrap justify-center gap-2';
                     $cupCell = 'shrink-0 grow-0';
                     $cupCellStyle = 'width: calc((100% - 1.5rem) / 4); min-width: min(100%, 16rem);';
-                    // Etykieta etapu w pasku: liczba zespołów, od ćwierćfinału nazwa etapu (KnockoutStage).
-                    $stageLabel = fn (int $stage) => $stage >= \App\Enums\KnockoutStage::QuarterFinal->value
-                        ? \App\Enums\KnockoutStage::labelFor($stage)
-                        : (string) \App\Support\CupBracket::seatsInRound($stage);
                 @endphp
                 <div class="space-y-3">
-                    {{-- Pasek etapów: 512 → 256 → … → Finał, każdy etap to link do swojej rundy --}}
-                    <nav class="flex flex-wrap items-center gap-1 text-xs" aria-label="{{ __('Rounds') }}">
-                        @foreach (range(1, $rounds) as $stage)
-                            @php
-                                $stageClass = $stage === $round
-                                    ? 'lech-bar font-semibold'
-                                    : ($stage < $round ? 'bg-lech-100 text-club hover:bg-lech-200 dark:bg-lech-900/40' : 'bg-ui-raised text-ui-muted hover:bg-zinc-200');
-                            @endphp
-                            <a href="{{ $this->pageUrl($stage) }}" wire:navigate title="{{ \App\Support\CupBracket::roundName($stage) }}"
-                                class="{{ $stageClass }} rounded-full px-2.5 py-1 tabular-nums transition">{{ $stageLabel($stage) }}</a>
-                            @if ($stage < $rounds)
-                                <x-ui.icon name="chevron-right" variant="micro" class="text-zinc-400" />
-                            @endif
-                        @endforeach
-                    </nav>
+                    {{-- Pasek rund dla oglądających spoza pucharu i gości (14.12.2026); gracz w pucharze ma go w „Twojej drodze” --}}
+                    @if (! $path)
+                        @include('partials.stage-strip', [
+                            'title' => __('Rounds'),
+                            'rounds' => $rounds,
+                            'stageLabel' => fn (int $stage) => $stage === $rounds ? __('Final') : '1/' . intdiv(\App\Support\CupBracket::seatsInRound($stage), 2),
+                            'stageTitle' => fn (int $stage) => \App\Support\CupBracket::roundName($stage),
+                            'stageUrl' => fn (int $stage) => $this->pageUrl($stage),
+                            'current' => $round,
+                            'colorKey' => $colorKey,
+                        ])
+                    @endif
 
                     {{-- Zdobywca pucharu po rozegranym finale --}}
                     @if ($final && $final->winner_entry_id)
