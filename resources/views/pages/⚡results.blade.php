@@ -1112,7 +1112,23 @@ new #[Layout('layouts::public')] class extends Component {
         </nav>
 
         @if ($this->isFriendlies)
-            {{-- Pasek kolejek jak w pozostałych rozgrywkach (14.12.2026) --}}
+            {{-- Gracz ze sparingami: jego mecze jak w Lidze Legend; reszta i goście: pasek kolejek (14.12.2026) --}}
+            @php
+                $myFriendlies = auth()->check() && $this->season
+                    ? \App\Models\Friendly::of((int) auth()->id())->with(['matchday', 'challenger', 'opponent', 'opponentBot'])
+                        ->where('status', \App\Models\Friendly::ACCEPTED)->whereHas('matchday', fn ($q) => $q->where('season_id', $this->season->id))
+                        ->orderBy('id')->get()
+                    : collect();
+            @endphp
+            @if ($myFriendlies->isNotEmpty())
+                @include('partials.my-friendlies-path', [
+                    'friendlies' => $myFriendlies,
+                    'userId' => (int) auth()->id(),
+                    'rounds' => \App\Models\Matchday::PER_SEASON,
+                    'stageUrl' => fn (int $stage) => $this->pageUrl($stage),
+                    'current' => $round,
+                ])
+            @else
             @include('partials.stage-strip', [
                 'title' => __('Matchdays'),
                 'rounds' => \App\Models\Matchday::PER_SEASON,
@@ -1121,6 +1137,7 @@ new #[Layout('layouts::public')] class extends Component {
                 'current' => $round,
                 'colorKey' => \App\Support\HallOfFame::FRIENDLIES,
             ])
+            @endif
             {{-- Sparingi (11.12.2026): tabela jak w ligach i sparingi kolejki jak mecze kolejki --}}
             @include('partials.friendlies-results', ['round' => $round])
         @else
