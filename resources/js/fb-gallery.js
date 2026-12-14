@@ -4,7 +4,7 @@
 // Przy każdej grafice: tekst wpisu, termin i przyciski „Zaplanuj”, „Opublikuj teraz”, „Pobierz”.
 
 import { openFrame } from './gallery-frame';
-import { handlesIn, postOnX, withMentions } from './x-mentions';
+import { bestWithMentions, handlesIn, postOnX } from './x-mentions';
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('fbGallery', (sources, config) => ({
@@ -223,7 +223,7 @@ document.addEventListener('alpine:init', () => {
                             busy: false,
                             message: base + '\n\n' + link,
                             handles,
-                            xText: withMentions(base + '\n\n' + link, handles, config.maxMentions ?? 5),
+                            xText: bestWithMentions([base + '\n\n' + link, title + '\n\n' + link, name + '\n\n' + link], handles, config.maxMentions ?? 5),
                             at: config.defaultAt,
                         };
                         this.items.push(item);
