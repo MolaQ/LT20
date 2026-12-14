@@ -1,6 +1,5 @@
 {{--
     Puchary europejskie na stronie wyników (App\Support\EuropeanCup):
-     - pasek etapów: faza grupowa (kolejki 1-5), 1/8 finału, ćwierćfinał, półfinał, finał (linki do kolejek),
      - kolejki 1-5: tabele grup A-D (miejsca 1-4 awansują, 5-6 odpadają) i mecze grupy w wybranej kolejce,
      - kolejki 6-9: karty meczów jak w Pucharze Polski (partials/cup-fixture-card), zdobywca po finale.
     Parametry: $round. Komponent: pages::results ($this->competition, $this->groupTables, $this->matches).
@@ -15,26 +14,7 @@
     $advance = \App\Support\EuropeanCup::ADVANCE;
 @endphp
 <div class="space-y-4">
-    {{-- Pasek etapów: Faza grupowa 1-5 → 1/8 finału → Ćwierćfinał → Półfinał → Finał --}}
-    <nav class="flex flex-wrap items-center gap-1 text-xs" aria-label="{{ __('Rounds') }}">
-        <span class="me-1 font-semibold uppercase tracking-wide text-ui-muted">{{ __('Group stage') }}</span>
-        @foreach (range(1, $euroRounds) as $stage)
-            @php
-                $stageClass = $stage === $round
-                    ? 'lech-bar font-semibold'
-                    : ($stage < $round ? 'bg-lech-100 text-club hover:bg-lech-200 dark:bg-lech-900/40' : 'bg-ui-raised text-ui-muted hover:bg-zinc-200');
-            @endphp
-            <a href="{{ $this->pageUrl($stage) }}" wire:navigate title="{{ \App\Support\EuropeanCup::stageLabel($stage) }}"
-                class="{{ $stageClass }} rounded-full px-2.5 py-1 tabular-nums transition">
-                {{ \App\Support\EuropeanCup::isGroupRound($stage) ? $stage : \App\Support\EuropeanCup::stageLabel($stage) }}
-            </a>
-            @if ($stage < $euroRounds)
-                @if ($stage >= \App\Support\EuropeanCup::GROUP_ROUNDS)
-                    <x-ui.icon name="chevron-right" variant="micro" class="text-zinc-400" />
-                @endif
-            @endif
-        @endforeach
-    </nav>
+    {{-- Pasek etapów jest nad wynikami: „Twoje mecze w Europie” albo partials/stage-strip (14.12.2026) --}}
 
     {{-- Zdobywca po rozegranym finale --}}
     @if ($final && $final->winner_entry_id)
