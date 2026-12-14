@@ -21,7 +21,7 @@ function styleLeague(): array
     $league = Competition::create(['season_id' => $season->id, 'type' => 'league', 'tier' => 1, 'name' => 'Ekstraklasa']);
     $entries = [];
     foreach (['Kolejorz FC', 'Poznańskie Lwy', 'Bukowa Team'] as $i => $name) {
-        $user = User::factory()->create(['team_name' => $name]);
+        $user = User::factory()->create(['team_name' => $name, 'name' => 'Gracz '.($i + 1)]); // stałe imię: losowe (np. „Elwyn”) pasowało do szukania „lwy”
         $team = SeasonTeam::create(['season_id' => $season->id, 'position' => $i + 1, 'user_id' => $user->id]);
         $entries[] = CompetitionEntry::create(['competition_id' => $league->id, 'season_team_id' => $team->id, 'seed' => $i + 1]);
     }
