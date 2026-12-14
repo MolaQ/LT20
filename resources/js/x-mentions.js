@@ -6,7 +6,7 @@ const xLength = (text) => text.replace(/(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*
 
 export const handlesIn = (target) => [...new Set([...target.querySelectorAll('[data-x-handle]')].map((el) => el.dataset.xHandle).filter(Boolean))];
 
-export const withMentions = (text, handles, max) => {
+const mention = (text, handles, max) => {
     const pool = [...(handles || [])];
     for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -25,7 +25,22 @@ export const withMentions = (text, handles, max) => {
         out = next;
         added++;
     }
-    return out;
+    return { out, added };
+};
+
+export const withMentions = (text, handles, max) => mention(text, handles, max).out;
+
+// Kilka wersji tekstu (np. pełny opis z listą drużyn i krótki tytuł): wygrywa pierwsza, która zmieści najwięcej
+// oznaczeń (14.12.2026: długi opis grafiki zajmował cały limit X i oznaczenia się nie mieściły).
+export const bestWithMentions = (texts, handles, max) => {
+    let best = null;
+    for (const text of texts.filter(Boolean)) {
+        const result = mention(text, handles, max);
+        if (best === null || result.added > best.added) {
+            best = result;
+        }
+    }
+    return best?.out ?? '';
 };
 
 // Obrazek do schowka (zanim nowa karta zabierze stronie fokus) i nowy post na X z tekstem; bez schowka obrazek się pobiera.

@@ -7,7 +7,7 @@
 // fokus, inaczej przeglądarka odmawia), otwiera nowy post na X z tekstem i zdejmuje grafikę z kolejki.
 
 import { openFrame } from './gallery-frame';
-import { handlesIn, postOnX, withMentions } from './x-mentions';
+import { bestWithMentions, handlesIn, postOnX } from './x-mentions';
 
 const ALL = '*';
 
@@ -120,7 +120,9 @@ document.addEventListener('alpine:init', () => {
 
         // Obrazek do schowka, nowy post na X w nowej karcie; bez schowka obrazek się pobiera.
         async share(shot, text) {
-            const copied = await postOnX(shot?.blob, shot?.url, withMentions(text, shot?.handles, config.maxMentions ?? 5));
+            // Długi tekst bez miejsca na oznaczenia: zamiast niego tytuł grafiki z podpisem.
+            const short = shot?.title ? shot.title + '\n\n' + config.signature : '';
+            const copied = await postOnX(shot?.blob, shot?.url, bestWithMentions([text, short], shot?.handles, config.maxMentions ?? 5));
             toast(copied ? config.copied : config.downloaded, copied ? 'success' : 'warning');
         },
 
