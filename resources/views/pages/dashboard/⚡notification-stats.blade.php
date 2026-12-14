@@ -205,11 +205,23 @@ new class extends Component {
                 <tbody class="divide-y divide-ui-line">
                     @forelse ($this->recaps as $row)
                         <tr wire:key="recap-{{ $row['number'] }}">
-                            <td class="py-2 pe-2">{{ $row['number'] }}. {{ $row['opponent'] }}</td>
+                            <td class="py-2 pe-2"><span class="me-1 inline-grid h-6 min-w-6 place-items-center rounded-md bg-ui-raised px-1 text-xs font-bold tabular-nums text-ui-muted">{{ $row['number'] }}</span> {{ $row['opponent'] }}</td>
                             <td class="px-2 py-2 text-ui-muted">{{ $row['sent_at'] ?? '—' }}</td>
                             <td class="px-2 py-2 text-right tabular-nums">{{ $row['sent'] ?? '—' }}</td>
                             <td class="px-2 py-2 text-right tabular-nums">{{ $row['clicks'] }}</td>
-                            <td class="py-2 ps-2 text-right font-bold tabular-nums">{{ $row['percent'] === null ? '—' : $row['percent'] . '%' }}</td>
+                            <td class="py-2 ps-2 text-right">
+                                {{-- Pasek skuteczności maila (14.12.2026) --}}
+                                @if ($row['percent'] === null)
+                                    <span class="text-ui-muted">—</span>
+                                @else
+                                    <div class="ms-auto flex w-32 items-center gap-2">
+                                        <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-ui-raised">
+                                            <div class="h-full rounded-full bg-club" style="width: {{ min(100, max(0, (float) $row['percent'])) }}%"></div>
+                                        </div>
+                                        <span class="w-10 font-bold tabular-nums">{{ $row['percent'] }}%</span>
+                                    </div>
+                                @endif
+                            </td>
                         </tr>
                     @empty
                         <tr><td colspan="5" class="py-6 text-center text-ui-muted">{{ __('No settled matchdays yet.') }}</td></tr>

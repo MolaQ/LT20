@@ -1157,23 +1157,33 @@ new class extends Component {
                             </x-ui.table.cell>
 
                             <x-ui.table.cell>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="{{ $team->is_bot ? 'text-ui-muted' : 'font-semibold' }}">{{ $team->name }}</span>
+                                {{-- Herb i nazwa z linkiem do profilu zespołu (14.12.2026) --}}
+                                <div class="flex items-center gap-2">
+                                    <x-crest :team="$team" :size="26" />
+                                    @if ($url = $team->profileUrl())
+                                        <a href="{{ $url }}" wire:navigate class="{{ $team->is_bot ? 'text-ui-muted' : 'font-semibold' }} min-w-0 truncate hover:text-club hover:underline">{{ $team->name }}</a>
+                                    @else
+                                        <span class="{{ $team->is_bot ? 'text-ui-muted' : 'font-semibold' }} min-w-0 truncate">{{ $team->name }}</span>
+                                    @endif
                                     @if ($team->is_bot)
                                         <x-ui.badge size="sm" color="zinc">{{ __('Bot') }}</x-ui.badge>
                                     @endif
                                 </div>
                             </x-ui.table.cell>
                             @if ($this->searching)
-                                <x-ui.table.cell class="text-sm">{{ $team->league?->label() }}</x-ui.table.cell>
+                                <x-ui.table.cell>
+                                    <span class="whitespace-nowrap rounded-full bg-ui-raised px-2 py-0.5 text-[11px] font-semibold text-ui-muted">{{ $team->league?->label() }}</span>
+                                </x-ui.table.cell>
                             @endif
 
-                            <x-ui.table.cell class="text-ui-muted">
+                            <x-ui.table.cell>
                                 @if ($team->user)
-                                    {{ $team->user->name }}
-                                    <span class="text-xs">({{ $team->user->email }})</span>
+                                    <div class="min-w-0 leading-tight">
+                                        <div class="truncate text-sm font-medium">{{ $team->user->name }}</div>
+                                        <div class="truncate text-xs text-ui-muted">{{ $team->user->email }}</div>
+                                    </div>
                                 @else
-                                    —
+                                    <span class="text-ui-muted">—</span>
                                 @endif
                             </x-ui.table.cell>
 
