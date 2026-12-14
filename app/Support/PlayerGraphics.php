@@ -19,8 +19,11 @@ use Illuminate\Support\Str;
  */
 final class PlayerGraphics
 {
-    /** Kryteria: klucz => kolumna liczb. */
-    public const CRITERIA = ['experience', 'contribution', 'goals', 'assists', 'clean_sheets'];
+    /**
+     * Kryteria: klucz => kolumna liczb. „scored” (14.12.2026): gole w grze, czyli gole i asysty (w grze asysta też
+     * daje drużynie gola).
+     */
+    public const CRITERIA = ['experience', 'contribution', 'scored', 'goals', 'assists', 'clean_sheets'];
 
     public const SCOPES = ['matchday', 'season', 'all'];
 
@@ -35,6 +38,7 @@ final class PlayerGraphics
         return [
             'experience' => __('Most experienced'),
             'contribution' => __('Most effective'),
+            'scored' => __('Most goals in the game'),
             'goals' => __('Best scorers'),
             'assists' => __('Top assisters'),
             'clean_sheets' => __('Clean sheet masters'),
@@ -47,6 +51,7 @@ final class PlayerGraphics
         return [
             'experience' => __('Exp.'),
             'contribution' => __('Contr.'),
+            'scored' => __('Game goals'),
             'goals' => __('Goals'),
             'assists' => __('Assists'),
             'clean_sheets' => __('Clean sheets'),
@@ -104,6 +109,7 @@ final class PlayerGraphics
                 ->selectRaw("dp.user_id, dp.lech_player_id as player_id, lp.name, lp.number, lp.position, lp.is_academy,
                     COALESCE(NULLIF(u.team_name, ''), u.name) as club,
                     SUM(dp.matches) as fielded, SUM(dp.goals * dp.matches) as goals, SUM(dp.assists * dp.matches) as assists,
+                    SUM((dp.goals + dp.assists) * dp.matches) as scored,
                     SUM(CASE WHEN dp.clean_sheet = 1 THEN dp.matches ELSE 0 END) as clean_sheets,
                     SUM((dp.attack + dp.defense) * dp.matches) as contribution, SUM(dp.experience * dp.matches) as experience")
                 ->when($position, fn ($q) => $q->where('lp.position', $position))
@@ -114,12 +120,15 @@ final class PlayerGraphics
                 ->limit($limit)->get();
         } else {
             $seasonId = $scope === 'season' ? self::season($matchday)?->id : null;
+            // Gole w grze nie mają własnej kolumny: gole + asysty.
+            $column = $by === 'scored' ? '(s.goals + s.assists)' : 's.'.$by;
             $rows = GameStars::query($seasonId)
+                ->selectRaw('(s.goals + s.assists) as scored')
                 ->when($position, fn ($q) => $q->where('s.position', $position))
                 ->when($playerId, fn ($q) => $q->where('s.lech_player_id', $playerId))
-                ->where('s.'.$by, '>', 0)
+                ->whereRaw($column.' > 0')
                 // Remisy jak na /stars i stronie zawodnika: doświadczenie, % wygranych, dorobek, mniej występów.
-                ->orderByDesc('s.'.$by)->orderByDesc('s.experience')
+                ->orderByRaw($column.' desc')->orderByDesc('s.experience')
                 ->orderByRaw('CASE WHEN s.win_pct IS NULL THEN 1 ELSE 0 END')->orderByDesc('s.win_pct')
                 ->orderByDesc('s.contribution')->orderBy('s.fielded')->orderBy('club')
                 ->limit($limit)->get();
@@ -136,6 +145,7 @@ final class PlayerGraphics
             'fielded' => (int) $r->fielded,
             'goals' => (int) $r->goals,
             'assists' => (int) $r->assists,
+            'scored' => (int) $r->goals + (int) $r->assists,
             'clean_sheets' => (int) $r->clean_sheets,
             'contribution' => (float) $r->contribution,
             'experience' => (float) $r->experience,
@@ -158,6 +168,7 @@ final class PlayerGraphics
             }
             $sum = match ($by) {
                 'goals' => 'SUM(dp.goals * dp.matches)',
+                'scored' => 'SUM((dp.goals + dp.assists) * dp.matches)',
                 'assists' => 'SUM(dp.assists * dp.matches)',
                 'clean_sheets' => 'SUM(CASE WHEN dp.clean_sheet = 1 THEN dp.matches ELSE 0 END)',
                 'contribution' => 'SUM((dp.attack + dp.defense) * dp.matches)',
@@ -179,7 +190,7 @@ final class PlayerGraphics
                 ->when($position, fn ($q) => $q->where('s.position', $position))
                 ->groupBy('s.user_id', 'u.team_name', 'u.name')
                 ->selectRaw("s.user_id, COALESCE(NULLIF(u.team_name, ''), u.name) as club, COUNT(DISTINCT s.lech_player_id) as players,
-                    SUM(s.fielded) as fielded, SUM(s.{$by}) as value, SUM(s.experience) as experience");
+                    SUM(s.fielded) as fielded, ".($by === 'scored' ? 'SUM(s.goals + s.assists)' : "SUM(s.{$by})").' as value, SUM(s.experience) as experience');
         }
 
         // Remisy: większe doświadczenie, mniej występów (lepiej wykorzystani zawodnicy), nazwa drużyny.

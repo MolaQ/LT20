@@ -108,6 +108,7 @@ new class extends Component
                 $list[] = $g('player', 'all', 'contribution', null, $id);
             }
             $list[] = $g('teams', 'matchday', 'experience');
+            $list[] = $g('ranking', 'matchday', 'scored');
 
             return $list;
         }
@@ -123,7 +124,8 @@ new class extends Component
                 $list[] = $g('player', $scope, 'contribution', null, $id);
             }
             $list[] = $g('teams', $scope, 'experience');
-            foreach (['experience', 'goals', 'assists', 'clean_sheets'] as $by) {
+            // Gole w grze (gole + asysty, 14.12.2026): w grze asysta też daje gola.
+            foreach (['experience', 'scored', 'clean_sheets'] as $by) {
                 $list[] = $g('ranking', $scope, $by);
             }
 
