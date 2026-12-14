@@ -4412,5 +4412,10 @@
     "C: no friendly first": "C: najpierw bez sparingu",
     "Total experience": "Łączne doświadczenie",
     ":team wins on penalties: its fielded players have more experience in the club (:mine against :theirs).": ":team wygrywa po karnych: wystawieni zawodnicy mają więcej doświadczenia w klubie (:mine wobec :theirs).",
-    ":team wins on penalties: equal experience (:exp), so the earlier saved tip decides (save no. :mine against :theirs).": ":team wygrywa po karnych: doświadczenie równe (:exp), więc rozstrzyga wcześniej zapisany typ (zapis nr :mine wobec :theirs)."
+    ":team wins on penalties: equal experience (:exp), so the earlier saved tip decides (save no. :mine against :theirs).": ":team wygrywa po karnych: doświadczenie równe (:exp), więc rozstrzyga wcześniej zapisany typ (zapis nr :mine wobec :theirs).",
+    "Show this matchday": "Pokaż tę kolejkę",
+    "All matches of :stage": "Wszystkie mecze: :stage",
+    "Stage: pick the matchday": "Etap: wybór kolejki",
+    "Stage: all its matches": "Etap: wszystkie mecze",
+    "Score: duel details": "Wynik: szczegóły pojedynku"
 }
