@@ -4,6 +4,7 @@
 // Przy każdej grafice: tekst wpisu, termin i przyciski „Zaplanuj”, „Opublikuj teraz”, „Pobierz”.
 
 import { openFrame } from './gallery-frame';
+import { handlesIn, postOnX, withMentions } from './x-mentions';
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('fbGallery', (sources, config) => ({
@@ -202,6 +203,11 @@ document.addEventListener('alpine:init', () => {
                         const title = button.dataset.shareTitle;
                         // Tytuł „Nazwa · Sezon 3 · Kolejka 12”: nazwa osobno, dopiski jako etykiety i filtry.
                         const [name, ...tags] = title.split(' · ').map((part) => part.trim()).filter(Boolean);
+                        // Tekst posta: gotowy z karty grafiki (data-share-text) albo tytuł; strony panelu linkują do serwisu.
+                        const base = target.dataset.shareText || title;
+                        const link = source.url.includes('/panel/') ? config.siteUrl : source.url;
+                        // Oznaczenia graczy na X (App\Support\XAccounts): tylko w tekście na X, nie na Facebooku.
+                        const handles = handlesIn(target);
                         const item = {
                             key: this.items.length + 1,
                             title,
@@ -215,7 +221,9 @@ document.addEventListener('alpine:init', () => {
                             blob: null,
                             error: false,
                             busy: false,
-                            message: title + '\n\n' + source.url,
+                            message: base + '\n\n' + link,
+                            handles,
+                            xText: withMentions(base + '\n\n' + link, handles, config.maxMentions ?? 5),
                             at: config.defaultAt,
                         };
                         this.items.push(item);
@@ -280,6 +288,15 @@ document.addEventListener('alpine:init', () => {
                 a.remove();
                 window.dispatchEvent(new CustomEvent('ui-toast', { detail: { text: config.copyFailed, variant: 'warning' } }));
             }
+        },
+
+        // „Opublikuj na X”: obrazek do schowka i nowy post na X z tekstem (z oznaczeniami graczy).
+        async postX(item) {
+            if (!item.blob) {
+                return;
+            }
+            const copied = await postOnX(item.blob, item.thumb, item.xText);
+            window.dispatchEvent(new CustomEvent('ui-toast', { detail: { text: copied ? config.xCopied : config.xDownloaded, variant: copied ? 'success' : 'warning' } }));
         },
 
         // „+ Kolejka”: wpis na najbliższy wolny termin w kolejce publikacji (serwer wybiera godzinę).

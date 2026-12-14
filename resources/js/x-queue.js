@@ -7,35 +7,9 @@
 // fokus, inaczej przeglądarka odmawia), otwiera nowy post na X z tekstem i zdejmuje grafikę z kolejki.
 
 import { openFrame } from './gallery-frame';
+import { handlesIn, postOnX, withMentions } from './x-mentions';
 
 const ALL = '*';
-
-// Oznaczenia graczy (14.12.2026, App\Support\XAccounts): loginy z [data-x-handle] w grafice, w losowej kolejności,
-// najwyżej config.maxMentions i tyle, ile zmieści się w limicie znaków X (adres liczy się jak link: 23 znaki).
-const X_LIMIT = 280;
-const xLength = (text) => text.replace(/(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?/gi, 'x'.repeat(23)).length;
-const handlesIn = (target) => [...new Set([...target.querySelectorAll('[data-x-handle]')].map((el) => el.dataset.xHandle).filter(Boolean))];
-const withMentions = (text, handles, max) => {
-    const pool = [...(handles || [])];
-    for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
-    let out = text;
-    let added = 0;
-    for (const handle of pool) {
-        if (added >= max) {
-            break;
-        }
-        const next = out + (added === 0 ? '\n\n' : ' ') + '@' + handle;
-        if (xLength(next) > X_LIMIT) {
-            continue;
-        }
-        out = next;
-        added++;
-    }
-    return out;
-};
 
 const toast = (text, variant = 'success') => window.dispatchEvent(new CustomEvent('ui-toast', { detail: { text, variant } }));
 
@@ -146,25 +120,7 @@ document.addEventListener('alpine:init', () => {
 
         // Obrazek do schowka, nowy post na X w nowej karcie; bez schowka obrazek się pobiera.
         async share(shot, text) {
-            let copied = false;
-            if (shot?.blob && navigator.clipboard?.write && window.ClipboardItem) {
-                try {
-                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': shot.blob })]);
-                    copied = true;
-                } catch (e) {
-                    console.warn(e);
-                }
-            }
-            text = withMentions(text, shot?.handles, config.maxMentions ?? 5);
-            window.open('https://x.com/intent/post?text=' + encodeURIComponent(text), '_blank', 'noopener');
-            if (!copied && shot?.blob) {
-                const a = document.createElement('a');
-                a.href = shot.url;
-                a.download = 'lechtyper-x.png';
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-            }
+            const copied = await postOnX(shot?.blob, shot?.url, withMentions(text, shot?.handles, config.maxMentions ?? 5));
             toast(copied ? config.copied : config.downloaded, copied ? 'success' : 'warning');
         },
 
