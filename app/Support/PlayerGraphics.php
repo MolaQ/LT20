@@ -209,14 +209,15 @@ final class PlayerGraphics
     }
 
     /**
-     * Zawodnicy, którzy w kolejce wypadli najlepiej (po kryterium, najlepsza para drużyna + zawodnik), bez powtórzeń.
+     * Zawodnicy, którzy w kolejce (albo w sezonie, we wszystkich sezonach: $scope) wypadli najlepiej (po kryterium,
+     * najlepsza para drużyna + zawodnik), bez powtórzeń.
      *
      * @return list<int> id zawodników
      */
-    public static function standouts(?Matchday $matchday, string $by, int $count): array
+    public static function standouts(?Matchday $matchday, string $by, int $count, string $scope = 'matchday'): array
     {
         $ids = [];
-        foreach (self::rows('matchday', $matchday, $by, null, null, 60) as $row) {
+        foreach (self::rows($scope, $matchday, $by, null, null, 60) as $row) {
             if (! in_array($row['player_id'], $ids, true)) {
                 $ids[] = $row['player_id'];
             }

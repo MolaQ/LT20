@@ -26,6 +26,7 @@ final class SocialGallery
             // Grafiki zawodników (App\Support\PlayerGraphics): zestawy z jednego wczytania strony, własne parametry na stronie grafik.
             ['key' => 'players-matchday', 'group' => __('Footballers'), 'label' => __('Stars of the matchday'), 'url' => route('dashboard.player-graphics', ['pack' => 'matchday'])],
             ['key' => 'players-season', 'group' => __('Footballers'), 'label' => __('Season rankings'), 'url' => route('dashboard.player-graphics', ['pack' => 'season'])],
+            ['key' => 'players-all', 'group' => __('Footballers'), 'label' => __('All-time rankings'), 'url' => route('dashboard.player-graphics', ['pack' => 'all'])],
             // Grafiki promocyjne gry (09.12.2026) w formacie posta 4:5; inne formaty na stronie grafik.
             ['key' => 'promo', 'group' => __('Game promotion'), 'label' => __('Promo graphics'), 'url' => route('dashboard.promo-graphics')],
         ];
