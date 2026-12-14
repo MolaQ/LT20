@@ -4460,5 +4460,8 @@
     "Search by name, player or club…": "Szukaj po nazwie, zawodniku albo klubie…",
     ":shown of :total graphics": ":shown z :total grafik",
     "Show:": "Pokaż:",
-    "No graphics match the filters.": "Żadna grafika nie pasuje do filtrów."
+    "No graphics match the filters.": "Żadna grafika nie pasuje do filtrów.",
+    "Place on the list": "Miejsce na liście",
+    "Playing": "Gra",
+    "Resting since :date": "Pauzuje od :date"
 }
