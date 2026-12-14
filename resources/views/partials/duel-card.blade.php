@@ -22,14 +22,37 @@
     // Wartości w rozliczeniu: barwy strony (granat Lecha), zero i brak przygaszone.
     $siteTile = 'inline-flex h-8 items-center justify-center rounded-lg bg-club text-club-ink px-2 font-bold tabular-nums shadow-sm';
     $mutedTile = 'inline-flex h-8 items-center justify-center rounded-lg bg-lech-100 px-2 font-bold tabular-nums text-lech-400 dark:bg-lech-900/50 dark:text-lech-500';
+    // Łączne doświadczenie wystawionych zawodników w klubie (po meczu), jedno miejsce po przecinku jak przy rozstrzyganiu remisu.
+    $experience = fn (array $side): ?float => $side['score'] ? round((float) $side['score']->experience, 1) : null;
+    $formatExp = fn (float $value): string => fmod($value, 1.0) === 0.0 ? (string) (int) $value : number_format($value, 1, ',', '');
+    // Rzuty karne (14.12.2026): kto wygrał i czym, doświadczeniem czy wcześniej zapisanym typem.
+    $shootout = null;
+    if (($card['by_time'] ?? false) && $home['score'] && $away['score']) {
+        $winnerSide = $home['winner'] ? $home : $away;
+        $loserSide = $home['winner'] ? $away : $home;
+        [$winExp, $loseExp] = [$experience($winnerSide), $experience($loserSide)];
+        $shootout = $winExp !== $loseExp
+            ? __(':team wins on penalties: its fielded players have more experience in the club (:mine against :theirs).', ['team' => $winnerSide['name'], 'mine' => $formatExp((float) $winExp), 'theirs' => $formatExp((float) $loseExp)])
+            : __(':team wins on penalties: equal experience (:exp), so the earlier saved tip decides (save no. :mine against :theirs).', [
+                'team' => $winnerSide['name'],
+                'exp' => $formatExp((float) $winExp),
+                'mine' => $winnerSide['score']->tip_order ?? '—',
+                'theirs' => $loserSide['score']->tip_order ?? '—',
+            ]);
+    }
 @endphp
-<div class="space-y-5">
+<div class="space-y-5" data-share-target>
     <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
             <x-ui.heading size="lg">{{ $competitionName }}</x-ui.heading>
             <x-ui.text size="sm">{{ $roundLabel }}</x-ui.text>
         </div>
-        <x-ui.badge :color="$phaseBadge[0]">{{ $phaseBadge[1] }}</x-ui.badge>
+        <div class="flex items-center gap-2">
+            <x-ui.badge :color="$phaseBadge[0]">{{ $phaseBadge[1] }}</x-ui.badge>
+            @if ($phase === \App\Support\Rivals::PLAYED)
+                <x-share-image :title="$home['name'].' '.($card['score'] ?? '–').' '.$away['name']" class="text-ui-muted" />
+            @endif
+        </div>
     </div>
 
     {{-- Tablica wyników: nazwy zespołów to przyciski do profili --}}
@@ -296,6 +319,14 @@
                     Wystawieni zawodnicy (desygnowanie): przed gwizdkiem liczba (premium: pozycje),
                     po gwizdku pozycje B O P N (premium: nazwiska), Rivals::lineup.
                 --}}
+                {{-- Łączne doświadczenie wystawionych zawodników (14.12.2026): rozstrzyga remis w pucharze --}}
+                @if (($side['score'] ?? null) && ! $side['virtual'])
+                    <div class="{{ $mirror }} flex items-center justify-between gap-2 border-t border-lech-200/70 pt-2 text-xs dark:border-lech-800">
+                        <span class="{{ $labelClass }}">{{ __('Total experience') }}</span>
+                        <span class="{{ $tileWidth }} {{ $experience($side) > 0 ? $siteTile : $mutedTile }}">{{ $formatExp((float) $experience($side)) }}</span>
+                    </div>
+                @endif
+
                 @if ($side['lineup'] ?? null)
                     @php
                         $lineup = $side['lineup'];
@@ -348,6 +379,14 @@
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-purple-50 px-3 py-2 text-sm dark:bg-purple-500/10">
             <span class="flex items-center gap-2"><x-premium-badge /> {{ __('Premium shows the rival\'s tip before the results.') }}</span>
             <a href="{{ route('support') }}" wire:navigate class="font-semibold text-club underline-offset-2 hover:underline">{{ __('From 5 zł a week') }}</a>
+        </div>
+    @endif
+
+    {{-- Rzuty karne: kto i dlaczego wygrał (doświadczenie albo kolejność zapisu typu) --}}
+    @if ($shootout)
+        <div class="flex items-start gap-2 rounded-lg border border-lech-200 bg-lech-50/60 px-3 py-2 text-sm dark:border-lech-800 dark:bg-lech-950/40">
+            <x-ui.icon name="trophy" variant="mini" class="mt-0.5 size-4 shrink-0 text-club" />
+            <span>{{ $shootout }}</span>
         </div>
     @endif
 
