@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Notifications\WelcomeGuide;
 use App\Support\ClubSettings;
+use App\Support\Comeback;
 use App\Support\Players;
 use App\Support\Premium;
 use App\Support\Referrals;
@@ -57,11 +59,17 @@ class AppServiceProvider extends ServiceProvider
         $this->app->terminating(fn () => Seo::reset());
 
         // Nowe konto po potwierdzeniu adresu e-mail dostaje rolę User, od razu trafia na listę sezonu i dostaje premium na start,
-        // a zapraszający premium za każdą trójkę potwierdzonych zaproszonych.
+        // a zapraszający premium za każdą trójkę potwierdzonych zaproszonych. Nowy gracz dostaje też mail powitalny (WelcomeGuide).
         Event::listen(Verified::class, function (Verified $event): void {
             if ($event->user instanceof User && Players::approveVerified($event->user)) {
                 Premium::welcome($event->user);
                 Referrals::reward($event->user);
+                // Mail powitalny z trzema krokami i najbliższym meczem (onboarding, 15.12.2026).
+                try {
+                    $event->user->notify(new WelcomeGuide(Comeback::next()));
+                } catch (\Throwable $e) {
+                    report($e);
+                }
             }
         });
     }
