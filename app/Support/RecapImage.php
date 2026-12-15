@@ -92,7 +92,7 @@ final class RecapImage
     }
 
     /**
-     * Wyniki pucharu para po parze (15.12.2026): zwycięzca jasny i pogrubiony, przegrany przygaszony, a pod parą
+     * Wyniki pucharu para po parze (15.12.2026): zwycięzca jasny, przegrany przygaszony (bez pogrubiania), a pod parą
      * dopisek (np. kto awansował po karnych). Długą listę dzieli się na kilka grafik po równo jak w lists().
      *
      * @param  list<array{home: string, away: string, score: string, winner: ?string, note: string}>  $rows
@@ -131,7 +131,7 @@ final class RecapImage
             $room = 880 - $valueW - $sepW;
             $style = fn (string $side): array => $row['winner'] === null
                 ? ['#ffffff', 'Bold', 1.0]
-                : ($row['winner'] === $side ? ['#ffffff', 'Black', 1.0] : ['#ffffff', 'SemiBold', 0.5]);
+                : ($row['winner'] === $side ? ['#ffffff', 'Bold', 1.0] : ['#ffffff', 'Bold', 0.5]);
             [$homeHex, $homeWeight, $homeOpacity] = $style('home');
             [$awayHex, $awayWeight, $awayOpacity] = $style('away');
             $homeW = $g->measure($row['home'], 34, $homeWeight);
