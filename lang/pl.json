@@ -4583,5 +4583,12 @@
     ":season of :game_name starts on :date. New leagues, cups and duels with fans. Join for free at :site": ":season :game_name startuje :date. Nowe ligi, puchary i pojedynki z kibicami. Dołącz za darmo na :site",
     "starts soon.": "startuje wkrótce.",
     "{1} day left|[2,4] days left|[5,*] days left": "{0} dni do startu|{1} dzień do startu|[2,*] dni do startu",
-    "New leagues, promotions, Puchar Polski and the European cups. Everyone starts again.": "Nowe ligi, awanse, Puchar Polski i puchary europejskie. Wszyscy zaczynają od nowa."
+    "New leagues, promotions, Puchar Polski and the European cups. Everyone starts again.": "Nowe ligi, awanse, Puchar Polski i puchary europejskie. Wszyscy zaczynają od nowa.",
+    "Welcome to :game_name, :team! Three steps to your first matchday": "Witaj w :game_name, :team! Trzy kroki do pierwszej kolejki",
+    "Your team :team is in the game. Every matchday takes a few minutes:": "Twoja drużyna :team jest już w grze. Każda kolejka to kilka minut:",
+    "Tip the score of the match after 90 minutes. Exact score: 3 points.": "Wytypuj wynik meczu po 90 minutach. Dokładny wynik to 3 punkty.",
+    "Pick up to :count players in every competition: goals and assists add attack, clean sheets add defence.": "Wybierz do :count zawodników w każdych rozgrywkach: gole i asysty dają atak, czyste konta obronę.",
+    "Answer the yes/no questions and choose attack or defence for each answer.": "Odpowiedz Tak albo Nie na pytania i przy każdej odpowiedzi wybierz atak albo obronę.",
+    "Tip the first match": "Wytypuj pierwszy mecz",
+    "Not sure how it works? The guide takes 3 minutes: :url": "Nie wiesz, jak to działa? Poradnik zajmie 3 minuty: :url"
 }
