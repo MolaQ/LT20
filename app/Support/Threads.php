@@ -272,8 +272,8 @@ final class Threads
         $w = imagesx($src);
         $h = imagesy($src);
         $scale = $w > 1440 ? 1440 / $w : 1;
-        $dw = (int) round($w * $scale);
-        $dh = (int) round($h * $scale);
+        $dw = max(1, (int) round($w * $scale));
+        $dh = max(1, (int) round($h * $scale));
         $jpg = imagecreatetruecolor($dw, $dh);
         imagefill($jpg, 0, 0, (int) imagecolorallocate($jpg, 255, 255, 255));
         imagecopyresampled($jpg, $src, 0, 0, 0, 0, $dw, $dh, $w, $h);
