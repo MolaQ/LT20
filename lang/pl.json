@@ -4517,5 +4517,20 @@
     "First steps": "Pierwsze kroki",
     "Do these once and you know the whole game.": "Zrób to raz i znasz całą grę.",
     "Done! You are in the game. Good luck!": "Gotowe! Jesteś w grze. Powodzenia!",
-    "Hide": "Ukryj"
+    "Hide": "Ukryj",
+    "Do not show tips": "Nie pokazuj podpowiedzi",
+    "Tip the score after 90 minutes": "Wytypuj wynik po 90 minutach",
+    "Exact score: 3 points, the right goal difference: 2, only the outcome: 1. You can change it until kick-off and it saves itself.": "Dokładny wynik: 3 punkty, trafiona różnica bramek: 2, sam rezultat: 1. Możesz go zmieniać do pierwszego gwizdka, zapisuje się sam.",
+    "Pick your players in every competition": "Wybierz skład w każdych rozgrywkach",
+    "Click a competition tile and pick up to :count Lech players. A goal or assist gives +1 attack, a clean sheet of a goalkeeper or defender +1 defence. Then the next tile.": "Kliknij kafelek rozgrywek i wybierz do :count zawodników :club_gen. Gol lub asysta to +1 do ataku, czyste konto bramkarza lub obrońcy +1 do obrony. Potem następny kafelek.",
+    "Choose Yes or No and pick the swords (attack) or the shield (defence). A correct answer adds that side to your duel.": "Wybierz Tak albo Nie oraz miecze (atak) lub tarczę (obronę). Trafiona odpowiedź wzmacnia tę stronę w Twoim pojedynku.",
+    "Preparing slide :n of :total…": "Przygotowuję slajd :n z :total…",
+    "Recording the video, do not switch the tab…": "Nagrywam filmik, nie przełączaj karty…",
+    "Ready. Download the video and add music in the app.": "Gotowe. Pobierz filmik i dodaj muzykę w aplikacji.",
+    "Ready (WebM). TikTok and YouTube accept it; for Instagram convert it to MP4 or use Chrome.": "Gotowe (WebM). TikTok i YouTube go przyjmą, na Instagram przekonwertuj do MP4 albo użyj Chrome.",
+    "This browser cannot record a video. Use Chrome or Edge on a computer.": "Ta przeglądarka nie nagra filmiku. Użyj Chrome albo Edge na komputerze.",
+    "The video could not be made. Try again or use Chrome.": "Nie udało się zrobić filmiku. Spróbuj ponownie albo użyj Chrome.",
+    "Video 9:16": "Filmik 9:16",
+    "Video 16:9": "Filmik 16:9",
+    "Download the video": "Pobierz filmik"
 }

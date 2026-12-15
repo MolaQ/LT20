@@ -27,10 +27,40 @@
     $total = count($slides);
 @endphp
 
-<section class="space-y-3">
-    <div>
-        <x-ui.heading size="lg" level="2">{{ __('Carousel: guide for new players') }}</x-ui.heading>
-        <x-ui.text class="text-sm">{{ __('Eight slides that explain the whole game: team and crest, tip, squad, questions, duel, competitions and live studio. Post them together, best as 4:5.') }}</x-ui.text>
+{{--
+    Filmik (15.12.2026, resources/js/carousel-video.js): te same slajdy jako film 9:16 albo 16:9, nagrywany w przeglądarce.
+--}}
+<section class="space-y-3" x-data="carouselVideo(@js([
+    'brand' => $site,
+    'cta' => $site . ' · ' . __('Play for free'),
+    'file' => 'jak-grac',
+    'capturing' => __('Preparing slide :n of :total…'),
+    'recording' => __('Recording the video, do not switch the tab…'),
+    'ready' => __('Ready. Download the video and add music in the app.'),
+    'readyWebm' => __('Ready (WebM). TikTok and YouTube accept it; for Instagram convert it to MP4 or use Chrome.'),
+    'unsupported' => __('This browser cannot record a video. Use Chrome or Edge on a computer.'),
+    'error' => __('The video could not be made. Try again or use Chrome.'),
+]))">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <x-ui.heading size="lg" level="2">{{ __('Carousel: guide for new players') }}</x-ui.heading>
+            <x-ui.text class="text-sm">{{ __('Eight slides that explain the whole game: team and crest, tip, squad, questions, duel, competitions and live studio. Post them together, best as 4:5.') }}</x-ui.text>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <x-ui.button size="sm" class="w-auto!" x-on:click="make('story')" ::disabled="busy"><x-ui.icon name="play" variant="micro" /> {{ __('Video 9:16') }}</x-ui.button>
+            <x-ui.button size="sm" variant="ghost" class="w-auto!" x-on:click="make('wide')" ::disabled="busy"><x-ui.icon name="play" variant="micro" /> {{ __('Video 16:9') }}</x-ui.button>
+        </div>
+    </div>
+    <div x-show="status || url" x-cloak class="flex flex-col gap-3 rounded-xl border border-ui-line bg-ui-surface p-3 sm:flex-row sm:items-center">
+        <template x-if="url">
+            <video :src="url" controls playsinline muted class="max-h-80 w-auto max-w-full rounded-lg bg-black"></video>
+        </template>
+        <div class="flex flex-col gap-2 text-sm">
+            <p class="flex items-center gap-2"><x-ui.icon name="arrow-path" variant="micro" class="animate-spin" x-show="busy" /> <span x-text="status"></span></p>
+            <a x-show="url && ! busy" :href="url" :download="file" class="inline-flex w-fit items-center gap-1.5 rounded-lg bg-(--club-deep) px-3 py-1.5 font-semibold text-white">
+                <x-ui.icon name="arrow-down-tray" variant="micro" /> {{ __('Download the video') }}
+            </a>
+        </div>
     </div>
     <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ($slides as $n => [$line1, $line2])
