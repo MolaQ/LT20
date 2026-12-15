@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
@@ -152,6 +153,28 @@ final class Referrals
     public static function confirmed(User $referrer): int
     {
         return User::where('referred_by', $referrer->id)->whereNotNull('email_verified_at')->count();
+    }
+
+    /**
+     * Ranking polecających (15.12.2026): gracze z największą liczbą zaproszonych z potwierdzonym adresem e-mail,
+     * w pamięci na 10 minut. Pokazuje się pod kartą „Zaproś kibiców”.
+     *
+     * @return list<array{user_id: int, name: string, count: int}>
+     */
+    public static function leaders(int $limit = 10): array
+    {
+        return Cache::remember('referrals:leaders:'.$limit, 600, function () use ($limit) {
+            $counts = User::query()->whereNotNull('referred_by')->whereNotNull('email_verified_at')
+                ->selectRaw('referred_by, count(*) as invited')->groupBy('referred_by')
+                ->orderByDesc('invited')->limit($limit)->pluck('invited', 'referred_by');
+            $users = User::whereIn('id', $counts->keys())->get(['id', 'name', 'team_name'])->keyBy('id');
+
+            return $counts->map(fn ($count, $id) => [
+                'user_id' => (int) $id,
+                'name' => (string) ($users[$id]->team_name ?? $users[$id]->name ?? '—'),
+                'count' => (int) $count,
+            ])->filter(fn ($row) => isset($users[$row['user_id']]))->values()->all();
+        });
     }
 
     /** @return array{invited: int, confirmed: int, progress: int, days: int} */
