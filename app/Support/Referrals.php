@@ -163,7 +163,7 @@ final class Referrals
      */
     public static function leaders(int $limit = 10): array
     {
-        return Cache::remember('referrals:leaders:'.$limit, 600, function () use ($limit) {
+        return array_values(Cache::remember('referrals:leaders:'.$limit, 600, function () use ($limit) {
             $counts = User::query()->whereNotNull('referred_by')->whereNotNull('email_verified_at')
                 ->selectRaw('referred_by, count(*) as invited')->groupBy('referred_by')
                 ->orderByDesc('invited')->limit($limit)->pluck('invited', 'referred_by');
@@ -174,7 +174,7 @@ final class Referrals
                 'name' => (string) ($users[$id]->team_name ?? $users[$id]->name ?? '—'),
                 'count' => (int) $count,
             ])->filter(fn ($row) => isset($users[$row['user_id']]))->values()->all();
-        });
+        }));
     }
 
     /** @return array{invited: int, confirmed: int, progress: int, days: int} */
