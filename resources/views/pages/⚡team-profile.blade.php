@@ -22,6 +22,8 @@ use Livewire\Component;
  * Zakładka „Kadra” (17.11.2026, domyślna; przegląd pod ?widok=przeglad): dorobek zawodników wystawionych przez drużynę (Support\TeamSquad),
  * swoją widzi każdy, cudzą tylko premium. Zakładka „Nagrody” (?widok=nagrody, 20.11.2026): miejsce drużyny w wyścigu o nagrody
  * indywidualne sezonu i sąsiedzi w tabeli (Support\AwardRace), pełne tabele na /nagrody.
+ * Zakładka „Ustawienia” (?widok=ustawienia, 15.12.2026, tylko właściciel): nazwa drużyny i herb w „Moim klubie”,
+ * bo gracze nie szukali ich w ustawieniach konta (te same komponenty co w Ustawieniach → Profil → Drużyna).
  */
 new #[Layout('layouts::public')] class extends Component {
     public User $user;
@@ -29,6 +31,14 @@ new #[Layout('layouts::public')] class extends Component {
     /** Zakładka: kadra (domyślna, 17.11.2026), przegląd (?widok=przeglad) albo nagrody (?widok=nagrody). */
     #[Url(as: 'widok', except: 'kadra')]
     public string $tab = 'kadra';
+
+    /** Odświeżenie banera po zapisaniu herbu albo nazwy w zakładce „Ustawienia” (15.12.2026). */
+    #[\Livewire\Attributes\On('crest-saved')]
+    #[\Livewire\Attributes\On('team-saved')]
+    public function refreshTeam(): void
+    {
+        $this->user->refresh();
+    }
 
     public function mount(User $user): void
     {
@@ -421,6 +431,13 @@ new #[Layout('layouts::public')] class extends Component {
                 </span>
             @endif
         </div>
+        {{-- Właściciel: szybkie przejście do nazwy i herbu (zakładka „Ustawienia”, 15.12.2026) --}}
+        @if (auth()->id() === $user->id)
+            <button type="button" wire:click="$set('tab', 'ustawienia')"
+                class="inline-flex items-center gap-1.5 rounded-full bg-(--club-accent) px-4 py-2 text-sm font-bold text-(--club-deep) shadow transition hover:-translate-y-0.5">
+                <x-ui.icon name="pencil-square" variant="mini" class="size-5" />{{ __('Edit name and crest') }}
+            </button>
+        @endif
         {{-- Wiadomość do gracza (App\Support\DirectMessages): zakładka „Gracze” na stronie Wiadomości. --}}
         @if ($canLike)
             <a href="{{ route('messages', ['skrzynka' => 'gracze', 'gracz' => $user->id]) }}" wire:navigate
@@ -462,8 +479,12 @@ new #[Layout('layouts::public')] class extends Component {
         // Zakładka „Nagrody” tylko przy włączonym module wyścigu o nagrody (Modules::AWARDS).
         $profileTabs = array_filter(['kadra' => [__('Roster'), 'user-group'], 'przeglad' => [__('Overview'), 'home'], 'nagrody' => [__('Awards'), 'trophy'], 'odznaki' => [__('Badges'), 'check-badge']],
             fn ($key) => $key !== 'nagrody' || \App\Support\Modules::enabled(\App\Support\Modules::AWARDS), ARRAY_FILTER_USE_KEY);
+        $ownTeam = auth()->id() === $user->id;
+        if ($ownTeam) {
+            $profileTabs['ustawienia'] = [__('Settings'), 'pencil-square'];
+        }
     @endphp
-    <div @class(['grid gap-1 rounded-2xl border border-ui-line bg-ui-raised p-1', 'grid-cols-4' => count($profileTabs) === 4, 'grid-cols-3' => count($profileTabs) === 3]) role="tablist">
+    <div @class(['grid gap-1 rounded-2xl border border-ui-line bg-ui-raised p-1', 'grid-cols-5' => count($profileTabs) === 5, 'grid-cols-4' => count($profileTabs) === 4, 'grid-cols-3' => count($profileTabs) === 3]) role="tablist">
         @foreach ($profileTabs as $tabKey => [$tabLabel, $tabIcon])
             <button type="button" role="tab" wire:click="$set('tab', '{{ $tabKey }}')" aria-selected="{{ $tab === $tabKey ? 'true' : 'false' }}"
                 @class(['inline-flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold transition sm:flex-row sm:gap-2 sm:px-4 sm:text-sm', 'bg-club text-club-ink shadow' => $tab === $tabKey, 'text-ui-muted hover:bg-ui-surface hover:text-ui-ink' => $tab !== $tabKey])>
@@ -472,7 +493,20 @@ new #[Layout('layouts::public')] class extends Component {
         @endforeach
     </div>
 
-    @if ($tab === 'odznaki')
+    @if ($tab === 'ustawienia' && $ownTeam)
+        {{-- Nazwa drużyny i herb w „Moim klubie” (15.12.2026) --}}
+        <div class="grid gap-6 lg:grid-cols-2 lg:items-start">
+            <x-ui.card class="space-y-4">
+                <x-ui.heading size="lg">{{ __('Team name') }}</x-ui.heading>
+                <livewire:pages::settings.team />
+            </x-ui.card>
+            @if (\App\Support\Crests::enabled())
+                <x-ui.card class="space-y-4">
+                    <livewire:pages::settings.crest-editor />
+                </x-ui.card>
+            @endif
+        </div>
+    @elseif ($tab === 'odznaki')
         @include('partials.team-badges', ['badges' => $this->badges, 'teamName' => $user->team_name ?: $user->name])
     @elseif ($tab === 'nagrody' && \App\Support\Modules::enabled(\App\Support\Modules::AWARDS))
         @include('partials.team-awards', ['race' => $this->awardRace, 'teamName' => $user->team_name ?: $user->name, 'mine' => auth()->id() === $user->id])
