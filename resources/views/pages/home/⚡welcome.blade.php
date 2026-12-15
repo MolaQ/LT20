@@ -317,6 +317,9 @@ new #[Layout('layouts::public')] class extends Component {
         {{-- Na żywo: wynik, minuta i ostatnie zmiany z przejściem do Studia (widoczne tylko w trakcie meczu) --}}
         @include('partials.live-strip')
 
+        {{-- Odliczanie do nowego sezonu (App\Support\SeasonLaunch, 15.12.2026) --}}
+        @include('partials.season-countdown')
+
         {{-- Ostrzeżenie „kartki” po kolejkach bez typu (App\Support\Inactivity). --}}
         @auth
             <x-inactivity-warning />
@@ -940,6 +943,7 @@ new #[Layout('layouts::public')] class extends Component {
             </section>
         @endguest
     @else
+        @include('partials.season-countdown')
         {{-- Bez aktywnego sezonu: duży baner zapraszający do gry (z zapowiedzią sezonu w przygotowaniu) --}}
         <section class="lech-banner relative overflow-hidden rounded-2xl px-6 py-10 sm:px-10 sm:py-12">
             <div class="pointer-events-none absolute -right-16 -top-16 size-80 rounded-full bg-lech-500/20 blur-3xl"></div>

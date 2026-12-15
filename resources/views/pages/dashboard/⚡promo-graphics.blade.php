@@ -31,6 +31,34 @@ new class extends Component
         return $this->view()->title(__('Promo graphics'));
     }
 
+    /** Następny sezon i jego start (kampania przed sezonem, App\Support\SeasonLaunch). */
+    #[Computed]
+    public function launch(): array
+    {
+        $season = \App\Support\SeasonLaunch::next();
+
+        return [
+            'season' => $season,
+            'at' => \App\Support\SeasonLaunch::startsAt($season),
+            'recipients' => $season ? \App\Support\SeasonLaunch::recipients()->count() : 0,
+        ];
+    }
+
+    /** Mail „nowy sezon startuje” do wszystkich graczy (raz na sezon). */
+    public function sendSeasonInvite(): void
+    {
+        $season = \App\Support\SeasonLaunch::next();
+        abort_unless($season, 404);
+        if ($season->invite_mail_at !== null) {
+            $this->dispatch('ui-toast', variant: 'warning', text: __('The invitation for this season was already sent.'));
+
+            return;
+        }
+        $sent = \App\Support\SeasonLaunch::invite($season);
+        unset($this->launch);
+        $this->dispatch('ui-toast', variant: 'success', text: trans_choice('{1} Sent :count email.|[2,4] Sent :count emails.|[5,*] Sent :count emails.', $sent, ['count' => $sent]));
+    }
+
     /** @return array<string, mixed> */
     #[Computed]
     public function stats(): array
@@ -63,6 +91,50 @@ new class extends Component
             @endforeach
         </div>
     </x-admin-hero>
+
+    {{-- Kampania przed nowym sezonem (15.12.2026): grafika z odliczaniem i jednorazowy mail do wszystkich graczy --}}
+    @php $launch = $this->launch; @endphp
+    @if ($launch['season'])
+        <section class="space-y-3">
+            <x-ui.heading size="lg" level="2">{{ __('Before :season', ['season' => $launch['season']->title]) }}</x-ui.heading>
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                <div class="flex flex-col gap-3 rounded-xl border border-ui-line bg-ui-surface p-4 text-sm">
+                    <p class="font-semibold">{{ __('Season campaign') }}</p>
+                    @if ($launch['at'])
+                        <p>{{ __('First match: :date', ['date' => $launch['at']->translatedFormat('l, j F, H:i')]) }}</p>
+                        <p class="text-ui-muted">{{ __('The countdown shows on the home page :days days before the start.', ['days' => \App\Support\SeasonLaunch::COUNTDOWN_DAYS]) }}</p>
+                    @else
+                        <p class="text-ui-muted">{{ __('Set the date of the first matchday of the new season: then the countdown and the graphic appear.') }}</p>
+                    @endif
+                    <div class="mt-auto space-y-2 border-t border-ui-line pt-3">
+                        @if ($launch['season']->invite_mail_at)
+                            <p class="flex items-center gap-1.5 text-good"><x-ui.icon name="check-circle" variant="micro" /> {{ __('Invitation sent :date', ['date' => $launch['season']->invite_mail_at->format('d.m.Y H:i')]) }}</p>
+                        @else
+                            <p class="text-ui-muted">{{ __('One email to all players (also those who stopped playing): the start date, the invitation and their invite link. Once per season.') }}</p>
+                            <x-ui.btn size="sm" variant="primary" icon="envelope" wire:click="sendSeasonInvite"
+                                wire:confirm="{{ __('Send the new season email to :count players?', ['count' => $launch['recipients']]) }}">{{ __('Send to :count players', ['count' => $launch['recipients']]) }}</x-ui.btn>
+                        @endif
+                    </div>
+                </div>
+
+                @if ($launch['at'])
+                    @php $daysLeft = max(0, (int) ceil(now()->diffInHours($launch['at'], false) / 24)); @endphp
+                    <x-graphic-card :title="__(':season starts', ['season' => $launch['season']->title])" :when="__('Before the season')"
+                        :text="__(':season of :game_name starts on :date. New leagues, cups and duels with fans. Join for free at :site', ['season' => $launch['season']->title, 'date' => $launch['at']->translatedFormat('j F'), 'site' => $site]) . $hashtag">
+                        <x-promo-frame :tag="__('New season')" :cta="__('Join now')">
+                            <x-slot:title>{{ $launch['season']->title }}<br><em>{{ __('starts soon.') }}</em></x-slot:title>
+                            <div class="flex flex-col items-center gap-1 text-center">
+                                <div class="pg-poster text-7xl leading-none text-amber-300">{{ $daysLeft }}</div>
+                                <div class="text-[12px] font-bold uppercase tracking-widest text-white/85">{{ trans_choice('{1} day left|[2,4] days left|[5,*] days left', $daysLeft) }}</div>
+                                <div class="mt-2 rounded-full bg-white/12 px-3 py-1 text-[11px] font-bold ring-1 ring-white/20">{{ $launch['at']->translatedFormat('l, j F, H:i') }}</div>
+                            </div>
+                            <p class="mt-3 text-center text-[12px] leading-snug text-white/85" data-wide-hide>{{ __('New leagues, promotions, Puchar Polski and the European cups. Everyone starts again.') }}</p>
+                        </x-promo-frame>
+                    </x-graphic-card>
+                @endif
+            </div>
+        </section>
+    @endif
 
     {{-- Nowi gracze --}}
     <section class="space-y-3">
