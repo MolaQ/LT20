@@ -117,6 +117,7 @@ new class extends Component {
 
             Audit::log('team_name.changed', $user, $before, $after, __('Changed by the user.'));
             $this->dispatch('ui-toast', text: __('Team details saved.'), variant: 'success');
+            $this->dispatch('team-saved');
 
             return;
         }
