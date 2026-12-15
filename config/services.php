@@ -53,6 +53,13 @@ return [
         'graph_version' => env('FACEBOOK_GRAPH_VERSION', 'v23.0'),
     ],
 
+    // Threads gry (App\Support\Threads, 15.12.2026): ta sama aplikacja Meta z dodanym przypadkiem użycia „Threads API”,
+    // ale z osobnym „Threads App ID” i kluczem (Przypadki użycia → Threads API → Ustawienia). Bez nich przycisk jest nieaktywny.
+    'threads' => [
+        'app_id' => env('THREADS_APP_ID'),
+        'app_secret' => env('THREADS_APP_SECRET'),
+    ],
+
     // buycoffee.to: adres profilu twórcy (np. https://buycoffee.to/lechtyper). Wpłaty stamtąd admin wpisuje
     // ręcznie w panelu (Wpłaty), a premium nalicza się według cennika. Pusty adres ukrywa przycisk.
     'buycoffee' => [

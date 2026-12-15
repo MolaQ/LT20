@@ -242,6 +242,13 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
     Route::get('panel/facebook/callback', [FacebookController::class, 'callback'])
         ->middleware('role:Admin')
         ->name('dashboard.facebook.callback');
+    // Threads (App\Support\Threads, 15.12.2026): logowanie kontem Threads gry i powrót.
+    Route::get('panel/threads/polacz', [FacebookController::class, 'threadsConnect'])
+        ->middleware('role:Admin')
+        ->name('dashboard.threads.connect');
+    Route::get('panel/threads/callback', [FacebookController::class, 'threadsCallback'])
+        ->middleware('role:Admin')
+        ->name('dashboard.threads.callback');
     Route::post('panel/facebook/wpis', [FacebookController::class, 'publish'])
         ->middleware(['role:Admin', 'throttle:20,1'])
         ->name('dashboard.facebook.publish');

@@ -41,12 +41,16 @@ new class extends Component {
     /** Publikowanie wpisów z grafiką także na połączonym Instagramie (App\Support\Instagram). */
     public bool $instagram = true;
 
+    /** Publikowanie wpisów także na Threads (App\Support\Threads, 15.12.2026). */
+    public bool $threads = true;
+
     public function mount(): void
     {
         $account = Facebook::account();
         $this->autoOpen = $account?->auto_open ?? true;
         $this->autoResults = $account?->auto_results ?? true;
         $this->instagram = \App\Support\Instagram::account()?->enabled ?? true;
+        $this->threads = \App\Support\Threads::account()?->enabled ?? true;
         $this->planAt = now()->addDay()->setTime(18, 0)->format('Y-m-d\TH:i');
         $first = SocialSchedules::tableCompetitions()->first();
         $this->planCompetition = $first?->id;
@@ -176,7 +180,7 @@ new class extends Component {
                 'at' => $p->created_at,
                 'kind' => $p->provider,
                 'status' => $p->status,
-                'label' => $p->provider === 'instagram' ? 'Instagram' : 'Facebook',
+                'label' => ['instagram' => 'Instagram', 'threads' => 'Threads'][$p->provider] ?? 'Facebook',
                 'message' => $p->message,
                 'thumb' => null,
                 'url' => $p->status === SocialPost::PUBLISHED && $p->external_id ? $p->url() : null,
@@ -273,6 +277,16 @@ new class extends Component {
             $ig->forceFill(['enabled' => $this->instagram])->save();
             $this->dispatch('ui-toast', variant: 'success', text: __('Settings saved.'));
         }
+        if ($property === 'threads' && ($th = \App\Support\Threads::account())) {
+            $th->forceFill(['enabled' => $this->threads])->save();
+            $this->dispatch('ui-toast', variant: 'success', text: __('Settings saved.'));
+        }
+    }
+
+    public function disconnectThreads(): void
+    {
+        \App\Support\Threads::disconnect();
+        $this->dispatch('ui-toast', text: __('Threads disconnected.'));
     }
 
     /** Ponowne sprawdzenie Instagrama połączonego ze stroną (po połączeniu kont na Facebooku). */
@@ -352,7 +366,7 @@ new class extends Component {
     public function toggleRecapNetwork(string $key, string $network): void
     {
         $account = Facebook::account();
-        abort_unless($account && in_array($network, \App\Support\SocialRecap::NETWORKS, true), 404);
+        abort_unless($account && in_array($network, \App\Support\SocialRecap::networks(), true), 404);
         $items = $this->recap;
         $networks = array_column($items, 'networks', 'key');
         abort_unless(isset($networks[$key]), 404);
@@ -387,11 +401,11 @@ new class extends Component {
     /** Facebook albo Instagram przy jednym zaplanowanym wpisie. */
     public function toggleScheduleNetwork(int $id, string $network): void
     {
-        abort_unless(in_array($network, \App\Support\SocialRecap::NETWORKS, true), 404);
+        abort_unless(in_array($network, \App\Support\SocialRecap::networks(), true), 404);
         $schedule = SocialSchedule::where('status', SocialSchedule::PENDING)->findOrFail($id);
-        $networks = $schedule->networks ?? \App\Support\SocialRecap::NETWORKS;
+        $networks = $schedule->networks ?? \App\Support\SocialRecap::networks();
         $networks = in_array($network, $networks, true) ? array_values(array_diff($networks, [$network])) : [...$networks, $network];
-        $schedule->forceFill(['networks' => count($networks) === count(\App\Support\SocialRecap::NETWORKS) ? null : array_values($networks)])->save();
+        $schedule->forceFill(['networks' => count($networks) === count(\App\Support\SocialRecap::networks()) ? null : array_values($networks)])->save();
         unset($this->schedules, $this->calendar);
     }
 
@@ -431,6 +445,9 @@ new class extends Component {
     $configured = \App\Support\Facebook::configured();
     $account = \App\Support\Facebook::account();
     $season = $this->season;
+    // Sieci przy wpisie w kolejce i w serii: TH tylko, gdy Threads jest podłączony.
+    $networkChips = ['facebook' => ['FB', 'Facebook'], 'instagram' => ['IG', 'Instagram']]
+        + (\App\Support\Threads::account() ? ['threads' => ['TH', 'Threads']] : []);
     $upcoming = $season ? [
         \App\Models\SocialPost::OPEN => [__('Tipping open'), \App\Support\SocialAutoPost::openCandidate($season)],
         \App\Models\SocialPost::RESULTS => [__('Series after the matchday'), \App\Support\SocialAutoPost::resultsCandidate($season)],
@@ -674,9 +691,9 @@ new class extends Component {
                                 <button type="button" x-on:click="move(@js($item['key']), -1)" class="text-ui-muted hover:text-club disabled:opacity-30" @disabled($loop->first) aria-label="{{ __('Move up') }}"><x-ui.icon name="chevron-up" variant="micro" class="size-3.5" /></button>
                                 <button type="button" x-on:click="move(@js($item['key']), 1)" class="text-ui-muted hover:text-club disabled:opacity-30" @disabled($loop->last) aria-label="{{ __('Move down') }}"><x-ui.icon name="chevron-down" variant="micro" class="size-3.5" /></button>
                             </span>
-                            @foreach (['facebook' => 'FB', 'instagram' => 'IG'] as $network => $short)
-                                <button type="button" wire:click="toggleRecapNetwork('{{ $item['key'] }}', '{{ $network }}')" title="{{ $network === 'facebook' ? 'Facebook' : 'Instagram' }}"
-                                    @class(['shrink-0 rounded px-1 py-0.5 text-[10px] font-bold ring-1', 'bg-[#1877f2] text-white ring-[#1877f2]' => $network === 'facebook' && in_array($network, $item['networks'], true), 'bg-[#c13584] text-white ring-[#c13584]' => $network === 'instagram' && in_array($network, $item['networks'], true), 'text-ui-muted ring-ui-line' => ! in_array($network, $item['networks'], true)])>{{ $short }}</button>
+                            @foreach ($networkChips as $network => [$short, $networkName])
+                                <button type="button" wire:click="toggleRecapNetwork('{{ $item['key'] }}', '{{ $network }}')" title="{{ $networkName }}"
+                                    @class(['shrink-0 rounded px-1 py-0.5 text-[10px] font-bold ring-1', 'bg-[#1877f2] text-white ring-[#1877f2]' => $network === 'facebook' && in_array($network, $item['networks'], true), 'bg-[#c13584] text-white ring-[#c13584]' => $network === 'instagram' && in_array($network, $item['networks'], true), 'bg-black text-white ring-black dark:bg-white dark:text-black dark:ring-white' => $network === 'threads' && in_array($network, $item['networks'], true), 'text-ui-muted ring-ui-line' => ! in_array($network, $item['networks'], true)])>{{ $short }}</button>
                             @endforeach
                             <button type="button" role="switch" aria-checked="{{ $item['on'] ? 'true' : 'false' }}" wire:click="toggleRecap('{{ $item['key'] }}')" aria-label="{{ $item['label'] }}"
                                 @class(['relative h-5 w-9 shrink-0 rounded-full transition', 'bg-club' => $item['on'], 'bg-ui-line' => ! $item['on']])>
@@ -719,9 +736,9 @@ new class extends Component {
                                 @endif
                             </div>
                             @if ($pending)
-                                @foreach (['facebook' => 'FB', 'instagram' => 'IG'] as $network => $short)
-                                    <button type="button" wire:click="toggleScheduleNetwork({{ $schedule->id }}, '{{ $network }}')" title="{{ $network === 'facebook' ? 'Facebook' : 'Instagram' }}"
-                                        @class(['shrink-0 rounded px-1 py-0.5 text-[10px] font-bold ring-1', 'bg-[#1877f2] text-white ring-[#1877f2]' => $network === 'facebook' && $schedule->wants($network), 'bg-[#c13584] text-white ring-[#c13584]' => $network === 'instagram' && $schedule->wants($network), 'text-ui-muted ring-ui-line' => ! $schedule->wants($network)])>{{ $short }}</button>
+                                @foreach ($networkChips as $network => [$short, $networkName])
+                                    <button type="button" wire:click="toggleScheduleNetwork({{ $schedule->id }}, '{{ $network }}')" title="{{ $networkName }}"
+                                        @class(['shrink-0 rounded px-1 py-0.5 text-[10px] font-bold ring-1', 'bg-[#1877f2] text-white ring-[#1877f2]' => $network === 'facebook' && $schedule->wants($network), 'bg-[#c13584] text-white ring-[#c13584]' => $network === 'instagram' && $schedule->wants($network), 'bg-black text-white ring-black dark:bg-white dark:text-black dark:ring-white' => $network === 'threads' && $schedule->wants($network), 'text-ui-muted ring-ui-line' => ! $schedule->wants($network)])>{{ $short }}</button>
                                 @endforeach
                             @endif
                             <span class="flex shrink-0 flex-col gap-0.5">
@@ -805,6 +822,32 @@ new class extends Component {
                 <x-ui.text class="text-sm">{{ __('Log in with the Facebook account that manages the game\'s page and allow posting.') }}</x-ui.text>
                 <x-ui.btn variant="primary" icon="link" :href="route('dashboard.facebook.connect')">{{ __('Connect with Facebook') }}</x-ui.btn>
             @endif
+
+            {{-- Threads (15.12.2026): osobne logowanie kontem Threads gry, wpisy z kolejki idą też tam (TH w kolejce) --}}
+            <x-ui.separator />
+            <div class="space-y-3">
+                <p class="flex items-center gap-2 font-semibold"><span class="grid size-6 place-items-center rounded-md bg-black text-xs font-black text-white dark:bg-white dark:text-black">@</span> Threads</p>
+                @if (! \App\Support\Threads::configured())
+                    <x-ui.text class="text-xs">{{ __('Add THREADS_APP_ID and THREADS_APP_SECRET (Meta app → Use cases → Threads API → Settings) to the .env file. Redirect address to enter there:') }}</x-ui.text>
+                    <code class="block break-all rounded-lg bg-ui-raised px-3 py-2 text-xs">{{ route('dashboard.threads.callback') }}</code>
+                @elseif ($thAccount = \App\Support\Threads::account())
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <p class="text-sm font-semibold">{{ $thAccount->name }}</p>
+                            <p @class(['text-xs', 'text-bad' => \App\Support\Threads::expiresSoon(), 'text-ui-muted' => ! \App\Support\Threads::expiresSoon()])>{{ __('Login valid until :date (renewed automatically)', ['date' => $thAccount->token_expires_at?->format('d.m.Y') ?? '—']) }}</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <x-ui.btn size="xs" variant="ghost" icon="arrow-path" :href="route('dashboard.threads.connect')">{{ __('Reconnect') }}</x-ui.btn>
+                            <x-ui.btn size="xs" variant="ghost" icon="x-mark" wire:click="disconnectThreads" wire:confirm="{{ __('Disconnect Threads?') }}">{{ __('Disconnect') }}</x-ui.btn>
+                        </div>
+                    </div>
+                    <x-ui.switch wire:model.live="threads" :label="__('Also publish on Threads :name', ['name' => $thAccount->name])"
+                        :description="__('Every post from the queue goes to Threads too (up to 20 graphics, text shortened to 500 characters). Untick TH at a post to skip it.')" />
+                @else
+                    <x-ui.text class="text-xs">{{ __('Log in with the game\'s Threads account and allow posting.') }}</x-ui.text>
+                    <x-ui.btn size="sm" variant="primary" icon="link" :href="route('dashboard.threads.connect')">{{ __('Connect with Threads') }}</x-ui.btn>
+                @endif
+            </div>
         </x-ui.card>
 
         <x-ui.card class="space-y-4">
@@ -906,6 +949,7 @@ new class extends Component {
                                     $item['status'] === 'failed' => 'red',
                                     $item['kind'] === 'schedule' => 'amber',
                                     $item['kind'] === 'instagram' => 'pink',
+                                    $item['kind'] === 'threads' => 'zinc',
                                     default => 'blue',
                                 }">{{ $item['kind'] === 'schedule' ? __('Scheduled') : $item['label'] }}</x-ui.badge>
                             </div>
@@ -943,7 +987,7 @@ new class extends Component {
                 <li class="flex flex-wrap items-start justify-between gap-2 py-2.5 text-sm" wire:key="post-{{ $post->id }}">
                     <div class="min-w-0 flex-1">
                         <p class="truncate font-semibold">
-                            <x-ui.badge size="sm" :color="$post->provider === 'instagram' ? 'pink' : 'blue'">{{ $post->provider === 'instagram' ? 'Instagram' : 'Facebook' }}</x-ui.badge>
+                            <x-ui.badge size="sm" :color="['instagram' => 'pink', 'threads' => 'zinc'][$post->provider] ?? 'blue'">{{ ['instagram' => 'Instagram', 'threads' => 'Threads'][$post->provider] ?? 'Facebook' }}</x-ui.badge>
                             {{ \Illuminate\Support\Str::before($post->message, "\n") ?: __('Graphic') }}
                         </p>
                         <p class="text-xs text-ui-muted">{{ $post->created_at?->format('d.m.Y H:i') }}@if ($post->error) · <span class="text-bad">{{ $post->error }}</span>@endif</p>
