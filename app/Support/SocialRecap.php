@@ -457,11 +457,31 @@ final class SocialRecap
             }
 
             // Puchary: wyniki rundy (para po parze).
-            /** @var list<array{0: string, 1?: string, 2?: string}> $rows */
+            // Zwycięzca pary jasny, przegrany przygaszony; remis rozstrzygnięty „karnymi” (doświadczenie, potem czas typu) z dopiskiem.
+            /** @var list<array{home: string, away: string, score: string, winner: ?string, note: string}> $rows */
             $rows = Fixture::where('competition_id', $competition->id)->where('round', $matchday->number)->whereNotNull('home_goals')
                 ->with(['home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'])
                 ->get()
-                ->map(fn (Fixture $f): array => [self::name($f->home).' – '.self::name($f->away), '', $f->home_goals.':'.$f->away_goals])
+                ->map(function (Fixture $f): array {
+                    $winner = match (true) {
+                        $f->winner_entry_id !== null && $f->winner_entry_id === $f->home_entry_id => 'home',
+                        $f->winner_entry_id !== null && $f->winner_entry_id === $f->away_entry_id => 'away',
+                        $f->home_goals > $f->away_goals => 'home',
+                        $f->away_goals > $f->home_goals => 'away',
+                        default => null,
+                    };
+                    $home = self::name($f->home);
+                    $away = self::name($f->away);
+                    $penalties = (bool) $f->decided_by_time && $winner !== null;
+
+                    return [
+                        'home' => $home,
+                        'away' => $away,
+                        'score' => $f->home_goals.':'.$f->away_goals.($penalties ? ' '.__('(pen.)') : ''),
+                        'winner' => $winner,
+                        'note' => $penalties ? __('Penalties: :team goes through (more experience or the earlier tip)', ['team' => $winner === 'home' ? $home : $away]) : '',
+                    ];
+                })
                 ->values()
                 ->all();
             if ($rows === []) {
@@ -469,7 +489,7 @@ final class SocialRecap
             }
             $out[] = [
                 'message' => __(':competition: the results of matchday :n.', ['competition' => $name, 'n' => $matchday->number]),
-                'images' => array_slice(RecapImage::lists($eyebrow, $name, __('Results'), $rows), 0, Instagram::CAROUSEL_MAX),
+                'images' => array_slice(RecapImage::pairLists($eyebrow, $name, __('Results'), $rows), 0, Instagram::CAROUSEL_MAX),
                 'link' => $results($competition),
             ];
         }

@@ -4501,5 +4501,6 @@
     "Up to :n question per competition. One miss wipes the bonus of its side.|Up to :n questions per competition. One miss wipes the bonus of its side.": "Do :n pytania w rozgrywkach. Jedno pudło zeruje premię swojej strony.|Do :n pytań w rozgrywkach. Jedno pudło zeruje premię swojej strony.|Do :n pytań w rozgrywkach. Jedno pudło zeruje premię swojej strony.",
     "Your win": "Wygrywasz",
     "One tip plays them all. Results and tables are in the Results tab.": "Jeden typ gra we wszystkich. Wyniki i tabele są w zakładce Wyniki.",
-    "Your duels change with every goal of the club. Free, all season.": "Twoje pojedynki zmieniają się z każdym golem :club_gen. Za darmo, cały sezon."
+    "Your duels change with every goal of the club. Free, all season.": "Twoje pojedynki zmieniają się z każdym golem :club_gen. Za darmo, cały sezon.",
+    "Penalties: :team goes through (more experience or the earlier tip)": "Karne: awansuje :team (więcej doświadczenia albo wcześniejszy typ)"
 }
