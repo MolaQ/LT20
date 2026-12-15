@@ -92,6 +92,67 @@ final class RecapImage
     }
 
     /**
+     * Wyniki pucharu para po parze (15.12.2026): zwycięzca jasny i pogrubiony, przegrany przygaszony, a pod parą
+     * dopisek (np. kto awansował po karnych). Długą listę dzieli się na kilka grafik po równo jak w lists().
+     *
+     * @param  list<array{home: string, away: string, score: string, winner: ?string, note: string}>  $rows
+     * @return list<string> PNG-i
+     */
+    public static function pairLists(string $eyebrow, string $title, string $subtitle, array $rows): array
+    {
+        $chunks = self::split($rows, self::ROWS);
+        $pages = count($chunks);
+        $out = [];
+        foreach ($chunks as $i => $chunk) {
+            $out[] = self::pairs($eyebrow, $title, $subtitle, $chunk, $pages > 1 ? ($i + 1).'/'.$pages : '');
+        }
+
+        return $out;
+    }
+
+    /** @param  list<array{home: string, away: string, score: string, winner: ?string, note: string}>  $rows */
+    public static function pairs(string $eyebrow, string $title, string $subtitle, array $rows, string $page = ''): string
+    {
+        $g = self::frame($eyebrow, $page);
+        $y = self::heading($g, 330, $title, $subtitle);
+
+        $rowH = 96;
+        $top = $y + 30;
+        $g->rect(64, $top, 952, count($rows) * $rowH + 24, 28, '#0b1020', 0.55);
+        foreach ($rows as $i => $row) {
+            $rowTop = $top + 12 + $i * $rowH;
+            if ($i % 2 === 1) {
+                $g->rect(76, $rowTop, 928, $rowH, 16, '#ffffff', 0.05);
+            }
+            $valueW = $g->measure($row['score'], 34, 'Black') + 24;
+            $base = $row['note'] === '' ? $rowTop + 60 : $rowTop + 46;
+            $sep = ' – ';
+            $sepW = $g->measure($sep, 34, 'Bold');
+            $room = 880 - $valueW - $sepW;
+            $style = fn (string $side): array => $row['winner'] === null
+                ? ['#ffffff', 'Bold', 1.0]
+                : ($row['winner'] === $side ? ['#ffffff', 'Black', 1.0] : ['#ffffff', 'SemiBold', 0.5]);
+            [$homeHex, $homeWeight, $homeOpacity] = $style('home');
+            [$awayHex, $awayWeight, $awayOpacity] = $style('away');
+            $homeW = $g->measure($row['home'], 34, $homeWeight);
+            $awayW = $g->measure($row['away'], 34, $awayWeight);
+            // Gdy obie nazwy się nie mieszczą, każda dostaje połowę miejsca (krótsza oddaje resztę dłuższej).
+            $half = intdiv($room, 2);
+            $homeMax = $homeW + $awayW <= $room ? $homeW : ($awayW < $half ? $room - $awayW : ($homeW < $half ? $homeW : $half));
+            $x = 104;
+            $x += $g->text($x, $base, $row['home'], 34, $homeHex, $homeWeight, maxWidth: max(40, $homeMax), opacity: $homeOpacity);
+            $x += $g->text($x, $base, $sep, 34, '#ffffff', 'Bold', opacity: 0.6);
+            $g->text($x, $base, $row['away'], 34, $awayHex, $awayWeight, maxWidth: max(40, 104 + 880 - $valueW - $x), opacity: $awayOpacity);
+            if ($row['note'] !== '') {
+                $g->text(104, $rowTop + 80, $row['note'], 22, self::GOLD, 'SemiBold', maxWidth: 880 - $valueW);
+            }
+            $g->text(984, $rowTop + 60, $row['score'], 34, self::GOLD, 'Black', 'right');
+        }
+
+        return $g->png();
+    }
+
+    /**
      * Jedna duża wartość i linijki pod nią.
      *
      * @param  list<string>  $lines

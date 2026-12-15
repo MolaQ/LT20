@@ -333,6 +333,9 @@ new class extends Component
         </div>
     </section>
 
+    {{-- Karuzela „Poradnik dla nowych graczy” (15.12.2026, 8 slajdów) --}}
+    @include('partials.onboarding-carousel')
+
     {{-- Obecni gracze --}}
     <section class="space-y-3">
         <x-ui.heading size="lg" level="2">{{ __('For current players') }}</x-ui.heading>
