@@ -92,10 +92,10 @@ final class RecapImage
     }
 
     /**
-     * Wyniki pucharu para po parze (15.12.2026): zwycięzca jasny i pogrubiony, przegrany przygaszony, a pod parą
-     * dopisek (np. kto awansował po karnych). Długą listę dzieli się na kilka grafik po równo jak w lists().
+     * Wyniki pucharu para po parze (15.12.2026): zwycięzca jasny, przegrany przygaszony (bez pogrubiania), a awans po
+     * „karnych” to złota ikonka „K” przy wyniku z legendą na dole karty. Długą listę dzieli się na kilka grafik po równo jak w lists().
      *
-     * @param  list<array{home: string, away: string, score: string, winner: ?string, note: string}>  $rows
+     * @param  list<array{home: string, away: string, score: string, winner: ?string, penalties: bool}>  $rows
      * @return list<string> PNG-i
      */
     public static function pairLists(string $eyebrow, string $title, string $subtitle, array $rows): array
@@ -110,46 +110,57 @@ final class RecapImage
         return $out;
     }
 
-    /** @param  list<array{home: string, away: string, score: string, winner: ?string, note: string}>  $rows */
+    /** @param  list<array{home: string, away: string, score: string, winner: ?string, penalties: bool}>  $rows */
     public static function pairs(string $eyebrow, string $title, string $subtitle, array $rows, string $page = ''): string
     {
         $g = self::frame($eyebrow, $page);
         $y = self::heading($g, 330, $title, $subtitle);
 
-        $rowH = 96;
+        // Legenda ikonki karnych na dole karty tylko wtedy, gdy na tej grafice są karne (wiersze trochę niższe, żeby się zmieściła).
+        $legend = in_array(true, array_column($rows, 'penalties'), true);
+        $rowH = $legend ? 88 : 96;
         $top = $y + 30;
-        $g->rect(64, $top, 952, count($rows) * $rowH + 24, 28, '#0b1020', 0.55);
+        $g->rect(64, $top, 952, count($rows) * $rowH + 24 + ($legend ? 48 : 0), 28, '#0b1020', 0.55);
         foreach ($rows as $i => $row) {
             $rowTop = $top + 12 + $i * $rowH;
             if ($i % 2 === 1) {
                 $g->rect(76, $rowTop, 928, $rowH, 16, '#ffffff', 0.05);
             }
-            $valueW = $g->measure($row['score'], 34, 'Black') + 24;
-            $base = $row['note'] === '' ? $rowTop + 60 : $rowTop + 46;
+            $base = $rowTop + intdiv($rowH, 2) + 12;
+            $scoreW = $g->measure($row['score'], 34, 'Black');
+            $valueW = $scoreW + 24 + ($row['penalties'] ? 46 : 0);
             $sep = ' – ';
             $sepW = $g->measure($sep, 34, 'Bold');
             $room = 880 - $valueW - $sepW;
-            $style = fn (string $side): array => $row['winner'] === null
-                ? ['#ffffff', 'Bold', 1.0]
-                : ($row['winner'] === $side ? ['#ffffff', 'Black', 1.0] : ['#ffffff', 'SemiBold', 0.5]);
-            [$homeHex, $homeWeight, $homeOpacity] = $style('home');
-            [$awayHex, $awayWeight, $awayOpacity] = $style('away');
-            $homeW = $g->measure($row['home'], 34, $homeWeight);
-            $awayW = $g->measure($row['away'], 34, $awayWeight);
+            $opacity = fn (string $side): float => $row['winner'] === null || $row['winner'] === $side ? 1.0 : 0.5;
+            $homeW = $g->measure($row['home'], 34, 'Bold');
+            $awayW = $g->measure($row['away'], 34, 'Bold');
             // Gdy obie nazwy się nie mieszczą, każda dostaje połowę miejsca (krótsza oddaje resztę dłuższej).
             $half = intdiv($room, 2);
             $homeMax = $homeW + $awayW <= $room ? $homeW : ($awayW < $half ? $room - $awayW : ($homeW < $half ? $homeW : $half));
             $x = 104;
-            $x += $g->text($x, $base, $row['home'], 34, $homeHex, $homeWeight, maxWidth: max(40, $homeMax), opacity: $homeOpacity);
+            $x += $g->text($x, $base, $row['home'], 34, '#ffffff', 'Bold', maxWidth: max(40, $homeMax), opacity: $opacity('home'));
             $x += $g->text($x, $base, $sep, 34, '#ffffff', 'Bold', opacity: 0.6);
-            $g->text($x, $base, $row['away'], 34, $awayHex, $awayWeight, maxWidth: max(40, 104 + 880 - $valueW - $x), opacity: $awayOpacity);
-            if ($row['note'] !== '') {
-                $g->text(104, $rowTop + 80, $row['note'], 22, self::GOLD, 'SemiBold', maxWidth: 880 - $valueW);
+            $g->text($x, $base, $row['away'], 34, '#ffffff', 'Bold', maxWidth: max(40, 104 + 880 - $valueW - $x), opacity: $opacity('away'));
+            if ($row['penalties']) {
+                self::penaltyMark($g, 984 - $scoreW - 30, $base - 12);
             }
-            $g->text(984, $rowTop + 60, $row['score'], 34, self::GOLD, 'Black', 'right');
+            $g->text(984, $base, $row['score'], 34, self::GOLD, 'Black', 'right');
+        }
+        if ($legend) {
+            $legendY = $top + 12 + count($rows) * $rowH + 30;
+            self::penaltyMark($g, 121, $legendY - 8, 14);
+            $g->text(148, $legendY, __('Through on penalties: more experience, if equal the earlier tip'), 22, '#cbd5e1', 'SemiBold', maxWidth: 850);
         }
 
         return $g->png();
+    }
+
+    /** Złote kółko z literą „K”: awans po karnych (doświadczenie, potem czas typu). */
+    private static function penaltyMark(Graphic $g, int $cx, int $cy, int $r = 17): void
+    {
+        $g->ellipse($cx, $cy, $r, $r, self::GOLD);
+        $g->text($cx, $cy + intdiv($r * 6, 10), __('P'), (int) round($r * 1.2), '#0b1f4d', 'Black', 'center');
     }
 
     /**

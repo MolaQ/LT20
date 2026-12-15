@@ -457,8 +457,8 @@ final class SocialRecap
             }
 
             // Puchary: wyniki rundy (para po parze).
-            // Zwycięzca pary jasny, przegrany przygaszony; remis rozstrzygnięty „karnymi” (doświadczenie, potem czas typu) z dopiskiem.
-            /** @var list<array{home: string, away: string, score: string, winner: ?string, note: string}> $rows */
+            // Zwycięzca pary jasny, przegrany przygaszony; remis rozstrzygnięty „karnymi” (doświadczenie, potem czas typu) z ikonką i legendą.
+            /** @var list<array{home: string, away: string, score: string, winner: ?string, penalties: bool}> $rows */
             $rows = Fixture::where('competition_id', $competition->id)->where('round', $matchday->number)->whereNotNull('home_goals')
                 ->with(['home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'])
                 ->get()
@@ -477,9 +477,9 @@ final class SocialRecap
                     return [
                         'home' => $home,
                         'away' => $away,
-                        'score' => $f->home_goals.':'.$f->away_goals.($penalties ? ' '.__('(pen.)') : ''),
+                        'score' => $f->home_goals.':'.$f->away_goals,
                         'winner' => $winner,
-                        'note' => $penalties ? __('Penalties: :team goes through (more experience or the earlier tip)', ['team' => $winner === 'home' ? $home : $away]) : '',
+                        'penalties' => $penalties,
                     ];
                 })
                 ->values()

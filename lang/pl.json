@@ -537,7 +537,7 @@
     "Lost": "Porażki",
     "Matchday result saved": "Wynik kolejki zapisany",
     "Offence: :points": "Atak: :points",
-    "P": "M",
+    "P": "K",
     "Points for the tip: :points of 3.": "Punkty za typ: :points z 3.",
     "Pts": "Pkt",
     "Result saved. Matches settled: :count.": "Wynik zapisany. Rozliczone mecze: :count.",
@@ -4502,5 +4502,5 @@
     "Your win": "Wygrywasz",
     "One tip plays them all. Results and tables are in the Results tab.": "Jeden typ gra we wszystkich. Wyniki i tabele są w zakładce Wyniki.",
     "Your duels change with every goal of the club. Free, all season.": "Twoje pojedynki zmieniają się z każdym golem :club_gen. Za darmo, cały sezon.",
-    "Penalties: :team goes through (more experience or the earlier tip)": "Karne: awansuje :team (więcej doświadczenia albo wcześniejszy typ)"
+    "Through on penalties: more experience, if equal the earlier tip": "Awans po karnych: więcej doświadczenia, przy równym wcześniejszy typ"
 }
