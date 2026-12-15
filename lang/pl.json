@@ -4532,5 +4532,20 @@
     "The video could not be made. Try again or use Chrome.": "Nie udało się zrobić filmiku. Spróbuj ponownie albo użyj Chrome.",
     "Video 9:16": "Filmik 9:16",
     "Video 16:9": "Filmik 16:9",
-    "Download the video": "Pobierz filmik"
+    "Download the video": "Pobierz filmik",
+    "Threads is not connected.": "Threads nie jest połączony.",
+    "The Threads login expired. Reconnect Threads in the panel.": "Logowanie do Threads wygasło. Połącz Threads ponownie w panelu.",
+    "Threads disconnected.": "Threads odłączony.",
+    "Add THREADS_APP_ID and THREADS_APP_SECRET (Meta app → Use cases → Threads API → Settings) to the .env file. Redirect address to enter there:": "Dodaj THREADS_APP_ID i THREADS_APP_SECRET (aplikacja Meta → Przypadki użycia → Threads API → Ustawienia) do pliku .env. Adres przekierowania do wpisania tam:",
+    "Login valid until :date (renewed automatically)": "Logowanie ważne do :date (odnawiane automatycznie)",
+    "Disconnect Threads?": "Odłączyć Threads?",
+    "Also publish on Threads :name": "Publikuj też na Threads :name",
+    "Every post from the queue goes to Threads too (up to 20 graphics, text shortened to 500 characters). Untick TH at a post to skip it.": "Każdy wpis z kolejki trafia też na Threads (do 20 grafik, tekst skrócony do 500 znaków). Odznacz TH przy wpisie, żeby go pominąć.",
+    "Log in with the game's Threads account and allow posting.": "Zaloguj się kontem Threads gry i zezwól na publikowanie.",
+    "Connect with Threads": "Połącz z Threads",
+    "Add THREADS_APP_ID and THREADS_APP_SECRET to the .env file first.": "Najpierw dodaj THREADS_APP_ID i THREADS_APP_SECRET do pliku .env.",
+    "The Threads login expired. Try again.": "Logowanie do Threads wygasło. Spróbuj ponownie.",
+    "Threads did not grant access to the account.": "Threads nie dał dostępu do konta.",
+    "Threads error: :message": "Błąd Threads: :message",
+    "Threads :name connected.": "Threads :name połączony."
 }

@@ -90,7 +90,7 @@ final class SocialRecap
     }
 
     /** Sieci, na które może iść wpis serii. */
-    public const NETWORKS = ['facebook', 'instagram'];
+    public const NETWORKS = ['facebook', 'instagram', 'threads'];
 
     /**
      * @param  list<string>  $order

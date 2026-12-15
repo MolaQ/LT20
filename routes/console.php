@@ -12,6 +12,7 @@ use App\Support\Push;
 use App\Support\RecapMail;
 use App\Support\SocialAutoPost;
 use App\Support\SocialSchedules;
+use App\Support\Threads;
 use App\Support\Unverified;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -68,6 +69,13 @@ Artisan::command('mail:comeback', function () {
 })->purpose('Email players who left the game before the next matchday');
 
 Schedule::command('mail:comeback')->dailyAt('18:00')->withoutOverlapping();
+
+// Threads (App\Support\Threads): token logowania ważny 60 dni, odświeżany raz dziennie, gdy minął tydzień.
+Artisan::command('threads:refresh', function () {
+    $this->info(Threads::refresh() ? 'Threads token refreshed.' : 'Nothing to refresh.');
+})->purpose('Refresh the Threads access token before it expires');
+
+Schedule::command('threads:refresh')->dailyAt('04:20')->withoutOverlapping();
 
 // Herby drużyn (App\Support\Crests): przydział wszystkim naraz (zwykle herb dostaje się przy pierwszym wyświetleniu).
 Artisan::command('crests:fill', function () {

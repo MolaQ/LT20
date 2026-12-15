@@ -7,6 +7,7 @@ use App\Models\SocialSchedule;
 use App\Support\Facebook;
 use App\Support\Instagram;
 use App\Support\SocialSchedules;
+use App\Support\Threads;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -67,6 +68,41 @@ class FacebookController extends Controller
         $request->session()->put('facebook.pages', $pages);
 
         return redirect()->route('dashboard.social');
+    }
+
+    /** Logowanie kontem Threads gry (App\Support\Threads). */
+    public function threadsConnect(Request $request): RedirectResponse
+    {
+        if (! Threads::configured()) {
+            return redirect()->route('dashboard.social')->with('error', __('Add THREADS_APP_ID and THREADS_APP_SECRET to the .env file first.'));
+        }
+
+        $state = Str::random(40);
+        $request->session()->put('threads.state', $state);
+
+        return redirect()->away(Threads::loginUrl($state));
+    }
+
+    public function threadsCallback(Request $request): RedirectResponse
+    {
+        $state = $request->session()->pull('threads.state');
+        if (! $state || ! hash_equals($state, (string) $request->query('state'))) {
+            return redirect()->route('dashboard.social')->with('error', __('The Threads login expired. Try again.'));
+        }
+        if ($request->filled('error') || ! $request->filled('code')) {
+            return redirect()->route('dashboard.social')->with('error', __('Threads did not grant access to the account.'));
+        }
+
+        try {
+            // Threads dokleja do kodu „#_”, którego nie wolno odsyłać.
+            $account = Threads::connect(Str::before((string) $request->query('code'), '#'), $request->user()?->id);
+        } catch (Throwable $e) {
+            report($e);
+
+            return redirect()->route('dashboard.social')->with('error', __('Threads error: :message', ['message' => $e->getMessage()]));
+        }
+
+        return redirect()->route('dashboard.social')->with('success', __('Threads :name connected.', ['name' => $account->name]));
     }
 
     /** JPEG dla Instagrama (App\Support\Instagram): publiczny tylko pod losową nazwą i tylko na czas publikacji. */

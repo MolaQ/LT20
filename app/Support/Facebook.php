@@ -171,6 +171,10 @@ final class Facebook
         if ($png !== null && Instagram::enabled() && self::wants($networks, 'instagram')) {
             Instagram::publish($link ? $message."\n\n".$link : $message, $png, $kind, $matchdayId, $userId);
         }
+        // Threads: ten sam wpis, także bez grafiki (sam tekst z linkiem).
+        if (Threads::enabled() && self::wants($networks, 'threads')) {
+            Threads::publishMany($link ? $message."\n\n".$link : $message, $png !== null ? [$png] : [], $kind, $matchdayId, $userId);
+        }
 
         return $post;
     }
@@ -231,6 +235,9 @@ final class Facebook
         if (Instagram::enabled() && self::wants($networks, 'instagram')) {
             Instagram::publishMany($caption, $pngs, $kind, $matchdayId, $userId);
         }
+        if (Threads::enabled() && self::wants($networks, 'threads')) {
+            Threads::publishMany($caption, $pngs, $kind, $matchdayId, $userId);
+        }
 
         return $post;
     }
@@ -246,8 +253,9 @@ final class Facebook
     }
 
     /**
-     * Wpis tylko na Instagramie (Facebook odznaczony w kolejce). Bez grafiki albo bez Instagrama: nieudany wpis
-     * w dzienniku z wyjaśnieniem, żeby kolejka pokazała błąd zamiast cicho nic nie zrobić.
+     * Wpis bez Facebooka (odznaczony w kolejce): na Instagramie (tylko z grafiką) i/lub na Threads. Zwraca pierwszy
+     * zapis w dzienniku. Gdy nie ma gdzie publikować: nieudany wpis z wyjaśnieniem, żeby kolejka pokazała błąd
+     * zamiast cicho nic nie zrobić.
      *
      * @param  list<string>  $pngs
      * @param  list<string>|null  $networks
@@ -255,8 +263,16 @@ final class Facebook
     private static function onlyInstagram(string $message, array $pngs, ?string $link, string $kind, ?int $matchdayId, ?int $userId, ?array $networks): SocialPost
     {
         $caption = $link ? self::signed($message)."\n\n".$link : $message;
+        $posts = [];
         if ($pngs !== [] && Instagram::enabled() && self::wants($networks, 'instagram')) {
-            return Instagram::publishMany($caption, $pngs, $kind, $matchdayId, $userId);
+            $posts[] = Instagram::publishMany($caption, $pngs, $kind, $matchdayId, $userId);
+        }
+        if (Threads::enabled() && self::wants($networks, 'threads')) {
+            $posts[] = Threads::publishMany($caption, $pngs, $kind, $matchdayId, $userId);
+        }
+        if ($posts !== []) {
+            // Wynik dla kolejki: nieudany, jeśli którakolwiek sieć odrzuciła wpis (żeby było widać błąd).
+            return collect($posts)->first(fn (SocialPost $p) => $p->status === SocialPost::FAILED) ?? $posts[0];
         }
 
         $post = new SocialPost(['provider' => Instagram::PROVIDER, 'kind' => $kind, 'matchday_id' => $matchdayId, 'user_id' => $userId, 'message' => self::signed($message)]);
