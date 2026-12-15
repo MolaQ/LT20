@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Sezon rozgrywek. Do sezonu należą kolejki (mecze Lecha), a w kolejnych
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $sponsor_url
  * @property SeasonStatus $status
  * @property int $rotated_bots ile najsłabszych botów z każdej ligi ostatniego poziomu rotuje z kolejką oczekujących (0 = bez rotacji)
+ * @property Carbon|null $invite_mail_at kiedy wysłano mail „nowy sezon startuje” (App\Support\SeasonLaunch)
  * @property-read string $title nazwa sezonu, np. „IV sezon” (akcesor title())
  * @property-read string $roman_number
  */
@@ -53,6 +55,7 @@ class Season extends Model
             'number' => 'integer',
             'status' => SeasonStatus::class,
             'rotated_bots' => 'integer',
+            'invite_mail_at' => 'datetime',
         ];
     }
 
