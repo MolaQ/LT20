@@ -267,7 +267,7 @@ new #[Layout('layouts::public')] class extends Component {
     </x-ui.card>
 
     {{-- Zaproszenia: premium za zaproszonych graczy --}}
-    <x-referral-card id="zapros" class="scroll-mt-20" />
+    <x-referral-card id="zapros" class="scroll-mt-20" leaders />
     <x-invite-story />
 
     {{-- Premium mniej eksponowane (18.11.2026): stan premium dopiero pod ścianą wspierających --}}

@@ -961,6 +961,12 @@ new #[Layout('layouts::public')] class extends Component {
                                 <x-ui.icon name="share" variant="micro" /> {{ __('Show off your tip') }}
                             </button>
                         </div>
+                        {{-- Zaproszenia (15.12.2026): po zapisanym typie przypomnienie o premium za poleconych --}}
+                        <div class="flex justify-center">
+                            <a href="{{ route('support') }}#zapros" wire:navigate class="inline-flex items-center gap-1 text-xs font-semibold text-lech-100 underline-offset-2 hover:text-white hover:underline">
+                                <x-ui.icon name="user-plus" variant="micro" class="size-3.5 text-(--club-accent)" /> {{ __('Invite a friend and get premium') }}
+                            </a>
+                        </div>
                     @endif
                 </div>
             @endif
