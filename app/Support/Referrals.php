@@ -39,12 +39,13 @@ final class Referrals
         'Google' => ['google.com', 'google.pl'],
         'YouTube' => ['youtube.com', 'youtu.be'],
         'TikTok' => ['tiktok.com'],
+        'Threads' => ['threads.net', 'threads.com'],
     ];
 
     /** Wartości utm_source oznaczające serwis. */
     private const UTM = [
         'facebook' => 'Facebook', 'fb' => 'Facebook', 'instagram' => 'Instagram', 'ig' => 'Instagram',
-        'twitter' => 'X', 'x' => 'X', 'whatsapp' => 'WhatsApp', 'google' => 'Google', 'youtube' => 'YouTube', 'tiktok' => 'TikTok',
+        'twitter' => 'X', 'x' => 'X', 'whatsapp' => 'WhatsApp', 'google' => 'Google', 'youtube' => 'YouTube', 'tiktok' => 'TikTok', 'threads' => 'Threads',
     ];
 
     /** Link zapraszający gracza. */

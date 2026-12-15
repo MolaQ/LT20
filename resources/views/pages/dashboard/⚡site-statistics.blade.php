@@ -56,6 +56,7 @@ new class extends Component {
         'Google' => ['google.'],
         'YouTube' => ['youtube.', 'youtu.be'],
         'TikTok' => ['tiktok.'],
+        'Threads' => ['threads.'],
     ];
 
     #[Url(as: 'period', except: 30)]
@@ -200,6 +201,39 @@ new class extends Component {
     }
 
     /** Wizyty według urządzenia. @return array<string, int> */
+    /**
+     * Lejek pozyskania (15.12.2026): dla każdego źródła wizyty, nowe konta, potwierdzone adresy i konta z pierwszym typem
+     * w wybranym okresie. Konta z linku zapraszającego nie mają wizyty z innej strony, więc ich wizyt nie liczymy.
+     *
+     * @return list<array{name: string, visits: int|null, accounts: int, confirmed: int, tipped: int}>
+     */
+    #[Computed]
+    public function funnel(): array
+    {
+        $rows = [];
+        foreach ($this->sources as $name => $visits) {
+            $rows[$name] = ['name' => $name, 'visits' => $visits, 'accounts' => 0, 'confirmed' => 0, 'tipped' => 0];
+        }
+        $users = User::where('created_at', '>=', $this->since())
+            ->select('signup_source', DB::raw('COUNT(*) as accounts'), DB::raw('SUM(CASE WHEN email_verified_at IS NULL THEN 0 ELSE 1 END) as confirmed'),
+                DB::raw('SUM(CASE WHEN EXISTS (SELECT 1 FROM tips WHERE tips.user_id = users.id) THEN 1 ELSE 0 END) as tipped'))
+            ->groupBy('signup_source')->toBase()->get();
+        foreach ($users as $row) {
+            $name = match (true) {
+                $row->signup_source === null => __('Direct visits'),
+                $row->signup_source === Referrals::INVITE => __('Invitation link'),
+                array_key_exists((string) $row->signup_source, self::SOURCES) => (string) $row->signup_source,
+                default => __('Other websites'),
+            };
+            $rows[$name] ??= ['name' => $name, 'visits' => null, 'accounts' => 0, 'confirmed' => 0, 'tipped' => 0];
+            $rows[$name]['accounts'] += (int) $row->accounts;
+            $rows[$name]['confirmed'] += (int) $row->confirmed;
+            $rows[$name]['tipped'] += (int) $row->tipped;
+        }
+
+        return collect($rows)->sortByDesc(fn ($r) => [$r['tipped'], $r['accounts'], $r['visits'] ?? 0])->values()->all();
+    }
+
     #[Computed]
     public function devices(): array
     {
@@ -336,6 +370,49 @@ new class extends Component {
             <span>{{ $daily[0]['date']->translatedFormat('j M') }}</span>
             <span>{{ end($daily)['date']->translatedFormat('j M') }}</span>
         </div>
+    </x-ui.card>
+
+    {{-- Lejek pozyskania (15.12.2026): skąd przychodzą ludzie i ilu z nich zostaje graczami --}}
+    <x-ui.card class="space-y-3">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <x-ui.heading>{{ __('Acquisition funnel') }}</x-ui.heading>
+            <span class="text-xs text-ui-muted">{{ __('Visit → account → confirmed e-mail → first tip, in the chosen period') }}</span>
+        </div>
+        @php $funnel = $this->funnel; @endphp
+        @if ($funnel === [])
+            <x-ui.text>{{ __('No visits in this period yet.') }}</x-ui.text>
+        @else
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[34rem] text-sm">
+                    <thead>
+                        <tr class="border-b border-ui-line text-left text-xs text-ui-muted">
+                            <th class="py-2 pe-3 font-medium">{{ __('Source') }}</th>
+                            <th class="px-3 py-2 text-right font-medium">{{ __('Visits') }}</th>
+                            <th class="px-3 py-2 text-right font-medium">{{ __('Accounts') }}</th>
+                            <th class="px-3 py-2 text-right font-medium">{{ __('Confirmed e-mail') }}</th>
+                            <th class="px-3 py-2 text-right font-medium">{{ __('First tip') }}</th>
+                            <th class="py-2 ps-3 text-right font-medium">{{ __('Visit to player') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-ui-line">
+                        @foreach ($funnel as $row)
+                            @php
+                                $rate = $row['visits'] ? round(100 * $row['tipped'] / $row['visits'], 1) : null;
+                                $pct = fn (int $part, int $whole) => $whole > 0 ? ' (' . round(100 * $part / $whole) . '%)' : '';
+                            @endphp
+                            <tr wire:key="funnel-{{ $loop->index }}">
+                                <td class="py-2 pe-3 font-semibold">{{ $row['name'] }}</td>
+                                <td class="px-3 py-2 text-right tabular-nums">{{ $row['visits'] !== null ? number_format($row['visits'], 0, ',', ' ') : '–' }}</td>
+                                <td class="px-3 py-2 text-right tabular-nums">{{ $row['accounts'] }}</td>
+                                <td class="px-3 py-2 text-right tabular-nums">{{ $row['confirmed'] }}<span class="text-xs text-ui-muted">{{ $pct($row['confirmed'], $row['accounts']) }}</span></td>
+                                <td class="px-3 py-2 text-right tabular-nums">{{ $row['tipped'] }}<span class="text-xs text-ui-muted">{{ $pct($row['tipped'], $row['accounts']) }}</span></td>
+                                <td class="py-2 ps-3 text-right font-semibold tabular-nums {{ $rate ? 'text-good' : 'text-ui-muted' }}">{{ $rate !== null ? str_replace('.', ',', (string) $rate) . '%' : '–' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
     </x-ui.card>
 
     {{-- Rankingi: działy, źródła, urządzenia, strony --}}
