@@ -912,6 +912,11 @@ new #[Layout('layouts::public')] class extends Component {
         {{-- Kawka (18.11.2026): dobrowolne wsparcie projektu, pod tabelą ligi i ciekawostkami --}}
         <x-coffee-button variant="banner" />
 
+        {{-- Zaproszenie dla gości (15.12.2026): kroki, liczby z gry, najbliższy mecz i przycisk zapisu --}}
+        @guest
+            @include('partials.guest-join', ['matchday' => $this->matchday])
+        @endguest
+
         {{--
             O grze dla gości (SEO, 09.12.2026): stały tekst z opisem typera dla wyszukiwarek i nowych osób,
             z linkami do poradnika, regulaminu i FAQ. Zalogowani gracze go nie widzą.
