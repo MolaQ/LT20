@@ -4547,5 +4547,14 @@
     "The Threads login expired. Try again.": "Logowanie do Threads wygasło. Spróbuj ponownie.",
     "Threads did not grant access to the account.": "Threads nie dał dostępu do konta.",
     "Threads error: :message": "Błąd Threads: :message",
-    "Threads :name connected.": "Threads :name połączony."
+    "Threads :name connected.": "Threads :name połączony.",
+    "Free game for Lech fans": "Darmowa gra dla kibiców :club_gen",
+    "one tip before the match": "jeden typ przed meczem",
+    "goals and clean sheets count": "liczą się gole i czyste konta",
+    "Play duels": "Graj pojedynki",
+    "five matches every matchday": "pięć meczów w każdej kolejce",
+    "Join for free": "Dołącz za darmo",
+    "How to play in 3 minutes": "Jak grać w 3 minuty",
+    "Have an account? Log in": "Masz konto? Zaloguj się",
+    "Join now and tip it": "dołącz teraz i wytypuj"
 }
