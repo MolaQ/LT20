@@ -366,7 +366,7 @@ new class extends Component {
     public function toggleRecapNetwork(string $key, string $network): void
     {
         $account = Facebook::account();
-        abort_unless($account && in_array($network, \App\Support\SocialRecap::NETWORKS, true), 404);
+        abort_unless($account && in_array($network, \App\Support\SocialRecap::networks(), true), 404);
         $items = $this->recap;
         $networks = array_column($items, 'networks', 'key');
         abort_unless(isset($networks[$key]), 404);
@@ -401,11 +401,11 @@ new class extends Component {
     /** Facebook albo Instagram przy jednym zaplanowanym wpisie. */
     public function toggleScheduleNetwork(int $id, string $network): void
     {
-        abort_unless(in_array($network, \App\Support\SocialRecap::NETWORKS, true), 404);
+        abort_unless(in_array($network, \App\Support\SocialRecap::networks(), true), 404);
         $schedule = SocialSchedule::where('status', SocialSchedule::PENDING)->findOrFail($id);
-        $networks = $schedule->networks ?? \App\Support\SocialRecap::NETWORKS;
+        $networks = $schedule->networks ?? \App\Support\SocialRecap::networks();
         $networks = in_array($network, $networks, true) ? array_values(array_diff($networks, [$network])) : [...$networks, $network];
-        $schedule->forceFill(['networks' => count($networks) === count(\App\Support\SocialRecap::NETWORKS) ? null : array_values($networks)])->save();
+        $schedule->forceFill(['networks' => count($networks) === count(\App\Support\SocialRecap::networks()) ? null : array_values($networks)])->save();
         unset($this->schedules, $this->calendar);
     }
 

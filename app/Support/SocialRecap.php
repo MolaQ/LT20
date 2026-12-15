@@ -85,12 +85,22 @@ final class SocialRecap
             'key' => $key,
             'label' => $items[$key],
             'on' => ! in_array($key, $off, true),
-            'networks' => array_values(array_intersect(self::NETWORKS, $networks[$key] ?? self::NETWORKS)),
+            'networks' => array_values(array_intersect(self::networks(), $networks[$key] ?? self::networks())),
         ], $order);
     }
 
     /** Sieci, na które może iść wpis serii. */
-    public const NETWORKS = ['facebook', 'instagram', 'threads'];
+    public const NETWORKS = ['facebook', 'instagram'];
+
+    /**
+     * Sieci do wyboru przy wpisie: Facebook i Instagram, a Threads tylko wtedy, gdy jest podłączony (15.12.2026).
+     *
+     * @return list<string>
+     */
+    public static function networks(): array
+    {
+        return Threads::account() ? [...self::NETWORKS, 'threads'] : self::NETWORKS;
+    }
 
     /**
      * @param  list<string>  $order
@@ -105,7 +115,7 @@ final class SocialRecap
         $account->forceFill(['recap' => [
             'order' => array_values(array_intersect($order, $keys)),
             'off' => array_values(array_intersect($off, $keys)),
-            'networks' => collect($networks)->only($keys)->map(fn ($list) => array_values(array_intersect(self::NETWORKS, (array) $list)))->all(),
+            'networks' => collect($networks)->only($keys)->map(fn ($list) => array_values(array_intersect(self::networks(), (array) $list)))->all(),
         ]])->save();
     }
 
@@ -144,7 +154,7 @@ final class SocialRecap
                     'message' => $post['message'],
                     'link' => $post['link'],
                     // Oba: null, jak dotąd (Instagram zależy wtedy od przełącznika w panelu).
-                    'networks' => count($item['networks']) === count(self::NETWORKS) ? null : $item['networks'],
+                    'networks' => count($item['networks']) === count(self::networks()) ? null : $item['networks'],
                     'publish_at' => $at,
                 ]);
                 $count++;
