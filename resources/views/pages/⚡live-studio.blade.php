@@ -74,6 +74,7 @@ new #[Layout('layouts::shell')] class extends Component {
 }; ?>
 
 <div x-data="liveStudio({ me: @js(auth()->id()), mine: @js($this->mine), picks: @js($this->picks), duration: 20000 })"
+    x-init="try { localStorage.setItem('lt-seen-studio', '1') } catch (e) {}"
     class="studio relative mx-auto w-full max-w-7xl"
     :class="fullscreen ? 'studio-full' : ''"
     @touchstart.passive="touchStart($event)" @touchend.passive="touchEnd($event)" data-no-swipe>

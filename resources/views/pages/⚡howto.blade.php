@@ -24,7 +24,7 @@ new #[Layout('layouts::public')] class extends Component {
     }
 }; ?>
 
-<div class="flex w-full flex-col gap-8">
+<div class="flex w-full flex-col gap-8" x-data x-init="try { localStorage.setItem('lt-seen-howto', '1') } catch (e) {}">
     @php
         $maxPlayers = \App\Support\Designation::value('max_players');
         $perSet = \App\Support\Questions::PER_SET;
