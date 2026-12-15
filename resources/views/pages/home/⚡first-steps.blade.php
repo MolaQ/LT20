@@ -51,6 +51,7 @@ new class extends Component
 }; ?>
 
 <div>
+    {{-- Telefon (15.12.2026): dwie kolumny kroków bez podpowiedzi, żeby lista nie zajmowała całego ekranu --}}
     @if ($show)
         @php
             $tipsUrl = route('tips');
@@ -90,27 +91,27 @@ new class extends Component
                 </div>
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold tabular-nums" x-text="count + ' / ' + total"></span>
-                    <div class="h-2 w-24 overflow-hidden rounded-full bg-ui-raised">
+                    <div class="h-2 w-16 overflow-hidden rounded-full bg-ui-raised sm:w-24">
                         <div class="h-full rounded-full bg-club transition-all" x-bind:style="'width: ' + Math.round(count * 100 / total) + '%'"></div>
                     </div>
                     <button type="button" wire:click="hide" class="rounded-lg px-2 py-1 text-xs text-ui-muted hover:bg-ui-raised hover:text-ui-ink">{{ __('Hide') }}</button>
                 </div>
             </div>
-            <ol class="grid gap-px bg-ui-line sm:grid-cols-2 lg:grid-cols-3">
+            <ol class="grid grid-cols-2 gap-px bg-ui-line lg:grid-cols-3">
                 @foreach ($steps as $i => $step)
                     <li class="bg-ui-surface">
-                        <a href="{{ $step['url'] }}" wire:navigate class="group flex h-full items-center gap-3 px-4 py-3 transition hover:bg-ui-raised"
+                        <a href="{{ $step['url'] }}" wire:navigate class="group flex h-full items-center gap-2.5 px-3 py-2.5 transition hover:bg-ui-raised sm:gap-3 sm:px-4 sm:py-3"
                             x-bind:class="done.{{ $step['key'] }} && 'opacity-60'">
-                            <span class="relative grid size-9 shrink-0 place-items-center rounded-full"
+                            <span class="relative grid size-8 shrink-0 place-items-center rounded-full sm:size-9"
                                 x-bind:class="done.{{ $step['key'] }} ? 'bg-green-600 text-white' : 'bg-ui-raised text-ui-ink'">
                                 <x-ui.icon :name="$step['icon']" variant="mini" class="size-5" x-show="!done.{{ $step['key'] }}" />
                                 <x-ui.icon name="check" variant="mini" class="size-5" x-show="done.{{ $step['key'] }}" x-cloak />
                             </span>
                             <span class="min-w-0 flex-1 leading-tight">
                                 <span class="block text-sm font-semibold" x-bind:class="done.{{ $step['key'] }} && 'line-through'">{{ $step['label'] }}</span>
-                                <span class="block truncate text-xs text-ui-muted">{{ $step['hint'] }}</span>
+                                <span class="hidden truncate text-xs text-ui-muted sm:block">{{ $step['hint'] }}</span>
                             </span>
-                            <x-ui.icon name="chevron-right" variant="micro" class="shrink-0 text-ui-muted transition group-hover:translate-x-0.5" x-show="!done.{{ $step['key'] }}" />
+                            <x-ui.icon name="chevron-right" variant="micro" class="hidden shrink-0 text-ui-muted transition group-hover:translate-x-0.5 sm:block" x-show="!done.{{ $step['key'] }}" />
                         </a>
                     </li>
                 @endforeach
