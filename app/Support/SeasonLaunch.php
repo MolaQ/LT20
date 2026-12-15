@@ -57,10 +57,10 @@ final class SeasonLaunch
 
             return $season && $at ? ['id' => $season->id, 'at' => $at->toIso8601String()] : null;
         });
-        if (! is_array($data) || ! ($season = Season::find((int) ($data['id'] ?? 0)))) {
+        if (! is_array($data) || ! ($season = Season::find($data['id']))) {
             return null;
         }
-        $at = Carbon::parse((string) ($data['at'] ?? ''));
+        $at = Carbon::parse($data['at']);
 
         return $at->isFuture() && $at->lt(now()->addDays(self::COUNTDOWN_DAYS)) ? ['season' => $season, 'at' => $at] : null;
     }
