@@ -4590,5 +4590,11 @@
     "Pick up to :count players in every competition: goals and assists add attack, clean sheets add defence.": "Wybierz do :count zawodników w każdych rozgrywkach: gole i asysty dają atak, czyste konta obronę.",
     "Answer the yes/no questions and choose attack or defence for each answer.": "Odpowiedz Tak albo Nie na pytania i przy każdej odpowiedzi wybierz atak albo obronę.",
     "Tip the first match": "Wytypuj pierwszy mecz",
-    "Not sure how it works? The guide takes 3 minutes: :url": "Nie wiesz, jak to działa? Poradnik zajmie 3 minuty: :url"
+    "Not sure how it works? The guide takes 3 minutes: :url": "Nie wiesz, jak to działa? Poradnik zajmie 3 minuty: :url",
+    "Acquisition funnel": "Lejek pozyskania",
+    "Visit → account → confirmed e-mail → first tip, in the chosen period": "Wizyta → konto → potwierdzony e-mail → pierwszy typ, w wybranym okresie",
+    "Accounts": "Konta",
+    "First tip": "Pierwszy typ",
+    "Visit to player": "Z wizyty do gracza",
+    "Confirmed e-mail": "Potwierdzone"
 }
