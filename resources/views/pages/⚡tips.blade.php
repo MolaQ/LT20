@@ -864,6 +864,9 @@ new #[Layout('layouts::public')] class extends Component {
                 $tipSides = array_reverse($tipSides);
             }
         @endphp
+        @if ($md->isReady() && $this->isOpen && $this->canPlay)
+            <x-coach-tip id="score" step="1" :title="__('Tip the score after 90 minutes')">{{ __('Exact score: 3 points, the right goal difference: 2, only the outcome: 1. You can change it until kick-off and it saves itself.') }}</x-coach-tip>
+        @endif
         <section @class(['relative flex flex-1 flex-col justify-between gap-5 overflow-hidden rounded-2xl bg-linear-to-br from-lech-900 via-lech-800 to-lech-600 px-5 py-5 text-white shadow-md sm:px-7', 'tip-revealed' => $revealed])
             x-data x-on:tip-revealed.window="window.ui.confetti(70); window.ui.vibrate()">
             @if ($revealed)
@@ -986,6 +989,12 @@ new #[Layout('layouts::public')] class extends Component {
     {{-- Skład i pytania wybranych rozgrywek --}}
     @if ($md->isReady() && count($this->questionSets) > 0)
     <div @class(['flex flex-col gap-4', 'hidden lg:flex' => $step !== 'players'])>
+        @if ($this->isOpen && $this->canPlay)
+            <div class="grid gap-3 lg:grid-cols-2">
+                <x-coach-tip id="squad" step="2" :title="__('Pick your players in every competition')">{{ __('Click a competition tile and pick up to :count Lech players. A goal or assist gives +1 attack, a clean sheet of a goalkeeper or defender +1 defence. Then the next tile.', ['count' => \App\Support\Designation::value('max_players')]) }}</x-coach-tip>
+                <x-coach-tip id="questions" step="3" :title="__('Answer the questions')">{{ __('Choose Yes or No and pick the swords (attack) or the shield (defence). A correct answer adds that side to your duel.') }}</x-coach-tip>
+            </div>
+        @endif
         <div class="grid gap-6 lg:grid-cols-2 lg:items-start">
             <div class="min-w-0">
                 <livewire:pages::home.designation-panels part="select" :chooser="false" :active="$this->activeQuestionSet()" :matchday-id="$md->id" :key="'designation-select-' . $md->id" />
