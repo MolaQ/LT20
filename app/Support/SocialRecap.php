@@ -492,6 +492,27 @@ final class SocialRecap
                 'images' => array_slice(RecapImage::pairLists($eyebrow, $name, __('Results'), $rows), 0, Instagram::CAROUSEL_MAX),
                 'link' => $results($competition),
             ];
+
+            // Pary następnej rundy (15.12.2026), gdy są już rozlosowane: ten sam układ tablicy, „vs” zamiast wyniku.
+            $nextRound = (int) Fixture::where('competition_id', $competition->id)->where('round', '>', $matchday->number)->whereNull('home_goals')->min('round');
+            if ($nextRound > 0) {
+                /** @var list<array{home: string, away: string, score: string, winner: ?string, penalties: bool}> $pairs */
+                $pairs = Fixture::where('competition_id', $competition->id)->where('round', $nextRound)
+                    ->whereNotNull('home_entry_id')->whereNotNull('away_entry_id')
+                    ->with(['home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'])
+                    ->orderBy('id')
+                    ->get()
+                    ->map(fn (Fixture $f): array => ['home' => self::name($f->home), 'away' => self::name($f->away), 'score' => __('vs'), 'winner' => null, 'penalties' => false])
+                    ->values()
+                    ->all();
+                if ($pairs !== []) {
+                    $out[] = [
+                        'message' => __(':competition: the pairs of matchday :n. Who goes through?', ['competition' => $name, 'n' => $nextRound]),
+                        'images' => array_slice(RecapImage::pairLists(__('Matchday :n', ['n' => $nextRound]), $name, __('Next round pairs'), $pairs), 0, Instagram::CAROUSEL_MAX),
+                        'link' => $results($competition),
+                    ];
+                }
+            }
         }
 
         return $out;

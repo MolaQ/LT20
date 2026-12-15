@@ -118,9 +118,10 @@ final class RecapImage
 
         // Legenda ikonki karnych na dole karty tylko wtedy, gdy na tej grafice są karne (wiersze trochę niższe, żeby się zmieściła).
         $legend = in_array(true, array_column($rows, 'penalties'), true);
-        $rowH = $legend ? 88 : 96;
+        // 86 px na wiersz: osiem par z legendą mieści się nad przyciskiem lechtyper.pl.
+        $rowH = 86;
         $top = $y + 30;
-        $g->rect(64, $top, 952, count($rows) * $rowH + 24 + ($legend ? 48 : 0), 28, '#0b1020', 0.55);
+        $g->rect(64, $top, 952, count($rows) * $rowH + 24 + ($legend ? 44 : 0), 28, '#0b1020', 0.55);
         // Układ tablicy wyników (15.12.2026): gospodarz do prawej, wynik w kafelku na środku, gość do lewej,
         // więc wszystkie pary są wyrównane do jednej osi niezależnie od długości nazw.
         $mid = intdiv(self::WIDTH, 2);
@@ -142,7 +143,7 @@ final class RecapImage
             }
         }
         if ($legend) {
-            $legendY = $top + 12 + count($rows) * $rowH + 30;
+            $legendY = $top + 12 + count($rows) * $rowH + 28;
             self::penaltyMark($g, 121, $legendY - 8, 14);
             $g->text(148, $legendY, __('Through on penalties: more experience, if equal the earlier tip'), 22, '#cbd5e1', 'SemiBold', maxWidth: 850);
         }

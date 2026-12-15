@@ -320,6 +320,8 @@ new #[Layout('layouts::public')] class extends Component {
         {{-- Ostrzeżenie „kartki” po kolejkach bez typu (App\Support\Inactivity). --}}
         @auth
             <x-inactivity-warning />
+            {{-- Pierwsze kroki nowego gracza (15.12.2026): lista startowa, sama się chowa po komplecie albo „Ukryj” --}}
+            <livewire:pages::home.first-steps />
             {{-- Zachęta do powiadomień i instalacji aplikacji (sama się chowa, gdy są włączone) --}}
             @if (\App\Support\Push::enabled())
                 <livewire:pages::home.push-nudge />

@@ -56,6 +56,21 @@ final class SocialGallery
                     $source['lazy'] = true;
                 }
                 $sources[] = $source;
+
+                // Puchary (krajowy i europejskie, 15.12.2026): pary następnej rundy, gdy są już rozlosowane, osobną stroną
+                // (herby w parach, więc na X oznaczają się gracze ze zweryfikowanym kontem).
+                if (! $backyard && ! in_array($competition->type, [CompetitionType::League, CompetitionType::Swiss, CompetitionType::Legends], true)) {
+                    $next = (int) Fixture::where('competition_id', $competition->id)->where('round', '>', $round)->whereNull('home_goals')
+                        ->whereNotNull('home_entry_id')->whereNotNull('away_entry_id')->min('round');
+                    if ($next > 0) {
+                        $sources[] = [
+                            'key' => 'competition-'.$competition->id.'-next',
+                            'group' => __('Cups'),
+                            'label' => __(':competition: next round pairs', ['competition' => $source['label']]),
+                            'url' => route('results', ['season_slug' => 'sezon-'.$season->number, 'competition_slug' => $competition->slug(), 'round_slug' => 'kolejka-'.$next]),
+                        ];
+                    }
+                }
             }
         }
 
