@@ -20,7 +20,7 @@
         <x-ui.text>{{ __('No trophies yet.') }}</x-ui.text>
     @elseif ($cabStandIn)
         {{-- Samo trofeum zastępcze stoi pośrodku --}}
-        <x-trophy-cabinet :items="$cabinet" :icons="$icons" :scales="[\App\Models\CabinetPlaceholder::KEY => 100]" class="!grid-cols-1 justify-items-center [&>div]:w-full [&>div]:max-w-56" />
+        <x-trophy-cabinet :items="$cabinet" :icons="$icons" :scales="[\App\Models\CabinetPlaceholder::KEY => $cabStandIn->scale ?? 100]" class="!grid-cols-1 justify-items-center [&>div]:w-full [&>div]:max-w-56" />
     @else
         <x-trophy-cabinet :items="$cabinet" :icons="$icons" />
     @endif

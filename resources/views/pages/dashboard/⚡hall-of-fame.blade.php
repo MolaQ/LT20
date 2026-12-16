@@ -44,6 +44,9 @@ new class extends Component {
 
     public string $standInNote = '';
 
+    /** Wielkość trofeum zastępczego w gablocie (procent, tekst z formularza). */
+    public string $standInScale = '100';
+
     public bool $standInEnabled = true;
 
     public function mount(): void
@@ -54,6 +57,7 @@ new class extends Component {
         $standIn = CabinetPlaceholder::settings();
         $this->standInLabel = $standIn->label;
         $this->standInNote = $standIn->note;
+        $this->standInScale = (string) ($standIn->scale ?? 100);
         $this->standInEnabled = $standIn->enabled;
     }
 
@@ -101,14 +105,15 @@ new class extends Component {
         $this->validate($this->standInRules() + [
             'standInLabel' => ['required', 'string', 'max:60'],
             'standInNote' => ['nullable', 'string', 'max:60'],
-        ], [], ['standInIcon' => __('Icon'), 'standInLabel' => __('Name'), 'standInNote' => __('Caption')]);
+            'standInScale' => ['required', 'integer', 'min:'.HallOfFame::SCALE_MIN, 'max:'.HallOfFame::SCALE_MAX],
+        ], [], ['standInIcon' => __('Icon'), 'standInLabel' => __('Name'), 'standInNote' => __('Caption'), 'standInScale' => __('Size in the cabinet')]);
 
         $standIn = CabinetPlaceholder::query()->first() ?? new CabinetPlaceholder;
         $old = $standIn->path;
         if ($this->standInIcon) {
             $standIn->path = $this->standInIcon->store('trophies', 'public');
         }
-        $standIn->fill(['label' => trim($this->standInLabel), 'note' => trim($this->standInNote), 'enabled' => $this->standInEnabled])->save();
+        $standIn->fill(['label' => trim($this->standInLabel), 'note' => trim($this->standInNote), 'scale' => (int) $this->standInScale, 'enabled' => $this->standInEnabled])->save();
         if ($this->standInIcon && $old) {
             Storage::disk('public')->delete($old);
         }
@@ -488,6 +493,13 @@ new class extends Component {
             <x-ui.error name="standInLabel" />
             <x-ui.input wire:model.live.debounce.400ms="standInNote" :label="__('Caption instead of the season')" maxlength="60" placeholder="od zawsze" />
             <label class="flex items-center gap-2 text-sm font-medium">
+                {{ __('Size in the cabinet') }}
+                <input type="number" min="{{ \App\Support\HallOfFame::SCALE_MIN }}" max="{{ \App\Support\HallOfFame::SCALE_MAX }}" step="1"
+                    wire:model.live.debounce.400ms="standInScale" @cannot(\App\Enums\Permission::SeasonEdit->value) disabled @endcannot
+                    class="w-20 rounded-md border border-ui-line bg-ui-surface px-2 py-1 text-sm tabular-nums">%
+            </label>
+            <x-ui.error name="standInScale" />
+            <label class="flex items-center gap-2 text-sm font-medium">
                 <input type="checkbox" wire:model.live="standInEnabled" class="size-4 rounded accent-(--club-primary)">
                 {{ __('Show in empty cabinets') }}
             </label>
@@ -523,7 +535,7 @@ new class extends Component {
                                             @if ($items === [])
                                                 <x-ui.text>{{ __('No trophies yet.') }}</x-ui.text>
                                             @elseif ($stateKey === 'none')
-                                                <x-trophy-cabinet :items="$items" :icons="$cabIcons" :scales="[\App\Models\CabinetPlaceholder::KEY => 100]" class="!grid-cols-1 justify-items-center [&>div]:w-full [&>div]:max-w-56" />
+                                                <x-trophy-cabinet :items="$items" :icons="$cabIcons" :scales="[\App\Models\CabinetPlaceholder::KEY => $standInScale]" class="!grid-cols-1 justify-items-center [&>div]:w-full [&>div]:max-w-56" />
                                             @else
                                                 <x-trophy-cabinet :items="$items" :icons="$cabIcons" :scales="$scales" :class="$cols" />
                                             @endif

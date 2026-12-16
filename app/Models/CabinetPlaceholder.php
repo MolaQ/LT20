@@ -14,23 +14,24 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $path
  * @property string $label
  * @property string $note
+ * @property int $scale wielkość w gablocie (procent wysokości półki, 10-100)
  * @property bool $enabled
  */
 class CabinetPlaceholder extends Model
 {
     public const KEY = 'placeholder';
 
-    protected $fillable = ['path', 'label', 'note', 'enabled'];
+    protected $fillable = ['path', 'label', 'note', 'scale', 'enabled'];
 
     protected function casts(): array
     {
-        return ['enabled' => 'boolean'];
+        return ['enabled' => 'boolean', 'scale' => 'integer'];
     }
 
     /** Jedyny wiersz (tworzony przy pierwszym zapisie w panelu). */
     public static function settings(): self
     {
-        return self::query()->first() ?? new self(['label' => 'Zero tituli', 'note' => 'od zawsze', 'enabled' => true]);
+        return self::query()->first() ?? new self(['label' => 'Zero tituli', 'note' => 'od zawsze', 'scale' => 100, 'enabled' => true]);
     }
 
     /** Zastępcze trofeum do pokazania albo null (wyłączone, bez obrazka, brak tabeli przed migracją). */
