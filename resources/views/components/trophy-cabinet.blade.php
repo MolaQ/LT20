@@ -4,8 +4,9 @@
     nagrody indywidualne najmniejsze. Wielkości (procent) ustawia się w panelu Hall of Fame.
     $items: lista {key, label, count, seasons}; $icons: klucz => adres ikony;
     $scales: opcjonalnie klucz => procent (podgląd w panelu przed zapisem).
+    glass (16.12.2026): półki jak matowe szkło na zdjęciu gabloty (CabinetBackdrop), napisy białe.
 --}}
-@props(['items' => [], 'icons' => [], 'scales' => []])
+@props(['items' => [], 'icons' => [], 'scales' => [], 'glass' => false])
 
 <div {{ $attributes->class('grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4') }}>
     @foreach ($items as $item)
@@ -15,7 +16,7 @@
                 : \App\Support\HallOfFame::trophyScale($item['key']);
             $height = (int) round(96 * $scale / 100);
         @endphp
-        <div class="flex flex-col items-center gap-2 rounded-xl border border-ui-line p-4 text-center" wire:key="cab-{{ $item['key'] }}">
+        <div @class(['flex flex-col items-center gap-2 rounded-xl border p-4 text-center', 'border-ui-line' => ! $glass, 'border-white/20 bg-white/10 text-white backdrop-blur-sm' => $glass]) wire:key="cab-{{ $item['key'] }}">
             {{-- Półka: stała wysokość, puchar przy dolnej krawędzi --}}
             <div class="flex h-24 w-full items-end justify-center border-b-2 border-amber-700/30 pb-0.5 dark:border-amber-300/20">
                 <div class="relative" style="height: {{ $height }}px">
@@ -31,7 +32,7 @@
             </div>
             <span class="text-sm font-medium">{{ $item['label'] }}</span>
             @if (!empty($item['seasons']))
-                <span class="text-xs text-ui-muted">{{ implode(', ', $item['seasons']) }}</span>
+                <span @class(['text-xs', 'text-ui-muted' => ! $glass, 'text-white/75' => $glass])>{{ implode(', ', $item['seasons']) }}</span>
             @endif
         </div>
     @endforeach
