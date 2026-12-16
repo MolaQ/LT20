@@ -306,7 +306,17 @@ new #[Layout('layouts::public')] class extends Component {
     #[Computed]
     public function icons(): array
     {
-        return HallOfFame::iconUrls();
+        $icons = HallOfFame::iconUrls();
+        // Królowie strzelców nie mają własnego pucharu: puchar króla strzelców wybranej ligi,
+        // a bez niego pierwszy dostępny puchar króla strzelców (zwykle najwyższej ligi).
+        $tier = $this->leagues[$this->league]['tier'] ?? null;
+        $scorers = collect($icons)->filter(fn ($url, $key) => str_starts_with((string) $key, 'top_scorer_'))->sortKeys(SORT_NATURAL);
+        $icon = ($tier !== null ? ($icons['top_scorer_'.$tier] ?? null) : null) ?? $scorers->first();
+        if ($icon !== null) {
+            $icons['scorers'] = $icon;
+        }
+
+        return $icons;
     }
 }; ?>
 
