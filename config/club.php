@@ -24,6 +24,8 @@ return [
     'nickname' => env('CLUB_NICKNAME', $lech ? 'Kolejorz' : ''),
     'nickname_genitive' => env('CLUB_NICKNAME_GENITIVE', $lech ? 'Kolejorza' : ''),
     'slogan' => env('CLUB_SLOGAN', $lech ? 'Typuj Lecha. Buduj kadrę. Zdobywaj trofea.' : ''),
+    // Opis gry pod nazwą w stopce strony (16.12.2026), zmieniany w panelu „Klub i marka”.
+    'tagline' => env('CLUB_TAGLINE', $lech ? 'Gra typerska dla kibiców Lecha Poznań.' : ''),
 
     // Nazwa gry: pierwsza część (klub) i druga (wyróżniona), razem #LechTYPER.
     'brand' => [

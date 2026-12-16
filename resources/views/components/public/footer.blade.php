@@ -28,7 +28,8 @@
                 <img src="{{ asset(config('club.logo')) }}" alt="{{ \App\Support\Seo::brand() }}" title="{{ \App\Support\Seo::brand() }}" width="56" height="56" loading="lazy" class="size-14 object-contain">
                 <div>
                     <p class="text-2xl font-semibold text-white">{{ $brand }}</p>
-                    <p class="text-sm">{{ __('An unofficial tipping game for Lech Poznań fans.') }}</p>
+                    {{-- Opis gry z panelu „Klub i marka” (club.tagline, 16.12.2026) --}}
+                    <p class="text-sm">{{ filled(config('club.tagline')) ? config('club.tagline') : __('An unofficial tipping game for Lech Poznań fans.') }}</p>
                     {{-- Profile w mediach społecznościowych (Seo::socials, .env CLUB_*_URL) --}}
                     @if ($socials = \App\Support\Seo::socials())
                         <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold">
