@@ -53,6 +53,9 @@ new class extends Component {
     /** @var array<int, int> własna kolejność zawodników */
     public array $squadPriority = [];
 
+    /** Godzina ostatniego autozapisu ustawień składu (pokazywana przy nagłówku „Skład”). */
+    public ?string $squadSavedAt = null;
+
     /** Automat z otwartym podglądem składu i poprawiany skład: typ rozgrywek => id zawodników. */
     public ?int $squadId = null;
 
@@ -192,6 +195,7 @@ new class extends Component {
     {
         if ($this->squadPlayers->has($playerId) && ! in_array($playerId, $this->squadPriority, true)) {
             $this->squadPriority[] = $playerId;
+            $this->autosaveSquad();
         }
     }
 
@@ -199,13 +203,91 @@ new class extends Component {
     {
         unset($this->squadPriority[$index]);
         $this->squadPriority = array_values($this->squadPriority);
+        $this->autosaveSquad();
     }
 
     public function raisePriority(int $index): void
     {
         if ($index > 0 && isset($this->squadPriority[$index])) {
             [$this->squadPriority[$index - 1], $this->squadPriority[$index]] = [$this->squadPriority[$index], $this->squadPriority[$index - 1]];
+            $this->autosaveSquad();
         }
+    }
+
+    /** Przeciąganie zawodnika we własnej kolejności (wire:sort, 16.12.2026). */
+    public function sortPriority(int|string $id, int $position): void
+    {
+        $this->squadPriority = self::moveTo($this->squadPriority, (int) $id, $position);
+        $this->autosaveSquad();
+    }
+
+    /** Przeciąganie rozgrywek w kolejności wyboru zawodników (wire:sort, 16.12.2026). */
+    public function sortSet(string $id, int $position): void
+    {
+        $this->squadOrder = self::moveTo($this->squadOrder, $id, $position);
+        $this->autosaveSquad();
+    }
+
+    /**
+     * Lista z elementem przeniesionym na pozycję $position (od zera).
+     *
+     * @param  array<int, int|string>  $list
+     * @return list<int|string>
+     */
+    private static function moveTo(array $list, int|string $item, int $position): array
+    {
+        $index = array_search($item, $list, true);
+        if ($index === false) {
+            return array_values($list);
+        }
+        array_splice($list, $index, 1);
+        array_splice($list, max(0, min($position, count($list))), 0, [$item]);
+
+        return array_values($list);
+    }
+
+    /** Zmiana strategii albo liczby zawodników w edytowanym automacie zapisuje się od razu (16.12.2026). */
+    public function updated(string $property): void
+    {
+        if (str_starts_with($property, 'squadRules')) {
+            $this->autosaveSquad();
+        }
+    }
+
+    /**
+     * Autozapis ustawień składu edytowanego automatu (reguły, kolejność rozgrywek, własna kolejność). Nowy automat
+     * zapisuje się dopiero przyciskiem, bo nie ma jeszcze drużyny.
+     */
+    private function autosaveSquad(): void
+    {
+        $automat = $this->editId ? Automat::find($this->editId) : null;
+        if (! $automat) {
+            return;
+        }
+
+        $this->validate([
+            'squadRules' => ['array'],
+            'squadRules.*.strategy' => ['required', 'in:'.implode(',', Automat::SQUAD_STRATEGIES)],
+            'squadRules.*.count' => ['required', 'integer', 'min:0', 'max:'.Designation::value('max_players')],
+            'squadRules.*.bot' => ['required', 'in:'.implode(',', [Automat::SQUAD_SAME, ...Automat::SQUAD_STRATEGIES])],
+            'squadOrder.*' => ['in:'.implode(',', [...Questions::sets(), Automat::FRIENDLY])],
+            'squadPriority.*' => ['integer', 'exists:lech_players,id'],
+        ]);
+
+        $automat->fill($this->squadData())->save();
+        unset($this->squadPanel);
+        $this->squadSavedAt = now()->format('H:i:s');
+    }
+
+    /** @return array{squad_rules: array<string, array{strategy: string, count: int, bot: string}>|null, squad_order: list<string>|null, squad_priority: list<int>|null} */
+    private function squadData(): array
+    {
+        return [
+            'squad_rules' => collect(array_intersect_key($this->squadRules, array_flip([...Questions::sets(), Automat::FRIENDLY])))
+                ->map(fn (array $rule) => ['strategy' => (string) $rule['strategy'], 'count' => (int) $rule['count'], 'bot' => (string) $rule['bot']])->all() ?: null,
+            'squad_order' => array_values(array_unique($this->squadOrder)) ?: null,
+            'squad_priority' => array_values(array_unique(array_map('intval', $this->squadPriority))) ?: null,
+        ];
     }
 
     public function openSquad(int $id): void
@@ -320,6 +402,7 @@ new class extends Component {
     {
         if ($index > 0 && isset($this->squadOrder[$index])) {
             [$this->squadOrder[$index - 1], $this->squadOrder[$index]] = [$this->squadOrder[$index], $this->squadOrder[$index - 1]];
+            $this->autosaveSquad();
         }
     }
 
@@ -354,11 +437,7 @@ new class extends Component {
             'tip_opponent' => $this->tipOpponent,
             'minutes_before' => $this->minutesBefore,
             'active' => $this->active,
-            'squad_rules' => collect(array_intersect_key($this->squadRules, array_flip([...Questions::sets(), Automat::FRIENDLY])))
-                ->map(fn (array $rule) => ['strategy' => $rule['strategy'], 'count' => (int) $rule['count'], 'bot' => $rule['bot']])->all() ?: null,
-            'squad_order' => array_values(array_unique($this->squadOrder)) ?: null,
-            'squad_priority' => array_values(array_unique(array_map('intval', $this->squadPriority))) ?: null,
-        ];
+        ] + $this->squadData();
         $automat->fill($data)->save();
         unset($this->squadPanel);
 
@@ -378,7 +457,7 @@ new class extends Component {
 
     public function cancel(): void
     {
-        $this->reset('editId', 'userId', 'search', 'tipMode', 'tipLech', 'tipOpponent', 'minutesBefore', 'active', 'squadRules', 'squadOrder', 'squadPriority');
+        $this->reset('editId', 'userId', 'search', 'tipMode', 'tipLech', 'tipOpponent', 'minutesBefore', 'active', 'squadRules', 'squadOrder', 'squadPriority', 'squadSavedAt');
         $this->resetValidation();
     }
 
@@ -492,19 +571,29 @@ new class extends Component {
                 $strategies = \App\Models\Automat::strategyLabels();
             @endphp
             <div class="space-y-3 border-t border-ui-line pt-5">
-                <p class="text-sm font-semibold">{{ __('Squad') }}</p>
-                <p class="text-xs text-ui-muted">{{ __('Competitions pick players from the top: the first one chooses from all free players, the next ones from the rest. A player plays in one competition only.') }}</p>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-sm font-semibold">{{ __('Squad') }}</p>
+                    @if ($editId)
+                        {{-- Autozapis (16.12.2026): każda zmiana w składzie zapisuje się od razu --}}
+                        <span class="text-xs text-ui-muted">
+                            <span wire:loading wire:target="squadRules, sortSet, sortPriority, raiseSet, addPriority, removePriority, raisePriority">{{ __('Saving…') }}</span>
+                            <span wire:loading.remove wire:target="squadRules, sortSet, sortPriority, raiseSet, addPriority, removePriority, raisePriority" class="inline-flex items-center gap-1">
+                                <x-ui.icon name="check-circle" variant="micro" class="text-good" />{{ $squadSavedAt ? __('Saved at :time', ['time' => $squadSavedAt]) : __('Changes save automatically') }}
+                            </span>
+                        </span>
+                    @endif
+                </div>
+                <p class="text-xs text-ui-muted">{{ __('Competitions pick players from the top: the first one chooses from all free players, the next ones from the rest. A player plays in one competition only.') }} {{ __('Drag the rows to change the order.') }}</p>
                 <div class="overflow-hidden rounded-xl border border-ui-line">
                     <div class="hidden grid-cols-[2.5rem_1fr_12rem_6rem_12rem] gap-3 bg-ui-raised/50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-ui-muted md:grid">
                         <span></span><span>{{ __('Competition') }}</span><span>{{ __('Strategy') }}</span><span>{{ __('Number of players') }}</span><span>{{ __('Against a bot') }}</span>
                     </div>
+                    <div wire:sort="sortSet">
                     @foreach ($squadOrder as $index => $set)
-                        <div wire:key="rule-{{ $set }}" class="grid grid-cols-[2.5rem_1fr] items-center gap-3 border-t border-ui-line px-3 py-2.5 first:border-t-0 md:grid-cols-[2.5rem_1fr_12rem_6rem_12rem]">
-                            <span class="flex items-center gap-0.5">
+                        <div wire:key="rule-{{ $set }}" wire:sort:item="{{ $set }}" class="grid grid-cols-[2.5rem_1fr] items-center gap-3 border-t border-ui-line bg-ui-surface px-3 py-2.5 first:border-t-0 md:grid-cols-[2.5rem_1fr_12rem_6rem_12rem]">
+                            <span wire:sort:handle class="flex cursor-grab items-center gap-1 active:cursor-grabbing" title="{{ __('Drag to change the order') }}">
+                                <x-ui.icon name="bars-3" variant="micro" class="text-ui-muted" />
                                 <b class="w-4 text-center tabular-nums text-club">{{ $index + 1 }}</b>
-                                @if ($index > 0)
-                                    <button type="button" wire:click="raiseSet({{ $index }})" class="grid size-6 place-items-center rounded-full text-ui-muted hover:bg-ui-raised" aria-label="{{ __('Move up') }}"><x-ui.icon name="chevron-up" variant="micro" /></button>
-                                @endif
                             </span>
                             @if ($set === \App\Models\Automat::FRIENDLY)
                                 {{-- Sparingi (16.12.2026): przy kilku meczach zawodnicy po kolei do rywali od najsilniejszego --}}
@@ -521,7 +610,7 @@ new class extends Component {
                                         <x-ui.select.option :value="$value">{{ $label }}</x-ui.select.option>
                                     @endforeach
                                 </x-ui.select>
-                                <x-ui.input type="number" min="0" max="{{ \App\Support\Designation::value('max_players') }}" wire:model="squadRules.{{ $set }}.count" :aria-label="__('Number of players')" />
+                                <x-ui.input type="number" min="0" max="{{ \App\Support\Designation::value('max_players') }}"  wire:model.live.debounce.600ms="squadRules.{{ $set }}.count" :aria-label="__('Number of players')" />
                                 <x-ui.select wire:model.live="squadRules.{{ $set }}.bot" :aria-label="__('Against a bot')">
                                     <x-ui.select.option value="same">{{ __('As in the competition') }}</x-ui.select.option>
                                     @foreach ($strategies as $value => $label)
@@ -531,23 +620,26 @@ new class extends Component {
                             </div>
                         </div>
                     @endforeach
+                    </div>
                 </div>
                 <x-ui.error name="squadRules.*" />
                 <div class="rounded-xl bg-ui-raised/50 p-3">
                     <p class="text-xs font-semibold uppercase tracking-wide text-ui-muted">{{ __('Own order') }}</p>
                     <p class="mb-2 text-xs text-ui-muted">{{ __('Used by the Own order strategy. Players from the top, the rest by experience. Resting and unavailable players are skipped.') }}</p>
                     <div class="flex flex-wrap items-center gap-2">
+                        <div wire:sort="sortPriority" class="contents">
                         @foreach ($squadPriority as $index => $playerId)
                             @if ($player = $this->squadPlayers[$playerId] ?? null)
-                                <span wire:key="prio-{{ $playerId }}" class="flex items-center gap-1 rounded-full border border-ui-line bg-ui-surface py-1 pe-1 ps-2.5 text-sm">
+                                <span wire:key="prio-{{ $playerId }}" wire:sort:item="{{ $playerId }}" class="flex cursor-grab items-center gap-1 rounded-full border border-ui-line bg-ui-surface py-1 pe-1 ps-2.5 text-sm active:cursor-grabbing">
                                     <b class="tabular-nums text-club">{{ $index + 1 }}.</b> {{ $player->name }}
                                     @if ($index > 0)
-                                        <button type="button" wire:click="raisePriority({{ $index }})" class="grid size-6 place-items-center rounded-full text-ui-muted hover:bg-ui-raised" aria-label="{{ __('Move up') }}"><x-ui.icon name="chevron-left" variant="micro" /></button>
+                                        <button type="button" wire:sort:ignore wire:click="raisePriority({{ $index }})" class="grid size-6 place-items-center rounded-full text-ui-muted hover:bg-ui-raised" aria-label="{{ __('Move up') }}"><x-ui.icon name="chevron-left" variant="micro" /></button>
                                     @endif
-                                    <button type="button" wire:click="removePriority({{ $index }})" class="grid size-6 place-items-center rounded-full text-ui-muted hover:bg-ui-raised" aria-label="{{ __('Delete') }}"><x-ui.icon name="x-mark" variant="micro" /></button>
+                                    <button type="button" wire:sort:ignore wire:click="removePriority({{ $index }})" class="grid size-6 place-items-center rounded-full text-ui-muted hover:bg-ui-raised" aria-label="{{ __('Delete') }}"><x-ui.icon name="x-mark" variant="micro" /></button>
                                 </span>
                             @endif
                         @endforeach
+                        </div>
                         <select x-on:change="if ($event.target.value) { $wire.addPriority(Number($event.target.value)); $event.target.value = '' }"
                             class="h-9 rounded-full border border-ui-line bg-ui-surface px-3 text-sm text-ui-ink">
                             <option value="">{{ __('Add a player') }}</option>
