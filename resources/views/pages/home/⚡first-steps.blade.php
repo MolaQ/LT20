@@ -23,7 +23,9 @@ new class extends Component
     public function mount(): void
     {
         $user = auth()->user();
-        if ($user === null || $user->first_steps_hidden_at !== null || ! Schema::hasColumn('users', 'first_steps_hidden_at')) {
+        // Ukryta lista wraca tylko na żądanie z menu „Więcej” (?kroki=1); „Ukryj” zapisuje ukrycie na stałe.
+        $asked = request()->boolean('kroki');
+        if ($user === null || ($user->first_steps_hidden_at !== null && ! $asked) || ! Schema::hasColumn('users', 'first_steps_hidden_at')) {
             return;
         }
         $this->done = [
@@ -66,6 +68,9 @@ new class extends Component
                 $steps[] = ['key' => 'push', 'icon' => 'bell', 'label' => __('Turn on notifications'), 'hint' => __('A reminder before the deadline'), 'url' => route('notifications.edit')];
             }
             $steps[] = ['key' => 'studio', 'icon' => 'play', 'label' => __('Open the live studio'), 'hint' => __('Your duels during the match'), 'url' => route('live-studio'), 'local' => 'lt-seen-studio'];
+            // Ostatni krok wypełnia wolne miejsce w rzędzie (bez pustej połówki przy nieparzystej liczbie kroków).
+            $n = count($steps);
+            $lastSpan = trim(($n % 2 === 1 ? 'col-span-2' : '') . ' ' . match ($n % 3) { 1 => 'lg:col-span-3', 2 => 'lg:col-span-2', default => 'lg:col-span-1' });
         @endphp
         <section x-data="{
                 done: @js($done),
@@ -77,7 +82,7 @@ new class extends Component
                     this.done.howto ??= false;
                     this.done.studio ??= false;
                     // Komplet: lista znika na stałe (po chwili, żeby gracz zobaczył gratulacje).
-                    if (this.count === this.total) setTimeout(() => $wire.hide(), 6000);
+                    if (this.count === this.total && ! {{ request()->boolean('kroki') ? 'true' : 'false' }}) setTimeout(() => $wire.hide(), 6000);
                 },
                 get total() { return Object.keys(this.done).length },
                 get count() { return Object.values(this.done).filter(Boolean).length },
@@ -99,7 +104,7 @@ new class extends Component
             </div>
             <ol class="grid grid-cols-2 gap-px bg-ui-line lg:grid-cols-3">
                 @foreach ($steps as $i => $step)
-                    <li class="bg-ui-surface">
+                    <li class="bg-ui-surface {{ $loop->last ? $lastSpan : '' }}">
                         <a href="{{ $step['url'] }}" wire:navigate class="group flex h-full items-center gap-2.5 px-3 py-2.5 transition hover:bg-ui-raised sm:gap-3 sm:px-4 sm:py-3"
                             x-bind:class="done.{{ $step['key'] }} && 'opacity-60'">
                             <span class="relative grid size-8 shrink-0 place-items-center rounded-full sm:size-9"

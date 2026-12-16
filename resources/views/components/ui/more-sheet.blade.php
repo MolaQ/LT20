@@ -26,6 +26,8 @@
         $links[] = [route('support').'#zapros', 'user-plus', __('Invite fans')];
     }
     if (auth()->check()) {
+        // Pierwsze kroki (16.12.2026): lista startowa zawsze pod ręką, także po „Ukryj” (strona główna z ?kroki=1).
+        $links[] = [route('home', ['kroki' => 1]), 'sparkles', __('First steps')];
         $links[] = [route('profile.edit'), 'cog', __('Settings')];
     }
     if (auth()->user()?->can(\App\Enums\Permission::DashboardAccess->value)) {

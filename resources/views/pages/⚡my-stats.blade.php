@@ -481,7 +481,7 @@ new #[Layout('layouts::shell')] class extends Component {
                     <ol class="flex gap-2.5">
                         {{-- Bieżący sezon (16.12.2026): stan na teraz, w ramce w barwie klubu --}}
                         @if ($this->seasonNow !== [])
-                            <li class="flex w-60 shrink-0 flex-col gap-1.5 rounded-xl border border-club/40 bg-club/[0.04] p-2" wire:key="hist-now">
+                            <li class="flex min-w-60 max-w-sm grow shrink-0 basis-60 flex-col gap-1.5 rounded-xl border border-club/40 bg-club/[0.04] p-2" wire:key="hist-now">
                                 <div class="flex items-baseline justify-between gap-2 px-1">
                                     <span class="truncate font-display text-sm font-bold">{{ $this->season->title }}</span>
                                     <span class="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-club"><span class="size-1.5 animate-pulse rounded-full bg-club"></span>{{ __('in progress') }}</span>
@@ -497,7 +497,7 @@ new #[Layout('layouts::shell')] class extends Component {
                             </li>
                         @endif
                         @foreach ($this->seasonsHistory as $past)
-                            <li class="flex w-60 shrink-0 flex-col gap-1.5 rounded-xl border border-ui-line p-2" wire:key="hist-{{ $past['season']->id }}">
+                            <li class="flex min-w-60 max-w-sm grow shrink-0 basis-60 flex-col gap-1.5 rounded-xl border border-ui-line p-2" wire:key="hist-{{ $past['season']->id }}">
                                 <div class="flex items-baseline justify-between gap-2 px-1">
                                     <span class="truncate font-display text-sm font-bold">{{ $past['season']->title }}</span>
                                     @if ($past['points'] > 0)
