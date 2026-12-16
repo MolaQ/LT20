@@ -290,7 +290,8 @@
                                         $mark = ['sure' => '+1', 'now' => '+1', 'possible' => '?', 'lost' => '0'][$state];
                                         $hint = ['sure' => __('certain'), 'now' => __('for now'), 'possible' => __('still possible'), 'lost' => __('no longer possible')][$state];
                                     @endphp
-                                    <span class="flex flex-col items-center rounded-lg px-1 py-1 {{ $partTile }}" title="{{ $what }}: {{ $hint }}">
+                                    <span class="{{ $part === 'exact' && $state === 'sure' ? 'ui-celebrate' : '' }} flex flex-col items-center rounded-lg px-1 py-1 {{ $partTile }}" title="{{ $what }}: {{ $hint }}"
+                                        @if ($part === 'exact' && $state === 'sure' && ($side['user_id'] ?? null) !== null && $side['user_id'] === auth()->id()) data-celebrate="exact-{{ $side['team_id'] }}-{{ implode('-', $n['tip_score']) }}-{{ $lech[0] }}-{{ $lech[1] }}" @endif>
                                         <span class="font-display text-sm font-bold">{{ $mark }}</span>
                                         <span>{{ $what }}</span>
                                     </span>
