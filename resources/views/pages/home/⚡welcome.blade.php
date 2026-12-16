@@ -489,7 +489,6 @@ new #[Layout('layouts::public')] class extends Component {
                             @if ($rivalStripe = \App\Models\Rival::stripe(\App\Models\Rival::colorsFor($item->opponent)))
                                 <span class="absolute inset-x-0 top-0 h-1" style="{{ $rivalStripe }}"></span>
                             @endif
-                            <x-rival-crest :name="$item->opponent" :size="64" class="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/4 {{ $itemCurrent ? 'opacity-20' : 'opacity-15 dark:opacity-20' }}" />
                             <span @class(['relative flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wide', 'text-(--club-accent)' => $itemCurrent, 'text-ui-muted' => !$itemCurrent])>
                                 <span class="truncate">{{ __('Matchday :number', ['number' => $number]) }}</span>
                                 <span class="shrink-0 tabular-nums">{{ $item->kickoff_at?->format($itemPlayed ? 'j.m' : 'j.m H:i') }}</span>
