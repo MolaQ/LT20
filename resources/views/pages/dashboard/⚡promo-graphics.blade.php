@@ -429,12 +429,12 @@ new class extends Component
                 </x-promo-frame>
             </x-graphic-card>
 
-            {{-- B8. Pula sparingów (11.12.2026): do 4 meczów w kolejce, automatyczna akceptacja, bot na 3 godziny przed meczem --}}
+            {{-- B8. Pula sparingów (11.12.2026): do 4 meczów w kolejce, automatyczna akceptacja, bot po rozliczeniu poprzedniej kolejki (16.12.2026) --}}
             @php
                 $poolRows = [
                     ['1', __('Join the friendly pool'), __('on the Friendlies page, one click')],
                     ['2', __('Challenges accepted for you'), __('and a rival at once in every matchday')],
-                    ['3', __('No rival 3 hours before kick-off?'), __('you play the best free bot')],
+                    ['3', __('No rival in the pool?'), __('you play the best free bot')],
                     ['4', __('Your players gain only experience'), __('it can help in cup matches')],
                 ];
             @endphp

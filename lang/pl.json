@@ -4598,5 +4598,13 @@
     "Visit to player": "Z wizyty do gracza",
     "Confirmed e-mail": "Potwierdzone",
     "Edit name and crest": "Zmień nazwę i herb",
-    "Description under the game name (footer)": "Opis pod nazwą gry (stopka)"
+    "Description under the game name (footer)": "Opis pod nazwą gry (stopka)",
+    "Friendly pool: join it on the Friendlies page and every free slot becomes a sure friendly. Right after the previous matchday is settled every free slot gets a rival: first another team from the pool you have not played yet, otherwise a bot, which tips and picks its squad like in any competition. If you join later, you get your rivals at once.": "Pula sparingów: dołącz do niej na stronie Sparingi, a każde wolne miejsce stanie się pewnym sparingiem. Zaraz po rozliczeniu poprzedniej kolejki każde wolne miejsce dostaje rywala: najpierw inną drużynę z puli, z którą jeszcze nie grałeś, a jeśli jej brak, bota, który typuje i wybiera skład jak w każdych rozgrywkach. Jeśli dołączysz później, rywali dostaniesz od razu.",
+    "On the Friendlies page: draw a rival, point at a team by its name, send a link to a friend or join the friendly pool. In the pool every free slot is a sure friendly and gets a rival automatically right after the previous matchday is settled.": "Na stronie Sparingi: wylosuj rywala, wskaż drużynę po nazwie, wyślij link znajomemu albo dołącz do puli sparingów. W puli każde wolne miejsce to pewny sparing, który zaraz po rozliczeniu poprzedniej kolejki dostaje rywala automatycznie.",
+    "Rival right after the previous matchday is settled. Set your squad now.": "Rywal zaraz po rozliczeniu poprzedniej kolejki. Skład ustaw już teraz.",
+    "Free slots get a rival right after the previous matchday is settled": "Wolne miejsca dostają rywala zaraz po rozliczeniu poprzedniej kolejki",
+    "In the pool you get rivals right after the previous matchday is settled.": "W puli dostajesz rywali zaraz po rozliczeniu poprzedniej kolejki.",
+    "pool rivals assigned after the previous matchday is settled": "przydział z puli po rozliczeniu poprzedniej kolejki",
+    "Assign rivals to all free slots of teams in the pool now, without waiting for the previous matchday to be settled.": "Przydziel rywali wszystkim wolnym miejscom drużyn z puli od razu, bez czekania na rozliczenie poprzedniej kolejki.",
+    "No rival in the pool?": "Brak rywala w puli?"
 }

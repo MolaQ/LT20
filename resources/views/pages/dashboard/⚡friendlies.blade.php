@@ -252,7 +252,7 @@ new class extends Component {
         $this->dispatch('ui-toast', text: __('Friendly pool updated.'), variant: 'success');
     }
 
-    /** Przydziela rywali wszystkim wolnym miejscom drużyn z puli od razu (zwykle robi to harmonogram 3 godziny przed meczem). */
+    /** Przydziela rywali wszystkim wolnym miejscom drużyn z puli od razu (zwykle robi to harmonogram po rozliczeniu poprzedniej kolejki). */
     public function fillNow(): void
     {
         abort_unless(auth()->user()?->hasRole('Admin'), 403);
@@ -298,7 +298,6 @@ new class extends Component {
         [__('In the pool'), collect($teams)->where('pool', true)->count()],
         [__('Arranged friendlies'), $arranged->where('status', Friendly::ACCEPTED)->count()],
     ];
-    $fillAt = $md?->kickoff_at?->copy()->subMinutes(FriendlyPairing::BOT_MINUTES_BEFORE);
     $heads = [
         ['no', '#', 'end'],
         ['name', __('Team'), 'start'],
@@ -317,9 +316,7 @@ new class extends Component {
                 <p class="text-xs font-bold uppercase tracking-wider opacity-80">
                     @if ($md)
                         {{ __('Matchday :number', ['number' => $md->number]) }} · {{ __('kick-off :time', ['time' => $md->kickoff_at?->timezone(config('app.timezone'))->format('d.m H:i')]) }}
-                        @if ($fillAt)
-                            · {{ __('pool rivals assigned from :time', ['time' => $fillAt->timezone(config('app.timezone'))->format('d.m H:i')]) }}
-                        @endif
+                        · {{ __('pool rivals assigned after the previous matchday is settled') }}
                     @else
                         {{ __('No open matchday for friendlies.') }}
                     @endif
@@ -394,7 +391,7 @@ new class extends Component {
                 <x-ui.text class="text-xs">{{ __('The friendly is accepted at once and both teams get a notification. In brackets: free friendly slots in this matchday.') }}</x-ui.text>
                 <x-ui.separator />
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <x-ui.text class="text-xs">{{ __('Assign rivals to all free slots of teams in the pool now, without waiting for the 3 hours before the match.') }}</x-ui.text>
+                    <x-ui.text class="text-xs">{{ __('Assign rivals to all free slots of teams in the pool now, without waiting for the previous matchday to be settled.') }}</x-ui.text>
                     <x-ui.button size="sm" variant="ghost" class="w-auto" wire:click="fillNow" wire:confirm="{{ __('Assign rivals to all free pool slots now?') }}">{{ __('Assign pool rivals now') }}</x-ui.button>
                 </div>
             </div>

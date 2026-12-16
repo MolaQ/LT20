@@ -523,7 +523,7 @@ new #[Layout('layouts::public')] class extends Component {
                     'type' => \App\Enums\CompetitionType::from($set),
                     'competition_id' => 'friendly-soon-'.$set,
                     'trophy' => \App\Support\Friendlies::COLORS,
-                    'status' => __('Rival at the latest 3 hours before the match. Set your squad now.'),
+                    'status' => __('Rival right after the previous matchday is settled. Set your squad now.'),
                     'friendly' => true,
                 ];
             }

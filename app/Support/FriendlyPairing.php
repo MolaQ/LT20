@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\CompetitionType;
+use App\Enums\MatchdayStatus;
 use App\Models\Automat;
 use App\Models\Bot;
 use App\Models\Competition;
@@ -20,23 +21,21 @@ use Throwable;
  * Automatyczne sparingi (decyzje MolaQ z 11.12.2026, zmienione 13.12.2026):
  *  - wyzwanie do drużyny od razu jest sparingiem (bez akceptacji), także losowanie na stronie sparingów,
  *  - pula sparingów: gracz w puli ma pewne miejsca w każdym wolnym typie rozgrywek (Friendlies::reservedInRound)
- *    i od razu ustawia na nie skład; od 3 godzin przed meczem każde wolne miejsce dostaje rywala: najpierw inny
+ *    i od razu ustawia na nie skład; od rozliczenia poprzedniej kolejki (16.12.2026, wcześniej 3 godziny przed meczem,
+ *    readyToPair) każde wolne miejsce dostaje rywala: najpierw inny
  *    gracz z puli (najpierw pary, które jeszcze ze sobą nie grały), potem automat, a na końcu bot (z listy sezonu,
  *    a gdy zabraknie, także pauzujący), więc żadne miejsce nie zostaje puste,
- *  - automaty są zawsze w puli (jak gracz po kliknięciu „Dołącz do puli”), a godzinę przed meczem dodatkowo łączą się w pary między sobą: najpierw każdy po jednym sparingu, potem po dwa itd.,
+ *  - automaty są zawsze w puli (jak gracz po kliknięciu „Dołącz do puli”), a po rozliczeniu poprzedniej kolejki dodatkowo łączą się w pary między sobą: najpierw każdy po jednym sparingu, potem po dwa itd.,
  *    aż do wolnych typów rozgrywek; para gra w kolejce najwyżej raz,
  *  - „najlepszy” i „najsłabszy” według listy sezonu z bieżących wyników: wyższa liga przed niższą, w lidze miejsce
  *    w tabeli; bez ligi na końcu.
  */
 final class FriendlyPairing
 {
-    /** Ile minut przed pierwszym gwizdkiem automaty łączą się w pary. */
-    public const MINUTES_BEFORE = 60;
-
-    /** Ile minut przed pierwszym gwizdkiem gracz z puli bez rywala dostaje bota. */
+    /** Najpóźniej tyle minut przed pierwszym gwizdkiem pula dostaje rywali, nawet gdy poprzednia kolejka czeka na rozliczenie. */
     public const BOT_MINUTES_BEFORE = 180;
 
-    /** Z harmonogramu (automats:run, co minutę): sparingi graczy z puli, a godzinę przed meczem pary automatów. */
+    /** Z harmonogramu (automats:run, co minutę): po rozliczeniu poprzedniej kolejki sparingi graczy z puli i pary automatów. */
     public static function run(): int
     {
         if (! Friendlies::on()) {
@@ -51,13 +50,14 @@ final class FriendlyPairing
 
             // Wyzwania sprzed zmiany zasad (13.12.2026) czekające na odpowiedź: przyjęte, a gdy się nie da, odwołane.
             $created = self::acceptWaiting($matchday);
-            // Od 3 godzin przed meczem wolne miejsca graczy z puli dostają rywali.
-            if ($matchday->kickoff_at !== null && now()->gte($matchday->kickoff_at->copy()->subMinutes(self::BOT_MINUTES_BEFORE))) {
-                $created += self::fill($matchday);
+            // Od rozliczenia poprzedniej kolejki (16.12.2026) wolne miejsca graczy z puli dostają rywali, a automaty pary.
+            if (! self::readyToPair($matchday)) {
+                return $created;
             }
+            $created += self::fill($matchday);
 
             $key = 'friendlies.automats-paired.'.$matchday->id;
-            if ($matchday->kickoff_at && now()->gte($matchday->kickoff_at->copy()->subMinutes(self::MINUTES_BEFORE)) && ! Cache::has($key)) {
+            if (! Cache::has($key)) {
                 $created += self::automats($matchday);
                 Cache::put($key, true, now()->addDays(2));
             }
@@ -68,6 +68,25 @@ final class FriendlyPairing
 
             return 0;
         }
+    }
+
+    /**
+     * Czy wolne miejsca puli dostają już rywali (16.12.2026): gdy wszystkie wcześniejsze kolejki sezonu są rozliczone
+     * (wtedy znane są już pary pucharów, więc i wolne typy rozgrywek), a najpóźniej 3 godziny przed meczem.
+     */
+    public static function readyToPair(Matchday $matchday): bool
+    {
+        if ($matchday->kickoff_at !== null && now()->gte($matchday->kickoff_at->copy()->subMinutes(self::BOT_MINUTES_BEFORE))) {
+            return true;
+        }
+
+        return ! Matchday::where('season_id', $matchday->season_id)
+            ->where('id', '!=', $matchday->id)
+            ->where('is_draft', false)
+            ->where('status', MatchdayStatus::Planned->value)
+            ->whereNotNull('kickoff_at')
+            ->where('kickoff_at', '<', $matchday->kickoff_at ?? now())
+            ->exists();
     }
 
     /** Gracz dopisuje się do puli: przyjmuje czekające wyzwania i ma pewne miejsca w najbliższej kolejce. */
@@ -88,9 +107,8 @@ final class FriendlyPairing
             }
         }
 
-        // Pewne miejsca (Friendlies::reservedInRound): rywale najpóźniej 3 godziny przed meczem, a na stronie od razu można
-        // losować albo wskazać rywala. Gdy do meczu zostało mniej niż 3 godziny, miejsca wypełniamy od razu.
-        if ($matchday->kickoff_at !== null && now()->gte($matchday->kickoff_at->copy()->subMinutes(self::BOT_MINUTES_BEFORE))) {
+        // Pewne miejsca (Friendlies::reservedInRound): po rozliczeniu poprzedniej kolejki rywale od razu (16.12.2026).
+        if (self::readyToPair($matchday)) {
             self::fill($matchday);
         }
 
@@ -157,7 +175,7 @@ final class FriendlyPairing
     }
 
     /**
-     * Wypełnienie wolnych miejsc graczy z puli (od 3 godzin przed meczem, co minutę): ich otwarte linki wygasają, potem
+     * Wypełnienie wolnych miejsc graczy z puli (od rozliczenia poprzedniej kolejki, co minutę): ich otwarte linki wygasają, potem
      * pary graczy z puli między sobą, a reszta miejsc po kolei z automatem albo z botem. Zwraca liczbę nowych sparingów.
      */
     public static function fill(Matchday $matchday): int

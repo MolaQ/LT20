@@ -168,11 +168,10 @@ class Guide
      */
     public static function friendlyRules(?string $locale = null): array
     {
-        $hours = intdiv(FriendlyPairing::BOT_MINUTES_BEFORE, 60);
         $body = '<p>'.self::text('A friendly is a match outside the competitions, only for prestige: no table points, no individual awards and no Hall of Fame points. It counts in your friendly record, the friendlies ranking and the Sparring partner badge.', [], $locale).'</p><ul>'
             .'<li>'.self::text('It is played in a competition type you have free in the matchday, with the squad of that type, and scored like a league duel. You arrange it until kick-off: draw a rival or point at one, and the friendly is arranged at once, without accepting and without undoing.', [], $locale).'</li>'
             .'<li>'.self::text('Each competition type you do not play in a matchday gives you one friendly: playing only in the league you can have up to 3 friendlies, and after a cup exit you get a friendly even if you play two Legends League duels. In friendlies questions are not active: only your score tip and your players count. The same pair plays at most one friendly in a matchday.', [], $locale).'</li>'
-            .'<li>'.self::text('Friendly pool: join it on the Friendlies page and every free slot becomes a sure friendly. Its card shows up at once in tips and squads, so you can set your squad right away. :hours hours before kick-off every free slot gets a rival: first another team from the pool you have not played yet, otherwise a bot, which tips and picks its squad like in any competition.', ['hours' => $hours], $locale).'</li>'
+            .'<li>'.self::text('Friendly pool: join it on the Friendlies page and every free slot becomes a sure friendly. Right after the previous matchday is settled every free slot gets a rival: first another team from the pool you have not played yet, otherwise a bot, which tips and picks its squad like in any competition. If you join later, you get your rivals at once.', [], $locale).'</li>'
             .'<li>'.self::text('Your fielded players get only experience and recovery from a friendly, like after a match. Their goals, assists and clean sheets decide only the friendly result and do not go into their history or statistics.', [], $locale).'</li>'
             .'</ul>';
 
@@ -187,7 +186,7 @@ class Guide
     public static function friendlyFaq(?string $locale = null): array
     {
         return [
-            [self::text('How do I get a friendly?', [], $locale), self::text('On the Friendlies page: draw a rival, point at a team by its name, send a link to a friend or join the friendly pool. In the pool every free slot is a sure friendly and gets a rival automatically 3 hours before kick-off at the latest.', [], $locale)],
+            [self::text('How do I get a friendly?', [], $locale), self::text('On the Friendlies page: draw a rival, point at a team by its name, send a link to a friend or join the friendly pool. In the pool every free slot is a sure friendly and gets a rival automatically right after the previous matchday is settled.', [], $locale)],
             [self::text('Do friendlies count for anything?', [], $locale), self::text('Only for prestige: the friendly record, the friendlies ranking and the Sparring partner badge. No table points, no awards such as MVP or the Golden Ball and no Hall of Fame points. Your players get experience and recovery like after a match.', [], $locale)],
             [self::text('Who becomes the Friendlies champion?', [], $locale), self::text('All friendlies of the season make one table (3 points for a win, 1 for a draw, friendlies with a bot count too). Its leader at the end of the season gets the Friendlies champion trophy in the trophy cabinet, without Hall of Fame points. The table is under Results, next to Liga Legend.', [], $locale)],
         ];
