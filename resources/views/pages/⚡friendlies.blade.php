@@ -204,7 +204,7 @@ new #[Layout('layouts::shell')] class extends Component {
     }
 
     /**
-     * Losowanie rywala (13.12.2026): losowo spośród drużyn z bębna, z którymi grałem najmniej razy w sezonie (najpierw
+     * Losowanie rywala (13.12.2026): losowo spośród drużyn z bębna (najpierw ludzie, automat tylko bez ludzi), z którymi grałem najmniej razy w sezonie (najpierw
      * te, z którymi jeszcze nie grałem). Sparing jest umówiony od razu i nie można go cofnąć. Zwraca id wylosowanej
      * drużyny (animacja bębna zatrzymuje się na niej), null: nie udało się.
      */
@@ -222,6 +222,11 @@ new #[Layout('layouts::shell')] class extends Component {
 
             return null;
         }
+
+        // Najpierw ludzie (16.12.2026): automat tylko wtedy, gdy w bębnie nie ma żadnego gracza z wolnym miejscem.
+        $automatIds = \App\Models\Automat::where('active', true)->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+        $humans = array_values(array_filter($pool, fn (array $row) => ! in_array($row['user']->id, $automatIds, true)));
+        $pool = $humans !== [] ? $humans : $pool;
 
         $met = $this->meetings;
         $fewest = min(array_map(fn (array $row) => $met[$row['user']->id] ?? 0, $pool));

@@ -21,12 +21,15 @@ use Throwable;
  * Automatyczne sparingi (decyzje MolaQ z 11.12.2026, zmienione 13.12.2026):
  *  - wyzwanie do drużyny od razu jest sparingiem (bez akceptacji), także losowanie na stronie sparingów,
  *  - pula sparingów: gracz w puli ma pewne miejsca w każdym wolnym typie rozgrywek (Friendlies::reservedInRound)
- *    i od razu ustawia na nie skład; od rozliczenia poprzedniej kolejki (16.12.2026, wcześniej 3 godziny przed meczem,
- *    readyToPair) każde wolne miejsce dostaje rywala: najpierw inny
- *    gracz z puli (najpierw pary, które jeszcze ze sobą nie grały), potem automat, a na końcu bot (z listy sezonu,
- *    a gdy zabraknie, także pauzujący), więc żadne miejsce nie zostaje puste,
- *  - automaty są zawsze w puli (jak gracz po kliknięciu „Dołącz do puli”), a po rozliczeniu poprzedniej kolejki dodatkowo łączą się w pary między sobą: najpierw każdy po jednym sparingu, potem po dwa itd.,
- *    aż do wolnych typów rozgrywek; para gra w kolejce najwyżej raz,
+ *    i od razu ustawia na nie skład; od rozliczenia poprzedniej kolejki (readyToPair) gracze z puli od razu łączą się
+ *    w pary między sobą (najpierw pary, które jeszcze ze sobą nie grały),
+ *  - ludzie przed maszynami (MolaQ, 16.12.2026): miejsce bez ludzkiego rywala czeka na kolejnych graczy z puli
+ *    i na losowanie. Dopiero 3 godziny przed meczem (fallback) dostaje automat, a na samym końcu bota (z listy sezonu,
+ *    a gdy zabraknie, także pauzującego), więc żadne miejsce nie zostaje puste. Sparingi z botami przydzielone
+ *    wcześniej są wtedy odwoływane (cancelEarlyBots), żeby ich miejsca dostały ludzi,
+ *  - automaty są zawsze w puli (jak gracz po kliknięciu „Dołącz do puli”), ale w pary z ludźmi i między sobą łączą się
+ *    dopiero 3 godziny przed meczem: najpierw każdy po jednym sparingu, potem po dwa itd., aż do wolnych typów
+ *    rozgrywek; para gra w kolejce najwyżej raz,
  *  - „najlepszy” i „najsłabszy” według listy sezonu z bieżących wyników: wyższa liga przed niższą, w lidze miejsce
  *    w tabeli; bez ligi na końcu.
  */
@@ -50,19 +53,16 @@ final class FriendlyPairing
 
             // Wyzwania sprzed zmiany zasad (13.12.2026) czekające na odpowiedź: przyjęte, a gdy się nie da, odwołane.
             $created = self::acceptWaiting($matchday);
-            // Od rozliczenia poprzedniej kolejki (16.12.2026) wolne miejsca graczy z puli dostają rywali, a automaty pary.
+            // Od rozliczenia poprzedniej kolejki gracze z puli łączą się w pary między sobą; automaty i boty dopiero
+            // 3 godziny przed meczem (16.12.2026), a wcześniejsze sparingi z botami są odwoływane.
             if (! self::readyToPair($matchday)) {
                 return $created;
             }
-            $created += self::fill($matchday);
-
-            $key = 'friendlies.automats-paired.'.$matchday->id;
-            if (! Cache::has($key)) {
-                $created += self::automats($matchday);
-                Cache::put($key, true, now()->addDays(2));
+            if (! self::fallback($matchday)) {
+                self::cancelEarlyBots($matchday);
             }
 
-            return $created;
+            return $created + self::fill($matchday);
         } catch (Throwable $e) {
             Log::error('Friendly pairing: '.$e->getMessage());
 
@@ -76,7 +76,7 @@ final class FriendlyPairing
      */
     public static function readyToPair(Matchday $matchday): bool
     {
-        if ($matchday->kickoff_at !== null && now()->gte($matchday->kickoff_at->copy()->subMinutes(self::BOT_MINUTES_BEFORE))) {
+        if (self::fallback($matchday)) {
             return true;
         }
 
@@ -87,6 +87,23 @@ final class FriendlyPairing
             ->whereNotNull('kickoff_at')
             ->where('kickoff_at', '<', $matchday->kickoff_at ?? now())
             ->exists();
+    }
+
+    /** Czy wolne miejsca dostają już automaty i boty (16.12.2026): dopiero 3 godziny przed pierwszym gwizdkiem. */
+    public static function fallback(Matchday $matchday): bool
+    {
+        return $matchday->kickoff_at !== null && now()->gte($matchday->kickoff_at->copy()->subMinutes(self::BOT_MINUTES_BEFORE));
+    }
+
+    /**
+     * Sparingi z puli z botem, przydzielone przed czasem (16.12.2026): odwołane, żeby ich miejsca dostali ludzie
+     * (gracze z puli i losowanie). Zwraca liczbę odwołanych.
+     */
+    public static function cancelEarlyBots(Matchday $matchday): int
+    {
+        return Friendly::where('matchday_id', $matchday->id)->where('origin', Friendly::ORIGIN_POOL)->whereNotNull('opponent_bot_id')
+            ->whereIn('status', [Friendly::PENDING, Friendly::ACCEPTED])->whereNull('settled_at')
+            ->update(['status' => Friendly::CANCELLED]);
     }
 
     /** Gracz dopisuje się do puli: przyjmuje czekające wyzwania i ma pewne miejsca w najbliższej kolejce. */
@@ -175,11 +192,14 @@ final class FriendlyPairing
     }
 
     /**
-     * Wypełnienie wolnych miejsc graczy z puli (od rozliczenia poprzedniej kolejki, co minutę): ich otwarte linki wygasają, potem
-     * pary graczy z puli między sobą, a reszta miejsc po kolei z automatem albo z botem. Zwraca liczbę nowych sparingów.
+     * Wypełnienie wolnych miejsc graczy z puli (od rozliczenia poprzedniej kolejki, co minutę): ich otwarte linki wygasają
+     * i gracze-ludzie z puli łączą się w pary między sobą. Gdy $fallback (domyślnie 3 godziny przed meczem, 16.12.2026):
+     * reszta miejsc ludzi dostaje automaty, automaty łączą się w pary, a na końcu każde wolne miejsce bota.
+     * Zwraca liczbę nowych sparingów.
      */
-    public static function fill(Matchday $matchday): int
+    public static function fill(Matchday $matchday, ?bool $fallback = null): int
     {
+        $fallback ??= self::fallback($matchday);
         // Automaty też są w puli (13.12.2026) i mają pewne miejsca jak gracze.
         $users = User::with('roles')->where('friendly_pool', true)->get()
             ->filter(fn (User $user) => Players::canPlay($user))->values();
@@ -191,14 +211,37 @@ final class FriendlyPairing
         Friendly::where('matchday_id', $matchday->id)->where('status', Friendly::PENDING)->whereNull('opponent_id')
             ->whereIn('challenger_id', $users->pluck('id'))->update(['status' => Friendly::CANCELLED]);
 
-        $open = $users->filter(fn (User $user) => Friendlies::blocker($user, $matchday) === null)->all();
-        $created = self::pairUp(array_values($open), $matchday);
+        // Najpierw ludzie z ludźmi (16.12.2026): automaty nie biorą udziału w parach graczy.
+        $automatIds = array_map(fn (User $user) => $user->id, self::automatUsers());
+        $open = $users->filter(fn (User $user) => Friendlies::blocker($user, $matchday) === null);
+        $humans = $open->reject(fn (User $user) => in_array($user->id, $automatIds, true))->values()->all();
+        $created = self::pairUp($humans, $matchday);
 
-        $rank = null;
-        foreach ($open as $user) {
-            // Każde wolne miejsce: automat, a gdy go brak, bot (bez limitu prób ponad liczbę typów rozgrywek).
+        if (! $fallback) {
+            return $created;
+        }
+
+        // 3 godziny przed meczem: wolne miejsca ludzi dostają automaty, potem automaty grają między sobą,
+        // a dopiero na końcu wolne miejsca (ludzi, potem automatów) dostają boty.
+        $rank = self::rank($matchday->season_id);
+        foreach ($humans as $user) {
             for ($i = 0; $i < Friendlies::MAX_FRIENDLIES && Friendlies::blocker($user, $matchday) === null; $i++) {
-                $friendly = self::withAutomat($user, $matchday, $rank ??= self::rank($matchday->season_id)) ?? self::withBot($user, $matchday);
+                if (self::withAutomat($user, $matchday, $rank) === null) {
+                    break;
+                }
+                $created++;
+            }
+        }
+
+        $key = 'friendlies.automats-paired.'.$matchday->id;
+        if (! Cache::has($key)) {
+            $created += self::automats($matchday);
+            Cache::put($key, true, now()->addDays(2));
+        }
+
+        foreach ($open as $user) {
+            for ($i = 0; $i < Friendlies::MAX_FRIENDLIES && Friendlies::blocker($user, $matchday) === null; $i++) {
+                $friendly = self::withAutomat($user, $matchday, $rank) ?? self::withBot($user, $matchday);
                 if ($friendly === null) {
                     Log::warning('Friendly pairing: no rival for user '.$user->id.' in matchday '.$matchday->id);
                     break;
@@ -368,7 +411,7 @@ final class FriendlyPairing
      *
      * @return array<int, User>
      */
-    private static function automatUsers(): array
+    public static function automatUsers(): array
     {
         return Automat::with('user.roles')->where('active', true)->get()
             ->map(fn (Automat $automat) => $automat->user)
