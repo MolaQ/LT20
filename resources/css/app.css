@@ -218,7 +218,7 @@
         --ui-good-soft: #dcf3e5;
         --ui-bad: #c2410c;
         --ui-bad-soft: #fde5d8;
-        --ui-nav: rgb(255 255 255 / 0.93);
+        --ui-nav: rgb(255 255 255 / 0.72);
         --ui-hero: linear-gradient(160deg, var(--club-primary), color-mix(in srgb, var(--club-primary) 45%, var(--club-deep)));
     }
 
@@ -239,7 +239,7 @@
         --ui-good-soft: rgb(74 222 128 / 0.14);
         --ui-bad: #fb923c;
         --ui-bad-soft: rgb(251 146 60 / 0.15);
-        --ui-nav: color-mix(in srgb, var(--ui-bg) 92%, transparent);
+        --ui-nav: color-mix(in srgb, var(--ui-bg) 70%, transparent);
         --ui-hero: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--club-primary) 45%, transparent), transparent 60%), var(--ui-surface);
     }
 }
@@ -304,6 +304,12 @@
 }
 ::view-transition-group(ui-main) {
     animation: none;
+}
+/* Wskaźnik aktywnej zakładki (dolny pasek i menu w nagłówku) przesuwa się do nowej pozycji przy zmianie strony. */
+::view-transition-group(ui-nav-pill),
+::view-transition-group(ui-top-pill) {
+    animation-duration: 0.32s;
+    animation-timing-function: cubic-bezier(0.3, 1.3, 0.5, 1);
 }
 @keyframes ui-page-out {
     to { opacity: 0; transform: translateY(-6px); }
