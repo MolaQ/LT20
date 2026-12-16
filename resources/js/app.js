@@ -6,6 +6,7 @@ import './share-image';
 import './fb-gallery';
 import './x-queue';
 import './carousel-video';
+import './count-up';
 import { registerImageCropper } from './image-cropper';
 import { registerBannerRotator } from './banner-rotator';
 import { registerLiveStudio } from './live-studio';
