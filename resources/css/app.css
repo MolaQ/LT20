@@ -1826,3 +1826,16 @@
         transform: none;
     }
 }
+
+/* Dokładny wynik trafiony (resources/js/celebrate.js, 16.12.2026): kafelek mieni się złotą poświatą. */
+.ui-celebrate {
+    position: relative;
+    box-shadow: 0 0 0 2px var(--club-accent), 0 0 18px -2px color-mix(in srgb, var(--club-accent) 70%, transparent);
+    animation: ui-celebrate 2.4s ease-in-out infinite;
+}
+@keyframes ui-celebrate {
+    50% { box-shadow: 0 0 0 2px var(--club-accent), 0 0 28px 2px color-mix(in srgb, var(--club-accent) 55%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ui-celebrate { animation: none; }
+}

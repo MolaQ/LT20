@@ -434,6 +434,8 @@ final class LiveTeam
 
         return [
             'team_id' => $team?->id,
+            // Właściciel zespołu: konfetti po dokładnym wyniku tylko u niego (resources/js/celebrate.js).
+            'user_id' => $team?->user_id,
             'name' => $team->name ?? '',
             'bot' => $team !== null && $team->user_id === null,
             // Herb zespołu w nagłówku karty strony (partials/live-side-card); null, gdy moduł herbów wyłączony.

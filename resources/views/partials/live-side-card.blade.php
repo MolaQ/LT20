@@ -71,7 +71,8 @@
                     };
                     $hint = ['sure' => __('certain'), 'now' => __('for now'), 'possible' => __('still possible'), 'lost' => __('no longer possible')][$state];
                 @endphp
-                <div class="{{ $class }} flex flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-center" title="{{ $what }}: {{ $hint }}">
+                <div class="{{ $class }} {{ $part === 'exact' && $state === 'sure' ? 'ui-celebrate' : '' }} flex flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-center" title="{{ $what }}: {{ $hint }}"
+                    @if ($part === 'exact' && $state === 'sure' && ($side['user_id'] ?? null) !== null && $side['user_id'] === auth()->id()) data-celebrate="exact-{{ $side['team_id'] }}-{{ implode('-', $n['tip_score']) }}-{{ $lech[0] ?? '' }}-{{ $lech[1] ?? '' }}" @endif>
                     <x-ui.icon :name="$icon" variant="mini" class="size-4" />
                     <span class="w-full truncate text-[11px] font-semibold leading-tight">{{ $what }}</span>
                 </div>
