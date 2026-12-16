@@ -81,9 +81,12 @@
                             @if ($match)
                                 {{-- Kliknięcie otwiera uniwersalne okno pojedynku (pages::home.duel-modal) --}}
                                 <button type="button" wire:click="$dispatch('show-duel', { id: {{ $match['fixture_id'] }} })" title="{{ __('Match details') }}"
-                                    class="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-surface text-center text-sm transition hover:shadow-md">
+                                    class="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-surface text-center text-sm transition hover:shadow-md">
+                                    @if (! empty($match['rival_team']))
+                                        <x-crest :team="$match['rival_team']" :size="56" class="pointer-events-none absolute -bottom-3 -right-2.5 opacity-15" />
+                                    @endif
                                     <span class="{{ $match['outcome'] ? $stripClasses[$match['outcome']] : ($match['score'] === null ? 'bg-amber-400' : 'bg-ui-line') }} block h-1.5 w-full"></span>
-                                    <span class="flex w-full flex-1 flex-col items-center gap-0.5 px-1.5 py-2">
+                                    <span class="relative flex w-full flex-1 flex-col items-center gap-0.5 px-1.5 py-2">
                                         <span class="w-full truncate text-xs font-medium">{{ $match['rival'] }}</span>
                                         <span class="flex items-center gap-1">
                                             @if ($match['outcome'])
