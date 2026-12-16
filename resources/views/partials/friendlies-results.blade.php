@@ -17,7 +17,8 @@
     $fAll = $this->friendlyMatches;
     $fMineList = $fAll->filter(fn ($f) => $fMe !== null && in_array($fMe, [(int) $f->challenger_id, (int) $f->opponent_id], true))->values();
     $fOthers = $fAll->reject(fn ($f) => $fMe !== null && in_array($fMe, [(int) $f->challenger_id, (int) $f->opponent_id], true))->values();
-    $fVisible = 6;
+    // Ile meczów innych graczy widać naraz obok tabeli (16.12.2026: 9, panel ma miejsce na wysokość tabeli).
+    $fVisible = 9;
     $fPerPage = 24;
     $fPages = max(1, (int) ceil($fAll->count() / $fPerPage));
 @endphp
@@ -114,6 +115,17 @@
             </div>
         </header>
 
+        {{-- Umów sparing (16.12.2026): na górze panelu, mieniący się przycisk w akcencie barw sparingów --}}
+        @auth
+            <a href="{{ route('friendlies') }}" wire:navigate
+                class="ui-shimmer group mb-1 flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide shadow-lg transition hover:-translate-y-0.5"
+                style="background: var(--c-accent); color: var(--c-bg1);">
+                <x-ui.icon name="hand-raised" variant="mini" class="size-5" />
+                {{ __('Arrange a friendly') }}
+                <x-ui.icon name="arrow-right" variant="mini" class="size-4 transition group-hover:translate-x-0.5" />
+            </a>
+        @endauth
+
         @if ($fAll->isEmpty())
             <div class="px-1 text-sm opacity-80">{{ __('No friendlies in this matchday.') }}</div>
             @php $fNext = $this->friendlyNextRound(); @endphp
@@ -143,9 +155,6 @@
             @endif
         @endif
 
-        @auth
-            <a href="{{ route('friendlies') }}" wire:navigate class="comp-accent mt-1 px-1 text-xs font-bold hover:underline">{{ __('Arrange a friendly') }} →</a>
-        @endauth
     </section>
 </div>
 
