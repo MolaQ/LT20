@@ -482,15 +482,20 @@ new #[Layout('layouts::public')] class extends Component {
                         @endphp
                         <a href="{{ $itemPlayed ? route('results') : route('tips', ['matchday_slug' => 'kolejka-' . $item->number]) }}" wire:navigate wire:key="strip-{{ $number }}"
                             title="{{ $item->is_home ? config('club.short_name') . ' – ' . $item->opponent : $item->opponent . ' – ' . config('club.short_name') }}" @if ($itemCurrent) data-current @endif
-                            @class(['min-w-36 flex-1 basis-0 snap-start rounded-xl px-3 py-2 transition hover:-translate-y-0.5',
+                            @class(['relative min-w-36 flex-1 basis-0 snap-start overflow-hidden rounded-xl px-3 py-2 transition hover:-translate-y-0.5',
                                 'bg-club text-club-ink shadow-sm' => $itemCurrent,
                                 'border border-ui-line bg-ui-surface' => !$itemCurrent])>
-                            <span @class(['flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wide', 'text-(--club-accent)' => $itemCurrent, 'text-ui-muted' => !$itemCurrent])>
+                            {{-- Barwy i delikatny herb rywala w tle (16.12.2026), jak na wyborze kolejki w typowaniu --}}
+                            @if ($rivalStripe = \App\Models\Rival::stripe(\App\Models\Rival::colorsFor($item->opponent)))
+                                <span class="absolute inset-x-0 top-0 h-1" style="{{ $rivalStripe }}"></span>
+                            @endif
+                            <x-rival-crest :name="$item->opponent" :size="64" class="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/4 {{ $itemCurrent ? 'opacity-20' : 'opacity-15 dark:opacity-20' }}" />
+                            <span @class(['relative flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wide', 'text-(--club-accent)' => $itemCurrent, 'text-ui-muted' => !$itemCurrent])>
                                 <span class="truncate">{{ __('Matchday :number', ['number' => $number]) }}</span>
                                 <span class="shrink-0 tabular-nums">{{ $item->kickoff_at?->format($itemPlayed ? 'j.m' : 'j.m H:i') }}</span>
                             </span>
                             @foreach ($rowsOf as [$teamName, $teamGoals, $isLech])
-                                <span class="mt-0.5 flex items-center justify-between gap-2 text-sm">
+                                <span class="relative mt-0.5 flex items-center justify-between gap-2 text-sm">
                                     <span @class(['truncate', 'font-bold' => $isLech, 'font-medium' => !$isLech])>{{ $teamName }}</span>
                                     <span class="font-display font-bold tabular-nums">{{ $itemPlayed ? $teamGoals : '–' }}</span>
                                 </span>
