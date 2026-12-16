@@ -455,12 +455,31 @@ new #[Layout('layouts::public')] class extends Component {
         </section>
 
         {{-- Zakładki nagród --}}
-        {{-- Równa siatka (12.12.2026): 9 zakładek to trzy rzędy po trzy, na telefonie po dwie, wszystkie tej samej szerokości --}}
-        <div id="pelna-tabela" class="grid scroll-mt-20 grid-cols-2 gap-1 rounded-2xl bg-ui-raised p-1 sm:grid-cols-3" role="tablist">
+        {{-- Równa siatka (12.12.2026): 9 zakładek to trzy rzędy po trzy, na telefonie po dwie, wszystkie tej samej szerokości.
+             Wyraźniejsze przyciski (16.12.2026): osobne kafle z ramką i ikoną w kolorze nagrody, wybrany w barwie klubu.
+             Tokeny motywu (ui-*, club), więc działa w jasnym i ciemnym. --}}
+        <div id="pelna-tabela" class="grid scroll-mt-20 grid-cols-2 gap-2 sm:grid-cols-3" role="tablist">
             @foreach ($tabs as $key => $tab)
-                <button type="button" role="tab" wire:click="show('{{ $key }}')" aria-selected="{{ $award === $key ? 'true' : 'false' }}"
-                    @class(['flex min-w-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-center text-sm font-bold transition', 'bg-ui-surface shadow' => $award === $key, 'text-ui-muted hover:text-ui-ink' => $award !== $key])>
-                    <x-ui.icon :name="$tab['icon']" variant="micro" class="shrink-0" /> <span class="truncate">{{ $tab['label'] }}</span>
+                @php $on = $award === $key; @endphp
+                <button type="button" role="tab" wire:click="show('{{ $key }}')" aria-selected="{{ $on ? 'true' : 'false' }}" wire:key="tab-{{ $key }}"
+                    @class([
+                        'group flex min-w-0 items-center gap-2.5 rounded-2xl border px-2.5 py-2 text-left text-sm font-bold transition sm:px-3 sm:py-2.5',
+                        'border-club bg-club text-club-ink shadow-md shadow-club/25 ring-2 ring-club/30' => $on,
+                        'border-ui-line bg-ui-surface text-ui-ink shadow-sm hover:-translate-y-0.5 hover:border-club/50 hover:shadow-md' => !$on,
+                    ])>
+                    <span @class([
+                        'grid size-8 shrink-0 place-items-center rounded-xl text-white shadow-sm sm:size-9',
+                        'bg-white/20 ring-1 ring-white/30' => $on,
+                        'bg-gradient-to-br '.($tab['grad'] ?? 'from-zinc-500 to-zinc-700') => !$on,
+                    ])>
+                        <x-ui.icon :name="$tab['icon']" variant="mini" class="size-4 sm:size-5" />
+                    </span>
+                    <span class="min-w-0 flex-1 truncate">{{ $tab['label'] }}</span>
+                    @if ($on)
+                        <x-ui.icon name="check-circle" variant="mini" class="hidden size-5 shrink-0 opacity-90 sm:block" />
+                    @else
+                        <x-ui.icon name="chevron-right" variant="micro" class="hidden size-4 shrink-0 text-ui-muted transition group-hover:translate-x-0.5 group-hover:text-club sm:block" />
+                    @endif
                 </button>
             @endforeach
         </div>
