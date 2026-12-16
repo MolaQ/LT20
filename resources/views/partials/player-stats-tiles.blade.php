@@ -23,6 +23,8 @@
     $scalpPercent = $humanRivals > 0 ? (int) round(collect($scalpList)->where('bot', false)->count() / $humanRivals * 100) : 0;
     $blackPercent = $humanRivals > 0 ? (int) round(collect($blackList)->where('bot', false)->count() / $humanRivals * 100) : 0;
     $played = $stats['won'] + $stats['drawn'] + $stats['lost'];
+    // Rywale-gracze, z którymi drużyna zagrała (bilanse bezpośrednie ze wszystkich sezonów).
+    $metRivals = count(\App\Support\PlayerStats::rivalRecords($user->id));
     $share = fn(int $count) => $played > 0 ? (int) round($count / $played * 100) : 0;
     // Grupy kafelków: [ikona, [etykieta, wartość, podpis, procent do koloru]...]
     $groups = [
@@ -45,6 +47,8 @@
             [__('Best matchday'), $stats['best_matchday'] ? __(':points pts', ['points' => $stats['best_matchday']['points']]) : '—', $stats['best_matchday'] ? __('Matchday :number: tip + offensive and defensive bonus', ['number' => $stats['best_matchday']['number']]) : __('Tip + offensive and defensive bonus'), $rel('best_points')],
             [__('Average offensive bonus'), $fmt($stats['avg_offense'], 2), __('Per competition'), $rel('avg_offense')],
             [__('Average defensive bonus'), $fmt($stats['avg_defense'], 2), __('Per competition'), $rel('avg_defense')],
+            // Średnio goli w meczu (16.12.2026): ósmy kafelek, żeby rzędy były pełne.
+            [__('Goals per match'), $played > 0 ? $fmt($stats['for'] / $played, 2) : '—', __('Conceded per match: :count', ['count' => $played > 0 ? $fmt($stats['against'] / $played, 2) : '—']), $rel('for')],
         ]],
         __('Rivals and distinctions') => ['fire', [
             [__('My scalps'), count($scalpList), __(':percent% of the players', ['percent' => $scalpPercent]), $humanRivals > 0 ? $scalpPercent : null],
@@ -54,6 +58,9 @@
             [__('Bricklayer'), $stats['mason'], __('Wins where your defensive bonus beat the rival\'s tip points and offensive bonus'), $rel('mason')],
             [__('Wizard'), $stats['wizard'], __('Wins despite 0 points for the tip'), $rel('wizard')],
             [__('Unlucky'), $stats['unlucky'], __('Losses despite a Koziołek'), $rel('unlucky', inverse: true)],
+            // Bilans skalpów i liczba rywali (16.12.2026): pełne dwa rzędy po cztery kafelki.
+            [__('Scalp balance'), (count($scalpList) - count($blackList) > 0 ? '+' : '') . (count($scalpList) - count($blackList)), __('Scalps minus the blacklist'), $humanRivals > 0 ? max(0, min(100, 50 + $scalpPercent - $blackPercent)) : null],
+            [__('Rivals met'), $metRivals, __('Different players you have played against'), $humanRivals > 0 ? (int) round($metRivals / $humanRivals * 100) : null],
         ]],
     ];
     // Pasek pod wartością w kolorze progu (czerwony < 35%, żółty 35-65%, zielony > 65%).
@@ -64,14 +71,14 @@
 <div class="space-y-4">
     @foreach ($groups as $groupTitle => [$groupIcon, $tiles])
         <x-lech-panel :title="$groupTitle" :icon="$groupIcon" wire:key="stats-group-{{ $loop->index }}">
-            {{-- Kafle w zawijanym rzędzie: ostatni rząd rozciąga się na całą szerokość, więc nie zostają puste miejsca --}}
-            <div class="flex flex-wrap gap-3">
+            {{-- Kafle w równej siatce (16.12.2026): każdy tego samego rozmiaru, po 8 w grupie, więc rzędy są pełne (2 lub 4 w rzędzie) --}}
+            <div class="grid auto-rows-fr grid-cols-2 gap-3 lg:grid-cols-4">
                 @foreach ($tiles as [$label, $value, $hint, $percent])
                     @php
                         $color = $stats['scored'] > 0 ? \App\Support\PlayerStats::percentColor($percent === null ? null : (float) $percent) : 'zinc';
                         $width = $percent === null ? 0 : max(3, min(100, (int) round((float) $percent)));
                     @endphp
-                    <div class="flex min-w-0 flex-[1_1_calc(50%-0.75rem)] flex-col gap-1 rounded-xl border border-ui-line bg-zinc-50/60 p-3 sm:flex-[1_1_calc(33.333%-0.75rem)] lg:flex-[1_1_calc(25%-0.75rem)] dark:bg-white/5" wire:key="tile-{{ $loop->parent->index }}-{{ $loop->index }}">
+                    <div class="flex min-w-0 flex-col gap-1 rounded-xl border border-ui-line bg-zinc-50/60 p-3 dark:bg-white/5" wire:key="tile-{{ $loop->parent->index }}-{{ $loop->index }}">
                         <div class="truncate text-[11px] font-semibold uppercase tracking-wide text-ui-muted" title="{{ $label }}">{{ $label }}</div>
                         <div class="{{ $valueClasses[$color] }} text-2xl font-black leading-tight tabular-nums">{{ $value }}</div>
                         <div class="h-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-white/10" title="{{ $percent === null ? '' : (int) round((float) $percent) . '%' }}">

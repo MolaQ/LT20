@@ -4663,5 +4663,10 @@
     "Form in the league": "Forma w lidze",
     "Points appear after the first settled matchday.": "Punkty pojawią się po pierwszej rozliczonej kolejce.",
     "You are not in a league this season.": "W tym sezonie nie grasz w lidze.",
-    "in progress": "w trakcie"
+    "in progress": "w trakcie",
+    "Conceded per match: :count": "Straconych na mecz: :count",
+    "Scalp balance": "Bilans skalpów",
+    "Scalps minus the blacklist": "Skalpy minus czarna lista",
+    "Rivals met": "Poznani rywale",
+    "Different players you have played against": "Różni gracze, z którymi grałeś"
 }
