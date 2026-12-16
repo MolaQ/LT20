@@ -556,6 +556,8 @@ new #[Layout('layouts::public')] class extends Component {
             </div>
         @endif
 
+        {{-- Tabela (16.12.2026): węższa i wyśrodkowana zamiast na całą szerokość, medale dla podium, pasek do lidera --}}
+        <div class="mx-auto flex w-full max-w-4xl flex-col gap-4">
         <x-lech-panel :title="$current['label']" :subtitle="$current['rule']" :icon="$current['icon']" flush :share="! $hasGraphic">
             @if ($hasGraphic)
                 <x-slot:actions>
@@ -563,7 +565,7 @@ new #[Layout('layouts::public')] class extends Component {
                 </x-slot:actions>
             @endif
             <div class="flex flex-wrap items-center gap-3 border-b border-ui-line p-3">
-                <div class="min-w-56 flex-1">
+                <div class="min-w-56 flex-1 basis-full md:basis-0">
                     <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" clearable :placeholder="__('Search team (min. 2 letters)')" />
                 </div>
                 @if ($award === 'scorers')
@@ -596,12 +598,12 @@ new #[Layout('layouts::public')] class extends Component {
 
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
-                    <thead class="bg-zinc-50 text-[11px] font-bold uppercase tracking-wider text-ui-muted dark:bg-white/5">
+                    <thead class="border-b border-ui-line bg-ui-raised/60 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                         <tr>
                             @php
                                 // Nagłówki do sortowania: klucz => [etykieta, podpowiedź, klasy komórki, wyrównanie].
                                 $right = 'hidden px-2 text-right sm:table-cell';
-                                $heads = ['rank' => ['#', '', 'w-14 py-2 ps-4 text-left', 'start']];
+                                $heads = ['rank' => ['#', '', 'w-14 py-2.5 ps-4 text-left', 'start']];
                                 if ($award !== 'scorers') {
                                     $heads['move'] = ['±', __('Change after the last matchday'), 'w-10 text-center', 'center'];
                                 }
@@ -645,11 +647,19 @@ new #[Layout('layouts::public')] class extends Component {
                             <th class="pe-4 ps-2 text-right" title="{{ __('Gap to the leader') }}">{{ __('Gap') }}</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-ui-line">
+                    <tbody class="divide-y divide-ui-line/70">
                         @forelse ($this->pageItems as $row)
                             @php
                                 $mine = $myTeam && $row['team_id'] === $myTeam;
                                 $outside = $row['rank'] === null;
+                                $medal = $outside ? null : match ($row['rank']) {
+                                    1 => 'bg-gradient-to-br from-amber-300 to-amber-500 text-zinc-900 shadow-md shadow-amber-500/30',
+                                    2 => 'bg-gradient-to-br from-zinc-200 to-zinc-400 text-zinc-900 shadow-md shadow-zinc-500/20',
+                                    3 => 'bg-gradient-to-br from-orange-300 to-orange-500 text-orange-950 shadow-md shadow-orange-500/25',
+                                    default => null,
+                                };
+                                // Pasek: ile wyniku lidera ma drużyna (Fair Play: mniej = lepiej, więc bez paska).
+                                $share = ($outside || $award === 'fair_play' || $leader <= 0) ? null : max(0, min(1, $row['value'] / $leader));
                             @endphp
                             {{-- Fair Play: drużyny z za małą liczbą minut pod kreską --}}
                             @if ($sort === '' && $outside && ($loop->first || $this->pageItems[$loop->index - 1]['rank'] !== null))
@@ -657,16 +667,28 @@ new #[Layout('layouts::public')] class extends Component {
                                     <td colspan="12" class="bg-zinc-50 px-4 py-2.5 text-xs font-bold text-ui-muted dark:bg-white/5">{{ __('Outside the ranking: too few minutes played by the designated players') }}</td>
                                 </tr>
                             @endif
-                            <tr wire:key="race-{{ $award }}-{{ $row['team_id'] }}" class="{{ $mine ? 'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' : '' }}" @if ($mine) id="moje-miejsce" @endif>
-                                <td class="py-2 ps-4">
-                                    <span class="{{ $mine ? 'bg-amber-400 text-zinc-900' : ($row['rank'] !== null && $row['rank'] <= 3 ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200' : 'bg-ui-raised text-ui-muted') }} grid size-7 place-items-center rounded-full text-[11px] font-black tabular-nums">{{ $row['rank'] ?? '–' }}</span>
+                            <tr wire:key="race-{{ $award }}-{{ $row['team_id'] }}" @class([
+                                'transition-colors',
+                                'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' => $mine,
+                                'bg-amber-500/[0.04]' => !$mine && $medal,
+                                'hover:bg-ui-raised/60' => !$mine,
+                            ]) @if ($mine) id="moje-miejsce" @endif>
+                                <td class="py-2.5 ps-4">
+                                    <span @class([
+                                        'grid size-8 place-items-center rounded-full text-xs font-black tabular-nums',
+                                        $medal => $medal,
+                                        'bg-ui-raised text-ui-muted ring-1 ring-ui-line' => !$medal,
+                                        'ring-2 ring-amber-400' => $mine,
+                                    ])>{{ $row['rank'] ?? '–' }}</span>
                                 </td>
                                 @if ($award !== 'scorers')
                                     <td class="text-center">@include('partials.award-move', ['move' => $row['move'], 'class' => ''])</td>
                                 @endif
-                                <td class="px-2 py-2">
+                                <td class="px-2 py-2.5">
+                                    <div class="flex items-center gap-2.5">
+                                    <x-crest :user-id="$row['user_id'] ?? null" :bot="$row['bot'] ?? false" :size="30" class="shrink-0" />
+                                    <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5">
-                                        <x-crest :user-id="$row['user_id'] ?? null" :bot="$row['bot'] ?? false" :size="20" />
                                         @if ($row['url'])
                                             <a href="{{ $row['url'] }}" wire:navigate class="{{ $row['bot'] ? 'italic' : '' }} font-semibold text-ui-ink hover:text-club hover:underline">{{ $row['name'] }}</a>
                                         @else
@@ -685,6 +707,8 @@ new #[Layout('layouts::public')] class extends Component {
                                             {{ __(':minutes of :need min needed', ['minutes' => number_format($row['minutes'], 0, ',', ' '), 'need' => number_format((int) ceil(\App\Support\HallOfFame::FAIR_PLAY_SHARE * $fairMax), 0, ',', ' ')]) }}
                                         </span>
                                     @endif
+                                    </div>
+                                    </div>
                                 </td>
                                 @if ($award === 'mvp')
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['outcomes'] }}</td>
@@ -707,7 +731,12 @@ new #[Layout('layouts::public')] class extends Component {
                                     // Strata do lidera; w Fair Play mniej = lepiej, poza klasyfikacją bez straty.
                                     $gap = $outside ? 0 : ($award === 'fair_play' ? $row['value'] - $leader : $leader - $row['value']);
                                 @endphp
-                                <td class="{{ $outside ? '' : 'text-club' }} px-2 text-right font-black tabular-nums">{{ \App\Support\AwardRace::show($award, $row['value']) }}</td>
+                                <td class="px-2 text-right">
+                                    <span class="{{ $outside ? '' : 'text-club' }} font-display text-lg font-black tabular-nums leading-none">{{ \App\Support\AwardRace::show($award, $row['value']) }}</span>
+                                    @if ($share !== null)
+                                        <span class="ms-auto mt-1 block h-1 w-14 overflow-hidden rounded-full bg-ui-raised"><span class="block h-full rounded-full {{ $medal ? 'bg-amber-400' : 'bg-club' }}" style="width: {{ round($share * 100) }}%"></span></span>
+                                    @endif
+                                </td>
                                 <td class="pe-4 ps-2 text-right tabular-nums text-ui-muted">{{ $gap > 0 ? '−' . \App\Support\AwardRace::show($award, $gap) : '–' }}</td>
                             </tr>
                         @empty
@@ -723,6 +752,7 @@ new #[Layout('layouts::public')] class extends Component {
         {{ $this->pageItems->links() }}
 
         <x-ui.text class="text-xs">{{ __('During the season a tie is decided by the higher league and then the higher place on the list. After the season, as in the rules, more trophies of the season decide first, then the higher place in the league table.') }}</x-ui.text>
+        </div>
 
         {{-- Pasek z moim miejscem, gdy mój wiersz nie jest na tej stronie tabeli --}}
         @if ($myRow && ! $myOnPage)
