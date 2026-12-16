@@ -46,7 +46,8 @@ Route::livewire('stars/{slug}', 'pages::star-player')->where('slug', '[0-9]+(-[a
 // Wyścig o nagrody indywidualne sezonu na żywo (MVP, Złota Piłka, Złoty But, Złote Rękawice, królowie strzelców).
 // Nagrody z przyjaznym adresem: /nagrody/golden-boot zamiast ?nagroda=golden_boot (SEO 09.12.2026).
 Route::livewire('nagrody/{award_slug?}', 'pages::awards')->where('award_slug', '[a-z-]+')->name('awards');
-Route::livewire('teams/{user}', 'pages::team-profile')->name('team.show');
+// Zakładki profilu w ścieżce (16.12.2026, przyjazne SEO): /teams/1-nazwa/nagrody zamiast ?widok=nagrody; stare linki przekierowuje mount.
+Route::livewire('teams/{user}/{widok?}', 'pages::team-profile')->where('widok', '[a-z]+')->name('team.show');
 Route::livewire('bots/{bot}', 'pages::bot-profile')->name('bot.show');
 
 // Premium i wsparcie (etap 15): cennik i płatność online, powiadomienia od Przelewy24 (bez CSRF, patrz bootstrap/app.php).

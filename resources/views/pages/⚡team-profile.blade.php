@@ -12,7 +12,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
-use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
@@ -28,8 +27,10 @@ use Livewire\Component;
 new #[Layout('layouts::public')] class extends Component {
     public User $user;
 
-    /** Zakładka: kadra (domyślna, 17.11.2026), przegląd (?widok=przeglad), wyniki (?widok=wyniki), statystyki (?widok=statystyki) albo nagrody (?widok=nagrody). */
-    #[Url(as: 'widok', except: 'kadra')]
+    /** Zakładki profilu; od 16.12.2026 w ścieżce adresu (/teams/1-nazwa/nagrody), kadra bez dopisku. */
+    public const TABS = ['kadra', 'przeglad', 'wyniki', 'statystyki', 'nagrody', 'odznaki', 'ustawienia'];
+
+    /** Zakładka: kadra (domyślna, 17.11.2026), przegląd, wyniki, statystyki, nagrody, odznaki albo ustawienia (właściciel). */
     public string $tab = 'kadra';
 
     /** Odświeżenie banera po zapisaniu herbu albo nazwy w zakładce „Ustawienia” (15.12.2026). */
@@ -40,12 +41,37 @@ new #[Layout('layouts::public')] class extends Component {
         $this->user->refresh();
     }
 
-    public function mount(User $user): void
+    public function mount(User $user, ?string $widok = null): void
     {
         $this->user = $user;
+
+        // Stary adres z parametrem (?widok=nagrody) przekierowujemy na ścieżkę, nieznaną zakładkę na kadrę.
+        $legacy = request()->query('widok');
+        if ($widok === null && is_string($legacy) && $legacy !== '') {
+            $this->redirect($this->tabUrl(in_array($legacy, self::TABS, true) ? $legacy : 'kadra'));
+
+            return;
+        }
+        $this->tab = in_array($widok, self::TABS, true) ? $widok : 'kadra';
+
         $this->countView();
         \App\Support\Seo::description(__(':team in #LechTYPER: trophies, Hall of Fame points and season history.', ['team' => $user->team_name ?: $user->name]));
         \App\Support\Seo::image(route('og.team', $user));
+    }
+
+    /** Adres profilu z zakładką w ścieżce; kadra (domyślna) bez dopisku. */
+    public function tabUrl(string $tab): string
+    {
+        return route('team.show', $tab === 'kadra' ? ['user' => $this->user] : ['user' => $this->user, 'widok' => $tab]);
+    }
+
+    /** Po kliknięciu zakładki podmieniamy adres w pasku przeglądarki bez przeładowania strony. */
+    public function updatedTab(): void
+    {
+        if (! in_array($this->tab, self::TABS, true)) {
+            $this->tab = 'kadra';
+        }
+        $this->js('history.replaceState(history.state, "", '.json_encode($this->tabUrl($this->tab)).')');
     }
 
     /** Wyświetlenie klubu: raz na sesję odwiedzającego; wejścia właściciela się nie liczą. */
@@ -560,6 +586,8 @@ new #[Layout('layouts::public')] class extends Component {
     @elseif ($tab === 'odznaki')
         @include('partials.team-badges', ['badges' => $this->badges, 'teamName' => $user->team_name ?: $user->name])
     @elseif ($tab === 'nagrody' && \App\Support\Modules::enabled(\App\Support\Modules::AWARDS))
+        {{-- Trofea drużyny nad wyścigiem o nagrody sezonu (16.12.2026) --}}
+        @include('partials.team-cabinet', ['cabinet' => $this->cabinet, 'icons' => $this->icons])
         @include('partials.team-awards', ['race' => $this->awardRace, 'teamName' => $user->team_name ?: $user->name, 'mine' => auth()->id() === $user->id])
     @elseif ($tab !== 'przeglad')
         @if ($this->teamSquad)
@@ -636,18 +664,7 @@ new #[Layout('layouts::public')] class extends Component {
     @endif
 
     {{-- Gablota --}}
-    <x-ui.card data-share-target class="space-y-4">
-        <div class="flex items-center justify-between gap-2">
-            <x-ui.heading size="lg">{{ __('Trophy cabinet') }}</x-ui.heading>
-            <x-share-image :title="__('Trophy cabinet')" class="text-ui-muted" />
-        </div>
-
-        @if (count($this->cabinet) === 0)
-            <x-ui.text>{{ __('No trophies yet.') }}</x-ui.text>
-        @else
-            <x-trophy-cabinet :items="$this->cabinet" :icons="$this->icons" />
-        @endif
-    </x-ui.card>
+    @include('partials.team-cabinet', ['cabinet' => $this->cabinet, 'icons' => $this->icons])
 
     {{-- Statystyki sezonu (jak zakładka Statystyki na /tips): swoje dla każdego, cudze w premium --}}
     @if ($this->currentSeason)
