@@ -174,8 +174,11 @@ new #[Layout('layouts::shell')] class extends Component {
             Forma (09.12.2026, przebudowa): duży pierścień formy obok kafelków ostatnich kolejek (kolor = wynik typu)
             i czterech liczników z paskami, zamiast trzech pustych pierścieni i osobnych kafelków.
         --}}
-        <x-ui.section-title>{{ __('Your form') }}</x-ui.section-title>
-        <x-ui.card class="grid items-center gap-5 sm:grid-cols-[auto_minmax(0,1fr)]">
+        @php $cmp = $rows !== [] ? $this->rivalCompare : null; @endphp
+        {{-- Na komputerach forma i porównanie z rywalem obok siebie (16.12.2026), na telefonie jedno pod drugim --}}
+        <div @class(['grid items-stretch gap-3.5', 'lg:grid-cols-2' => $cmp])>
+        <x-stats.card icon="arrow-trending-up" :title="__('Your form')" class="justify-between">
+            <div class="grid items-center gap-5 sm:grid-cols-[auto_minmax(0,1fr)]">
             <x-ui.ring :value="\App\Support\PremiumStats::form($rows)" color="gold" :label="__('form (last 5)')" class="[&>div:first-child]:size-28" />
             <div class="space-y-4">
                 <div>
@@ -201,7 +204,7 @@ new #[Layout('layouts::shell')] class extends Component {
                         </div>
                     @endif
                 </div>
-                <div class="grid grid-cols-2 gap-x-5 gap-y-3 lg:grid-cols-4">
+                <div @class(['grid grid-cols-2 gap-x-5 gap-y-3', 'lg:grid-cols-4' => !$cmp])>
                     @foreach ([
                         [__('correct outcomes'), $streaks['outcome'], $streaks['played'], 'bg-club'],
                         [__('exact scores'), $streaks['exact'], $streaks['played'], 'bg-gold'],
@@ -220,61 +223,14 @@ new #[Layout('layouts::shell')] class extends Component {
                     @endforeach
                 </div>
             </div>
-        </x-ui.card>
-
-        {{-- Punkty w kolejkach: podsumowanie nad wykresem, słupki o stałej szerokości (nie rozciągają się na pół ekranu) --}}
-        <x-ui.section-title>{{ __('Points per matchday') }}</x-ui.section-title>
-        <x-ui.card class="space-y-4">
-            @if ($rows === [])
-                <p class="text-sm text-ui-muted">{{ __('Charts appear after the first settled matchday.') }}</p>
-            @else
-                @php $peak = max(1, ...array_map(fn ($r) => $r['points'] + $r['bonus'], $rows)); @endphp
-                <div class="grid grid-cols-3 gap-2 text-center">
-                    @foreach ([
-                        [$tipSum, __('tip points'), 'bg-club'],
-                        [$bonusSum, __('bonus points'), 'bg-gold'],
-                        [number_format(($tipSum + $bonusSum) / max(1, count($rows)), 1, ',', ''), __('average per matchday'), null],
-                    ] as [$value, $label, $dot])
-                        <div class="rounded-xl bg-ui-raised px-2 py-2">
-                            <b class="ui-num block text-xl leading-none">{{ $value }}</b>
-                            <span class="mt-1 flex items-center justify-center gap-1 text-[11px] text-ui-muted">
-                                @if ($dot)<span class="{{ $dot }} inline-block size-2 rounded-full"></span>@endif
-                                {{ $label }}
-                            </span>
-                        </div>
-                    @endforeach
-                </div>
-                <div class="relative h-44 rounded-xl px-2 pt-5"
-                    style="background-image: repeating-linear-gradient(to top, var(--ui-line) 0 1px, transparent 1px 25%); background-position: 0 1.25rem;"
-                    x-data="{ on: false }" x-intersect.once="on = true">
-                    <div class="flex h-full items-end justify-center gap-2 sm:gap-3">
-                        @foreach ($rows as $i => $row)
-                            <div class="flex h-full w-full max-w-12 flex-col items-center justify-end gap-1" wire:key="bar-{{ $row['number'] }}"
-                                title="{{ __('MD :number', ['number' => $row['number']]) }}: {{ $row['points'] }} + {{ $row['bonus'] }}">
-                                <span class="ui-num text-xs font-bold">{{ $row['points'] + $row['bonus'] }}</span>
-                                <div class="flex w-full flex-col justify-end overflow-hidden rounded-t-md transition-[height] duration-700 ease-out"
-                                    :style="on ? 'height: {{ round(($row['points'] + $row['bonus']) / $peak * 100) }}%' : 'height: 0%'"
-                                    style="transition-delay: {{ $i * 60 }}ms">
-                                    <div class="bg-gold" style="flex: {{ $row['bonus'] }} 0 0"></div>
-                                    <div class="bg-club" style="flex: {{ $row['points'] }} 0 0"></div>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-                <div class="-mt-2 flex justify-center gap-2 px-2 sm:gap-3">
-                    @foreach ($rows as $row)
-                        <span class="w-full max-w-12 text-center text-[11px] text-ui-muted">{{ $row['number'] }}</span>
-                    @endforeach
-                </div>
-            @endif
-        </x-ui.card>
+            </div>
+        </x-stats.card>
 
         {{--
             Ty kontra rywal (09.12.2026): rywal w lidze z najbliższej kolejki. Cztery wskaźniki z paskami obok siebie
             i punkty w kolejkach parami słupków (Ty w barwie klubu, rywal szary).
         --}}
-        @if (($cmp = $this->rivalCompare) && $rows !== [])
+        @if ($cmp)
             @php
                 $theirs = $cmp['rows'];
                 $theirStreaks = \App\Support\PremiumStats::streaks($theirs);
@@ -289,8 +245,7 @@ new #[Layout('layouts::shell')] class extends Component {
                 $byNumber = collect($theirs)->keyBy('number');
                 $pairPeak = max(1, ...array_map(fn ($r) => $r['points'] + $r['bonus'], array_merge($rows, $theirs)));
             @endphp
-            <x-ui.section-title>{{ __('You vs your rival') }}</x-ui.section-title>
-            <x-ui.card class="space-y-4">
+            <x-stats.card icon="scale" :title="__('You vs your rival')">
                 <div class="flex items-center justify-between gap-3 text-sm font-semibold">
                     <span class="flex min-w-0 items-center gap-2"><x-crest :team="auth()->user()" :size="22" /><span class="truncate text-club">{{ __('You') }}</span></span>
                     <span class="text-xs font-bold uppercase tracking-wider text-ui-muted">vs</span>
@@ -312,7 +267,7 @@ new #[Layout('layouts::shell')] class extends Component {
                         </div>
                     @endforeach
                 </div>
-                <div class="flex h-28 items-end justify-center gap-2 sm:gap-3">
+                <div class="mt-auto flex h-28 items-end justify-center gap-2 sm:gap-3">
                     @foreach ($rows as $row)
                         @php $their = $byNumber->get($row['number']); @endphp
                         <div class="flex h-full w-full max-w-14 flex-col items-center justify-end gap-1" wire:key="cmp-{{ $row['number'] }}">
@@ -324,15 +279,179 @@ new #[Layout('layouts::shell')] class extends Component {
                         </div>
                     @endforeach
                 </div>
-            </x-ui.card>
+            </x-stats.card>
+        @endif
+        </div>
+
+
+
+        {{-- Punkty w kolejkach: podsumowanie nad wykresem, słupki o stałej szerokości (nie rozciągają się na pół ekranu) --}}
+        <x-stats.card icon="chart-bar" :title="__('Points per matchday')">
+            @if ($rows === [])
+                <p class="text-sm text-ui-muted">{{ __('Charts appear after the first settled matchday.') }}</p>
+            @else
+                @php $peak = max(1, ...array_map(fn ($r) => $r['points'] + $r['bonus'], $rows)); @endphp
+                <div class="grid grid-cols-3 gap-2 text-center lg:mx-auto lg:w-full lg:max-w-2xl">
+                    @foreach ([
+                        [$tipSum, __('tip points'), 'bg-club'],
+                        [$bonusSum, __('bonus points'), 'bg-gold'],
+                        [number_format(($tipSum + $bonusSum) / max(1, count($rows)), 1, ',', ''), __('average per matchday'), null],
+                    ] as [$value, $label, $dot])
+                        <div class="rounded-xl bg-ui-raised px-2 py-2.5 ring-1 ring-ui-line/60">
+                            <b class="ui-num block text-xl leading-none sm:text-2xl">{{ $value }}</b>
+                            <span class="mt-1 flex items-center justify-center gap-1 text-[11px] text-ui-muted">
+                                @if ($dot)<span class="{{ $dot }} inline-block size-2 rounded-full"></span>@endif
+                                {{ $label }}
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
+                @php $bestRow = collect($rows)->sortByDesc(fn ($r) => $r['points'] + $r['bonus'])->first(); @endphp
+                <div class="relative h-44 rounded-xl px-2 pt-5 sm:h-56 lg:h-64"
+                    style="background-image: repeating-linear-gradient(to top, var(--ui-line) 0 1px, transparent 1px 25%); background-position: 0 1.25rem;"
+                    x-data="{ on: false }" x-intersect.once="on = true">
+                    <div class="flex h-full items-end justify-center gap-2 sm:gap-3">
+                        @foreach ($rows as $i => $row)
+                            @php $isBest = $bestRow && $bestRow['number'] === $row['number'] && $row['points'] + $row['bonus'] > 0; @endphp
+                            <div class="flex h-full w-full max-w-12 flex-col items-center justify-end gap-1 lg:max-w-20" wire:key="bar-{{ $row['number'] }}"
+                                title="{{ __('MD :number', ['number' => $row['number']]) }}: {{ $row['points'] }} + {{ $row['bonus'] }}">
+                                <span @class(['ui-num text-xs font-bold sm:text-sm', 'text-gold' => $isBest])>@if ($isBest)★ @endif{{ $row['points'] + $row['bonus'] }}</span>
+                                <div class="flex w-full flex-col justify-end overflow-hidden rounded-t-md shadow-sm transition-[height] duration-700 ease-out"
+                                    :style="on ? 'height: {{ round(($row['points'] + $row['bonus']) / $peak * 100) }}%' : 'height: 0%'"
+                                    style="transition-delay: {{ $i * 60 }}ms">
+                                    <div class="bg-gold" style="flex: {{ $row['bonus'] }} 0 0"></div>
+                                    <div class="bg-club" style="flex: {{ $row['points'] }} 0 0"></div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="-mt-2 flex justify-center gap-2 px-2 sm:gap-3">
+                    @foreach ($rows as $row)
+                        <span class="w-full max-w-12 text-center text-[11px] text-ui-muted lg:max-w-20 lg:text-xs">{{ $row['number'] }}</span>
+                    @endforeach
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-ui-muted">
+                    <span class="inline-flex items-center gap-1.5"><span class="inline-block size-2.5 rounded-sm bg-club"></span>{{ __('tip points') }}</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="inline-block size-2.5 rounded-sm bg-gold"></span>{{ __('bonus points') }}</span>
+                </div>
+            @endif
+        </x-stats.card>
+
+        {{-- Co jeśli: punkty za typ dla każdego wyniku, z rywalem po pierwszym gwizdku --}}
+        @if ($this->focus)
+            @php
+                $rival = $this->rival;
+                $grid = \App\Support\PremiumStats::whatIf($this->myTip, $rival['tip'] ?? null);
+                $real = $this->focus->lech_goals !== null ? [$this->focus->lech_goals, $this->focus->opponent_goals] : null;
+                // Siatka w kolejności gospodarz (wiersze) i gość (kolumny); komórki i typy dalej z perspektywy Lecha.
+                $focusHome = (bool) $this->focus->is_home;
+                $hostName = (string) ($focusHome ? config('club.short_name') : $this->focus->opponent);
+                $guestName = (string) ($focusHome ? $this->focus->opponent : config('club.short_name'));
+                $range = range(0, \App\Support\PremiumStats::GRID);
+            @endphp
+            {{-- Na komputerach „co jeśli” i mapa typów obok siebie (16.12.2026), żeby siatka nie pływała w pustej karcie --}}
+            <div class="grid items-start gap-3.5 lg:grid-cols-2">
+            <x-stats.card icon="calculator" :title="__('What if? Matchday :number', ['number' => $this->focus->number])"
+                :hint="__('How many points your tip gets for every possible score of the match. Rows: goals of :home (host), columns: goals of :away (guest).', ['home' => $hostName, 'away' => $guestName])">
+                @if (!$this->myTip)
+                    <x-ui.button :href="route('tips')">{{ __('Make a tip') }}</x-ui.button>
+                @else
+                    <div class="flex flex-wrap items-center gap-2 text-sm">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-club/10 px-3 py-1 font-semibold text-club ring-1 ring-club/30">{{ __('Your tip :score', ['score' => $this->focus->orderScore($this->myTip[0], $this->myTip[1])]) }}</span>
+                        @if ($rival)
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-ui-raised px-3 py-1 font-semibold">{{ $rival['name'] }}: {{ $rival['tip'] ? $this->focus->orderScore($rival['tip'][0], $rival['tip'][1]) : __('hidden until kick-off') }}</span>
+                        @endif
+                    </div>
+                    <div class="overflow-x-auto" data-no-swipe>
+                        <table class="mx-auto border-separate border-spacing-1 text-center text-sm">
+                            <thead>
+                                <tr>
+                                    <th class="px-1 text-[10px] font-bold uppercase text-ui-muted">{{ mb_strtoupper($hostName) }} ↓ · {{ mb_strtoupper($guestName) }} →</th>
+                                    @foreach ($range as $guestGoals)
+                                        <th class="w-12 text-xs font-bold text-ui-muted sm:w-14 lg:w-12 xl:w-14">{{ $guestGoals }}</th>
+                                    @endforeach
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($range as $hostGoals)
+                                    <tr>
+                                        <th class="pe-2 text-right text-xs font-bold text-ui-muted">{{ $hostGoals }}</th>
+                                        @foreach ($range as $guestGoals)
+                                            @php
+                                                [$lech, $opponent] = \App\Support\ScoreLine::pair($focusHome, $hostGoals, $guestGoals);
+                                                $cell = $grid[$lech][$opponent];
+                                                $isReal = $real && $real[0] === $lech && $real[1] === $opponent;
+                                                $isMine = $this->myTip[0] === $lech && $this->myTip[1] === $opponent;
+                                                $tone = $cell['rival'] === null ? null : ($cell['me'] <=> $cell['rival']);
+                                            @endphp
+                                            <td @class([
+                                                'size-12 rounded-lg font-bold ui-num sm:size-14 lg:size-12 xl:size-14',
+                                                'bg-good-soft text-good' => $tone === 1,
+                                                'bg-bad-soft text-bad' => $tone === -1,
+                                                'bg-club text-club-ink' => $tone === null && $isMine,
+                                                'bg-club/15 text-club' => $tone === null && !$isMine && $cell['me'] > 0,
+                                                'bg-ui-raised text-ui-muted' => ($tone === 0) || ($tone === null && !$isMine && !$cell['me']),
+                                                'ring-2 ring-gold' => $isReal,
+                                                'ring-2 ring-club' => $isMine && $tone !== null,
+                                            ]) title="{{ $hostGoals }}:{{ $guestGoals }}">
+                                                <span class="text-base">{{ $cell['me'] }}</span>@if ($cell['rival'] !== null)<span class="text-[11px] font-semibold opacity-70">/{{ $cell['rival'] }}</span>@endif
+                                            </td>
+                                        @endforeach
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="text-xs text-ui-muted">
+                        @if ($rival && $rival['tip'])
+                            {{ __('Your points / your rival\'s points. Green: you win the tip duel, red: your rival does.') }}
+                        @else
+                            {{ __('The darkest cell is your tip. After kick-off you will also see your rival\'s points and who wins the duel for each score.') }}
+                        @endif
+                    </p>
+                @endif
+            </x-stats.card>
+
+            {{-- Mapa typów --}}
+            <x-stats.card icon="table-cells" :title="__('Tip map')">
+                @if (!$this->tipMap)
+                    <p class="text-sm text-ui-muted">{{ __('The map shows everyone\'s tips after kick-off.') }}</p>
+                @else
+                    <x-ui.segmented wire:model.live="mapScope" :options="['all' => __('Everyone'), 'league' => __('My league')]" />
+                    @php $map = $this->tipMap; @endphp
+                    {{-- Wiersze: gole gospodarza, kolumny: gole gościa (jak w siatce „co jeśli”) --}}
+                    <div class="grid gap-1" style="grid-template-columns: auto repeat({{ \App\Support\PremiumStats::GRID + 1 }}, minmax(0, 1fr))">
+                        <span class="text-[10px] font-bold uppercase leading-tight text-ui-muted">{{ $hostName }} ↓<br>{{ $guestName }} →</span>
+                        @foreach ($range as $guestGoals)
+                            <span class="text-center text-xs text-ui-muted">{{ $guestGoals }}{{ $guestGoals === \App\Support\PremiumStats::GRID ? '+' : '' }}</span>
+                        @endforeach
+                        @foreach ($range as $hostGoals)
+                            <span class="pe-1 text-end text-xs text-ui-muted">{{ $hostGoals }}{{ $hostGoals === \App\Support\PremiumStats::GRID ? '+' : '' }}</span>
+                            @foreach ($range as $guestGoals)
+                                @php
+                                    [$lech, $opponent] = \App\Support\ScoreLine::pair($focusHome, $hostGoals, $guestGoals);
+                                    $count = $map['grid'][$lech][$opponent];
+                                    $share = $count / $map['max'];
+                                @endphp
+                                <span class="grid aspect-square place-items-center rounded-lg text-xs font-bold ui-num"
+                                    style="background: color-mix(in oklab, var(--club-primary) {{ round($share * 85) }}%, var(--ui-raised)); color: {{ $share > .5 ? 'white' : 'inherit' }}">
+                                    {{ $count ?: '' }}
+                                </span>
+                            @endforeach
+                        @endforeach
+                    </div>
+                    <p class="text-xs text-ui-muted">{{ trans_choice(':count tip|:count tips', $map['count'], ['count' => $map['count']]) }}</p>
+                @endif
+            </x-stats.card>
+            </div>
         @endif
 
         {{--
             Historia sezonów (premium, 09.12.2026): kolumna na zakończony sezon, od najstarszego, z wynikami we wszystkich
             rozgrywkach w ich barwach (zwycięstwo z pucharem) i punktami Hall of Fame. Przewijanie jak w ścieżkach meczów.
         --}}
-        <x-ui.section-title>{{ __('Your seasons') }}</x-ui.section-title>
-        <x-ui.card>
+        <x-stats.card icon="calendar-days" :title="__('Your seasons')">
             @if ($this->seasonsHistory === [])
                 <p class="text-sm text-ui-muted">{{ __('Your history appears here after your first finished season.') }}</p>
             @else
@@ -362,7 +481,7 @@ new #[Layout('layouts::shell')] class extends Component {
                     </ol>
                 </x-ui.scroller>
             @endif
-        </x-ui.card>
+        </x-stats.card>
 
         {{-- Odznaki są na profilu drużyny (zakładka „Odznaki”), tu tylko skrót, żeby nie dublować --}}
         <a href="{{ route('team.show', ['user' => auth()->id(), 'widok' => 'odznaki']) }}" wire:navigate
@@ -374,113 +493,5 @@ new #[Layout('layouts::shell')] class extends Component {
             </span>
             <x-ui.icon name="arrow-right" variant="mini" class="size-5 text-ui-muted transition group-hover:translate-x-1 group-hover:text-club" />
         </a>
-
-        {{-- Co jeśli: punkty za typ dla każdego wyniku, z rywalem po pierwszym gwizdku --}}
-        @if ($this->focus)
-            @php
-                $rival = $this->rival;
-                $grid = \App\Support\PremiumStats::whatIf($this->myTip, $rival['tip'] ?? null);
-                $real = $this->focus->lech_goals !== null ? [$this->focus->lech_goals, $this->focus->opponent_goals] : null;
-                // Siatka w kolejności gospodarz (wiersze) i gość (kolumny); komórki i typy dalej z perspektywy Lecha.
-                $focusHome = (bool) $this->focus->is_home;
-                $hostName = (string) ($focusHome ? config('club.short_name') : $this->focus->opponent);
-                $guestName = (string) ($focusHome ? $this->focus->opponent : config('club.short_name'));
-                $range = range(0, \App\Support\PremiumStats::GRID);
-            @endphp
-            <x-ui.section-title>{{ __('What if? Matchday :number', ['number' => $this->focus->number]) }}</x-ui.section-title>
-            <x-ui.card class="space-y-4">
-                <p class="text-sm text-ui-muted">{{ __('How many points your tip gets for every possible score of the match. Rows: goals of :home (host), columns: goals of :away (guest).', ['home' => $hostName, 'away' => $guestName]) }}</p>
-                @if (!$this->myTip)
-                    <x-ui.button :href="route('tips')">{{ __('Make a tip') }}</x-ui.button>
-                @else
-                    <div class="flex flex-wrap items-center gap-2 text-sm">
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-club/10 px-3 py-1 font-semibold text-club ring-1 ring-club/30">{{ __('Your tip :score', ['score' => $this->focus->orderScore($this->myTip[0], $this->myTip[1])]) }}</span>
-                        @if ($rival)
-                            <span class="inline-flex items-center gap-1.5 rounded-full bg-ui-raised px-3 py-1 font-semibold">{{ $rival['name'] }}: {{ $rival['tip'] ? $this->focus->orderScore($rival['tip'][0], $rival['tip'][1]) : __('hidden until kick-off') }}</span>
-                        @endif
-                    </div>
-                    <div class="overflow-x-auto" data-no-swipe>
-                        <table class="mx-auto border-separate border-spacing-1 text-center text-sm">
-                            <thead>
-                                <tr>
-                                    <th class="px-1 text-[10px] font-bold uppercase text-ui-muted">{{ mb_strtoupper($hostName) }} ↓ · {{ mb_strtoupper($guestName) }} →</th>
-                                    @foreach ($range as $guestGoals)
-                                        <th class="w-12 text-xs font-bold text-ui-muted sm:w-14">{{ $guestGoals }}</th>
-                                    @endforeach
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($range as $hostGoals)
-                                    <tr>
-                                        <th class="pe-2 text-right text-xs font-bold text-ui-muted">{{ $hostGoals }}</th>
-                                        @foreach ($range as $guestGoals)
-                                            @php
-                                                [$lech, $opponent] = \App\Support\ScoreLine::pair($focusHome, $hostGoals, $guestGoals);
-                                                $cell = $grid[$lech][$opponent];
-                                                $isReal = $real && $real[0] === $lech && $real[1] === $opponent;
-                                                $isMine = $this->myTip[0] === $lech && $this->myTip[1] === $opponent;
-                                                $tone = $cell['rival'] === null ? null : ($cell['me'] <=> $cell['rival']);
-                                            @endphp
-                                            <td @class([
-                                                'size-12 rounded-lg font-bold ui-num sm:size-14',
-                                                'bg-good-soft text-good' => $tone === 1,
-                                                'bg-bad-soft text-bad' => $tone === -1,
-                                                'bg-club text-club-ink' => $tone === null && $isMine,
-                                                'bg-club/15 text-club' => $tone === null && !$isMine && $cell['me'] > 0,
-                                                'bg-ui-raised text-ui-muted' => ($tone === 0) || ($tone === null && !$isMine && !$cell['me']),
-                                                'ring-2 ring-gold' => $isReal,
-                                                'ring-2 ring-club' => $isMine && $tone !== null,
-                                            ]) title="{{ $hostGoals }}:{{ $guestGoals }}">
-                                                <span class="text-base">{{ $cell['me'] }}</span>@if ($cell['rival'] !== null)<span class="text-[11px] font-semibold opacity-70">/{{ $cell['rival'] }}</span>@endif
-                                            </td>
-                                        @endforeach
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    <p class="text-xs text-ui-muted">
-                        @if ($rival && $rival['tip'])
-                            {{ __('Your points / your rival\'s points. Green: you win the tip duel, red: your rival does.') }}
-                        @else
-                            {{ __('The darkest cell is your tip. After kick-off you will also see your rival\'s points and who wins the duel for each score.') }}
-                        @endif
-                    </p>
-                @endif
-            </x-ui.card>
-
-            {{-- Mapa typów --}}
-            <x-ui.section-title>{{ __('Tip map') }}</x-ui.section-title>
-            <x-ui.card class="space-y-3">
-                @if (!$this->tipMap)
-                    <p class="text-sm text-ui-muted">{{ __('The map shows everyone\'s tips after kick-off.') }}</p>
-                @else
-                    <x-ui.segmented wire:model.live="mapScope" :options="['all' => __('Everyone'), 'league' => __('My league')]" />
-                    @php $map = $this->tipMap; @endphp
-                    {{-- Wiersze: gole gospodarza, kolumny: gole gościa (jak w siatce „co jeśli”) --}}
-                    <div class="grid gap-1" style="grid-template-columns: auto repeat({{ \App\Support\PremiumStats::GRID + 1 }}, minmax(0, 1fr))">
-                        <span class="text-[10px] font-bold uppercase leading-tight text-ui-muted">{{ $hostName }} ↓<br>{{ $guestName }} →</span>
-                        @foreach ($range as $guestGoals)
-                            <span class="text-center text-xs text-ui-muted">{{ $guestGoals }}{{ $guestGoals === \App\Support\PremiumStats::GRID ? '+' : '' }}</span>
-                        @endforeach
-                        @foreach ($range as $hostGoals)
-                            <span class="pe-1 text-end text-xs text-ui-muted">{{ $hostGoals }}{{ $hostGoals === \App\Support\PremiumStats::GRID ? '+' : '' }}</span>
-                            @foreach ($range as $guestGoals)
-                                @php
-                                    [$lech, $opponent] = \App\Support\ScoreLine::pair($focusHome, $hostGoals, $guestGoals);
-                                    $count = $map['grid'][$lech][$opponent];
-                                    $share = $count / $map['max'];
-                                @endphp
-                                <span class="grid aspect-square place-items-center rounded-lg text-xs font-bold ui-num"
-                                    style="background: color-mix(in oklab, var(--club-primary) {{ round($share * 85) }}%, var(--ui-raised)); color: {{ $share > .5 ? 'white' : 'inherit' }}">
-                                    {{ $count ?: '' }}
-                                </span>
-                            @endforeach
-                        @endforeach
-                    </div>
-                    <p class="text-xs text-ui-muted">{{ trans_choice(':count tip|:count tips', $map['count'], ['count' => $map['count']]) }}</p>
-                @endif
-            </x-ui.card>
-        @endif
     @endif
 </div>
