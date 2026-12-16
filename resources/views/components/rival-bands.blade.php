@@ -11,7 +11,8 @@
         style="top: -20%; bottom: -20%; right: -0.75rem; width: 8rem; gap: 0.3rem; transform: skewX(-28deg);
             mask-image: linear-gradient(to left, #000 30%, transparent 95%); -webkit-mask-image: linear-gradient(to left, #000 30%, transparent 95%)">
         @foreach ($rbColors as $color)
-            <span style="height: 100%; width: 0.9rem; background: {{ $color }}"></span>
+            {{-- Biały czy granatowy pas zlewa się z tłem kafelka, więc dostaje kontur w kontrze (16.12.2026) --}}
+            <span style="height: 100%; width: 0.9rem; background: {{ $color }}; box-shadow: inset 0 0 0 2px {{ \App\Support\MatchdayGraphics::isLight($color) ? 'rgb(0 0 0 / 0.45)' : 'rgb(255 255 255 / 0.35)' }}"></span>
         @endforeach
     </span>
 @endif
