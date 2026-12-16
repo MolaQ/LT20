@@ -41,6 +41,12 @@ class Automat extends Model
     /** Strategia na mecz z botem: jak w rozgrywkach albo jedna ze strategii składu. */
     public const SQUAD_SAME = 'same';
 
+    /**
+     * Sparingi w ustawieniach składu (16.12.2026): osobny wiersz jak rozgrywki (strategia, liczba, na bota, miejsce
+     * w kolejności). Przy kilku sparingach w kolejce zawodnicy idą po kolei do rywali od najsilniejszego.
+     */
+    public const FRIENDLY = 'friendly';
+
     protected $fillable = ['user_id', 'tip_mode', 'tip_lech', 'tip_opponent', 'minutes_before', 'active', 'last_matchday_id', 'last_run_at',
         'squad_rules', 'squad_order', 'squad_priority', 'squad_override'];
 
@@ -108,7 +114,7 @@ class Automat extends Model
      */
     public function setOrder(): array
     {
-        $sets = Questions::sets();
+        $sets = [...Questions::sets(), self::FRIENDLY];
 
         return array_values(array_unique(array_merge(array_intersect($this->squad_order ?? [], $sets), $sets)));
     }
