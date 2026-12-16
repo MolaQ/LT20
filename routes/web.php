@@ -188,6 +188,10 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
     Route::livewire('panel/hall-of-fame', 'pages::dashboard.hall-of-fame')
         ->middleware('permission:season-list')
         ->name('dashboard.hall-of-fame');
+    // Grafiki w tle gabloty trofeów (16.12.2026)
+    Route::livewire('panel/cabinet-graphics', 'pages::dashboard.cabinet-backdrops')
+        ->middleware('permission:season-list')
+        ->name('dashboard.cabinet-backdrops');
     Route::livewire('panel/crests', 'pages::dashboard.crests')
         ->middleware('permission:season-list')
         ->name('dashboard.crests');
