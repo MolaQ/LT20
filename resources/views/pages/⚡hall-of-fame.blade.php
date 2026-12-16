@@ -200,9 +200,9 @@ new #[Layout('layouts::public')] class extends Component {
     $me = auth()->id();
     $podium = $this->ranking->take(3)->values();
     $medal = [
-        1 => ['ring' => 'ring-amber-400', 'badge' => 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200', 'order' => 'sm:order-2 sm:-translate-y-3'],
-        2 => ['ring' => 'ring-zinc-300', 'badge' => 'bg-zinc-300 text-zinc-800', 'order' => 'sm:order-1'],
-        3 => ['ring' => 'ring-orange-300', 'badge' => 'bg-orange-300 text-orange-950', 'order' => 'sm:order-3'],
+        1 => ['ring' => 'ring-amber-400', 'badge' => 'bg-gradient-to-br from-amber-300 to-amber-500 text-zinc-900 shadow-md shadow-amber-500/30', 'order' => 'sm:order-2 sm:-translate-y-3'],
+        2 => ['ring' => 'ring-zinc-300', 'badge' => 'bg-gradient-to-br from-zinc-200 to-zinc-400 text-zinc-900 shadow-md shadow-zinc-500/20', 'order' => 'sm:order-1'],
+        3 => ['ring' => 'ring-orange-300', 'badge' => 'bg-gradient-to-br from-orange-300 to-orange-500 text-orange-950 shadow-md shadow-orange-500/25', 'order' => 'sm:order-3'],
     ];
 @endphp
 
@@ -290,8 +290,9 @@ new #[Layout('layouts::public')] class extends Component {
             </div>
         @endunless
 
-        {{-- Filtry --}}
-        <div class="grid gap-3 rounded-2xl border border-ui-line bg-ui-surface p-4 sm:grid-cols-2">
+        {{-- Filtry i tabela (16.12.2026): węższa kolumna na środku zamiast na całą szerokość strony --}}
+        <div class="mx-auto flex w-full max-w-4xl flex-col gap-4">
+        <div class="grid gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3 shadow-sm sm:grid-cols-2 sm:p-4">
             <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" clearable :placeholder="__('Search team (min. 2 letters)')" />
             <x-ui.select wire:model.live="trophy">
                 <x-ui.select.option value="">{{ __('All teams') }}</x-ui.select.option>
@@ -300,9 +301,9 @@ new #[Layout('layouts::public')] class extends Component {
                     <x-ui.select.option :value="$key">{{ $label }}</x-ui.select.option>
                 @endforeach
             </x-ui.select>
-            <x-ui.filter-pills model="sort" :value="$sort" :label="__('Sort')" class="sm:col-span-2"
+            <x-ui.filter-pills model="sort" :value="$sort" :label="__('Sort')"
                 :options="['points' => __('Points'), 'trophies' => __('Trophies'), 'seasons' => __('Seasons')]" />
-            <x-ui.filter-pills model="perPage" :value="$perPage" :label="__('Per page')" class="sm:col-span-2" :options="[25 => 25, 50 => 50, 100 => 100]" />
+            <x-ui.filter-pills model="perPage" :value="$perPage" :label="__('Per page')" class="sm:justify-self-end" :options="[25 => 25, 50 => 50, 100 => 100]" />
             @if ($this->isFiltered())
                 <div class="flex items-center justify-between gap-2 text-sm sm:col-span-2">
                     <span class="text-ui-muted">{{ trans_choice(':count team found|:count teams found', $this->filtered->count(), ['count' => $this->filtered->count()]) }}</span>
@@ -313,31 +314,36 @@ new #[Layout('layouts::public')] class extends Component {
 
         {{-- Ranking --}}
         <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm">
-            <div class="lech-bar hidden grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)_4rem_7rem] gap-3 px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-white sm:grid">
+            <div class="lech-bar hidden grid-cols-[3rem_minmax(0,1.5fr)_minmax(0,1fr)_4rem_7rem] gap-3 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-white sm:grid">
                 <span>#</span><span>{{ __('Team') }}</span><span>{{ __('Trophies') }}</span><span class="text-right">{{ __('Seasons') }}</span><span class="text-right">{{ __('Points') }}</span>
             </div>
-            <ol class="divide-y divide-ui-line">
+            <ol class="divide-y divide-ui-line/70">
                 @forelse ($this->pageItems as $row)
                     @php
                         $mine = ! $row['bot'] && $me && $row['id'] === (int) $me;
                         $share = $leader > 0 ? max(2, round($row['total'] / $leader * 100)) : 0;
                     @endphp
                     <li wire:key="hof-{{ $kind }}-{{ $row['id'] }}"
-                        class="{{ $mine ? 'bg-amber-50 dark:bg-amber-500/10' : '' }} grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 sm:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)_4rem_7rem]">
-                        <span class="{{ $row['rank'] <= 3 ? ($medal[$row['rank']]['badge'] ?? '') : 'bg-ui-raised text-ui-muted' }} grid size-8 place-items-center rounded-full text-xs font-black tabular-nums">{{ $row['rank'] }}</span>
-                        <a href="{{ $row['url'] }}" wire:navigate class="{{ $row['bot'] ? 'italic' : '' }} truncate font-semibold hover:text-club hover:underline">
-                            <x-crest :user-id="$row['bot'] ? null : $row['id']" :bot="$row['bot']" :size="18" class="me-1 align-middle" />
-                            <x-supporter-name :user-id="$row['bot'] ? null : $row['id']">{{ $row['name'] }}</x-supporter-name>
-                            @if ($mine)<span class="ms-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold not-italic text-amber-950">{{ __('You') }}</span>@endif
+                        @class([
+                            'grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors sm:grid-cols-[3rem_minmax(0,1.5fr)_minmax(0,1fr)_4rem_7rem]',
+                            'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' => $mine,
+                            'bg-amber-500/[0.04]' => !$mine && $row['rank'] <= 3,
+                            'hover:bg-ui-raised/60' => !$mine,
+                        ])>
+                        <span class="{{ $row['rank'] <= 3 ? ($medal[$row['rank']]['badge'] ?? '') : 'bg-ui-raised text-ui-muted ring-1 ring-ui-line' }} grid size-8 place-items-center rounded-full text-xs font-black tabular-nums">{{ $row['rank'] }}</span>
+                        <a href="{{ $row['url'] }}" wire:navigate class="group flex min-w-0 items-center gap-2.5">
+                            <x-crest :user-id="$row['bot'] ? null : $row['id']" :bot="$row['bot']" :size="30" class="shrink-0" />
+                            <span class="{{ $row['bot'] ? 'italic' : '' }} min-w-0 truncate font-semibold group-hover:text-club group-hover:underline"><x-supporter-name :user-id="$row['bot'] ? null : $row['id']">{{ $row['name'] }}</x-supporter-name></span>
+                            @if ($mine)<span class="shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold not-italic text-amber-950">{{ __('You') }}</span>@endif
                         </a>
                         {{-- Punkty: na telefonie w pierwszym wierszu, na komputerze w ostatniej kolumnie --}}
                         <div class="text-right sm:order-last">
-                            <div class="whitespace-nowrap font-black tabular-nums">{{ \App\Support\HallOfFame::format($row['total']) }}</div>
-                            <div class="ms-auto mt-1 h-1 w-20 overflow-hidden rounded-full bg-ui-raised">
-                                <div class="h-full rounded-full bg-gradient-to-r from-lech-400 to-lech-700" style="width: {{ $share }}%"></div>
+                            <div class="whitespace-nowrap font-display text-lg font-black leading-none tabular-nums {{ $row['rank'] <= 3 ? 'text-gold' : 'text-club' }}">{{ \App\Support\HallOfFame::format($row['total']) }}</div>
+                            <div class="ms-auto mt-1.5 h-1.5 w-20 overflow-hidden rounded-full bg-ui-raised">
+                                <div class="h-full rounded-full {{ $row['rank'] <= 3 ? 'bg-gradient-to-r from-amber-300 to-amber-500' : 'bg-club' }}" style="width: {{ $share }}%"></div>
                             </div>
                         </div>
-                        <div class="col-span-3 col-start-2 flex flex-wrap items-center gap-1 sm:col-span-1 sm:col-start-auto">
+                        <div class="col-span-3 col-start-2 flex flex-wrap items-center gap-1 ps-10 sm:col-span-1 sm:col-start-auto sm:ps-0">
                             @forelse ($row['trophies'] as $key => $count)
                                 <span class="inline-flex items-center gap-0.5" title="{{ $trophyNames[$key] ?? $key }}">
                                     @if (isset($this->icons[$key]))
@@ -348,7 +354,7 @@ new #[Layout('layouts::public')] class extends Component {
                                     @if ($count > 1)<span class="text-xs text-ui-muted">×{{ $count }}</span>@endif
                                 </span>
                             @empty
-                                <span class="hidden text-xs text-zinc-400 sm:inline">—</span>
+                                <span class="hidden text-xs text-ui-muted sm:inline">—</span>
                             @endforelse
                             <span class="text-xs text-ui-muted sm:hidden">· {{ trans_choice(':count season|:count seasons', $row['seasons'], ['count' => $row['seasons']]) }}</span>
                         </div>
@@ -361,5 +367,6 @@ new #[Layout('layouts::public')] class extends Component {
         </div>
 
         {{ $this->pageItems->links() }}
+        </div>
     @endif
 </div>
