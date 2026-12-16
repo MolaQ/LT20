@@ -116,6 +116,7 @@ class TeamSquad
             'number' => $p->number,
             'pos' => $p->position->value,
             'posShort' => $p->position->short(),
+            'posLabel' => $p->position->label(),
             'posRank' => $posOrder[$p->position->value] ?? 9,
             'academy' => (bool) $p->is_academy,
             'form' => $form['players'][$p->id]['total'] ?? 0.0,

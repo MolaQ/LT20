@@ -8,7 +8,7 @@
 @php
     $styles = collect(\App\Support\CompetitionColors::order())->mapWithKeys(fn ($key) => [$key => \App\Support\CompetitionColors::style($key)])->all();
     $posTone = \App\Enums\PlayerPosition::tones();
-    $positions = ['all' => __('Everyone')] + collect(\App\Enums\PlayerPosition::cases())->mapWithKeys(fn ($pos) => [$pos->value => $pos->short()])->all();
+    $positions = ['all' => __('Everyone')] + collect(\App\Enums\PlayerPosition::cases())->mapWithKeys(fn ($pos) => [$pos->value => $pos->label()])->all();
     // Kolumny tabeli: klucz => [skrót, opis]; czyste konta i obrona tylko bramkarzom i obrońcom.
     $cols = [
         'fielded' => [__('Fielded'), __('Matchdays in the line-up')],
@@ -165,7 +165,7 @@
                     <span class="flex min-w-0 items-center gap-3">
                         <span x-bind:class="tone[p.pos]" class="grid size-11 shrink-0 place-items-center rounded-xl text-base font-black tabular-nums shadow-lg ring-2 ring-white/20" x-text="p.number ?? '–'"></span>
                         <span class="min-w-0">
-                            <span class="block text-[10px] font-bold uppercase tracking-widest text-lech-200" x-text="p.posShort"></span>
+                            <span class="mb-1 inline-block rounded-full bg-white/12 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-lech-100 ring-1 ring-white/15" x-text="p.posLabel"></span>
                             <span class="block truncate font-display text-lg font-bold leading-tight" x-text="p.name"></span>
                         </span>
                     </span>
@@ -200,11 +200,11 @@
                         class="comp-chip h-8 truncate rounded-full px-3 text-xs font-bold transition" x-text="comp.label"></button>
                 </template>
             </div>
-            <div class="flex w-full gap-1 rounded-full bg-ui-raised p-1 sm:inline-flex sm:w-auto">
+            <div class="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap">
                 @foreach ($positions as $posKey => $posLabel)
                     <button type="button" x-on:click="pos = '{{ $posKey }}'" title="{{ $posKey === 'all' ? $posLabel : \App\Enums\PlayerPosition::from($posKey)->label() }}"
                         x-bind:class="pos === '{{ $posKey }}' ? '{{ $posKey === 'all' ? 'bg-club text-club-ink' : \App\Enums\PlayerPosition::tones()[$posKey] }} shadow ring-2 ring-white/70 dark:ring-white/30' : '{{ $posKey === 'all' ? 'text-ui-muted hover:text-ui-ink' : \App\Enums\PlayerPosition::tones()[$posKey].' opacity-70 hover:opacity-100' }}'"
-                        class="h-8 min-w-10 flex-[1_0_auto] whitespace-nowrap rounded-full px-3 text-xs font-black ring-1 ring-black/5 transition">{{ $posLabel }}</button>
+                        class="{{ $posKey === 'all' ? 'col-span-2' : '' }} h-8 whitespace-nowrap rounded-full px-3 text-xs font-black ring-1 ring-black/5 transition">{{ $posLabel }}</button>
                 @endforeach
             </div>
         </div>
@@ -228,14 +228,17 @@
                             x-bind:class="[p.idle ? 'text-ui-muted opacity-60' : 'text-ui-ink', open === p.id ? 'bg-club/[0.08] shadow-[inset_4px_0_0_var(--club-primary)]' : '']"
                             class="cursor-pointer transition-colors hover:bg-ui-raised/60">
                             <td x-bind:class="sort === 'number' && 'bg-club/[0.07]'" class="py-2.5 pe-2 ps-4 text-center">
-                                <span x-bind:class="tone[p.pos]" x-bind:title="p.posShort"
+                                <span x-bind:class="tone[p.pos]" x-bind:title="p.posLabel"
                                     class="mx-auto grid size-9 place-items-center rounded-xl text-sm font-black tabular-nums shadow-sm ring-1 ring-black/10" x-text="p.number ?? '–'"></span>
                             </td>
                             <td x-bind:class="sort === 'name' && 'bg-club/[0.07]'" class="px-2.5 py-2.5">
-                                <span class="flex items-center gap-1.5 whitespace-nowrap text-[15px] font-semibold">
-                                    <span x-text="p.name"></span>
-                                    <span class="pos-tag" x-text="p.posShort"></span>
-                                    <template x-if="p.academy"><x-ui.icon name="academic-cap" variant="micro" class="shrink-0 text-lech-600 dark:text-lech-300" /></template>
+                                {{-- Pełna nazwa pozycji (16.12.2026): na telefonie pod nazwiskiem, na komputerze obok --}}
+                                <span class="flex flex-col items-start gap-0.5 whitespace-nowrap sm:flex-row sm:items-center sm:gap-1.5">
+                                    <span class="flex items-center gap-1.5 text-[15px] font-semibold">
+                                        <span x-text="p.name"></span>
+                                        <template x-if="p.academy"><x-ui.icon name="academic-cap" variant="micro" class="shrink-0 text-lech-600 dark:text-lech-300" /></template>
+                                    </span>
+                                    <span class="pos-tag" x-text="p.posLabel"></span>
                                 </span>
                             </td>
                             <td x-bind:class="sort === 'form' && 'bg-club/[0.07]'" class="px-2.5 py-2.5">
