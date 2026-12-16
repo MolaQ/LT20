@@ -325,12 +325,6 @@ new #[Layout('layouts::public')] class extends Component {
     $leader = ($this->ranking[0]['rank'] ?? null) !== null ? $this->ranking[0]['value'] : 0;
     // Fair Play: próg minut do klasyfikacji liczony od najbardziej zapracowanej drużyny.
     $fairMax = $award === 'fair_play' ? max(array_column($this->ranking, 'minutes') ?: [0]) : 0;
-    $tierTone = fn (int $tier) => match (true) {
-        $tier === 1 => 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200',
-        $tier <= 4 => 'bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-200',
-        $tier <= 10 => 'bg-zinc-100 text-zinc-700 dark:bg-white/10 dark:text-zinc-300',
-        default => 'bg-lime-100 text-lime-900 dark:bg-lime-500/20 dark:text-lime-200',
-    };
     $leagueName = fn (int $tier) => \App\Enums\League::tryFrom($tier)?->label() ?? '';
     $myRow = $myTeam ? collect($this->ranking)->firstWhere('team_id', $myTeam) : null;
     $myOnPage = $myRow && $this->pageItems->contains('team_id', $myTeam);
@@ -667,7 +661,11 @@ new #[Layout('layouts::public')] class extends Component {
                                     <td colspan="12" class="bg-zinc-50 px-4 py-2.5 text-xs font-bold text-ui-muted dark:bg-white/5">{{ __('Outside the ranking: too few minutes played by the designated players') }}</td>
                                 </tr>
                             @endif
-                            <tr wire:key="race-{{ $award }}-{{ $row['team_id'] }}" @class([
+                            {{-- Cały wiersz w barwach ligi drużyny (16.12.2026): pasek z lewej i gradient gasnący w prawo; własny wiersz zostaje złoty --}}
+                            @php $lc = \App\Support\CompetitionColors::for('league_' . (int) $row['tier']); @endphp
+                            <tr wire:key="race-{{ $award }}-{{ $row['team_id'] }}"
+                                @unless ($mine) style="background: linear-gradient(90deg, color-mix(in srgb, {{ $lc['bg2'] }} 22%, transparent), color-mix(in srgb, {{ $lc['bg2'] }} 6%, transparent) 55%, transparent); box-shadow: inset 4px 0 0 {{ $lc['bg2'] }};" @endunless
+                                @class([
                                 'transition-colors',
                                 'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' => $mine,
                                 'bg-amber-500/[0.04]' => !$mine && $medal,
@@ -701,7 +699,7 @@ new #[Layout('layouts::public')] class extends Component {
                                             <span class="rounded bg-ui-raised px-1.5 py-0.5 text-[11px] font-bold uppercase text-ui-muted">{{ __('Bot') }}</span>
                                         @endif
                                     </div>
-                                    <span class="{{ $tierTone($row['tier']) }} mt-0.5 inline-block rounded px-1.5 text-[11px] font-semibold">{{ $leagueName($row['tier']) }}</span>
+                                    <span class="mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-bold shadow-sm" style="background: linear-gradient(120deg, {{ $lc['bg1'] }}, {{ $lc['bg2'] }}); color: {{ $lc['ink'] }};">{{ $leagueName($row['tier']) }}</span>
                                     @if ($outside)
                                         <span class="mt-0.5 block text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                                             {{ __(':minutes of :need min needed', ['minutes' => number_format($row['minutes'], 0, ',', ' '), 'need' => number_format((int) ceil(\App\Support\HallOfFame::FAIR_PLAY_SHARE * $fairMax), 0, ',', ' ')]) }}
