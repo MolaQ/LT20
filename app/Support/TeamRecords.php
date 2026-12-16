@@ -77,7 +77,7 @@ final class TeamRecords
                     'rival_bot' => $team?->bot_id !== null,
                     'competition' => $competition ? ($competition->name ?: $competition->type->label()) : '',
                     'trophy' => $competition?->trophyKey(),
-                    'season' => $seasons->get($row->sid)?->title ?? '',
+                    'season' => $seasons->get($row->sid)->title ?? '',
                     'round' => (int) $row->rnd,
                 ];
             }, $records);
@@ -234,7 +234,7 @@ final class TeamRecords
                     'outcome' => $mine === $theirs && (int) $row->tb !== 0 ? ((int) $row->tb > 0 ? 'W' : 'L') : ($mine > $theirs ? 'W' : ($mine === $theirs ? 'D' : 'L')),
                     'competition' => $competition ? ($competition->name ?: $competition->type->label()) : '',
                     'trophy' => $competition?->trophyKey() ?? '',
-                    'season' => $seasons->get($row->sid)?->title ?? '',
+                    'season' => $seasons->get($row->sid)->title ?? '',
                     'round' => (int) $row->rnd,
                 ];
             }

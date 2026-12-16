@@ -62,7 +62,7 @@ final class PlayerStats
     /**
      * Postęp w rozgrywkach sezonu: miejsce w tabeli albo etap (puchar, Liga Legend).
      *
-     * @return array<int, array{name: string, type: CompetitionType, competition_id: int, entry_id: int, trophy: string, status: string, played: int, won: int, drawn: int, lost: int, points: ?int}>
+     * @return array<int, array{name: string, type: CompetitionType, competition_id: int, entry_id: int, slug: string, team_id: int, trophy: string, status: string, played: int, won: int, drawn: int, lost: int, points: ?int, matches: array<int, array{fixture_id: int, round: int, rival: string, score: ?string, outcome: ?string, tip_points: ?int, played: bool}>, eliminated_round: ?int}>
      */
     public static function competitions(User $user, Season $season): array
     {
