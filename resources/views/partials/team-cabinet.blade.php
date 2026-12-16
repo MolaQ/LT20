@@ -1,7 +1,7 @@
 {{--
     Gablota z trofeami drużyny (wydzielona 16.12.2026): w zakładkach „Przegląd” i „Nagrody” profilu. Parametry: $cabinet, $icons, opcjonalnie $standIn (false: właściciel ukrył trofeum zastępcze).
     Same trofea na półprzezroczystych kafelkach (x-trophy-cabinet). Drużyna bez trofeów dostaje trofeum zastępcze z panelu
-    (CabinetPlaceholder, np. puszka „Zero tituli”, przygaszona do 30%); znika przy pierwszym prawdziwym trofeum.
+    (CabinetPlaceholder, np. puszka „Zero tituli”, w pełnych kolorach); znika przy pierwszym prawdziwym trofeum.
 --}}
 @php
     $cabStandIn = count($cabinet) === 0 && ($standIn ?? true) ? \App\Models\CabinetPlaceholder::active() : null;

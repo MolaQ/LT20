@@ -6,7 +6,7 @@
     $items: lista {key, label, count, seasons, note?, faded?}; $icons: klucz => adres ikony;
     $scales: opcjonalnie klucz => procent (podgląd w panelu przed zapisem).
     Od 16.12.2026: sezony rzymskimi cyframi jako „SEZON I” albo „SEZONY: I, III”; note zamiast sezonów (np. „od zawsze”
-    pod trofeum zastępczym), faded = przygaszony puchar (trofeum zastępcze „Zero tituli”, 30% krycia).
+    pod trofeum zastępczym), faded = dawniej przygaszony puchar; od 16.12.2026 trofeum zastępcze stoi w pełnych kolorach (30% krycia było słabo widoczne na telefonie).
 --}}
 @props(['items' => [], 'icons' => [], 'scales' => []])
 
@@ -18,16 +18,15 @@
                 : \App\Support\HallOfFame::trophyScale($item['key']);
             $height = (int) round(96 * $scale / 100);
             $seasons = array_values($item['seasons'] ?? []);
-            $faded = ! empty($item['faded']);
         @endphp
         <div class="group relative flex h-full flex-col items-center gap-1.5 overflow-hidden rounded-2xl bg-ui-raised/45 p-4 text-center ring-1 ring-ui-line backdrop-blur-sm transition hover:bg-ui-raised/70"
             wire:key="cab-{{ $item['key'] }}">
             {{-- Delikatna poświata za pucharem --}}
-            <span @class(['pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(closest-side,rgb(245_158_11/0.16),transparent)]', 'opacity-0' => $faded]) aria-hidden="true"></span>
+            <span @class(['pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(closest-side,rgb(245_158_11/0.16),transparent)]']) aria-hidden="true"></span>
             {{-- Półka: stała wysokość, puchar przy dolnej krawędzi, cień pod spodem --}}
             <div class="relative flex h-24 w-full items-end justify-center pb-1">
                 <span class="absolute bottom-0 left-1/2 h-1.5 w-16 -translate-x-1/2 rounded-full bg-black/15 blur-[3px] dark:bg-black/40" aria-hidden="true"></span>
-                <div @class(['relative transition group-hover:-translate-y-0.5', 'opacity-30' => $faded]) style="height: {{ $height }}px">
+                <div @class(['relative transition group-hover:-translate-y-0.5']) style="height: {{ $height }}px">
                     @if (isset($icons[$item['key']]))
                         <img loading="lazy" decoding="async" src="{{ $icons[$item['key']] }}" alt="{{ $item['label'] }}" title="{{ $item['label'] }}" class="h-full w-auto object-contain drop-shadow-md">
                     @else
@@ -39,7 +38,7 @@
                 @endif
             </div>
             {{-- Nazwa w polu na dwie linie, sezony przy dolnej krawędzi: kafelki w rzędzie mają równe wysokości i wyrównane napisy --}}
-            <span @class(['relative mt-1 flex min-h-[2.5rem] items-center text-sm font-semibold leading-tight', 'text-ui-muted' => $faded])><span class="line-clamp-2">{{ $item['label'] }}</span></span>
+            <span @class(['relative mt-1 flex min-h-[2.5rem] items-center text-sm font-semibold leading-tight'])><span class="line-clamp-2">{{ $item['label'] }}</span></span>
             @if (filled($item['note'] ?? null))
                 <span class="relative mt-auto text-[11px] font-semibold uppercase tracking-wider text-ui-muted">{{ $item['note'] }}</span>
             @elseif ($seasons !== [])
