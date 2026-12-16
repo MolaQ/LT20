@@ -330,16 +330,20 @@ final class PlayerStats
 
     /**
      * Moje skalpy (premium): rywale-gracze (bez botów i zbanowanych), z którymi gracz ma lepszy bilans bezpośredni (więcej wygranych
-     * niż porażek) ze wszystkich sezonów i rozgrywek, od największej przewagi (wygrane minus porażki, potem Hall of Fame, potem nazwa).
+     * niż porażek, przy równych lepsza różnica bramek) ze wszystkich sezonów i rozgrywek, od największej przewagi
+     * (wygrane minus porażki, potem różnica bramek, potem Hall of Fame, potem nazwa).
      *
      * $blacklist = true: Czarna lista (premium), lustro skalpów: rywale z gorszym dla gracza bilansem
      * (więcej porażek niż wygranych), od największej straty (potem Hall of Fame). Obie listy w tym samym porządku od 16.12.2026.
      *
-     * @return list<array{id: int, name: string, owner: string, url: string, bot: bool, won: int, drawn: int, lost: int, hof: float}>
+     * @return list<array{id: int, name: string, owner: string, url: string, bot: bool, won: int, drawn: int, lost: int, for: int, against: int, hof: float}>
      */
     public static function scalps(User $user, bool $blacklist = false): array
     {
-        $records = array_filter(self::rivalRecords($user->id), fn ($r) => $blacklist ? $r['lost'] > $r['won'] : $r['won'] > $r['lost']);
+        // Kto jest skalpem, a kto na Czarnej liście: wygrane minus porażki, przy równych decyduje różnica bramek
+        // jak przy meczach bezpośrednich (16.12.2026). Pełny remis (też w bramkach) nie trafia na żadną listę.
+        $edge = fn (array $r): array => [$r['won'] - $r['lost'], $r['for'] - $r['against']];
+        $records = array_filter(self::rivalRecords($user->id), fn ($r) => $blacklist ? $edge($r) < [0, 0] : $edge($r) > [0, 0]);
 
         if ($records === []) {
             return [];
@@ -355,9 +359,9 @@ final class PlayerStats
         }
 
         if ($blacklist) {
-            usort($out, fn ($a, $b) => [$b['lost'] - $b['won'], $b['hof'], $a['name']] <=> [$a['lost'] - $a['won'], $a['hof'], $b['name']]);
+            usort($out, fn ($a, $b) => [$b['lost'] - $b['won'], $b['against'] - $b['for'], $b['hof'], $a['name']] <=> [$a['lost'] - $a['won'], $a['against'] - $a['for'], $a['hof'], $b['name']]);
         } else {
-            usort($out, fn ($a, $b) => [$b['won'] - $b['lost'], $b['hof'], $a['name']] <=> [$a['won'] - $a['lost'], $a['hof'], $b['name']]);
+            usort($out, fn ($a, $b) => [$b['won'] - $b['lost'], $b['for'] - $b['against'], $b['hof'], $a['name']] <=> [$a['won'] - $a['lost'], $a['for'] - $a['against'], $a['hof'], $b['name']]);
         }
 
         return $out;
@@ -368,25 +372,29 @@ final class PlayerStats
      * Strony meczu = kto grał miejscem w tej kolejce (team_scores, Ownership). Bez botów i zbanowanych kont (16.10.2026):
      * gracz i tak nie może już zmienić z nimi bilansu. Remis w pucharze rozstrzygnięty czasem typu = wygrana albo porażka.
      *
-     * @return array<int, array{won: int, drawn: int, lost: int}>
+     * Bramki (for, against) od 16.12.2026: różnica bramek rozstrzyga Skalpy i Czarną listę przy równym bilansie.
+     *
+     * @return array<int, array{won: int, drawn: int, lost: int, for: int, against: int}>
      */
     public static function rivalRecords(int $userId): array
     {
-        return PageCache::remember('rivals:'.$userId, function () use ($userId): array {
+        return PageCache::remember('rivals2:'.$userId, function () use ($userId): array {
             $sides = self::rivalSide($userId, 'home_entry_id', 'away_entry_id', 'rs.user_id as rival,
                 CASE WHEN f.home_goals > f.away_goals OR (f.home_goals = f.away_goals AND f.winner_entry_id = f.home_entry_id) THEN 1 ELSE 0 END as won,
-                CASE WHEN f.home_goals = f.away_goals AND f.winner_entry_id IS NULL THEN 1 ELSE 0 END as drawn')
+                CASE WHEN f.home_goals = f.away_goals AND f.winner_entry_id IS NULL THEN 1 ELSE 0 END as drawn,
+                f.home_goals as gf, f.away_goals as ga')
                 ->unionAll(self::rivalSide($userId, 'away_entry_id', 'home_entry_id', 'rs.user_id as rival,
                 CASE WHEN f.away_goals > f.home_goals OR (f.home_goals = f.away_goals AND f.winner_entry_id = f.away_entry_id) THEN 1 ELSE 0 END as won,
-                CASE WHEN f.home_goals = f.away_goals AND f.winner_entry_id IS NULL THEN 1 ELSE 0 END as drawn'));
+                CASE WHEN f.home_goals = f.away_goals AND f.winner_entry_id IS NULL THEN 1 ELSE 0 END as drawn,
+                f.away_goals as gf, f.home_goals as ga'));
 
             $out = [];
             foreach (DB::query()->fromSub($sides, 'x')
                 ->whereNotIn('rival', self::bannedIds())
                 ->groupBy('rival')
-                ->selectRaw('rival, SUM(won) as won, SUM(drawn) as drawn, COUNT(*) - SUM(won) - SUM(drawn) as lost')
+                ->selectRaw('rival, SUM(won) as won, SUM(drawn) as drawn, COUNT(*) - SUM(won) - SUM(drawn) as lost, SUM(gf) as gf, SUM(ga) as ga')
                 ->get() as $row) {
-                $out[(int) $row->rival] = ['won' => (int) $row->won, 'drawn' => (int) $row->drawn, 'lost' => (int) $row->lost];
+                $out[(int) $row->rival] = ['won' => (int) $row->won, 'drawn' => (int) $row->drawn, 'lost' => (int) $row->lost, 'for' => (int) $row->gf, 'against' => (int) $row->ga];
             }
 
             return $out;
