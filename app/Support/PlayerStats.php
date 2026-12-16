@@ -220,6 +220,43 @@ final class PlayerStats
     }
 
     /**
+     * Na tle wszystkich (profil drużyny, 16.12.2026): procent graczy z rozliczonymi kolejkami, od których drużyna ma
+     * wyższą wartość (0–100). Przy kluczach z $inverse niższa wartość jest lepsza. Brak wartości = null.
+     *
+     * @param  list<string>  $keys
+     * @param  list<string>  $inverse
+     * @return array<string, ?int>
+     */
+    public static function percentiles(User $user, Season $season, array $keys, array $inverse = []): array
+    {
+        $all = self::seasonAll($season);
+        $team = self::team($user, $season);
+        $mine = $team ? ($all[$team->id] ?? null) : null;
+
+        if ($mine === null || $mine['scored'] === 0) {
+            return [];
+        }
+
+        $rows = array_filter($all, fn ($row) => $row['scored'] > 0);
+        $out = [];
+        foreach ($keys as $key) {
+            $value = $mine[$key] ?? null;
+            $values = array_values(array_filter(array_column($rows, $key), fn ($v) => is_numeric($v)));
+            if (! is_numeric($value) || count($values) < 2) {
+                $out[$key] = null;
+
+                continue;
+            }
+            $worse = in_array($key, $inverse, true)
+                ? count(array_filter($values, fn ($v) => $v > $value))
+                : count(array_filter($values, fn ($v) => $v < $value));
+            $out[$key] = (int) round($worse / (count($values) - 1) * 100);
+        }
+
+        return $out;
+    }
+
+    /**
      * Statystyki sezonu dowolnego zespołu (do okna z drużyną na stronie wyników). Bot nie ma typów
      * do statystyk, więc ma tylko mecze.
      *
