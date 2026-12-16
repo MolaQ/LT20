@@ -89,8 +89,8 @@
             <div class="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap">
                 @foreach (['all' => __('Everyone')] + collect(\App\Enums\PlayerPosition::cases())->mapWithKeys(fn ($pos) => [$pos->value => $pos->label()])->all() as $posKey => $posLabel)
                     <button type="button" x-on:click="pos = '{{ $posKey }}'" title="{{ $posKey === 'all' ? $posLabel : \App\Enums\PlayerPosition::from($posKey)->label() }}"
-                        x-bind:class="pos === '{{ $posKey }}' ? '{{ $posKey === 'all' ? 'bg-club text-club-ink' : \App\Enums\PlayerPosition::tones()[$posKey] }} shadow ring-2 ring-white/70 dark:ring-white/30' : '{{ $posKey === 'all' ? 'text-ui-muted hover:text-ui-ink' : \App\Enums\PlayerPosition::tones()[$posKey].' opacity-45 hover:opacity-80' }}'"
-                        class="{{ $posKey === 'all' ? 'col-span-2' : '' }} h-8 whitespace-nowrap rounded-full px-3 text-xs font-black transition">{{ $posLabel }}</button>
+                        x-bind:class="pos === '{{ $posKey }}' ? 'border-club bg-club text-club-ink shadow-sm' : 'border-ui-line bg-ui-surface text-ui-muted hover:border-club/40 hover:text-ui-ink'"
+                        class="{{ $posKey === 'all' ? 'col-span-2' : '' }} h-8 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition">{{ $posLabel }}</button>
                 @endforeach
             </div>
             <div class="flex flex-wrap items-center gap-1">
@@ -114,6 +114,10 @@
                                     {{ $short }}<span x-show="sort === '{{ $sortKey }}'" x-text="dir > 0 ? '▲' : '▼'" class="text-[11px]"></span>
                                 </button>
                             </th>
+                            @if ($sortKey === 'number')
+                                {{-- Wychowankowie w osobnej, wąskiej kolumnie (16.12.2026) --}}
+                                <th class="w-8 px-1 py-2 text-center" title="{{ __('Academy') }}"><x-ui.icon name="academic-cap" variant="micro" class="mx-auto" /></th>
+                            @endif
                         @endforeach
                         @foreach ($tableCols as $col)
                             <th x-show="cols['{{ $col }}']" x-bind:class="sort === '{{ $col }}' && 'bg-club/[0.07]'" class="whitespace-nowrap px-2 py-2 text-right" title="{{ $statCols[$col][1] }}">
@@ -144,16 +148,15 @@
                             <td x-bind:class="sort === 'number' && 'bg-club/[0.07]'" class="ps-4 pe-2 py-2 text-center">
                                 <span class="{{ $posTone[$p->position->value] ?? 'bg-zinc-200 text-zinc-800' }} grid size-8 place-items-center rounded-lg text-xs font-black tabular-nums" title="{{ $p->position->label() }}">{{ $p->number ?? '–' }}</span>
                             </td>
+                            <td class="px-1 py-2 text-center">
+                                @if ($p->is_academy)
+                                    <x-ui.icon name="academic-cap" variant="mini" class="mx-auto text-lech-600 dark:text-lech-300" title="{{ __('Academy') }}" />
+                                @endif
+                            </td>
                             <td x-bind:class="sort === 'name' && 'bg-club/[0.07]'" class="px-2 py-2">
-                                <span class="flex flex-col items-start gap-0.5 whitespace-nowrap sm:flex-row sm:items-center sm:gap-1.5">
-                                    <span class="flex items-center gap-1.5 font-semibold {{ $idle ? '' : 'text-ui-ink' }}">
-                                        {{ $p->name }}
-                                        @if ($p->is_academy)
-                                            <x-ui.icon name="academic-cap" variant="micro" class="shrink-0 text-lech-600 dark:text-lech-300" title="{{ __('Academy') }}" />
-                                        @endif
-                                    </span>
-                                    <span class="pos-tag">{{ $p->position->label() }}</span>
-                                </span>
+                                {{-- Pozycja zwykłym tekstem pod nazwiskiem (16.12.2026) --}}
+                                <span class="block whitespace-nowrap font-semibold {{ $idle ? '' : 'text-ui-ink' }}">{{ $p->name }}</span>
+                                <span class="block text-xs text-ui-muted">{{ $p->position->label() }}</span>
                             </td>
                             <td x-bind:class="sort === 'total' && 'bg-club/[0.07]'" class="px-2 py-2">
                                 <div class="font-semibold tabular-nums text-club">{{ $exp($careerExp) }}</div>
