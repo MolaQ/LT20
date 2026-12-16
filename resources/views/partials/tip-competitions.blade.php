@@ -2,7 +2,7 @@
     „Twoje rozgrywki” obok wyniku: kafelek na każde rozgrywki gracza w sezonie, po dwa w wierszu (na wąskim telefonie
     jeden, 19.11.2026: w dwóch kolumnach nazwy i podpisy były ucięte do kilku liter), z etapem albo miejscem.
     Rozgrywki, w których gracz jeszcze gra: klik wybiera je dla składu i pytań, na kafelku wystawieni zawodnicy i odpowiedzi.
-    Rozgrywki, z których odpadł: wyszarzone, bez kliknięcia.
+    Rozgrywki, z których odpadł: od 16.12.2026 bez kafelka, a w ich miejscu sparing w tym typie rozgrywek (competitionTiles).
     16.11.2026: wyraźniej, że to przełącznik (ludzie nie wiedzieli, że poza Ekstraklasą trzeba ustawić też inne rozgrywki):
     nagłówek z liczbą rozgrywek, na wybranym kafelku „Teraz ustawiasz”, na pozostałych „Do ustawienia” albo „Ustawione”.
     18.11.2026: kafelki na całą wysokość obok okna wyniku, w każdym skład, suma doświadczenia, średnia forma

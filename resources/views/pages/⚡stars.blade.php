@@ -322,12 +322,13 @@ new #[Layout('layouts::public')] class extends Component {
                     @php
                         $row = $leader['row'];
                     @endphp
-                    <div wire:key="leader-{{ $loop->index }}" class="lech-banner relative overflow-hidden rounded-2xl p-4 text-white shadow-md {{ $loop->last ? 'col-span-2 md:col-span-1' : '' }}">
+                    <div wire:key="leader-{{ $loop->index }}" style="--i: {{ $loop->index }}" class="lech-banner ui-rise ui-shine ui-lift relative overflow-hidden rounded-2xl p-4 text-white shadow-md ring-1 ring-white/10 {{ $loop->last ? 'col-span-2 md:col-span-1' : '' }}">
+                        <span class="ui-stripes pointer-events-none absolute inset-0 opacity-40"></span>
                         <span class="pointer-events-none absolute -bottom-3 -right-1 select-none text-7xl font-black leading-none text-white/10 tabular-nums">{{ $row['number'] }}</span>
                         <div class="relative flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-lech-200">
-                            <x-ui.icon :name="$leader['icon']" variant="micro" />{{ $leader['label'] }}
+                            <span class="grid size-6 place-items-center rounded-lg bg-white/15 text-(--club-accent)"><x-ui.icon :name="$leader['icon']" variant="micro" /></span>{{ $leader['label'] }}
                         </div>
-                        <div class="relative mt-2 text-3xl font-black tabular-nums">{{ $leader['value'] }}@if ($leader['note'])<span class="ml-1.5 align-middle text-[10px] font-semibold uppercase tracking-wider text-white/60">{{ $leader['note'] }}</span>@endif</div>
+                        <div class="relative mt-2 font-display text-4xl font-bold tabular-nums text-(--club-accent)">{{ $leader['value'] }}@if ($leader['note'])<span class="ml-1.5 align-middle text-[10px] font-semibold uppercase tracking-wider text-white/60">{{ $leader['note'] }}</span>@endif</div>
                         <a href="{{ \App\Support\PlayerGraphics::url($row['player_id'], $row['name']) }}" wire:navigate class="relative mt-1 block truncate font-bold hover:underline">{{ $row['name'] }}</a>
                         <span class="relative flex min-w-0 items-center gap-1"><x-crest :user-id="$row['user_id']" :size="14" /><a href="{{ $row['url'] }}" wire:navigate class="block truncate text-xs text-white/70 hover:text-white hover:underline">{{ $row['club'] }}</a></span>
                     </div>
@@ -336,7 +337,7 @@ new #[Layout('layouts::public')] class extends Component {
         @endif
 
         {{-- Filtry --}}
-        <div class="space-y-3 rounded-2xl border border-ui-line bg-ui-surface p-4">
+        <div class="ui-rise space-y-3 rounded-2xl border border-ui-line bg-ui-surface p-4 shadow-sm" style="--i: 5">
             <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" clearable :placeholder="__('Search player or club (min. 2 letters)')" />
 
             <div class="flex flex-wrap items-center gap-3">
@@ -389,9 +390,10 @@ new #[Layout('layouts::public')] class extends Component {
                             $on = in_array($player->id, $picked, true);
                         @endphp
                         <button type="button" wire:click="togglePlayer({{ $player->id }})" wire:key="pick-{{ $player->id }}" title="{{ $player->position->label() }}"
-                            class="{{ $on ? 'border-lech-700 bg-club text-club-ink shadow' : 'border-ui-line bg-ui-surface text-ui-ink hover:border-lech-400' }} inline-flex items-center gap-1.5 rounded-full border py-0.5 pe-2.5 ps-0.5 text-xs font-semibold transition">
+                            class="{{ $on ? 'ui-pop border-club bg-club text-club-ink shadow-md ring-2 ring-club/30' : 'border-ui-line bg-ui-surface text-ui-ink hover:-translate-y-0.5 hover:border-club/50 hover:shadow-sm' }} inline-flex items-center gap-1.5 rounded-full border py-0.5 pe-2.5 ps-0.5 text-xs font-semibold transition active:scale-95">
                             <span class="{{ $posTone[$player->position->value] }} grid size-5 place-items-center rounded-full text-[10px] font-black tabular-nums">{{ $player->number ?? '–' }}</span>
                             {{ $player->name }}
+                            @if ($on)<x-ui.icon name="check" variant="micro" class="size-3.5" />@endif
                         </button>
                     @endforeach
                 </div>
@@ -404,7 +406,7 @@ new #[Layout('layouts::public')] class extends Component {
         <x-lech-panel :title="__('Game stars') . ' – ' . $seasonTitle" :subtitle="__('Click a column to sort.')" icon="star" flush>
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[42rem] text-[13px]">
-                    <thead class="bg-zinc-50 text-[11px] font-bold uppercase tracking-wider text-ui-muted dark:bg-white/5">
+                    <thead class="border-b border-ui-line bg-ui-raised/60 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                         <tr>
                             <th class="w-12 ps-4 pe-2 py-2 text-left">#</th>
                             @foreach (['number' => ['Nr', __('Number'), 'text-center w-10'], 'name' => [__('Footballer'), __('Player and club'), 'text-left']] as $sortKey => [$short, $long, $align])
@@ -423,7 +425,7 @@ new #[Layout('layouts::public')] class extends Component {
                             @endforeach
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-ui-line">
+                    <tbody class="ui-rows-in divide-y divide-ui-line/70">
                         @forelse ($this->pageItems as $row)
                             @php
                                 $mine = $me && $row['user_id'] === (int) $me;
@@ -432,12 +434,20 @@ new #[Layout('layouts::public')] class extends Component {
                                 $pct = $row['win_pct'];
                                 $pctTone = $pct === null ? 'text-zinc-400' : ($pct > 65 ? 'text-green-600 dark:text-green-400' : ($pct >= 35 ? 'text-yellow-600 dark:text-yellow-400' : 'text-red-600 dark:text-red-400'));
                             @endphp
-                            <tr wire:key="star-{{ $row['user_id'] }}-{{ $row['player_id'] }}" class="{{ $mine ? 'bg-amber-50 dark:bg-amber-500/10' : ($rival ? 'bg-sky-50 dark:bg-sky-500/10' : '') }} transition hover:bg-lech-50/70 dark:hover:bg-white/5">
-                                <td class="ps-3 pe-1.5 py-1.5">
-                                    <span class="{{ $row['rank'] <= 3 ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200' : 'bg-ui-raised text-ui-muted' }} grid size-6 place-items-center rounded-full text-[10px] font-black tabular-nums">{{ $row['rank'] }}</span>
+                            @php
+                                $medal = match ($row['rank']) {
+                                    1 => 'bg-gradient-to-br from-amber-300 to-amber-500 text-zinc-900 shadow-md shadow-amber-500/30',
+                                    2 => 'bg-gradient-to-br from-zinc-200 to-zinc-400 text-zinc-900 shadow-md shadow-zinc-500/20',
+                                    3 => 'bg-gradient-to-br from-orange-300 to-orange-500 text-orange-950 shadow-md shadow-orange-500/25',
+                                    default => 'bg-ui-raised text-ui-muted ring-1 ring-ui-line',
+                                };
+                            @endphp
+                            <tr wire:key="star-{{ $row['user_id'] }}-{{ $row['player_id'] }}" style="--i: {{ min($loop->index, 20) }}" class="{{ $mine ? 'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' : ($rival ? 'bg-sky-50 shadow-[inset_4px_0_0_#0ea5e9] dark:bg-sky-500/10' : '') }} transition-colors hover:bg-ui-raised/60">
+                                <td class="ps-3 pe-1.5 py-2">
+                                    <span class="{{ $medal }} grid size-7 place-items-center rounded-full text-[11px] font-black tabular-nums">{{ $row['rank'] }}</span>
                                 </td>
                                 <td class="px-1.5 py-1.5 text-center">
-                                    <span class="{{ $posTone[$row['position']->value] }} mx-auto grid size-7 place-items-center rounded-lg text-[11px] font-black tabular-nums" title="{{ $row['position']->label() }}">{{ $row['number'] ?? '–' }}</span>
+                                    <span class="{{ $posTone[$row['position']->value] }} mx-auto grid size-8 place-items-center rounded-lg text-xs font-black tabular-nums shadow-sm ring-1 ring-black/10" title="{{ $row['position']->label() }}">{{ $row['number'] ?? '–' }}</span>
                                 </td>
                                 <td class="px-1.5 py-1.5">
                                     <a href="{{ \App\Support\PlayerGraphics::url($row['player_id'], $row['name']) }}" wire:navigate title="{{ __(':name: where does he play best?', ['name' => $row['name']]) }}"
@@ -454,7 +464,7 @@ new #[Layout('layouts::public')] class extends Component {
                                     @php
                                         $value = $row[$col];
                                     @endphp
-                                    <td class="{{ $col === 'contribution' ? 'font-bold text-club' : '' }} px-1.5 py-1.5 text-right tabular-nums last:pe-4">
+                                    <td class="{{ $col === 'contribution' ? 'font-display text-base font-bold text-club' : '' }} {{ $sort === $col ? 'bg-club/[0.06]' : '' }} px-1.5 py-2 text-right tabular-nums last:pe-4">
                                         @if (in_array($col, ['clean_sheets', 'defense'], true) && ! $sheets)
                                             <span class="text-zinc-300 dark:text-zinc-600">·</span>
                                         @elseif ($col === 'win_pct')
@@ -494,9 +504,15 @@ new #[Layout('layouts::public')] class extends Component {
         </div>
 
         {{-- Filtry przyciskami obok tabeli (na telefonie pod spodem) --}}
-        <aside class="order-first space-y-4 rounded-2xl border border-ui-line bg-ui-surface p-4 lg:sticky lg:top-4 lg:order-none">
+        {{-- Na telefonie filtry zwinięte pod jednym przyciskiem (16.12.2026), żeby tabela była od razu widoczna --}}
+        <aside x-data="{ open: window.matchMedia('(min-width: 1024px)').matches }" class="ui-rise order-first rounded-2xl border border-ui-line bg-ui-surface p-4 shadow-sm lg:sticky lg:top-4 lg:order-none" style="--i: 6">
+            <button type="button" x-on:click="open = ! open" class="flex w-full items-center justify-between gap-2 text-sm font-bold lg:hidden">
+                <span class="inline-flex items-center gap-2"><x-ui.icon name="bars-3" variant="mini" class="size-5 text-club" />{{ __('Filters') }}</span>
+                <x-ui.icon name="chevron-down" variant="micro" class="transition" x-bind:class="open && 'rotate-180'" />
+            </button>
+            <div x-show="open" x-collapse class="space-y-4 pt-3 lg:pt-0">
             @php
-                $pill = fn (bool $on) => ($on ? 'border-lech-600 bg-lech-50 font-semibold text-club dark:bg-lech-950/50' : 'border-ui-line text-ui-ink hover:border-zinc-300') . ' rounded-full border px-3 py-1 text-xs transition';
+                $pill = fn (bool $on) => ($on ? 'border-club bg-club font-semibold text-club-ink shadow-sm' : 'border-ui-line text-ui-ink hover:-translate-y-0.5 hover:border-club/50') . ' rounded-full border px-3 py-1 text-xs transition active:scale-95';
                 $groups = [
                     [__('Season'), 'season', [0 => __('All seasons')] + $this->seasons->mapWithKeys(fn ($s) => [$s->id => $s->title])->all(), $season],
                     [__('Position'), 'position', ['' => __('Everyone')] + collect(PlayerPosition::cases())->mapWithKeys(fn ($pos) => [$pos->value => $pos->label()])->all(), $position],
@@ -518,6 +534,7 @@ new #[Layout('layouts::public')] class extends Component {
                     </div>
                 </div>
             @endforeach
+            </div>
         </aside>
         </div>
         <x-ui.text class="text-xs">{{ __('Only players\' teams are listed (no bots). Appearances count matches that took place (Legends League: each duel). Win % = won matches of the team in the competition type in which the player was fielded; a cup draw decided by tip time counts as a win or a loss.') }}</x-ui.text>

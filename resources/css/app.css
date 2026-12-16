@@ -1703,3 +1703,107 @@
     width: 120px;
     height: 125px;
 }
+
+/*
+ * Nowoczesne efekty (16.12.2026, Gwiazdy gry i karty statystyk): wejście kafelków z kolejnym opóźnieniem (--i),
+ * połysk przesuwający się po najechaniu, uniesienie z poświatą w barwie klubu i wjazd wierszy tabeli.
+ * Bez ruchu przy prefers-reduced-motion (też globalna reguła .ui-shell wyżej).
+ */
+@keyframes ui-rise {
+    from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes ui-row-in {
+    from {
+        opacity: 0;
+        transform: translateX(-8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes ui-pop {
+    0% {
+        transform: scale(0.9);
+    }
+
+    60% {
+        transform: scale(1.06);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+
+.ui-rise {
+    animation: ui-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+.ui-rows-in > tr {
+    animation: ui-row-in 0.45s ease-out both;
+    animation-delay: calc(var(--i, 0) * 25ms);
+}
+
+.ui-pop {
+    animation: ui-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.ui-shine {
+    position: relative;
+    isolation: isolate;
+}
+
+.ui-shine::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    border-radius: inherit;
+    background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.22) 50%, transparent 70%);
+    transform: translateX(-130%);
+    transition: transform 0.9s ease;
+}
+
+.ui-shine:hover::before {
+    transform: translateX(130%);
+}
+
+.ui-lift {
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ui-lift:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 32px -12px color-mix(in oklab, var(--club-primary) 60%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .ui-rise,
+    .ui-rows-in > tr,
+    .ui-pop {
+        animation: none;
+    }
+
+    .ui-shine::before {
+        display: none;
+    }
+
+    .ui-lift:hover {
+        transform: none;
+    }
+}
