@@ -144,40 +144,60 @@ new #[Layout('layouts::public')] class extends Component
     @if ($this->table === [])
         <x-ui.card class="text-sm text-ui-muted">{{ __('No friendlies played in this season yet.') }}</x-ui.card>
     @else
-        <x-ui.card class="overflow-x-auto">
+        {{-- Tabela sparingów (16.12.2026): węższa na środku, herby, medale dla podium, podświetlony mój wiersz --}}
+        <div class="mx-auto w-full max-w-4xl overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm">
+            <div class="overflow-x-auto">
             <table class="w-full text-sm">
-                <thead class="text-xs uppercase tracking-wider text-ui-muted">
+                <thead class="border-b border-ui-line bg-ui-raised/60 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                     <tr>
-                        <th class="py-1.5 pe-2 text-start">#</th>
-                        <th class="py-1.5 pe-2 text-start">{{ __('Team') }}</th>
-                        <th class="px-1.5 py-1.5 text-end">{{ __('Pl') }}</th>
-                        <th class="px-1.5 py-1.5 text-end">{{ __('W–D–L') }}</th>
-                        <th class="px-1.5 py-1.5 text-end">{{ __('Goals') }}</th>
-                        <th class="ps-1.5 py-1.5 text-end">{{ __('Pts') }}</th>
+                        <th class="w-14 py-2.5 ps-4 text-start">#</th>
+                        <th class="px-2 py-2.5 text-start">{{ __('Team') }}</th>
+                        <th class="px-2 py-2.5 text-end">{{ __('Pl') }}</th>
+                        <th class="hidden px-2 py-2.5 text-end sm:table-cell">{{ __('W–D–L') }}</th>
+                        <th class="hidden px-2 py-2.5 text-end sm:table-cell">{{ __('Goals') }}</th>
+                        <th class="py-2.5 pe-4 ps-2 text-end">{{ __('Pts') }}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-ui-line">
+                <tbody class="divide-y divide-ui-line/70">
                     @foreach ($this->table as $i => $row)
-                        <tr wire:key="ft-{{ $row['user']->id }}" @class(['font-bold text-club' => $row['user']->id === $me])>
-                            <td class="py-2 pe-2 tabular-nums">
-                                @if ($i === 0)
-                                    <x-ui.icon name="trophy" variant="micro" class="inline size-4 text-amber-500" />
-                                @else
-                                    {{ $i + 1 }}.
-                                @endif
+                        @php
+                            $isMe = $row['user']->id === $me;
+                            $medal = match ($i) {
+                                0 => 'bg-gradient-to-br from-amber-300 to-amber-500 text-zinc-900 shadow-md shadow-amber-500/30',
+                                1 => 'bg-gradient-to-br from-zinc-200 to-zinc-400 text-zinc-900 shadow-md shadow-zinc-500/20',
+                                2 => 'bg-gradient-to-br from-orange-300 to-orange-500 text-orange-950 shadow-md shadow-orange-500/25',
+                                default => null,
+                            };
+                        @endphp
+                        <tr wire:key="ft-{{ $row['user']->id }}" @class([
+                            'transition-colors',
+                            'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' => $isMe,
+                            'bg-amber-500/[0.04]' => !$isMe && $medal,
+                            'hover:bg-ui-raised/60' => !$isMe,
+                        ])>
+                            <td class="py-2.5 ps-4">
+                                <span @class(['grid size-8 place-items-center rounded-full text-xs font-black tabular-nums', $medal => $medal, 'bg-ui-raised text-ui-muted ring-1 ring-ui-line' => !$medal])>{{ $i + 1 }}</span>
                             </td>
-                            <td class="max-w-[14rem] truncate py-2 pe-2">
-                                <a href="{{ route('team.show', $row['user']) }}" wire:navigate class="hover:underline">{{ Friendlies::teamName($row['user']) }}</a>
+                            <td class="px-2 py-2.5">
+                                <a href="{{ route('team.show', $row['user']) }}" wire:navigate class="group flex min-w-0 items-center gap-2.5">
+                                    <x-crest :team="$row['user']" :size="28" class="shrink-0" />
+                                    <span class="min-w-0 truncate font-semibold group-hover:text-club group-hover:underline">{{ Friendlies::teamName($row['user']) }}</span>
+                                    @if ($isMe)<span class="shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">{{ __('You') }}</span>@endif
+                                </a>
+                                <span class="mt-0.5 block ps-[38px] text-xs text-ui-muted sm:hidden">{{ $row['won'] }}–{{ $row['drawn'] }}–{{ $row['lost'] }} · {{ $row['for'] }}:{{ $row['against'] }}</span>
                             </td>
-                            <td class="px-1.5 py-2 text-end tabular-nums">{{ $row['played'] }}</td>
-                            <td class="whitespace-nowrap px-1.5 py-2 text-end tabular-nums">{{ $row['won'] }}–{{ $row['drawn'] }}–{{ $row['lost'] }}</td>
-                            <td class="whitespace-nowrap px-1.5 py-2 text-end tabular-nums">{{ $row['for'] }}:{{ $row['against'] }}</td>
-                            <td class="ps-1.5 py-2 text-end font-bold tabular-nums">{{ $row['points'] }}</td>
+                            <td class="px-2 py-2.5 text-end tabular-nums text-ui-muted">{{ $row['played'] }}</td>
+                            <td class="hidden whitespace-nowrap px-2 py-2.5 text-end tabular-nums sm:table-cell">
+                                <span class="text-good">{{ $row['won'] }}</span>–<span class="text-ui-muted">{{ $row['drawn'] }}</span>–<span class="text-bad">{{ $row['lost'] }}</span>
+                            </td>
+                            <td class="hidden whitespace-nowrap px-2 py-2.5 text-end tabular-nums text-ui-muted sm:table-cell">{{ $row['for'] }}:{{ $row['against'] }}</td>
+                            <td class="py-2.5 pe-4 ps-2 text-end"><span class="font-display text-lg font-black tabular-nums {{ $medal ? 'text-gold' : 'text-club' }}">{{ $row['points'] }}</span></td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
-        </x-ui.card>
+            </div>
+        </div>
     @endif
 
     {{-- Moje sparingi w sezonie --}}
