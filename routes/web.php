@@ -188,10 +188,8 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
     Route::livewire('panel/hall-of-fame', 'pages::dashboard.hall-of-fame')
         ->middleware('permission:season-list')
         ->name('dashboard.hall-of-fame');
-    // Gablota trofeów: trofeum zastępcze i podgląd gabloty (16.12.2026)
-    Route::livewire('panel/cabinet', 'pages::dashboard.cabinet')
-        ->middleware('permission:season-list')
-        ->name('dashboard.cabinet');
+    // Gablota trofeów (16.12.2026) jest teraz częścią Hall of Fame; stary adres przekierowuje.
+    Route::redirect('panel/cabinet', '/panel/hall-of-fame#gablota');
     Route::livewire('panel/crests', 'pages::dashboard.crests')
         ->middleware('permission:season-list')
         ->name('dashboard.crests');

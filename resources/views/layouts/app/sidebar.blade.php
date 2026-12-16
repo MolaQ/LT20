@@ -39,7 +39,6 @@
             $item('globe-europe-africa', 'dashboard.european-qualification', __('European qualification')),
             $item('arrows-up-down', 'dashboard.next-season', __('Next season list')),
             $item('star', 'dashboard.hall-of-fame', __('Hall of Fame')),
-            $item('trophy', 'dashboard.cabinet', __('Trophy cabinet')),
         ]],
         ['players', __('Players'), $canRoles || $canRequests || $canSeasons, [
             $item('users', 'dashboard.users', __('Users'), show: $canRoles),
