@@ -4652,5 +4652,15 @@
     "tips about as many goals as are scored": "typuje mniej więcej tyle goli, ile pada",
     "tips fewer goals than are scored": "typuje mniej goli, niż pada",
     "tips more goals than are scored": "typuje więcej goli, niż pada",
-    "Filters": "Filtry"
+    "Filters": "Filtry",
+    "Your week": "Twój tydzień",
+    "No tip yet": "Nie masz jeszcze typu",
+    "League place": "Miejsce w lidze",
+    "average :value": "średnia :value",
+    "up :count": "w górę o :count",
+    "down :count": "w dół o :count",
+    "No change": "bez zmian",
+    "Form in the league": "Forma w lidze",
+    "Points appear after the first settled matchday.": "Punkty pojawią się po pierwszej rozliczonej kolejce.",
+    "You are not in a league this season.": "W tym sezonie nie grasz w lidze."
 }

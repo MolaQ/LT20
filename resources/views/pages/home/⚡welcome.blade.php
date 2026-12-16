@@ -270,6 +270,28 @@ new #[Layout('layouts::public')] class extends Component {
             : [];
     }
 
+    /**
+     * „Twój tydzień” (16.12.2026): cztery kafelki dla zalogowanego gracza na górze strony głównej: typ na najbliższą
+     * kolejkę, punkty z ostatniej rozliczonej kolejki na tle średniej, miejsce w lidze ze zmianą i forma z pięciu meczów.
+     *
+     * @return array{last: ?array{number: int, mine: float, average: float}, league: ?array<string, mixed>}|null
+     */
+    #[Computed]
+    public function week(): ?array
+    {
+        $user = auth()->user();
+        if (!$user instanceof \App\Models\User || !$this->season) {
+            return null;
+        }
+        $rows = array_values(array_filter(\App\Support\TeamRecords::progress($user, $this->season), fn($row) => $row['mine'] !== null));
+        $last = $rows === [] ? null : $rows[array_key_last($rows)];
+
+        return [
+            'last' => $last ? ['number' => (int) $last['number'], 'mine' => (float) $last['mine'], 'average' => (float) $last['average']] : null,
+            'league' => $this->myLeague['mine'] ?? null,
+        ];
+    }
+
     /** Typ zalogowanego gracza na tę kolejkę (null, gdy brak albo gość). */
     #[Computed]
     public function myTip(): ?Tip
@@ -330,6 +352,116 @@ new #[Layout('layouts::public')] class extends Component {
                 <livewire:pages::home.push-nudge />
             @endif
         @endauth
+
+        {{-- Twój tydzień (16.12.2026): typ, ostatnia kolejka, miejsce w lidze i forma w jednym rzędzie kafelków --}}
+        @if ($week = $this->week)
+            @php
+                $wMatchday = $this->matchday;
+                $wOpen = $wMatchday && $wMatchday->status !== \App\Enums\MatchdayStatus::Played && $wMatchday->isOpenForTips();
+                $wTip = $this->myTip;
+                $wStatus = $this->myTipStatus;
+                $wLeague = $week['league'];
+                $wLast = $week['last'];
+                $wHot = $wOpen && !$wTip;
+                $wTipUrl = $wMatchday ? route('tips', ['matchday_slug' => 'kolejka-' . $wMatchday->number]) : route('tips');
+                $wFmt = fn(float $v): string => \Illuminate\Support\Number::format($v, maxPrecision: 1, locale: app()->getLocale());
+            @endphp
+            <section class="space-y-2.5" aria-label="{{ __('Your week') }}">
+                <h2 class="flex items-center gap-2 font-display text-lg font-bold">
+                    <x-ui.icon name="sparkles" variant="mini" class="text-club" />{{ __('Your week') }}
+                </h2>
+                <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+                    {{-- Typ na najbliższą kolejkę: bez typu przy otwartym typowaniu kafelek w barwach klubu --}}
+                    <a href="{{ $wTipUrl }}" wire:navigate style="--i: 0" @class([
+                        'ui-rise ui-lift group relative flex min-h-32 flex-col overflow-hidden rounded-2xl p-4 transition',
+                        'lech-banner text-white' => $wHot,
+                        'border border-ui-line bg-ui-surface' => !$wHot,
+                    ])>
+                        @if ($wHot)
+                            <span class="ui-stripes pointer-events-none absolute inset-0 opacity-60"></span>
+                        @endif
+                        <span class="relative flex items-center justify-between gap-2">
+                            <span @class(['text-[11px] font-bold uppercase tracking-wider', 'text-lech-100' => $wHot, 'text-ui-muted' => !$wHot])>{{ $wMatchday ? __('Matchday :number', ['number' => $wMatchday->number]) : __('Your tip') }}</span>
+                            <x-ui.icon :name="$wTip ? 'check-circle' : 'pencil-square'" variant="mini" @class(['size-5', 'text-good' => $wTip, 'text-(--club-accent)' => !$wTip]) />
+                        </span>
+                        @if ($wTip)
+                            <span class="relative mt-auto font-display text-3xl font-bold leading-none tabular-nums" data-no-count>{{ $wTip->score($wMatchday?->is_home) }}</span>
+                            <span class="relative mt-1.5 text-xs text-ui-muted">{{ __('Your tip') }}@if ($wStatus) · {{ __('Players: :count', ['count' => $wStatus['players']]) }}@endif</span>
+                        @elseif ($wOpen)
+                            <span class="relative mt-auto font-display text-xl font-bold leading-tight text-(--club-accent)">{{ __('Tip now') }}</span>
+                            <span class="relative mt-1.5 inline-flex items-center gap-1 text-xs text-lech-100">{{ __('No tip yet') }}<x-ui.icon name="arrow-right" variant="micro" class="transition group-hover:translate-x-0.5" /></span>
+                        @else
+                            <span class="relative mt-auto font-display text-xl font-bold leading-tight text-ui-muted">{{ __('Tip missing') }}</span>
+                        @endif
+                    </a>
+
+                    {{-- Ostatnia rozliczona kolejka: punkty gracza na tle średniej wszystkich --}}
+                    <a href="{{ route('my-stats') }}" wire:navigate style="--i: 1" class="ui-rise ui-lift relative flex min-h-32 flex-col rounded-2xl border border-ui-line bg-ui-surface p-4 transition">
+                        <span class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">{{ $wLast ? __('Matchday :number', ['number' => $wLast['number']]) : __('Last matchday') }}</span>
+                            <x-ui.icon name="chart-bar" variant="mini" class="size-5 text-club" />
+                        </span>
+                        @if ($wLast)
+                            @php $wDiff = $wLast['mine'] - $wLast['average']; @endphp
+                            <span class="mt-auto flex items-baseline gap-1.5">
+                                <span class="font-display text-3xl font-bold leading-none tabular-nums">{{ $wFmt($wLast['mine']) }}</span>
+                                <span class="text-sm font-semibold text-ui-muted">{{ __('pts') }}</span>
+                            </span>
+                            <span @class(['mt-1.5 inline-flex items-center gap-1 text-xs font-semibold', 'text-good' => $wDiff > 0, 'text-bad' => $wDiff < 0, 'text-ui-muted' => $wDiff == 0])>
+                                <x-ui.icon :name="$wDiff >= 0 ? 'arrow-trending-up' : 'arrow-down'" variant="micro" />
+                                {{ __('average :value', ['value' => $wFmt($wLast['average'])]) }}
+                            </span>
+                        @else
+                            <span class="mt-auto text-sm text-ui-muted">{{ __('Points appear after the first settled matchday.') }}</span>
+                        @endif
+                    </a>
+
+                    {{-- Miejsce w lidze ze zmianą po ostatniej kolejce --}}
+                    <a href="{{ $this->myLeague['url'] ?? route('results') }}" wire:navigate style="--i: 2" class="ui-rise ui-lift relative flex min-h-32 flex-col rounded-2xl border border-ui-line bg-ui-surface p-4 transition">
+                        <span class="flex items-center justify-between gap-2">
+                            <span class="truncate text-[11px] font-bold uppercase tracking-wider text-ui-muted">{{ $this->myLeague['name'] ?? __('League place') }}</span>
+                            <x-ui.icon name="trophy" variant="mini" class="size-5 shrink-0 text-(--club-accent)" />
+                        </span>
+                        @if ($wLeague)
+                            <span class="mt-auto flex items-baseline gap-2">
+                                <span class="font-display text-3xl font-bold leading-none tabular-nums">{{ $wLeague['place'] }}.</span>
+                                <span class="text-sm font-semibold text-ui-muted">{{ __('place') }}</span>
+                            </span>
+                            <span @class(['mt-1.5 inline-flex items-center gap-1 text-xs font-semibold', 'text-good' => $wLeague['move'] > 0, 'text-bad' => $wLeague['move'] < 0, 'text-ui-muted' => $wLeague['move'] === 0])>
+                                @if ($wLeague['move'] > 0)
+                                    <x-ui.icon name="arrow-trending-up" variant="micro" />{{ __('up :count', ['count' => $wLeague['move']]) }}
+                                @elseif ($wLeague['move'] < 0)
+                                    <x-ui.icon name="arrow-down" variant="micro" />{{ __('down :count', ['count' => -$wLeague['move']]) }}
+                                @else
+                                    {{ __('No change') }}
+                                @endif
+                                · {{ $wLeague['points'] }} {{ __('pts') }}
+                            </span>
+                        @else
+                            <span class="mt-auto text-sm text-ui-muted">{{ __('You are not in a league this season.') }}</span>
+                        @endif
+                    </a>
+
+                    {{-- Forma: pięć ostatnich meczów ligowych, od najstarszego --}}
+                    <a href="{{ $this->myLeague['url'] ?? route('results') }}" wire:navigate style="--i: 3" class="ui-rise ui-lift relative flex min-h-32 flex-col rounded-2xl border border-ui-line bg-ui-surface p-4 transition">
+                        <span class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">{{ __('Form in the league') }}</span>
+                            <x-ui.icon name="fire" variant="mini" class="size-5 text-bad" />
+                        </span>
+                        @if ($wLeague && $wLeague['form'] !== [])
+                            <span class="mt-auto flex gap-1">
+                                @foreach ($wLeague['form'] as $wForm)
+                                    <span @class(['ui-pop grid size-7 place-items-center rounded-lg text-xs font-black text-white shadow-sm', 'bg-good' => $wForm === 'W', 'bg-zinc-400 dark:bg-zinc-500' => $wForm === 'D', 'bg-bad' => $wForm === 'L'])>{{ __($wForm) }}</span>
+                                @endforeach
+                            </span>
+                            <span class="mt-1.5 text-xs text-ui-muted">{{ trans_choice(':count match|:count matches', count($wLeague['form']), ['count' => count($wLeague['form'])]) }}</span>
+                        @else
+                            <span class="mt-auto text-sm text-ui-muted">{{ __('No matches played yet.') }}</span>
+                        @endif
+                    </a>
+                </div>
+            </section>
+        @endif
 
         {{-- Pasek meczów Lecha: wszystkie kolejki sezonu w równych kafelkach. Mieszczą się w jednym rzędzie na szerokim ekranie,
              węższe ekrany przesuwają je w bok bez widocznego suwaka: palcem albo strzałkami po bokach (bieżąca kolejka
