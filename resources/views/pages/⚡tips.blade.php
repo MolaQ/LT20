@@ -889,15 +889,16 @@ new #[Layout('layouts::public')] class extends Component {
             <button type="button" wire:click="openMatchday({{ $option->number }})" wire:key="md-{{ $option->id }}" @if ($selected) aria-current="true" @endif
                 title="{{ __('Matchday :number', ['number' => $option->number]) }}: {{ $opponent }}"
                 @class([
-                    'relative flex w-28 shrink-0 snap-center flex-col items-start gap-0.5 overflow-hidden rounded-xl border px-3 pb-2 pt-2.5 text-start transition hover:-translate-y-0.5 sm:w-auto sm:min-w-0 sm:px-2.5',
+                    'group relative flex w-28 shrink-0 snap-center flex-col items-start gap-0.5 overflow-hidden rounded-xl border px-3 pb-2 pt-2.5 text-start transition hover:-translate-y-0.5 sm:w-auto sm:min-w-0 sm:px-2.5',
                     'border-club bg-club text-club-ink shadow-md sm:col-span-2' => $selected,
                     'border-ui-line bg-ui-surface hover:border-club/40 hover:shadow-sm' => ! $selected,
                 ])>
-                {{-- Barwy i tarcza rywala (16.12.2026): pasek u góry i duża przygaszona tarcza w tle, jak herby na stronie wyników --}}
+                {{-- Barwy rywala (16.12.2026): pasek u góry i skośne pasy w rogu (bez herbów, prawa do logotypów) --}}
                 @if (filled($option->opponent))
                     @if ($rivalStripe = \App\Models\Rival::stripe(\App\Models\Rival::colorsFor($option->opponent)))
                         <span class="absolute inset-x-0 top-0 h-1" style="{{ $rivalStripe }}"></span>
                     @endif
+                    <x-rival-bands :name="$option->opponent" :class="$selected ? 'opacity-40' : 'opacity-30 dark:opacity-25'" />
                 @endif
                 <span class="relative flex w-full items-center justify-between gap-1 text-xs font-medium opacity-80">
                     <span @class(['truncate', 'sm:hidden' => ! $selected])>{{ __('Matchday :number', ['number' => $option->number]) }}</span>
