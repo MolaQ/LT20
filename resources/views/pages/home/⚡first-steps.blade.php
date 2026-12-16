@@ -92,7 +92,7 @@ new class extends Component
                 <div class="min-w-0 flex-1">
                     <h2 class="font-bold leading-tight">{{ __('First steps') }}</h2>
                     <p class="text-xs text-ui-muted" x-show="count < total">{{ __('Do these once and you know the whole game.') }}</p>
-                    <p class="text-xs font-semibold text-green-600" x-show="count === total" x-cloak>{{ __('Done! You are in the game. Good luck!') }}</p>
+                    <p class="text-xs font-semibold text-good" x-show="count === total" x-cloak>{{ __('Done! You are in the game. Good luck!') }}</p>
                 </div>
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-bold tabular-nums" x-text="count + ' / ' + total"></span>
@@ -106,14 +106,14 @@ new class extends Component
                 @foreach ($steps as $i => $step)
                     <li class="bg-ui-surface {{ $loop->last ? $lastSpan : '' }}">
                         <a href="{{ $step['url'] }}" wire:navigate class="group flex h-full items-center gap-2.5 px-3 py-2.5 transition hover:bg-ui-raised sm:gap-3 sm:px-4 sm:py-3"
-                            x-bind:class="done.{{ $step['key'] }} && 'opacity-60'">
+                            x-bind:class="done.{{ $step['key'] }} && 'bg-good-soft/60'">
                             <span class="relative grid size-8 shrink-0 place-items-center rounded-full sm:size-9"
-                                x-bind:class="done.{{ $step['key'] }} ? 'bg-green-600 text-white' : 'bg-ui-raised text-ui-ink'">
+                                x-bind:class="done.{{ $step['key'] }} ? 'bg-good text-white shadow-sm shadow-good/30' : 'bg-club/10 text-club ring-1 ring-club/20'">
                                 <x-ui.icon :name="$step['icon']" variant="mini" class="size-5" x-show="!done.{{ $step['key'] }}" />
                                 <x-ui.icon name="check" variant="mini" class="size-5" x-show="done.{{ $step['key'] }}" x-cloak />
                             </span>
                             <span class="min-w-0 flex-1 leading-tight">
-                                <span class="block text-sm font-semibold" x-bind:class="done.{{ $step['key'] }} && 'line-through'">{{ $step['label'] }}</span>
+                                <span class="block text-sm font-semibold" x-bind:class="done.{{ $step['key'] }} && 'text-good'">{{ $step['label'] }}</span>
                                 <span class="hidden truncate text-xs text-ui-muted sm:block">{{ $step['hint'] }}</span>
                             </span>
                             <x-ui.icon name="chevron-right" variant="micro" class="hidden shrink-0 text-ui-muted transition group-hover:translate-x-0.5 sm:block" x-show="!done.{{ $step['key'] }}" />
