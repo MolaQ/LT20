@@ -49,7 +49,7 @@
             </span>
         @endforeach
         @if ($hiddenOnMobile > 0)
-            <span class="text-[10px] leading-none font-bold tabular-nums opacity-70 sm:hidden" title="{{ implode(', ', array_map(fn ($k) => $trophyNames[$k] ?? $k, array_slice(array_values($trophyKeys), $mobileLimit))) }}">+{{ $hiddenOnMobile }}</span>
+            <span class="text-[11px] leading-none font-bold tabular-nums opacity-70 sm:hidden" title="{{ implode(', ', array_map(fn ($k) => $trophyNames[$k] ?? $k, array_slice(array_values($trophyKeys), $mobileLimit))) }}">+{{ $hiddenOnMobile }}</span>
         @endif
     </span>
 @endif

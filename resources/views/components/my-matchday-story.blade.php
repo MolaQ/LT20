@@ -60,7 +60,7 @@
         @foreach (['W', 'D', 'L'] as $r)
             <div class="w-16 rounded-xl bg-white/12 py-1.5 ring-1 ring-white/20">
                 <div class="pg-poster text-2xl leading-none">{{ $count[$r] }}</div>
-                <div class="text-[9px] font-bold uppercase tracking-wider text-white/70">{{ ['W' => __('wins'), 'D' => __('draws'), 'L' => __('defeats')][$r] }}</div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-white/70">{{ ['W' => __('wins'), 'D' => __('draws'), 'L' => __('defeats')][$r] }}</div>
             </div>
         @endforeach
     </div>
@@ -70,7 +70,7 @@
             <div class="flex items-center gap-2 rounded-xl bg-white/10 px-2 py-1.5">
                 <span class="h-7 w-1.5 shrink-0 rounded-full" style="background: {{ \App\Support\CompetitionColors::for($row['key'])['bg2'] }}"></span>
                 <span class="min-w-0 flex-1">
-                    <span class="block truncate text-[10px] font-bold uppercase tracking-wide text-white/70">{{ $row['competition'] }}</span>
+                    <span class="block truncate text-[11px] font-bold uppercase tracking-wide text-white/70">{{ $row['competition'] }}</span>
                     <span class="block truncate text-[13px] font-semibold">{{ __('vs :team', ['team' => $row['opponent']]) }}@if ($row['bot']) <x-ui.icon name="cpu-chip" variant="micro" class="inline size-3.5 text-amber-300" />@endif</span>
                 </span>
                 <span class="pg-poster shrink-0 rounded-lg bg-white px-1.5 text-xl leading-tight tabular-nums text-lech-900">{{ $row['score'] }}</span>

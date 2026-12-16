@@ -30,7 +30,7 @@
             <div class="min-w-0 space-y-2">
                 <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                     {{ $title }}
-                    <span class="rounded-full bg-ui-raised px-1.5 text-[10px] tabular-nums">{{ $groups[$type]->count() }}</span>
+                    <span class="rounded-full bg-ui-raised px-1.5 text-[11px] tabular-nums">{{ $groups[$type]->count() }}</span>
                     @if ($type === \App\Support\MatchReport::EVENT_CARD)
                         <span class="ms-auto normal-case tracking-normal" title="{{ __('Card points in the match') }}">{{ __(':count pts', ['count' => $cardPoints['total']]) }}</span>
                     @endif
@@ -75,7 +75,7 @@
                         @endif
                         @include('partials.card-points', ['info' => $cardPoints['events'][$event->id] ?? null])
                         @if ($event->slot === \App\Support\MatchReport::SHOOTOUT)
-                            <span class="rounded bg-ui-raised px-1 text-[10px] font-bold text-ui-muted" title="{{ __('Penalty shootout') }}">{{ __('pens') }}</span>
+                            <span class="rounded bg-ui-raised px-1 text-[11px] font-bold text-ui-muted" title="{{ __('Penalty shootout') }}">{{ __('pens') }}</span>
                         @elseif ($event->slot !== null)
                             <x-match-clock :to="$event->slot" :title="\App\Support\MatchReport::phase($event->slot, long: true)" />
                         @endif

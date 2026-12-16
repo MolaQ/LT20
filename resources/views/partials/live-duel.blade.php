@@ -57,7 +57,7 @@
     {{-- Tablica: obie drużyny tak samo, teraz i zakres bramek --}}
     <div class="lech-banner grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 gap-y-1 rounded-xl px-4 py-4 text-center">
         <span class="truncate rounded-md bg-white/15 px-2 py-1 text-sm font-semibold">{{ $duel['home_name'] }}</span>
-        <span class="text-[10px] font-semibold uppercase tracking-widest opacity-70">{{ __('now') }}</span>
+        <span class="text-[11px] font-semibold uppercase tracking-widest opacity-70">{{ __('now') }}</span>
         <span class="truncate rounded-md bg-white/15 px-2 py-1 text-sm font-semibold">{{ $duel['away_name'] }}</span>
         <span class="font-display text-5xl font-bold tabular-nums">{{ $now[0] }}</span>
         <span class="font-display text-3xl font-bold opacity-60">:</span>

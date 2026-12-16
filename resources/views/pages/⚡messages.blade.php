@@ -228,7 +228,7 @@ new #[Layout('layouts::public')] class extends Component {
                 <x-ui.icon :name="$icon" variant="mini" class="size-4" />
                 {{ $label }}
                 @if ($count > 0)
-                    <span @class(['grid min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold leading-5', 'bg-club-ink text-club' => $box === $key, 'bg-club text-club-ink' => $box !== $key])>{{ $count }}</span>
+                    <span @class(['grid min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold leading-5', 'bg-club-ink text-club' => $box === $key, 'bg-club text-club-ink' => $box !== $key])>{{ $count }}</span>
                 @endif
             </button>
         @endforeach

@@ -270,7 +270,7 @@ new class extends Component {
                     <div class="lech-bar flex w-16 shrink-0 flex-col items-center rounded-xl py-1.5 text-center">
                         @if ($match->kickoff_at)
                             <span class="font-display text-xl font-black leading-none">{{ $match->kickoff_at->format('j') }}</span>
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-white/70">{{ $match->kickoff_at->translatedFormat('M') }}</span>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-white/70">{{ $match->kickoff_at->translatedFormat('M') }}</span>
                             <span class="mt-0.5 text-[11px] tabular-nums">{{ $match->kickoff_at->format('H:i') }}</span>
                         @else
                             <span class="py-2 text-xs font-bold">{{ __('No date') }}</span>

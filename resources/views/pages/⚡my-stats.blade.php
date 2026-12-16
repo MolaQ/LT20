@@ -197,7 +197,7 @@ new #[Layout('layouts::shell')] class extends Component {
                                     };
                                 @endphp
                                 <div class="{{ $tileClass }} flex w-12 flex-col items-center rounded-xl py-1.5" title="{{ $tileTitle }}" wire:key="form-{{ $row['number'] }}">
-                                    <span class="text-[10px] font-semibold uppercase opacity-80">{{ __('MD :number', ['number' => $row['number']]) }}</span>
+                                    <span class="text-[11px] font-semibold uppercase opacity-80">{{ __('MD :number', ['number' => $row['number']]) }}</span>
                                     <span class="ui-num text-lg font-extrabold leading-tight">{{ $row['has_tip'] ? $row['points'] : '–' }}</span>
                                 </div>
                             @endforeach
@@ -367,7 +367,7 @@ new #[Layout('layouts::shell')] class extends Component {
                         <table class="mx-auto border-separate border-spacing-1 text-center text-sm">
                             <thead>
                                 <tr>
-                                    <th class="px-1 text-[10px] font-bold uppercase text-ui-muted">{{ mb_strtoupper($hostName) }} ↓ · {{ mb_strtoupper($guestName) }} →</th>
+                                    <th class="px-1 text-[11px] font-bold uppercase text-ui-muted">{{ mb_strtoupper($hostName) }} ↓ · {{ mb_strtoupper($guestName) }} →</th>
                                     @foreach ($range as $guestGoals)
                                         <th class="w-12 text-xs font-bold text-ui-muted sm:w-14 lg:w-12 xl:w-14">{{ $guestGoals }}</th>
                                     @endforeach
@@ -422,7 +422,7 @@ new #[Layout('layouts::shell')] class extends Component {
                     @php $map = $this->tipMap; @endphp
                     {{-- Wiersze: gole gospodarza, kolumny: gole gościa (jak w siatce „co jeśli”) --}}
                     <div class="grid gap-1" style="grid-template-columns: auto repeat({{ \App\Support\PremiumStats::GRID + 1 }}, minmax(0, 1fr))">
-                        <span class="text-[10px] font-bold uppercase leading-tight text-ui-muted">{{ $hostName }} ↓<br>{{ $guestName }} →</span>
+                        <span class="text-[11px] font-bold uppercase leading-tight text-ui-muted">{{ $hostName }} ↓<br>{{ $guestName }} →</span>
                         @foreach ($range as $guestGoals)
                             <span class="text-center text-xs text-ui-muted">{{ $guestGoals }}{{ $guestGoals === \App\Support\PremiumStats::GRID ? '+' : '' }}</span>
                         @endforeach

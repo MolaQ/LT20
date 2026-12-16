@@ -58,7 +58,7 @@
                     <span class="min-w-0 truncate text-sm font-semibold" title="{{ $entry['name'] }}">{{ $entry['name'] }}</span>
                     @if ($playing)
                         <span @class([
-                            'flex shrink-0 items-center gap-1 rounded-full px-2 py-px text-[10px] font-bold uppercase tracking-wide',
+                            'flex shrink-0 items-center gap-1 rounded-full px-2 py-px text-[11px] font-bold uppercase tracking-wide',
                             'bg-white text-zinc-900' => $isActive,
                             'bg-amber-400 text-amber-950' => !$isActive && $missing,
                             'bg-black/25' => !$isActive && !$missing,
@@ -83,7 +83,7 @@
                             [__('Form'), 'fire', isset($line['form']) ? \App\Support\ClubStats::experience($line['form']) : '–'],
                         ] as [$statLabel, $statIcon, $statValue])
                             <span class="min-w-0 rounded-lg bg-black/20 px-2 py-1.5">
-                                <span class="block truncate text-[10px] font-bold uppercase tracking-wide opacity-75">{{ $statLabel }}</span>
+                                <span class="block truncate text-[11px] font-bold uppercase tracking-wide opacity-75">{{ $statLabel }}</span>
                                 <span class="flex items-center gap-1 text-sm font-bold"><x-ui.icon :name="$statIcon" variant="micro" class="size-3.5 shrink-0" />{{ $statValue }}</span>
                             </span>
                         @endforeach
@@ -91,7 +91,7 @@
                     @if ($questions)
                         {{-- Pytania: ikona na każde (miecze atak, tarcza obrona, znak zapytania bez odpowiedzi) --}}
                         <span class="flex w-full items-center justify-between gap-2">
-                            <span class="text-[9px] font-bold uppercase tracking-wider opacity-75">{{ __('Questions') }}</span>
+                            <span class="text-[11px] font-bold uppercase tracking-wider opacity-75">{{ __('Questions') }}</span>
                             <span class="flex flex-wrap justify-end gap-1">
                                 @foreach ($line['questions'] as $side)
                                     @if ($side === 'attack')

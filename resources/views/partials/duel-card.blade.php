@@ -200,7 +200,7 @@
                         @foreach ($hits as [$hitLabel, $hit])
                             <div class="{{ $hit ? 'border-lech-600 bg-lech-600 text-white shadow-sm dark:border-lech-500 dark:bg-lech-600' : 'border-dashed border-lech-200 bg-white/60 text-lech-300 dark:border-lech-800 dark:bg-transparent dark:text-lech-700' }} flex flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-center">
                                 <x-ui.icon :name="$hit ? 'check-circle' : 'x-circle'" variant="mini" class="size-4" />
-                                <span class="w-full truncate text-[10px] font-semibold leading-tight">{{ $hitLabel }}</span>
+                                <span class="w-full truncate text-[11px] font-semibold leading-tight">{{ $hitLabel }}</span>
                             </div>
                         @endforeach
                     </div>
@@ -244,12 +244,12 @@
                                 @elseif ($term[2] === 'goals')
                                     <div class="flex w-12 flex-col items-center gap-1 text-center">
                                         <span class="lech-bar flex h-8 w-full items-center justify-center rounded-lg text-base font-black tabular-nums shadow-sm">{{ $term[1] ?? '—' }}</span>
-                                        <span class="text-[10px] font-bold leading-tight text-club">{{ $term[0] }}</span>
+                                        <span class="text-[11px] font-bold leading-tight text-club">{{ $term[0] }}</span>
                                     </div>
                                 @else
                                     <div class="flex w-12 flex-col items-center gap-1 text-center">
                                         <span class="flex h-8 w-full items-center justify-center rounded-lg bg-lech-100 font-bold tabular-nums text-lech-900 ring-1 ring-lech-200 dark:bg-lech-900/60 dark:text-lech-100 dark:ring-lech-800">{{ $term[1] ?? '—' }}</span>
-                                        <span class="text-[10px] leading-tight text-ui-muted">{{ $term[0] }}</span>
+                                        <span class="text-[11px] leading-tight text-ui-muted">{{ $term[0] }}</span>
                                     </div>
                                 @endif
                             @endforeach

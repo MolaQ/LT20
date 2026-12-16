@@ -32,7 +32,7 @@
                 @else
                     <span class="flex size-12 shrink-0 flex-col items-center justify-center rounded-lg bg-lech-50 text-club dark:bg-lech-950/60">
                         <span class="text-base font-semibold leading-none tabular-nums">{{ $item->published_at->format('d') }}</span>
-                        <span class="mt-0.5 text-[10px] uppercase leading-none">{{ $item->published_at->translatedFormat('M') }}</span>
+                        <span class="mt-0.5 text-[11px] uppercase leading-none">{{ $item->published_at->translatedFormat('M') }}</span>
                     </span>
                 @endif
                 <span class="min-w-0 flex-1">

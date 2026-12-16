@@ -86,11 +86,11 @@
 
         {{-- Filtr pozycji i przełączniki kolumn (przyciski rosną od własnej szerokości: „Wszyscy” nie chowa się pod pozycjami) --}}
         <div class="flex flex-wrap items-center gap-2 border-b border-ui-line px-4 py-2.5">
-            <div class="flex w-full gap-1 rounded-full bg-ui-raised p-1 sm:inline-flex sm:w-auto">
-                @foreach (['all' => __('Everyone')] + collect(\App\Enums\PlayerPosition::cases())->mapWithKeys(fn ($pos) => [$pos->value => $pos->short()])->all() as $posKey => $posLabel)
+            <div class="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap">
+                @foreach (['all' => __('Everyone')] + collect(\App\Enums\PlayerPosition::cases())->mapWithKeys(fn ($pos) => [$pos->value => $pos->label()])->all() as $posKey => $posLabel)
                     <button type="button" x-on:click="pos = '{{ $posKey }}'" title="{{ $posKey === 'all' ? $posLabel : \App\Enums\PlayerPosition::from($posKey)->label() }}"
                         x-bind:class="pos === '{{ $posKey }}' ? '{{ $posKey === 'all' ? 'bg-club text-club-ink' : \App\Enums\PlayerPosition::tones()[$posKey] }} shadow ring-2 ring-white/70 dark:ring-white/30' : '{{ $posKey === 'all' ? 'text-ui-muted hover:text-ui-ink' : \App\Enums\PlayerPosition::tones()[$posKey].' opacity-45 hover:opacity-80' }}'"
-                        class="h-7 min-w-9 flex-[1_0_auto] whitespace-nowrap rounded-full px-3 text-xs font-black transition">{{ $posLabel }}</button>
+                        class="{{ $posKey === 'all' ? 'col-span-2' : '' }} h-8 whitespace-nowrap rounded-full px-3 text-xs font-black transition">{{ $posLabel }}</button>
                 @endforeach
             </div>
             <div class="flex flex-wrap items-center gap-1">
@@ -111,7 +111,7 @@
                             <th class="{{ $align }} whitespace-nowrap px-2 py-2 first:ps-4" title="{{ $long }}" x-bind:class="sort === '{{ $sortKey }}' && 'bg-club/[0.07]'">
                                 <button type="button" x-on:click="sortBy('{{ $sortKey }}')" class="inline-flex items-center gap-1 uppercase hover:text-club"
                                     x-bind:class="sort === '{{ $sortKey }}' && 'text-club '">
-                                    {{ $short }}<span x-show="sort === '{{ $sortKey }}'" x-text="dir > 0 ? '▲' : '▼'" class="text-[9px]"></span>
+                                    {{ $short }}<span x-show="sort === '{{ $sortKey }}'" x-text="dir > 0 ? '▲' : '▼'" class="text-[11px]"></span>
                                 </button>
                             </th>
                         @endforeach
@@ -119,7 +119,7 @@
                             <th x-show="cols['{{ $col }}']" x-bind:class="sort === '{{ $col }}' && 'bg-club/[0.07]'" class="whitespace-nowrap px-2 py-2 text-right" title="{{ $statCols[$col][1] }}">
                                 <button type="button" x-on:click="sortBy('{{ $col }}')" class="inline-flex items-center gap-1 uppercase hover:text-club"
                                     x-bind:class="sort === '{{ $col }}' && 'text-club '">
-                                    <span x-show="sort === '{{ $col }}'" x-text="dir > 0 ? '▲' : '▼'" class="text-[9px]"></span>{{ $statCols[$col][0] }}
+                                    <span x-show="sort === '{{ $col }}'" x-text="dir > 0 ? '▲' : '▼'" class="text-[11px]"></span>{{ $statCols[$col][0] }}
                                 </button>
                             </th>
                         @endforeach
@@ -145,12 +145,14 @@
                                 <span class="{{ $posTone[$p->position->value] ?? 'bg-zinc-200 text-zinc-800' }} grid size-8 place-items-center rounded-lg text-xs font-black tabular-nums" title="{{ $p->position->label() }}">{{ $p->number ?? '–' }}</span>
                             </td>
                             <td x-bind:class="sort === 'name' && 'bg-club/[0.07]'" class="px-2 py-2">
-                                <span class="flex items-center gap-1.5 whitespace-nowrap font-semibold {{ $idle ? '' : 'text-ui-ink' }}">
-                                    {{ $p->name }}
-                                    <span class="pos-tag">{{ $p->position->short() }}</span>
-                                    @if ($p->is_academy)
-                                        <x-ui.icon name="academic-cap" variant="micro" class="shrink-0 text-lech-600 dark:text-lech-300" title="{{ __('Academy') }}" />
-                                    @endif
+                                <span class="flex flex-col items-start gap-0.5 whitespace-nowrap sm:flex-row sm:items-center sm:gap-1.5">
+                                    <span class="flex items-center gap-1.5 font-semibold {{ $idle ? '' : 'text-ui-ink' }}">
+                                        {{ $p->name }}
+                                        @if ($p->is_academy)
+                                            <x-ui.icon name="academic-cap" variant="micro" class="shrink-0 text-lech-600 dark:text-lech-300" title="{{ __('Academy') }}" />
+                                        @endif
+                                    </span>
+                                    <span class="pos-tag">{{ $p->position->label() }}</span>
                                 </span>
                             </td>
                             <td x-bind:class="sort === 'total' && 'bg-club/[0.07]'" class="px-2 py-2">
@@ -179,7 +181,7 @@
                             </td>
                             <td x-show="cols.status" x-cloak class="px-4 py-2 text-right text-xs">
                                 @if ($club['free_at'])
-                                    <span style="{{ \App\Support\Squad::lockStyle(\App\Support\Squad::hoursLeft($club['free_at'])) }}" class="whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold">
+                                    <span style="{{ \App\Support\Squad::lockStyle(\App\Support\Squad::hoursLeft($club['free_at'])) }}" class="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold">
                                         {{ __('available from :date', ['date' => \Illuminate\Support\Carbon::createFromTimestamp($club['free_at'], config('app.timezone'))->format('d.m, H:i')]) }}
                                     </span>
                                 @else
@@ -194,9 +196,6 @@
 
         {{-- Legenda: skróty pozycji przy nazwisku, biret = wychowanek --}}
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-ui-line px-4 py-2.5 text-xs text-ui-muted">
-            @foreach (\App\Enums\PlayerPosition::cases() as $pos)
-                <span class="inline-flex items-center gap-1.5"><span class="pos-tag">{{ $pos->short() }}</span>{{ $pos->label() }}</span>
-            @endforeach
             <span class="inline-flex items-center gap-1.5"><x-ui.icon name="academic-cap" variant="micro" class="text-lech-600 dark:text-lech-300" />{{ __('Academy') }}</span>
             <span class="inline-flex items-center gap-1.5"><span class="text-zinc-300">·</span>{{ __('Clean sheets and defence points count only for goalkeepers and defenders') }}</span>
         </div>
@@ -230,7 +229,7 @@
                             @foreach ($statCols as $col => [$short, $long])
                                 <div class="{{ $col === 'experience' ? 'bg-white text-lech-800' : 'bg-white/10 text-white' }} rounded-xl px-1 py-2 text-center" title="{{ $long }} ({{ __('All seasons') }})">
                                     <div class="text-lg font-black leading-none tabular-nums">{{ $col === 'experience' ? $exp($club['career'][$col]) : $fmt($club['career'][$col]) }}</div>
-                                    <div class="{{ $col === 'experience' ? 'text-lech-600' : 'text-white/60' }} mt-1 text-[10px] font-semibold uppercase">{{ $short }}</div>
+                                    <div class="{{ $col === 'experience' ? 'text-lech-600' : 'text-white/60' }} mt-1 text-[11px] font-semibold uppercase">{{ $short }}</div>
                                 </div>
                             @endforeach
                         </div>
@@ -252,7 +251,7 @@
                                     <x-ui.icon name="chevron-right" variant="micro" class="shrink-0 text-zinc-400 transition" x-bind:class="season === '{{ $seasonKey }}' && 'rotate-90'" />
                                     <span class="whitespace-nowrap font-bold">{{ $seasonBlock['title'] }}</span>
                                     @if ($seasonBlock['current'])
-                                        <span class="hidden whitespace-nowrap rounded-full bg-lech-100 px-2 py-0.5 text-[10px] font-semibold text-lech-800 sm:inline dark:bg-lech-900/60 dark:text-lech-100">{{ __('this season') }}</span>
+                                        <span class="hidden whitespace-nowrap rounded-full bg-lech-100 px-2 py-0.5 text-[11px] font-semibold text-lech-800 sm:inline dark:bg-lech-900/60 dark:text-lech-100">{{ __('this season') }}</span>
                                     @endif
                                     <span class="ms-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs tabular-nums text-ui-muted">
                                         <span class="hidden sm:inline" title="{{ __('Matchdays in the line-up') }}">{{ $fmt($sums['fielded']) }} {{ __('Fielded') }}</span>
@@ -268,10 +267,10 @@
                                         <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                                             <span class="grid size-7 shrink-0 place-items-center rounded-full bg-ui-surface text-[11px] font-black tabular-nums shadow-sm" title="{{ __('Matchday :number', ['number' => $m['matchday']]) }}">{{ $m['matchday'] }}</span>
                                             <span class="min-w-0 flex-1 truncate font-medium">{{ $m['fixture'] }}</span>
-                                            <span class="rounded-full bg-lech-100 px-2 py-0.5 text-[10px] font-semibold text-lech-800 dark:bg-lech-900/60 dark:text-lech-100">{{ $m['set'] }}@if ($m['times'] > 1) ×{{ $m['times'] }}@endif</span>
+                                            <span class="rounded-full bg-lech-100 px-2 py-0.5 text-[11px] font-semibold text-lech-800 dark:bg-lech-900/60 dark:text-lech-100">{{ $m['set'] }}@if ($m['times'] > 1) ×{{ $m['times'] }}@endif</span>
                                             <span class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 ps-10 sm:w-auto sm:ps-0">
                                                 @if (! $m['counted'])
-                                                    <span class="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">{{ __('Forfeited (rest)') }}</span>
+                                                    <span class="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">{{ __('Forfeited (rest)') }}</span>
                                                 @elseif ($m['play_time'] <= 0)
                                                     <span class="text-ui-muted">{{ __('Did not play') }}</span>
                                                     @if ($m['experience'] > 0)<span class="font-semibold text-club">+{{ $exp($m['experience']) }}</span>@endif

@@ -403,7 +403,7 @@ new class extends Component {
                             @foreach ($sets as $key => $set)
                                 <th class="px-2 py-2">
                                     <button type="button" wire:click="sortBy('{{ $key }}')" class="inline-flex max-w-full items-center gap-1" title="{{ __('Sort by answered questions') }}">
-                                        <span class="comp-chip inline-flex max-w-full items-center truncate rounded-lg px-2 py-1 text-[10px] normal-case tracking-normal" style="{{ $set['style'] }}">{{ $set['label'] }}</span>{!! $arrow($key) !!}
+                                        <span class="comp-chip inline-flex max-w-full items-center truncate rounded-lg px-2 py-1 text-[11px] normal-case tracking-normal" style="{{ $set['style'] }}">{{ $set['label'] }}</span>{!! $arrow($key) !!}
                                     </button>
                                 </th>
                             @endforeach

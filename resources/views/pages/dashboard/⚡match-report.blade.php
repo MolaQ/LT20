@@ -978,7 +978,7 @@ new class extends Component {
                                     <p class="text-sm font-semibold leading-snug {{ $state === 'void' ? 'text-ui-muted line-through' : '' }}">{{ $first->text }}</p>
                                     <div class="flex flex-wrap gap-1">
                                         @foreach ($group as $q)
-                                            <span class="rounded-md bg-ui-surface px-1.5 py-0.5 text-[10px] font-bold text-ui-muted">{{ \App\Support\Questions::setLabel($q->score_set) }} · {{ $q->position }}</span>
+                                            <span class="rounded-md bg-ui-surface px-1.5 py-0.5 text-[11px] font-bold text-ui-muted">{{ \App\Support\Questions::setLabel($q->score_set) }} · {{ $q->position }}</span>
                                         @endforeach
                                     </div>
                                     <div class="grid grid-cols-3 gap-1.5">
@@ -1041,7 +1041,7 @@ new class extends Component {
                                             @if ($a)
                                                 <span class="{{ $a->started ? 'bg-club text-club-ink' : 'bg-zinc-300 text-zinc-800 dark:bg-zinc-600 dark:text-white' }} w-6 shrink-0 rounded text-center text-[10px] font-bold leading-4">{{ $a->started ? __('XI') : __('Sub') }}</span>
                                             @else
-                                                <span class="w-8 shrink-0 text-right text-[10px] tabular-nums text-zinc-400" title="{{ __('Experience') }}">{{ \App\Support\ClubStats::experience($totals[$player->id] ?? 0) }}</span>
+                                                <span class="w-8 shrink-0 text-right text-[11px] tabular-nums text-zinc-400" title="{{ __('Experience') }}">{{ \App\Support\ClubStats::experience($totals[$player->id] ?? 0) }}</span>
                                             @endif
                                         </button>
                                     </li>
@@ -1094,7 +1094,7 @@ new class extends Component {
                 $chipOff = 'border-zinc-300 bg-ui-surface text-ui-ink hover:border-lech-400 dark:border-zinc-600 ';
                 // Telefon: duże pola do kliknięcia kciukiem, komputer: zwarte jak dotąd.
                 $chip = 'min-h-10 rounded-lg border px-2.5 py-1.5 text-sm font-semibold transition active:scale-95 lg:min-h-0 lg:rounded-md lg:px-1.5 lg:py-0.5 lg:text-xs';
-                $stepLabel = 'text-[10px] font-bold uppercase tracking-wide text-ui-muted';
+                $stepLabel = 'text-[11px] font-bold uppercase tracking-wide text-ui-muted';
                 $th = 'px-2 py-2 text-center font-semibold';
             @endphp
             <div class="mt-6 grid items-start gap-6 max-lg:mt-3 lg:grid-cols-4">
@@ -1244,7 +1244,7 @@ new class extends Component {
                                                             <span class="w-4 text-[10px] font-semibold uppercase text-zinc-400">{{ $player->position->short() }}</span>
                                                             <span class="font-medium">{{ $player->name }}</span>
                                                             @if ($lineupEditable)
-                                                                <button type="button" wire:click="toggleRole({{ $a->lech_player_id }})" class="rounded px-1 text-[10px] font-semibold text-club hover:bg-lech-50 "
+                                                                <button type="button" wire:click="toggleRole({{ $a->lech_player_id }})" class="rounded px-1 text-[11px] font-semibold text-club hover:bg-lech-50 "
                                                                     title="{{ $a->started ? __('To the bench') : __('To the eleven') }}">{{ $a->started ? '↓' . __('Sub') : '↑' . __('XI') }}</button>
                                                             @endif
                                                         </div>

@@ -21,7 +21,7 @@
             $no = $side['bot'] ? null : ($this->friendlyList[$side['id']] ?? null);
         @endphp
         <div @class(['flex items-center gap-2 px-2.5 py-1.5', 'border-b border-b-white/10' => $loop->first, 'bg-white/10 font-bold' => $won, 'opacity-50' => $lost])>
-            <span class="w-8 shrink-0 rounded bg-black/25 py-0.5 text-center text-[10px] font-semibold tabular-nums opacity-80">{{ $no ? '#'.$no : '–' }}</span>
+            <span class="w-8 shrink-0 rounded bg-black/25 py-0.5 text-center text-[11px] font-semibold tabular-nums opacity-80">{{ $no ? '#'.$no : '–' }}</span>
             <span class="flex min-w-0 flex-1 items-center gap-1.5">
                 @if ($side['bot'])
                     <x-crest :bot="true" :size="18" />

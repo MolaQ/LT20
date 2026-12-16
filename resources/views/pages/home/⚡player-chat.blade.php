@@ -209,7 +209,7 @@ new class extends Component {
                             <span class="block truncate text-xs text-ui-muted">{{ $thread->last_body ?? __('Message removed') }}</span>
                         </span>
                         @if ($thread->unread > 0)
-                            <span class="mt-1 grid min-w-5 place-items-center rounded-full bg-club px-1 text-[10px] font-bold text-club-ink">{{ $thread->unread }}</span>
+                            <span class="mt-1 grid min-w-5 place-items-center rounded-full bg-club px-1 text-[11px] font-bold text-club-ink">{{ $thread->unread }}</span>
                         @endif
                     </button>
                 @endforeach

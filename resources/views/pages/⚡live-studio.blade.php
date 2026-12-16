@@ -240,7 +240,7 @@ new #[Layout('layouts::shell')] class extends Component {
             <template x-for="(id, i) in order" :key="id">
                 <button type="button" class="studio-chip shrink-0" :class="i === index ? 'studio-chip-on' : ''" @click="go(i)">
                     <span class="mr-1.5 inline-block size-2 rounded-full" :style="`background: ${boards[id].colors.bg2}`"></span><span x-text="boards[id].name"></span>
-                    <span x-show="queued[id] && queued[id].length" class="ml-1 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-black" x-text="queued[id] ? queued[id].length : ''"></span>
+                    <span x-show="queued[id] && queued[id].length" class="ml-1 rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-black" x-text="queued[id] ? queued[id].length : ''"></span>
                 </button>
             </template>
         </div>

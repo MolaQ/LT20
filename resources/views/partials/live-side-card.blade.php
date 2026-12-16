@@ -73,7 +73,7 @@
                 @endphp
                 <div class="{{ $class }} flex flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-center" title="{{ $what }}: {{ $hint }}">
                     <x-ui.icon :name="$icon" variant="mini" class="size-4" />
-                    <span class="w-full truncate text-[10px] font-semibold leading-tight">{{ $what }}</span>
+                    <span class="w-full truncate text-[11px] font-semibold leading-tight">{{ $what }}</span>
                 </div>
             @endforeach
         </div>
@@ -93,7 +93,7 @@
                     <button type="button" x-on:click="o = !o" class="flex h-8 w-16 flex-col items-center justify-center rounded-lg font-bold leading-none tabular-nums {{ $tone($range) }}">
                         {{ $range['now'] }}
                         @if ($live && !$ended && $range['min'] !== $range['max'])
-                            <span class="text-[10px] font-semibold opacity-80">{{ __('up to :max', ['max' => $range['max']]) }}</span>
+                            <span class="text-[11px] font-semibold opacity-80">{{ __('up to :max', ['max' => $range['max']]) }}</span>
                         @endif
                     </button>
                     <span x-show="o" x-cloak x-transition.opacity class="absolute {{ $left ? 'right-0' : 'left-0' }} top-full z-20 mt-1 w-52 space-y-1 rounded-xl bg-ui-surface p-2.5 text-xs shadow-lg ring-1 ring-ui-line">
@@ -126,12 +126,12 @@
                 @elseif ($term[2] === 'goals')
                     <div class="flex w-12 flex-col items-center gap-1 text-center">
                         <span class="lech-bar flex h-8 w-full items-center justify-center rounded-lg text-base font-black tabular-nums shadow-sm">{{ $term[1] }}</span>
-                        <span class="text-[10px] font-bold leading-tight text-club">{{ $term[0] }}</span>
+                        <span class="text-[11px] font-bold leading-tight text-club">{{ $term[0] }}</span>
                     </div>
                 @else
                     <div class="flex w-12 flex-col items-center gap-1 text-center">
                         <span class="flex h-8 w-full items-center justify-center rounded-lg bg-lech-100 font-bold tabular-nums text-lech-900 ring-1 ring-lech-200 dark:bg-lech-900/60 dark:text-lech-100 dark:ring-lech-800">{{ $term[1] }}</span>
-                        <span class="text-[10px] leading-tight text-ui-muted">{{ $term[0] }}</span>
+                        <span class="text-[11px] leading-tight text-ui-muted">{{ $term[0] }}</span>
                     </div>
                 @endif
             @endforeach

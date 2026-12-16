@@ -26,7 +26,7 @@
                 'bg-white/10 font-bold' => $won,
                 'opacity-50' => $lost,
             ])>
-            <span class="w-7 shrink-0 rounded bg-black/25 py-0.5 text-center text-[10px] font-semibold tabular-nums opacity-80">{{ $side['seat'] }}</span>
+            <span class="w-7 shrink-0 rounded bg-black/25 py-0.5 text-center text-[11px] font-semibold tabular-nums opacity-80">{{ $side['seat'] }}</span>
             <span class="flex min-w-0 flex-1 items-center gap-1.5">
                 <x-crest :team="$side['entry']?->seasonTeam" :size="18" />
                 <span class="truncate {{ $side['entry']?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $side['entry']?->seasonTeam->name ?? __('Seat :number', ['number' => $side['seat']]) }}</span>
@@ -34,7 +34,7 @@
             </span>
             @if ($won && $fixture->decided_by_time)
                 {{-- „po karnych” w wierszu zwycięzcy, bez osobnej linii: wszystkie karty w drabince mają równą wysokość --}}
-                <span class="shrink-0 whitespace-nowrap text-[10px] font-normal italic opacity-80">{{ __('after penalties') }}</span>
+                <span class="shrink-0 whitespace-nowrap text-[11px] font-normal italic opacity-80">{{ __('after penalties') }}</span>
             @endif
             @if ($won)
                 <x-ui.icon name="chevron-double-right" variant="micro" class="comp-accent shrink-0" />

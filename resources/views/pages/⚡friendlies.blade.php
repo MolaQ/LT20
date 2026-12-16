@@ -441,7 +441,7 @@ new #[Layout('layouts::shell')] class extends Component {
                     @foreach ([['won', __('Won')], ['drawn', __('Drawn')], ['lost', __('Lost')]] as [$key, $label])
                         <div class="min-w-14 rounded-xl bg-black/20 px-2.5 py-1.5 ring-1 ring-white/15">
                             <b class="block font-display text-2xl tabular-nums leading-none">{{ $record[$key] }}</b>
-                            <span class="text-[10px] font-semibold uppercase tracking-wider opacity-75">{{ $label }}</span>
+                            <span class="text-[11px] font-semibold uppercase tracking-wider opacity-75">{{ $label }}</span>
                         </div>
                     @endforeach
                 </div>
