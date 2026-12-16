@@ -2,6 +2,8 @@
 
 use App\Enums\Permission;
 use App\Models\CabinetBackdrop;
+use App\Models\CabinetPlaceholder;
+use App\Support\HallOfFame;
 use App\Support\Audit;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
@@ -14,6 +16,8 @@ use Livewire\WithFileUploads;
  * (App\Models\CabinetBackdrop). Wgrywanie (szeroka wersja i opcjonalnie pionowa na telefon), wybór grafiki dla pustej
  * gabloty i dla gabloty z trofeami, a dla każdej: punkt kadrowania, wysokość na telefonie i komputerze, przyciemnienie.
  * Podgląd na żywo w trzech ramkach (telefon, tablet, komputer) zmienia się od razu, zapis przyciskiem.
+ * Trofeum zastępcze (16.12.2026, CabinetPlaceholder): przedmiot w gablocie drużyny bez trofeów (np. pusta puszka „Zero tituli”),
+ * znika przy pierwszym prawdziwym trofeum. Podgląd w trzech stanach: bez trofeum, po jednym sezonie, po dziesięciu sezonach.
  * Podgląd: season-list, zmiany: season-edit.
  */
 new class extends Component {
@@ -33,8 +37,21 @@ new class extends Component {
     /** Formularze wyglądu: id => {name, focus_x, focus_y, height_mobile, height_desktop, overlay}. */
     public array $forms = [];
 
+    /** Trofeum zastępcze: obrazek (z edytora, PNG 1:1), nazwa, podpis i włącznik. */
+    public $standInIcon = null;
+
+    public string $standInLabel = '';
+
+    public string $standInNote = '';
+
+    public bool $standInEnabled = true;
+
     public function mount(): void
     {
+        $standIn = CabinetPlaceholder::settings();
+        $this->standInLabel = $standIn->label;
+        $this->standInNote = $standIn->note;
+        $this->standInEnabled = $standIn->enabled;
         $this->loadForms();
         $this->selected = $this->backdrops->first()?->id;
     }
@@ -159,6 +176,47 @@ new class extends Component {
         $this->selected = $this->backdrops->first()?->id;
     }
 
+    #[Computed]
+    public function standIn(): CabinetPlaceholder
+    {
+        return CabinetPlaceholder::settings();
+    }
+
+    public function updatedStandInIcon(): void
+    {
+        $this->validate($this->standInRules(), [], ['standInIcon' => __('Icon')]);
+    }
+
+    /** Jak ikony pucharów: PNG, JPG albo WebP do 2 MB, kwadrat. */
+    private function standInRules(): array
+    {
+        return ['standInIcon' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048', 'dimensions:ratio=1/1,min_width=64,min_height=64,max_width=2048,max_height=2048']];
+    }
+
+    public function saveStandIn(): void
+    {
+        $this->authorizeAbility(Permission::SeasonEdit);
+        $this->validate($this->standInRules() + [
+            'standInLabel' => ['required', 'string', 'max:60'],
+            'standInNote' => ['nullable', 'string', 'max:60'],
+        ], [], ['standInIcon' => __('Icon'), 'standInLabel' => __('Name'), 'standInNote' => __('Caption')]);
+
+        $standIn = CabinetPlaceholder::query()->first() ?? new CabinetPlaceholder;
+        $old = $standIn->path;
+        if ($this->standInIcon) {
+            $standIn->path = $this->standInIcon->store('trophies', 'public');
+        }
+        $standIn->fill(['label' => trim($this->standInLabel), 'note' => trim($this->standInNote), 'enabled' => $this->standInEnabled])->save();
+        if ($this->standInIcon && $old) {
+            Storage::disk('public')->delete($old);
+        }
+        Audit::log('cabinet.backdrop', null, [], ['stand_in' => $standIn->label, 'enabled' => $standIn->enabled], __('Cabinet graphics'));
+
+        $this->reset('standInIcon');
+        unset($this->standIn);
+        $this->dispatch('ui-toast', variant: 'success', text: __('Saved.'));
+    }
+
     private function authorizeAbility(Permission $permission): void
     {
         abort_unless(auth()->user()?->can($permission->value), 403);
@@ -224,6 +282,26 @@ new class extends Component {
                     <x-ui.btn variant="primary" wire:click="create" wire:loading.attr="disabled" class="w-full">{{ __('Add') }}</x-ui.btn>
                 </x-ui.card>
             @endif
+
+            {{-- Trofeum zastępcze: stoi w pustej gablocie, znika przy pierwszym prawdziwym trofeum --}}
+            @php $standIn = $this->standIn; @endphp
+            <x-ui.card class="space-y-3">
+                <x-ui.heading>{{ __('Stand-in trophy') }}</x-ui.heading>
+                <x-ui.text class="text-xs">{{ __('Shown in the cabinet of a team without trophies, like a real trophy. It disappears when the team wins its first trophy. Square PNG, best with a transparent background.') }}</x-ui.text>
+                <x-ui.image-cropper model="standInIcon" aspect="1/1" format="png" :width="512"
+                    :current="$standInIcon && ! $errors->has('standInIcon') ? $standInIcon->temporaryUrl() : $standIn->url()" />
+                <x-ui.error name="standInIcon" />
+                <x-ui.input wire:model="standInLabel" :label="__('Name')" maxlength="60" placeholder="Zero tituli" />
+                <x-ui.error name="standInLabel" />
+                <x-ui.input wire:model="standInNote" :label="__('Caption instead of the season')" maxlength="60" placeholder="od zawsze" />
+                <label class="flex items-center gap-2 text-sm font-medium">
+                    <input type="checkbox" wire:model="standInEnabled" class="size-4 rounded accent-(--club-primary)">
+                    {{ __('Show in empty cabinets') }}
+                </label>
+                @if ($canEdit)
+                    <x-ui.btn variant="primary" wire:click="saveStandIn" wire:loading.attr="disabled" class="w-full">{{ __('Save') }}</x-ui.btn>
+                @endif
+            </x-ui.card>
         </div>
 
         {{-- Wybrana grafika: ustawienia i podgląd na żywo w trzech ramkach --}}
@@ -282,18 +360,29 @@ new class extends Component {
                         ['tablet', __('Tablet'), 820, 0.42, false],
                         ['desktop', __('Computer'), 1100, 0.42, false],
                     ];
-                    $sample = [['key' => 'sample1', 'label' => __('Season MVP'), 'count' => 1, 'seasons' => ['2025/26']], ['key' => 'sample2', 'label' => __('Golden Boot'), 'count' => 2, 'seasons' => ['2024/25', '2025/26']]];
+                    // Trzy stany gabloty: bez trofeum (trofeum zastępcze), po jednym sezonie, po dziesięciu sezonach dobrego typera.
+                    $names = HallOfFame::trophies();
+                    $previewIcons = HallOfFame::iconUrls() + ($standIn->url() ? [CabinetPlaceholder::KEY => $standIn->url()] : []);
+                    $seasons = fn (int $n) => array_map(fn ($y) => ($y - 1).'/'.substr((string) $y, 2), range(2026 - $n + 1, 2026));
+                    $trophy = fn (string $key, int $count) => ['key' => $key, 'label' => $names[$key] ?? $key, 'count' => $count, 'seasons' => array_slice($seasons(10), -$count)];
+                    $states = [
+                        'none' => $standIn->url() && $standInEnabled ? [['key' => CabinetPlaceholder::KEY, 'label' => $standInLabel ?: $standIn->label, 'count' => 1, 'seasons' => array_filter([$standInNote])]] : [],
+                        'season' => [$trophy('golden_boot', 1), $trophy('fair_play', 1)],
+                        'ten' => [$trophy('legends', 2), $trophy('league_1', 3), $trophy('cup', 2), $trophy('champions', 1), $trophy('mvp', 4), $trophy('golden_ball', 3), $trophy('golden_boot', 2), $trophy('golden_gloves', 1)],
+                    ];
                     $wide = $current->url();
                     $tall = $current->mobileUrl() ?? $wide;
                 @endphp
-                <div x-data="{ demo: 'empty' }" class="space-y-3">
-                    <div class="flex items-center justify-between gap-2">
+                <div x-data="{ demo: 'none' }" class="space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <x-ui.heading>{{ __('Preview') }}</x-ui.heading>
                         <div class="flex gap-1 rounded-full bg-ui-raised p-1 text-xs font-bold">
-                            <button type="button" x-on:click="demo = 'empty'" x-bind:class="demo === 'empty' ? 'bg-club text-club-ink' : 'text-ui-muted'" class="rounded-full px-3 py-1">{{ __('Empty cabinet') }}</button>
-                            <button type="button" x-on:click="demo = 'full'" x-bind:class="demo === 'full' ? 'bg-club text-club-ink' : 'text-ui-muted'" class="rounded-full px-3 py-1">{{ __('With trophies') }}</button>
+                            @foreach (['none' => __('No trophies'), 'season' => __('After one season'), 'ten' => __('After ten seasons')] as $demoKey => $demoLabel)
+                                <button type="button" x-on:click="demo = '{{ $demoKey }}'" x-bind:class="demo === '{{ $demoKey }}' ? 'bg-club text-club-ink' : 'text-ui-muted'" class="rounded-full px-3 py-1">{{ $demoLabel }}</button>
+                            @endforeach
                         </div>
                     </div>
+                    <x-ui.text class="text-xs">{{ __('The empty cabinet uses the graphic marked “Empty cabinet”, the others the one marked “With trophies”; the preview shows the graphic selected on the left in all three.') }}</x-ui.text>
                     <div class="flex flex-wrap items-start gap-4">
                         @foreach ($frames as [$frameKey, $frameLabel, $frameWidth, $frameScale, $isPhone])
                             <figure class="space-y-1.5" wire:key="frame-{{ $fid }}-{{ $frameKey }}">
@@ -310,10 +399,15 @@ new class extends Component {
                                                 <span class="text-lg font-bold drop-shadow">{{ __('Trophy cabinet') }}</span>
                                                 <x-ui.icon name="share" class="size-5 opacity-80" />
                                             </div>
-                                            <p x-show="demo === 'empty'" class="mt-auto p-4 text-sm font-semibold text-white/90 drop-shadow sm:p-5">{{ __('No trophies yet.') }}</p>
-                                            <div x-show="demo === 'full'" x-cloak class="mt-auto p-4 pt-0 sm:p-5 sm:pt-0">
-                                                <x-trophy-cabinet :items="$sample" glass :class="$isPhone ? '!grid-cols-2' : '!grid-cols-4'" />
-                                            </div>
+                                            @foreach ($states as $demoKey => $demoItems)
+                                                <div x-show="demo === '{{ $demoKey }}'" @if ($demoKey !== 'none') x-cloak @endif class="mt-auto p-4 pt-0 sm:p-5 sm:pt-0">
+                                                    @if ($demoItems === [])
+                                                        <p class="text-sm font-semibold text-white/90 drop-shadow">{{ __('No trophies yet.') }}</p>
+                                                    @else
+                                                        <x-trophy-cabinet :items="$demoItems" :icons="$previewIcons" :scales="[CabinetPlaceholder::KEY => 100]" glass :class="$demoKey === 'none' ? '!grid-cols-1 justify-items-center [&>div]:w-full [&>div]:max-w-56' : ($isPhone ? '!grid-cols-2' : '!grid-cols-4')" />
+                                                    @endif
+                                                </div>
+                                            @endforeach
                                         </div>
                                     </div>
                                 </div>

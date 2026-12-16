@@ -4710,5 +4710,14 @@
     "Phone version added (portrait, used on screens up to 640 px).": "Dodano wersję na telefon (pionową, używaną na ekranach do 640 px).",
     "Optional portrait version for phones, e.g. 4:5. Without it the wide image is cropped.": "Opcjonalna wersja pionowa na telefony, np. 4:5. Bez niej szeroki obrazek jest kadrowany.",
     "The preview changes as you move the sliders. Save to show the changes on team profiles.": "Podgląd zmienia się od razu przy przesuwaniu suwaków. Zapisz, żeby zmiany pojawiły się na profilach drużyn.",
-    "Replace": "Zamień"
+    "Replace": "Zamień",
+    "Stand-in trophy": "Trofeum zastępcze",
+    "Shown in the cabinet of a team without trophies, like a real trophy. It disappears when the team wins its first trophy. Square PNG, best with a transparent background.": "Stoi w gablocie drużyny bez trofeów jak prawdziwy puchar. Znika, gdy drużyna zdobędzie pierwsze trofeum. Kwadratowy PNG, najlepiej z przezroczystym tłem.",
+    "Caption instead of the season": "Podpis zamiast sezonu",
+    "Caption": "Podpis",
+    "Show in empty cabinets": "Pokazuj w pustych gablotach",
+    "No trophies": "Bez trofeum",
+    "After one season": "Po sezonie",
+    "After ten seasons": "Po 10 sezonach",
+    "The empty cabinet uses the graphic marked “Empty cabinet”, the others the one marked “With trophies”; the preview shows the graphic selected on the left in all three.": "Pusta gablota używa grafiki oznaczonej „Pusta gablota”, pozostałe grafiki „Z trofeami”. Podgląd pokazuje we wszystkich trzech stanach grafikę wybraną po lewej."
 }

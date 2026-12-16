@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * Trofeum zastępcze w pustej gablocie (16.12.2026): obrazek (PNG 1:1, jak ikony pucharów), nazwa i podpis zamiast sezonu.
+ * Jeden wiersz; pokazywane tylko, gdy jest obrazek i jest włączone.
+ *
+ * @property int $id
+ * @property string|null $path
+ * @property string $label
+ * @property string $note
+ * @property bool $enabled
+ */
+class CabinetPlaceholder extends Model
+{
+    public const KEY = 'placeholder';
+
+    protected $fillable = ['path', 'label', 'note', 'enabled'];
+
+    protected function casts(): array
+    {
+        return ['enabled' => 'boolean'];
+    }
+
+    /** Jedyny wiersz (tworzony przy pierwszym zapisie w panelu). */
+    public static function settings(): self
+    {
+        return self::query()->first() ?? new self(['label' => 'Zero tituli', 'note' => 'od zawsze', 'enabled' => true]);
+    }
+
+    /** Zastępcze trofeum do pokazania albo null (wyłączone, bez obrazka, brak tabeli przed migracją). */
+    public static function active(): ?self
+    {
+        return once(function (): ?self {
+            if (! Schema::hasTable('cabinet_placeholders')) {
+                return null;
+            }
+            $placeholder = self::query()->first();
+
+            return $placeholder && $placeholder->enabled && $placeholder->path ? $placeholder : null;
+        });
+    }
+
+    public function url(): ?string
+    {
+        return $this->path ? Storage::disk('public')->url($this->path) : null;
+    }
+
+    /**
+     * Pozycja do x-trophy-cabinet (te same pola co trofea z gabloty).
+     *
+     * @return array{key: string, label: string, count: int, seasons: list<string>}
+     */
+    public function item(): array
+    {
+        return ['key' => self::KEY, 'label' => $this->label, 'count' => 1, 'seasons' => array_values(array_filter([$this->note]))];
+    }
+}
