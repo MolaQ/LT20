@@ -128,9 +128,10 @@ new #[Layout('layouts::public')] class extends Component {
                 'key' => $key,
                 'label' => $names[$key] ?? $key,
                 'count' => $rows->count(),
-                'seasons' => $rows->map(fn ($a) => $a->season?->roman_number)->filter()->sort()->values()->all(),
+                // Sezony rosnąco po numerze (sortowanie zapisu rzymskiego alfabetycznie dawało I, II, IV, IX, V).
+                'seasons' => $rows->sortBy(fn ($a) => $a->season?->number)->map(fn ($a) => $a->season?->roman_number)->filter()->unique()->values()->all(),
             ])
-            ->sortBy(fn ($item) => array_search($item['key'], array_keys($names), true))
+            ->sortBy(fn ($item) => HallOfFame::trophyRank($item['key']))
             ->values()
             ->all();
     }

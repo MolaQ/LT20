@@ -94,6 +94,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'crest' => 'array',
             'crest_by_user_at' => 'datetime',
             'friendly_pool' => 'boolean',
+            'hide_stand_in' => 'boolean',
             'verification_code_expires_at' => 'datetime',
             'verification_reminded_at' => 'datetime',
             'push_prefs' => 'array',
