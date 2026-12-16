@@ -195,6 +195,8 @@ final class HallOfFame
             self::FAIR_PLAY => __('Fair Play'),
             // Ambasador (11.12.2026): najwięcej zaproszonych graczy w sezonie; bez punktów Hall of Fame.
             self::AMBASSADOR => __('Ambassador'),
+            // Wyrocznia (16.12.2026): najwyższa skuteczność odpowiedzi na pytania kolejek (Oracle); bez punktów Hall of Fame.
+            Oracle::KEY => __('Oracle'),
             CompetitionType::Champions->value => CompetitionType::Champions->label(),
             CompetitionType::Europa->value => CompetitionType::Europa->label(),
             CompetitionType::Conference->value => CompetitionType::Conference->label(),

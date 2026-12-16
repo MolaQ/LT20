@@ -16,6 +16,7 @@ use App\Support\CupBracket;
 use App\Support\EuropeanCup;
 use App\Support\Friendlies;
 use App\Support\HallOfFame;
+use App\Support\Oracle;
 use App\Support\Ownership;
 use App\Support\PageCache;
 use App\Support\Standings;
@@ -84,6 +85,7 @@ class AwardHallOfFame
 
             $this->individual($standings->all());
             $this->friendlies();
+            $this->oracle();
 
             foreach (array_chunk($this->rows, 500) as $chunk) {
                 HallOfFameAward::insert($chunk);
@@ -510,6 +512,27 @@ class AwardHallOfFame
         $teamId = SeasonTeam::where('season_id', $this->season->id)->where('user_id', $winner['user']->id)->value('id');
         $this->push(null, $teamId ? (int) $teamId : null, $winner['user']->id, null, HallOfFame::FRIENDLIES, 0, HallOfFame::FRIENDLIES, [
             'points' => $winner['points'], 'played' => $winner['played'], 'won' => $winner['won'],
+        ]);
+    }
+
+    /**
+     * Wyrocznia (16.12.2026): najwyższa skuteczność odpowiedzi na pytania kolejek w sezonie, tylko gracze z co najmniej
+     * Oracle::need() rozstrzygniętych odpowiedzi (AwardRace::ranking, ta sama kolejność co na stronie nagród).
+     * Trofeum do gabloty bez punktów Hall of Fame.
+     */
+    private function oracle(): void
+    {
+        if (! $this->finished) {
+            return;
+        }
+
+        $winner = AwardRace::ranking($this->season, Oracle::KEY)[0] ?? null;
+        if ($winner === null || $winner['rank'] !== 1 || $winner['user_id'] === null) {
+            return;
+        }
+
+        $this->push(null, (int) $winner['team_id'], (int) $winner['user_id'], null, Oracle::KEY, 0, Oracle::KEY, [
+            'accuracy' => $winner['value'], 'hits' => $winner['hits'], 'answered' => $winner['answered'],
         ]);
     }
 

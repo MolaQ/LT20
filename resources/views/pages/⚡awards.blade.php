@@ -52,7 +52,7 @@ new #[Layout('layouts::public')] class extends Component {
     public int $dir = 1;
 
     /** Kolumny, po których można sortować tabelę. */
-    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'won', 'drawn', 'lost', 'diff', 'value'];
+    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'won', 'drawn', 'lost', 'diff', 'answered', 'hits', 'value'];
 
     public function mount(?string $award_slug = null): void
     {
@@ -638,6 +638,10 @@ new #[Layout('layouts::public')] class extends Component {
                                         'place' => [__('Place'), __('Place in the league table'), $right, 'end'],
                                         'played' => [__('Matches'), '', $right, 'end'],
                                     ],
+                                    \App\Support\Oracle::KEY => [
+                                        'answered' => [__('Answers'), __('Answers to settled questions'), $right, 'end'],
+                                        'hits' => [__('Hits'), __('Correct answers'), $right, 'end'],
+                                    ],
                                     'friendlies' => [
                                         'played' => [__('Matches'), __('Matches played'), $right, 'end'],
                                         'won' => [__('W'), __('Won'), $right, 'end'],
@@ -680,7 +684,7 @@ new #[Layout('layouts::public')] class extends Component {
                             {{-- Fair Play: drużyny z za małą liczbą minut pod kreską --}}
                             @if ($sort === '' && $outside && ($loop->first || $this->pageItems[$loop->index - 1]['rank'] !== null))
                                 <tr wire:key="race-outside-{{ $loop->index }}">
-                                    <td colspan="12" class="bg-zinc-50 px-4 py-2.5 text-xs font-bold text-ui-muted dark:bg-white/5">{{ __('Outside the ranking: too few minutes played by the designated players') }}</td>
+                                    <td colspan="12" class="bg-zinc-50 px-4 py-2.5 text-xs font-bold text-ui-muted dark:bg-white/5">{{ $award === \App\Support\Oracle::KEY ? __('Outside the ranking: too few answers to the questions') : __('Outside the ranking: too few minutes played by the designated players') }}</td>
                                 </tr>
                             @endif
                             {{-- Cały wiersz w barwach ligi drużyny (16.12.2026): pasek z lewej i gradient gasnący w prawo; własny wiersz zostaje złoty --}}
@@ -722,7 +726,11 @@ new #[Layout('layouts::public')] class extends Component {
                                         @endif
                                     </div>
                                     <span class="mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-bold shadow-sm" style="background: linear-gradient(120deg, {{ $lc['bg1'] }}, {{ $lc['bg2'] }}); color: {{ $lc['ink'] }};">{{ $leagueName($row['tier']) }}</span>
-                                    @if ($outside)
+                                    @if ($outside && $award === \App\Support\Oracle::KEY)
+                                        <span class="mt-0.5 block text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                                            {{ __(':answered of :need answers needed', ['answered' => $row['answered'], 'need' => $row['need']]) }}
+                                        </span>
+                                    @elseif ($outside)
                                         <span class="mt-0.5 block text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                                             {{ __(':minutes of :need min needed', ['minutes' => number_format($row['minutes'], 0, ',', ' '), 'need' => number_format((int) ceil(\App\Support\HallOfFame::FAIR_PLAY_SHARE * $fairMax), 0, ',', ' ')]) }}
                                         </span>
@@ -743,6 +751,9 @@ new #[Layout('layouts::public')] class extends Component {
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['drawn'] }}</td>
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['lost'] }}</td>
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['for'] }}:{{ $row['against'] }}</td>
+                                @elseif ($award === \App\Support\Oracle::KEY)
+                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['answered'] }}</td>
+                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['hits'] }}</td>
                                 @elseif ($award === 'fair_play')
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ number_format($row['minutes'], 0, ',', ' ') }}</td>
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['cards'] }}</td>

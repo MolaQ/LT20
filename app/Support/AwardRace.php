@@ -67,7 +67,11 @@ final class AwardRace
     /** Wartość nagrody do wyświetlenia: Fair Play z dwoma miejscami po przecinku, reszta liczbą całkowitą. */
     public static function show(string $award, mixed $value): string
     {
-        return $award === 'fair_play' ? number_format((float) $value, 2, ',', '') : (string) (int) $value;
+        return match ($award) {
+            'fair_play' => number_format((float) $value, 2, ',', ''),
+            Oracle::KEY => rtrim(rtrim(number_format((float) $value, 1, ',', ''), '0'), ','),
+            default => (string) (int) $value,
+        };
     }
 
     /**
@@ -200,6 +204,11 @@ final class AwardRace
             'ambassador' => ['label' => __('Ambassador'), 'icon' => 'user-plus', 'grad' => 'from-cyan-500 to-blue-700',
                 'short' => __('Invited players who joined the game'),
                 'rule' => __('The most invited players (your invitation link) who confirmed their e-mail and joined the game for the first time this season.'), 'unit' => __('Players')],
+            // Wyrocznia (16.12.2026): skuteczność odpowiedzi na pytania kolejek (Oracle), z progiem liczby odpowiedzi.
+            Oracle::KEY => ['label' => __('Oracle'), 'icon' => 'light-bulb', 'grad' => 'from-sky-600 to-indigo-800',
+                'short' => __('Correct answers to the matchday questions'),
+                'rule' => __('The highest share of correct answers to the matchday questions. Ranked are players with at least :share% of the answers of the most active player, and at least :min answers. On a tie more correct answers win.', ['share' => (int) round(Oracle::SHARE * 100), 'min' => Oracle::MIN_ANSWERS]),
+                'unit' => '%'],
         ];
     }
 
@@ -226,9 +235,11 @@ final class AwardRace
      */
     public static function ranking(Season $season, string $award): array
     {
-        return self::$memo['ranking:'.$season->id.':'.$award] ??= $award === self::FRIENDLIES
-            ? self::friendlies($season)
-            : self::rank(self::data($season), $award);
+        return self::$memo['ranking:'.$season->id.':'.$award] ??= match ($award) {
+            self::FRIENDLIES => self::friendlies($season),
+            Oracle::KEY => self::oracle($season),
+            default => self::rank(self::data($season), $award),
+        };
     }
 
     /** Król Sparingów na stronie nagród (12.12.2026): klucz obok AWARDS, tabela z Friendlies::ranking. */
@@ -241,7 +252,61 @@ final class AwardRace
      */
     public static function keys(): array
     {
-        return [...array_keys(self::AWARDS), ...(Friendlies::on() ? [self::FRIENDLIES] : [])];
+        return [...array_keys(self::AWARDS), Oracle::KEY, ...(Friendlies::on() ? [self::FRIENDLIES] : [])];
+    }
+
+    /**
+     * Wyrocznia (16.12.2026): gracze z rozstrzygniętymi odpowiedziami, najpierw sklasyfikowani (skuteczność, trafienia,
+     * liga, pozycja), potem ci z za małą liczbą odpowiedzi (rank null). Zmiana miejsca względem stanu bez ostatniej kolejki.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function oracle(Season $season): array
+    {
+        $data = self::data($season);
+        $teams = [];
+        foreach ($data['rows'] as $row) {
+            if ($row['user_id'] !== null) {
+                $teams[(int) $row['user_id']] = $row;
+            }
+        }
+        $order = function (array $stats, int $need) use ($teams): array {
+            $rows = [];
+            foreach ($stats as $userId => $s) {
+                if (isset($teams[$userId]) && $s['answered'] >= $need) {
+                    $rows[] = ['acc' => Oracle::accuracy($s['hits'], $s['answered']), 'hits' => $s['hits'], 'answered' => $s['answered']] + $teams[$userId];
+                }
+            }
+            usort($rows, fn (array $a, array $b) => [$b['acc'], $b['hits'], $a['tier'], $a['position']] <=> [$a['acc'], $a['hits'], $b['tier'], $b['position']]);
+
+            return $rows;
+        };
+
+        $now = Oracle::stats($season->id);
+        $need = Oracle::need($now);
+        $previous = [];
+        if ($data['last']) {
+            $before = Oracle::stats($season->id, (int) $data['last']);
+            foreach ($order($before, Oracle::need($before)) as $i => $row) {
+                $previous[$row['team_id']] = $i + 1;
+            }
+        }
+
+        $out = [];
+        foreach ($order($now, $need) as $i => $row) {
+            $rank = $i + 1;
+            $out[] = ['rank' => $rank, 'value' => $row['acc'], 'move' => isset($previous[$row['team_id']]) ? $previous[$row['team_id']] - $rank : null, 'need' => $need] + $row;
+        }
+        $outside = [];
+        foreach ($now as $userId => $s) {
+            if (isset($teams[$userId]) && $s['answered'] < $need && $s['answered'] > 0) {
+                $outside[] = ['rank' => null, 'value' => Oracle::accuracy($s['hits'], $s['answered']), 'move' => null, 'need' => $need,
+                    'hits' => $s['hits'], 'answered' => $s['answered']] + $teams[$userId];
+            }
+        }
+        usort($outside, fn (array $a, array $b) => [$b['answered'], $a['tier'], $a['position']] <=> [$a['answered'], $b['tier'], $b['position']]);
+
+        return [...$out, ...$outside];
     }
 
     /**

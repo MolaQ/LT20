@@ -4700,5 +4700,20 @@
     "Graphics": "Grafiki",
     "Drag the trophies by the handle to set their order in team cabinets. The order is saved right away.": "Przeciągnij trofea za uchwyt, żeby ustawić ich kolejność w gablotach drużyn. Kolejność zapisuje się od razu.",
     "Show “:name” in an empty cabinet": "Pokazuj „:name” w pustej gablocie",
-    "It disappears anyway once your team wins its first trophy.": "I tak zniknie, gdy Twoja drużyna zdobędzie pierwsze trofeum."
+    "It disappears anyway once your team wins its first trophy.": "I tak zniknie, gdy Twoja drużyna zdobędzie pierwsze trofeum.",
+    "Oracle": "Wyrocznia",
+    "Correct answers to the matchday questions": "Trafne odpowiedzi na pytania kolejek",
+    "The highest share of correct answers to the matchday questions. Ranked are players with at least :share% of the answers of the most active player, and at least :min answers. On a tie more correct answers win.": "Najwyższy odsetek trafnych odpowiedzi na pytania kolejek. W klasyfikacji są gracze, którzy mają co najmniej :share% odpowiedzi najaktywniejszego gracza i nie mniej niż :min odpowiedzi. Przy remisie wygrywa więcej trafień.",
+    "Answers to settled questions": "Odpowiedzi na rozstrzygnięte pytania",
+    "Correct": "Prawidłowa",
+    "Correct answers": "Trafne odpowiedzi",
+    "Outside the ranking: too few answers to the questions": "Poza klasyfikacją: za mało odpowiedzi na pytania",
+    ":answered of :need answers needed": ":answered z :need potrzebnych odpowiedzi",
+    "Only the answers of the :top best answering players of the season (share of correct answers, at least :need settled answers).": "Tylko odpowiedzi :top najlepiej odpowiadających w sezonie (odsetek trafnych odpowiedzi, co najmniej :need rozstrzygniętych odpowiedzi).",
+    "How many players answered YES and how many NO to each question of the matchday.": "Ilu graczy odpowiedziało TAK, a ilu NIE na każde pytanie kolejki.",
+    "Top :n": "Top :n",
+    "Nobody has enough settled answers this season yet.": "Nikt nie ma jeszcze w tym sezonie wymaganej liczby rozstrzygniętych odpowiedzi.",
+    "No questions in this matchday.": "W tej kolejce nie ma pytań.",
+    "Best answering players (:count)": "Najlepiej odpowiadający (:count)",
+    "Hits": "Trafne"
 }
