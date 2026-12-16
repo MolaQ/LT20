@@ -898,7 +898,7 @@ new #[Layout('layouts::public')] class extends Component {
                     @if ($rivalStripe = \App\Models\Rival::stripe(\App\Models\Rival::colorsFor($option->opponent)))
                         <span class="absolute inset-x-0 top-0 h-1" style="{{ $rivalStripe }}"></span>
                     @endif
-                    <x-rival-bands :name="$option->opponent" :class="$selected ? 'opacity-40' : 'opacity-30 dark:opacity-25'" />
+                    <x-rival-bands :name="$option->opponent" :class="$selected ? 'opacity-60' : 'opacity-50'" />
                 @endif
                 <span class="relative flex w-full items-center justify-between gap-1 text-xs font-medium opacity-80">
                     <span @class(['truncate', 'sm:hidden' => ! $selected])>{{ __('Matchday :number', ['number' => $option->number]) }}</span>
