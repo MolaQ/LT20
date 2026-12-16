@@ -134,10 +134,10 @@ test('automats are in the pool, pair up and fill every free slot of a pool playe
     }
     $human = friendlyPlayer($matchday, 4);
 
-    // Gracz z puli: pewne miejsca, a przy wypełnianiu (3 godziny przed meczem) najpierw najlepszy automat.
+    // Gracz z puli: pewne miejsca, a przy wypełnianiu 3 godziny przed meczem (fallback) najpierw najlepszy automat.
     FriendlyPairing::join($human);
     expect(array_map(fn ($t) => $t->value, PlayerCompetitions::types($human->id, $matchday->season_id, 1)))->toBe(['league', 'cup', 'champions', 'legends']);
-    FriendlyPairing::fill($matchday);
+    FriendlyPairing::fill($matchday, true);
     // Automaty są w puli jak gracze (13.12.2026): każde wolne miejsce gracza dostaje rywala-automat.
     $rivals = Friendlies::activeFor($human->id, $matchday)->map(fn (Friendly $f) => $f->rivalOf($human->id)?->id)->sort()->values()->all();
     expect($rivals)->toBe(collect($automats)->pluck('id')->sort()->values()->all())
@@ -293,4 +293,34 @@ test('the friendlies page lists teams with free slots and the pool, and a pool p
 
     Friendlies::challenge($me, $matchday, $pool->fresh());
     Notification::assertSentTo($pool, FriendlyAssigned::class);
+});
+
+test('pool players pair up with people first and bots wait until three hours before kick-off', function () {
+    $matchday = friendlyMatchday();
+    $first = friendlyPlayer($matchday, 1);
+    $second = friendlyPlayer($matchday, 2);
+    $automat = friendlyPlayer($matchday, 3);
+    Automat::create(['user_id' => $automat->id, 'tip_mode' => Automat::MODE_FIXED, 'tip_lech' => 1, 'tip_opponent' => 0, 'minutes_before' => 60, 'active' => true]);
+    $bot = Bot::create(['sort_order' => 1, 'name' => 'Bot FC', 'is_active' => true]);
+    SeasonTeam::create(['season_id' => $matchday->season_id, 'position' => 4, 'bot_id' => $bot->id]);
+    foreach ([$first, $second, $automat] as $user) {
+        $user->forceFill(['friendly_pool' => true])->save();
+    }
+
+    // Sparing z botem przydzielony za wcześnie: odwołany, a jego miejsce dostaje człowiek.
+    $early = FriendlyPairing::withBot($first, $matchday);
+    FriendlyPairing::run();
+
+    $rivals = fn (User $user) => Friendlies::activeFor($user->id, $matchday)->map(fn (Friendly $f) => $f->rivalOf($user->id)?->id)->values()->all();
+    expect($early->fresh()->status)->toBe(Friendly::CANCELLED)
+        ->and($rivals($first))->toBe([$second->id])
+        ->and(Friendly::where('matchday_id', $matchday->id)->whereNotNull('opponent_bot_id')->where('status', Friendly::ACCEPTED)->exists())->toBeFalse()
+        ->and(Friendlies::activeFor($automat->id, $matchday)->count())->toBe(0);
+
+    // 3 godziny przed meczem: wolne miejsca dostają automat, a dopiero potem bota.
+    $this->travelTo($matchday->kickoff_at->copy()->subHours(2));
+    FriendlyPairing::run();
+
+    expect(collect($rivals($first))->contains($automat->id))->toBeTrue()
+        ->and(Friendlies::openSets($first->id, $matchday))->toBe([]);
 });
