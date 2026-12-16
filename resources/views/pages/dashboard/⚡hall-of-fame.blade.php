@@ -485,7 +485,7 @@ new class extends Component {
         {{-- Trofeum zastępcze: stoi w pustej gablocie, znika przy pierwszym prawdziwym trofeum --}}
         <x-ui.card class="space-y-3">
             <x-ui.heading size="lg">{{ __('Stand-in trophy') }}</x-ui.heading>
-            <x-ui.text class="text-xs">{{ __('Shown in the cabinet of a team without trophies, dimmed to 30%. It disappears when the team wins its first trophy. Square PNG, best with a transparent background.') }}</x-ui.text>
+            <x-ui.text class="text-xs">{{ __('Shown in the cabinet of a team without trophies. It disappears when the team wins its first trophy. Square PNG, best with a transparent background.') }}</x-ui.text>
             <x-ui.image-cropper model="standInIcon" aspect="1/1" format="png" :width="512"
                 :current="$standInIcon && ! $errors->has('standInIcon') ? $standInIcon->temporaryUrl() : $this->standIn->url()" />
             <x-ui.error name="standInIcon" />
