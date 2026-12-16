@@ -91,6 +91,24 @@ new #[Layout('layouts::shell')] class extends Component {
         return array_reverse(\App\Support\TeamHistory::for(auth()->id(), null, $awards));
     }
 
+    /**
+     * Bieżący, jeszcze niezakończony sezon jako pierwsza kolumna „Twoich sezonów” (16.12.2026): stan w każdych rozgrywkach
+     * (PlayerStats::competitions), żeby karta nie była pusta przed końcem pierwszego sezonu.
+     *
+     * @return list<array{name: string, key: string, result: string}>
+     */
+    #[Computed]
+    public function seasonNow(): array
+    {
+        $user = auth()->user();
+        if (!$this->premium || !$this->season || !$user instanceof \App\Models\User || $this->season->status === \App\Enums\SeasonStatus::Finished) {
+            return [];
+        }
+
+        return array_map(fn(array $row) => ['name' => $row['name'], 'key' => $row['trophy'], 'result' => $row['status'] !== '' ? $row['status'] : $row['won'] . '–' . $row['drawn'] . '–' . $row['lost']],
+            array_values(\App\Support\PlayerStats::competitions($user, $this->season)));
+    }
+
     /** Twój sezon w liczbach: dla każdego gracza z listy sezonu, także bez premium. */
     #[Computed]
     public function wrap(): ?array
@@ -176,8 +194,10 @@ new #[Layout('layouts::shell')] class extends Component {
         --}}
         @php $cmp = $rows !== [] ? $this->rivalCompare : null; @endphp
         {{-- Na komputerach forma i porównanie z rywalem obok siebie (16.12.2026), na telefonie jedno pod drugim --}}
-        <div @class(['grid items-stretch gap-3.5', 'lg:grid-cols-2' => $cmp])>
-        <x-stats.card icon="arrow-trending-up" :title="__('Your form')" class="justify-between">
+        <div @class(['grid items-start gap-3.5', 'lg:grid-cols-2' => $cmp])>
+        {{-- Kompaktowo (16.12.2026): forma i punkty w kolejkach w lewej kolumnie, rywal w prawej, bez pustych miejsc --}}
+        <div class="flex min-w-0 flex-col gap-3.5">
+        <x-stats.card icon="arrow-trending-up" :title="__('Your form')">
             <div class="grid items-center gap-5 sm:grid-cols-[auto_minmax(0,1fr)]">
             <x-ui.ring :value="\App\Support\PremiumStats::form($rows)" color="gold" :label="__('form (last 5)')" class="[&>div:first-child]:size-28" />
             <div class="space-y-4">
@@ -225,6 +245,60 @@ new #[Layout('layouts::shell')] class extends Component {
             </div>
             </div>
         </x-stats.card>
+
+        {{-- Punkty w kolejkach: podsumowanie nad wykresem, słupki o stałej szerokości (nie rozciągają się na pół ekranu) --}}
+        <x-stats.card icon="chart-bar" :title="__('Points per matchday')">
+            @if ($rows === [])
+                <p class="text-sm text-ui-muted">{{ __('Charts appear after the first settled matchday.') }}</p>
+            @else
+                @php $peak = max(1, ...array_map(fn ($r) => $r['points'] + $r['bonus'], $rows)); @endphp
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    @foreach ([
+                        [$tipSum, __('tip points'), 'bg-club'],
+                        [$bonusSum, __('bonus points'), 'bg-gold'],
+                        [number_format(($tipSum + $bonusSum) / max(1, count($rows)), 1, ',', ''), __('average per matchday'), null],
+                    ] as [$value, $label, $dot])
+                        <div class="rounded-xl bg-ui-raised px-2 py-2.5 ring-1 ring-ui-line/60">
+                            <b class="ui-num block text-xl leading-none">{{ $value }}</b>
+                            <span class="mt-1 flex items-center justify-center gap-1 text-[11px] text-ui-muted">
+                                @if ($dot)<span class="{{ $dot }} inline-block size-2 rounded-full"></span>@endif
+                                {{ $label }}
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
+                @php $bestRow = collect($rows)->sortByDesc(fn ($r) => $r['points'] + $r['bonus'])->first(); @endphp
+                <div class="relative h-36 rounded-xl px-2 pt-5 sm:h-40"
+                    style="background-image: repeating-linear-gradient(to top, var(--ui-line) 0 1px, transparent 1px 25%); background-position: 0 1.25rem;"
+                    x-data="{ on: false }" x-intersect.once="on = true">
+                    <div class="flex h-full items-end justify-center gap-2 sm:gap-3">
+                        @foreach ($rows as $i => $row)
+                            @php $isBest = $bestRow && $bestRow['number'] === $row['number'] && $row['points'] + $row['bonus'] > 0; @endphp
+                            <div class="flex h-full w-full max-w-12 flex-col items-center justify-end gap-1" wire:key="bar-{{ $row['number'] }}"
+                                title="{{ __('MD :number', ['number' => $row['number']]) }}: {{ $row['points'] }} + {{ $row['bonus'] }}">
+                                <span @class(['ui-num text-xs font-bold sm:text-sm', 'text-gold' => $isBest])>@if ($isBest)★ @endif{{ $row['points'] + $row['bonus'] }}</span>
+                                <div class="flex w-full flex-col justify-end overflow-hidden rounded-t-md shadow-sm transition-[height] duration-700 ease-out"
+                                    :style="on ? 'height: {{ round(($row['points'] + $row['bonus']) / $peak * 100) }}%' : 'height: 0%'"
+                                    style="transition-delay: {{ $i * 60 }}ms">
+                                    <div class="bg-gold" style="flex: {{ $row['bonus'] }} 0 0"></div>
+                                    <div class="bg-club" style="flex: {{ $row['points'] }} 0 0"></div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="-mt-2 flex justify-center gap-2 px-2 sm:gap-3">
+                    @foreach ($rows as $row)
+                        <span class="w-full max-w-12 text-center text-[11px] text-ui-muted">{{ $row['number'] }}</span>
+                    @endforeach
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-ui-muted">
+                    <span class="inline-flex items-center gap-1.5"><span class="inline-block size-2.5 rounded-sm bg-club"></span>{{ __('tip points') }}</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="inline-block size-2.5 rounded-sm bg-gold"></span>{{ __('bonus points') }}</span>
+                </div>
+            @endif
+        </x-stats.card>
+        </div>
 
         {{--
             Ty kontra rywal (09.12.2026): rywal w lidze z najbliższej kolejki. Cztery wskaźniki z paskami obok siebie
@@ -285,58 +359,6 @@ new #[Layout('layouts::shell')] class extends Component {
 
 
 
-        {{-- Punkty w kolejkach: podsumowanie nad wykresem, słupki o stałej szerokości (nie rozciągają się na pół ekranu) --}}
-        <x-stats.card icon="chart-bar" :title="__('Points per matchday')">
-            @if ($rows === [])
-                <p class="text-sm text-ui-muted">{{ __('Charts appear after the first settled matchday.') }}</p>
-            @else
-                @php $peak = max(1, ...array_map(fn ($r) => $r['points'] + $r['bonus'], $rows)); @endphp
-                <div class="grid grid-cols-3 gap-2 text-center lg:mx-auto lg:w-full lg:max-w-2xl">
-                    @foreach ([
-                        [$tipSum, __('tip points'), 'bg-club'],
-                        [$bonusSum, __('bonus points'), 'bg-gold'],
-                        [number_format(($tipSum + $bonusSum) / max(1, count($rows)), 1, ',', ''), __('average per matchday'), null],
-                    ] as [$value, $label, $dot])
-                        <div class="rounded-xl bg-ui-raised px-2 py-2.5 ring-1 ring-ui-line/60">
-                            <b class="ui-num block text-xl leading-none sm:text-2xl">{{ $value }}</b>
-                            <span class="mt-1 flex items-center justify-center gap-1 text-[11px] text-ui-muted">
-                                @if ($dot)<span class="{{ $dot }} inline-block size-2 rounded-full"></span>@endif
-                                {{ $label }}
-                            </span>
-                        </div>
-                    @endforeach
-                </div>
-                @php $bestRow = collect($rows)->sortByDesc(fn ($r) => $r['points'] + $r['bonus'])->first(); @endphp
-                <div class="relative h-44 rounded-xl px-2 pt-5 sm:h-56 lg:h-64"
-                    style="background-image: repeating-linear-gradient(to top, var(--ui-line) 0 1px, transparent 1px 25%); background-position: 0 1.25rem;"
-                    x-data="{ on: false }" x-intersect.once="on = true">
-                    <div class="flex h-full items-end justify-center gap-2 sm:gap-3">
-                        @foreach ($rows as $i => $row)
-                            @php $isBest = $bestRow && $bestRow['number'] === $row['number'] && $row['points'] + $row['bonus'] > 0; @endphp
-                            <div class="flex h-full w-full max-w-12 flex-col items-center justify-end gap-1 lg:max-w-20" wire:key="bar-{{ $row['number'] }}"
-                                title="{{ __('MD :number', ['number' => $row['number']]) }}: {{ $row['points'] }} + {{ $row['bonus'] }}">
-                                <span @class(['ui-num text-xs font-bold sm:text-sm', 'text-gold' => $isBest])>@if ($isBest)★ @endif{{ $row['points'] + $row['bonus'] }}</span>
-                                <div class="flex w-full flex-col justify-end overflow-hidden rounded-t-md shadow-sm transition-[height] duration-700 ease-out"
-                                    :style="on ? 'height: {{ round(($row['points'] + $row['bonus']) / $peak * 100) }}%' : 'height: 0%'"
-                                    style="transition-delay: {{ $i * 60 }}ms">
-                                    <div class="bg-gold" style="flex: {{ $row['bonus'] }} 0 0"></div>
-                                    <div class="bg-club" style="flex: {{ $row['points'] }} 0 0"></div>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-                <div class="-mt-2 flex justify-center gap-2 px-2 sm:gap-3">
-                    @foreach ($rows as $row)
-                        <span class="w-full max-w-12 text-center text-[11px] text-ui-muted lg:max-w-20 lg:text-xs">{{ $row['number'] }}</span>
-                    @endforeach
-                </div>
-                <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-ui-muted">
-                    <span class="inline-flex items-center gap-1.5"><span class="inline-block size-2.5 rounded-sm bg-club"></span>{{ __('tip points') }}</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="inline-block size-2.5 rounded-sm bg-gold"></span>{{ __('bonus points') }}</span>
-                </div>
-            @endif
-        </x-stats.card>
 
         {{-- Co jeśli: punkty za typ dla każdego wyniku, z rywalem po pierwszym gwizdku --}}
         @if ($this->focus)
@@ -452,13 +474,30 @@ new #[Layout('layouts::shell')] class extends Component {
             rozgrywkach w ich barwach (zwycięstwo z pucharem) i punktami Hall of Fame. Przewijanie jak w ścieżkach meczów.
         --}}
         <x-stats.card icon="calendar-days" :title="__('Your seasons')">
-            @if ($this->seasonsHistory === [])
+            @if ($this->seasonsHistory === [] && $this->seasonNow === [])
                 <p class="text-sm text-ui-muted">{{ __('Your history appears here after your first finished season.') }}</p>
             @else
                 <x-ui.scroller class="relative">
                     <ol class="flex gap-2.5">
+                        {{-- Bieżący sezon (16.12.2026): stan na teraz, w ramce w barwie klubu --}}
+                        @if ($this->seasonNow !== [])
+                            <li class="flex w-60 shrink-0 flex-col gap-1.5 rounded-xl border border-club/40 bg-club/[0.04] p-2" wire:key="hist-now">
+                                <div class="flex items-baseline justify-between gap-2 px-1">
+                                    <span class="truncate font-display text-sm font-bold">{{ $this->season->title }}</span>
+                                    <span class="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-club"><span class="size-1.5 animate-pulse rounded-full bg-club"></span>{{ __('in progress') }}</span>
+                                </div>
+                                @foreach ($this->seasonNow as $row)
+                                    @php $c = \App\Support\CompetitionColors::for($row['key']); @endphp
+                                    <div class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs"
+                                        style="background: linear-gradient(120deg, {{ $c['bg1'] }}, {{ $c['bg2'] }}); color: {{ $c['ink'] }};">
+                                        <span class="min-w-0 truncate opacity-90">{{ $row['name'] }}</span>
+                                        <span class="shrink-0 font-bold">{{ $row['result'] }}</span>
+                                    </div>
+                                @endforeach
+                            </li>
+                        @endif
                         @foreach ($this->seasonsHistory as $past)
-                            <li class="flex w-44 shrink-0 flex-col gap-1.5 rounded-xl border border-ui-line p-2" wire:key="hist-{{ $past['season']->id }}">
+                            <li class="flex w-60 shrink-0 flex-col gap-1.5 rounded-xl border border-ui-line p-2" wire:key="hist-{{ $past['season']->id }}">
                                 <div class="flex items-baseline justify-between gap-2 px-1">
                                     <span class="truncate font-display text-sm font-bold">{{ $past['season']->title }}</span>
                                     @if ($past['points'] > 0)
