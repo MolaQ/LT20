@@ -89,9 +89,10 @@ new class extends Component {
      * @return \Illuminate\Support\Collection<int, User>
      */
     /**
-     * Rywale automatów w najbliższej kolejce (16.12.2026): automat => wiersze (rozgrywki albo sparing, rywal, bot).
+     * Rywale automatów w najbliższej kolejce (16.12.2026): automat => wiersze (rozgrywki albo sparing, rywal, bot)
+     * ze składem z planu automatu na ten mecz (Automats::plan): zawodnicy, suma doświadczenia i formy.
      *
-     * @return array<int, list<array{label: string, name: string, bot: bool, friendly: bool}>>
+     * @return array<int, list<array{label: string, name: string, bot: bool, friendly: bool, players: list<array{name: string, position: string, experience: float, form: float}>, experience: float, form: float, manual: bool}>>
      */
     #[Computed]
     public function rivals(): array
@@ -101,11 +102,27 @@ new class extends Component {
             return [];
         }
 
+        $totals = \App\Support\MatchReport::playerTotals();
+        $form = \App\Support\MatchReport::formTotals();
+        $players = \App\Models\LechPlayer::all()->keyBy('id');
+        $squad = function (array $plan, string $set) use ($totals, $form, $players): array {
+            $rows = [];
+            foreach ($plan[$set]['players'] ?? [] as $id) {
+                $player = $players->get($id);
+                $rows[] = ['name' => (string) $player?->name, 'position' => (string) $player?->position->short(),
+                    'experience' => (float) ($totals[$id]['experience'] ?? 0), 'form' => (float) ($form[$id] ?? 0)];
+            }
+
+            return ['players' => $rows, 'experience' => array_sum(array_column($rows, 'experience')), 'form' => array_sum(array_column($rows, 'form')),
+                'manual' => (bool) ($plan[$set]['manual'] ?? false)];
+        };
+
         $out = [];
         foreach ($this->automats as $automat) {
             if (! $automat->user) {
                 continue;
             }
+            $plan = Automats::plan($automat, $next);
             $friendlySets = \App\Support\Friendlies::friendlySetsInRound($automat->user_id, $next->season_id, $next->number);
             $rows = [];
             foreach (Automats::opponents($automat->user, $next) as $set => $rivals) {
@@ -113,11 +130,11 @@ new class extends Component {
                     continue;
                 }
                 foreach ($rivals as $rival) {
-                    $rows[] = ['label' => \App\Enums\CompetitionType::from($set)->scoreSetLabel(), 'name' => $rival['name'], 'bot' => $rival['bot'], 'friendly' => false];
+                    $rows[] = ['label' => \App\Enums\CompetitionType::from($set)->scoreSetLabel(), 'name' => $rival['name'], 'bot' => $rival['bot'], 'friendly' => false] + $squad($plan, $set);
                 }
             }
-            foreach (Automats::friendlyRivals($automat->user, $next, $friendlySets) as $rival) {
-                $rows[] = ['label' => __('Friendly'), 'name' => $rival['name'], 'bot' => $rival['bot'], 'friendly' => true];
+            foreach (Automats::friendlyRivals($automat->user, $next, $friendlySets) as $set => $rival) {
+                $rows[] = ['label' => __('Friendly'), 'name' => $rival['name'], 'bot' => $rival['bot'], 'friendly' => true] + $squad($plan, $set);
             }
             $out[$automat->id] = $rows;
         }
@@ -707,10 +724,32 @@ new class extends Component {
                         <div class="space-y-1 border-t border-ui-line px-4 py-2.5 text-sm">
                             <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Rivals in matchday :number', ['number' => $next->number]) }}</p>
                             @forelse ($this->rivals[$automat->id] ?? [] as $rival)
-                                <p class="flex items-baseline justify-between gap-2">
-                                    <span @class(['shrink-0 rounded px-1.5 text-[11px] font-bold uppercase tracking-wide', 'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/20 dark:text-fuchsia-200' => $rival['friendly'], 'bg-ui-raised text-ui-muted' => ! $rival['friendly']])>{{ $rival['label'] }}</span>
-                                    <span @class(['min-w-0 truncate text-right font-medium', 'italic text-ui-muted' => $rival['bot']])>{{ $rival['name'] }}</span>
-                                </p>
+                                {{-- Siła składu na tego rywala (doświadczenie i forma wystawionych), po kliknięciu sam skład --}}
+                                <div x-data="{ open: false }" wire:key="riv-{{ $automat->id }}-{{ $loop->index }}">
+                                    <button type="button" x-on:click="open = ! open" class="flex w-full items-center gap-2 rounded-md py-0.5 text-left hover:bg-ui-raised/60" x-bind:aria-expanded="open">
+                                        <span @class(['shrink-0 rounded px-1.5 text-[11px] font-bold uppercase tracking-wide', 'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/20 dark:text-fuchsia-200' => $rival['friendly'], 'bg-ui-raised text-ui-muted' => ! $rival['friendly']])>{{ $rival['label'] }}</span>
+                                        <span @class(['min-w-0 flex-1 truncate text-right font-medium', 'italic text-ui-muted' => $rival['bot']])>{{ $rival['name'] }}</span>
+                                        <span class="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-ui-muted" title="{{ __('Squad') }}: {{ count($rival['players']) }} · {{ __('Exp.') }} · {{ __('Form') }}">
+                                            <span class="inline-flex items-center gap-0.5"><x-ui.icon name="user-group" variant="micro" class="size-3" />{{ count($rival['players']) }}</span>
+                                            <span class="inline-flex items-center gap-0.5"><x-ui.icon name="star" variant="micro" class="size-3" />{{ \App\Support\ClubStats::experience($rival['experience']) }}</span>
+                                            <span class="inline-flex items-center gap-0.5"><x-ui.icon name="fire" variant="micro" class="size-3" />{{ \App\Support\ClubStats::experience($rival['form']) }}</span>
+                                            <x-ui.icon name="chevron-down" variant="micro" class="size-3 transition" x-bind:class="open && 'rotate-180'" />
+                                        </span>
+                                    </button>
+                                    <div x-show="open" x-collapse x-cloak class="mb-1.5 mt-1 rounded-lg bg-ui-raised/50 px-2.5 py-1.5 text-xs">
+                                        @forelse ($rival['players'] as $player)
+                                            <p class="flex items-baseline justify-between gap-2 py-0.5">
+                                                <span class="min-w-0 truncate"><b class="me-1 text-ui-muted">{{ $player['position'] }}</b>{{ $player['name'] }}</span>
+                                                <span class="shrink-0 tabular-nums text-ui-muted">★ {{ \App\Support\ClubStats::experience($player['experience']) }} · 🔥 {{ \App\Support\ClubStats::experience($player['form']) }}</span>
+                                            </p>
+                                        @empty
+                                            <p class="text-ui-muted">{{ __('No squad') }}</p>
+                                        @endforelse
+                                        @if ($rival['manual'])
+                                            <p class="mt-1 text-[11px] font-semibold text-club">{{ __('Squad changed by hand') }}</p>
+                                        @endif
+                                    </div>
+                                </div>
                             @empty
                                 <p class="text-ui-muted">—</p>
                             @endforelse
