@@ -15,6 +15,7 @@ use App\Models\SeasonTeam;
 use App\Models\Tip;
 use App\Models\User;
 use App\Notifications\FriendlyAssigned;
+use App\Support\Automats;
 use App\Support\Friendlies;
 use App\Support\FriendlyPairing;
 use App\Support\Modules;
@@ -339,6 +340,6 @@ test('an automat sends its players to the friendlies from the strongest rival', 
     $second = Friendlies::challenge($automatUser->fresh(), $matchday, $strong->fresh());
     $sets = Friendlies::setsInRound($automatUser->id, $matchday->season_id, $matchday->number);
 
-    expect(array_keys(App\Support\Automats::friendlyRivals($automatUser, $matchday, $sets)))
+    expect(array_keys(Automats::friendlyRivals($automatUser, $matchday, $sets)))
         ->toBe([$second->setFor($automatUser->id), $first->setFor($automatUser->id)]);
 });
