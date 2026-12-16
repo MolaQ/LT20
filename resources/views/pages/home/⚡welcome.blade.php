@@ -487,9 +487,9 @@ new #[Layout('layouts::public')] class extends Component {
                                 'border border-ui-line bg-ui-surface' => !$itemCurrent])>
                             {{-- Barwy rywala (16.12.2026): pasek u góry i skośne pasy w rogu, jak na wyborze kolejki w typowaniu --}}
                             @if ($rivalStripe = \App\Models\Rival::stripe(\App\Models\Rival::colorsFor($item->opponent)))
-                                <span class="absolute inset-x-0 top-0 h-1" style="{{ $rivalStripe }}"></span>
+                                <span class="absolute inset-x-0 top-0 h-1" style="{{ $rivalStripe }}; box-shadow: 0 1px 0 color-mix(in srgb, var(--ui-ink) 28%, transparent)"></span>
                             @endif
-                            <x-rival-bands :name="$item->opponent" :class="$itemCurrent ? 'opacity-60' : 'opacity-50'" />
+                            <x-rival-bands :name="$item->opponent" :on-club="$itemCurrent" :class="$itemCurrent ? 'opacity-60' : 'opacity-50'" />
                             <span @class(['relative flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wide', 'text-(--club-accent)' => $itemCurrent, 'text-ui-muted' => !$itemCurrent])>
                                 <span class="truncate">{{ __('Matchday :number', ['number' => $number]) }}</span>
                                 <span class="shrink-0 tabular-nums">{{ $item->kickoff_at?->format($itemPlayed ? 'j.m' : 'j.m H:i') }}</span>

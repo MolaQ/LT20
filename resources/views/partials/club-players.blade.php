@@ -144,7 +144,7 @@
                             x-on:click="open = {{ $p->id }}; season = null"
                             data-total="{{ $careerExp }}" data-number="{{ $p->number ?? 999 }}" data-name="{{ $p->name }}" data-pos="{{ $posOrder[$p->position->value] ?? 9 }}"
                             @foreach ($tableCols as $col) data-season-{{ $col }}="{{ in_array($col, ['clean_sheets', 'defense'], true) && ! $sheets ? -1 : $club['season'][$col] }}" data-career-{{ $col }}="{{ in_array($col, ['clean_sheets', 'defense'], true) && ! $sheets ? -1 : $club['career'][$col] }}" @endforeach
-                            class="{{ $idle ? 'text-zinc-400 dark:text-zinc-500' : 'text-ui-ink' }} cursor-pointer transition hover:bg-lech-50/70 dark:hover:bg-white/5">
+                            class="{{ $idle ? 'text-zinc-400 dark:text-zinc-500' : 'text-ui-ink' }} cursor-pointer transition hover:bg-ui-raised/60">
                             <td x-bind:class="sort === 'number' && 'bg-club/[0.07]'" class="ps-4 pe-2 py-2 text-center">
                                 <span class="{{ $posTone[$p->position->value] ?? 'bg-zinc-200 text-zinc-800' }} grid size-8 place-items-center rounded-lg text-xs font-black tabular-nums" title="{{ $p->position->label() }}">{{ $p->number ?? '–' }}</span>
                             </td>

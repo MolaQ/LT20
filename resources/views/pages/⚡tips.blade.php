@@ -896,9 +896,9 @@ new #[Layout('layouts::public')] class extends Component {
                 {{-- Barwy rywala (16.12.2026): pasek u góry i skośne pasy w rogu (bez herbów, prawa do logotypów) --}}
                 @if (filled($option->opponent))
                     @if ($rivalStripe = \App\Models\Rival::stripe(\App\Models\Rival::colorsFor($option->opponent)))
-                        <span class="absolute inset-x-0 top-0 h-1" style="{{ $rivalStripe }}"></span>
+                        <span class="absolute inset-x-0 top-0 h-1" style="{{ $rivalStripe }}; box-shadow: 0 1px 0 color-mix(in srgb, var(--ui-ink) 28%, transparent)"></span>
                     @endif
-                    <x-rival-bands :name="$option->opponent" :class="$selected ? 'opacity-60' : 'opacity-50'" />
+                    <x-rival-bands :name="$option->opponent" :on-club="$selected" :class="$selected ? 'opacity-60' : 'opacity-50'" />
                 @endif
                 <span class="relative flex w-full items-center justify-between gap-1 text-xs font-medium opacity-80">
                     <span @class(['truncate', 'sm:hidden' => ! $selected])>{{ __('Matchday :number', ['number' => $option->number]) }}</span>
