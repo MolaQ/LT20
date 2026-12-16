@@ -60,7 +60,11 @@ class CabinetBackdrop extends Model
         return $this->mobile_path ? Storage::disk('public')->url($this->mobile_path) : null;
     }
 
-    /** Ustawienia wyglądu do podglądu na żywo i do komponentu (te same klucze co w formularzu panelu). */
+    /**
+     * Ustawienia wyglądu do podglądu na żywo i do komponentu (te same klucze co w formularzu panelu).
+     *
+     * @return array{focus_x: int, focus_y: int, height_mobile: int, height_desktop: int, overlay: int}
+     */
     public function look(): array
     {
         return [
