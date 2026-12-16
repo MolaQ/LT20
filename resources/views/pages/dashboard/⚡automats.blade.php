@@ -85,6 +85,43 @@ new class extends Component {
      *
      * @return \Illuminate\Support\Collection<int, User>
      */
+    /**
+     * Rywale automatów w najbliższej kolejce (16.12.2026): automat => wiersze (rozgrywki albo sparing, rywal, bot).
+     *
+     * @return array<int, list<array{label: string, name: string, bot: bool, friendly: bool}>>
+     */
+    #[Computed]
+    public function rivals(): array
+    {
+        $next = $this->nextMatchday;
+        if (! $next) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($this->automats as $automat) {
+            if (! $automat->user) {
+                continue;
+            }
+            $friendlySets = \App\Support\Friendlies::friendlySetsInRound($automat->user_id, $next->season_id, $next->number);
+            $rows = [];
+            foreach (Automats::opponents($automat->user, $next) as $set => $rivals) {
+                if (in_array($set, $friendlySets, true)) {
+                    continue;
+                }
+                foreach ($rivals as $rival) {
+                    $rows[] = ['label' => \App\Enums\CompetitionType::from($set)->scoreSetLabel(), 'name' => $rival['name'], 'bot' => $rival['bot'], 'friendly' => false];
+                }
+            }
+            foreach (Automats::friendlyRivals($automat->user, $next, $friendlySets) as $rival) {
+                $rows[] = ['label' => __('Friendly'), 'name' => $rival['name'], 'bot' => $rival['bot'], 'friendly' => true];
+            }
+            $out[$automat->id] = $rows;
+        }
+
+        return $out;
+    }
+
     #[Computed]
     public function matches()
     {
@@ -301,7 +338,7 @@ new class extends Component {
             'squadRules.*.count' => ['required', 'integer', 'min:0', 'max:'.Designation::value('max_players')],
             'squadRules.*.bot' => ['required', 'in:'.implode(',', [Automat::SQUAD_SAME, ...Automat::SQUAD_STRATEGIES])],
             'squadOrder' => ['array'],
-            'squadOrder.*' => ['in:'.implode(',', Questions::sets())],
+            'squadOrder.*' => ['in:'.implode(',', [...Questions::sets(), Automat::FRIENDLY])],
             'squadPriority' => ['array'],
             'squadPriority.*' => ['integer', 'exists:lech_players,id'],
         ], [], [
@@ -317,7 +354,7 @@ new class extends Component {
             'tip_opponent' => $this->tipOpponent,
             'minutes_before' => $this->minutesBefore,
             'active' => $this->active,
-            'squad_rules' => collect(array_intersect_key($this->squadRules, array_flip(Questions::sets())))
+            'squad_rules' => collect(array_intersect_key($this->squadRules, array_flip([...Questions::sets(), Automat::FRIENDLY])))
                 ->map(fn (array $rule) => ['strategy' => $rule['strategy'], 'count' => (int) $rule['count'], 'bot' => $rule['bot']])->all() ?: null,
             'squad_order' => array_values(array_unique($this->squadOrder)) ?: null,
             'squad_priority' => array_values(array_unique(array_map('intval', $this->squadPriority))) ?: null,
@@ -469,7 +506,15 @@ new class extends Component {
                                     <button type="button" wire:click="raiseSet({{ $index }})" class="grid size-6 place-items-center rounded-full text-ui-muted hover:bg-ui-raised" aria-label="{{ __('Move up') }}"><x-ui.icon name="chevron-up" variant="micro" /></button>
                                 @endif
                             </span>
-                            <span class="font-semibold">{{ \App\Support\Questions::setLabel($set) }}</span>
+                            @if ($set === \App\Models\Automat::FRIENDLY)
+                                {{-- Sparingi (16.12.2026): przy kilku meczach zawodnicy po kolei do rywali od najsilniejszego --}}
+                                <span class="min-w-0">
+                                    <span class="block font-semibold">{{ __('Friendlies') }}</span>
+                                    <span class="block text-xs text-ui-muted">{{ __('Several friendlies: players go in turn to the rivals, from the strongest.') }}</span>
+                                </span>
+                            @else
+                                <span class="font-semibold">{{ \App\Support\Questions::setLabel($set) }}</span>
+                            @endif
                             <div class="col-span-2 grid grid-cols-[1fr_5rem_1fr] gap-2 md:col-span-3 md:grid-cols-[12rem_6rem_12rem] md:gap-3">
                                 <x-ui.select wire:model.live="squadRules.{{ $set }}.strategy" :aria-label="__('Strategy')">
                                     @foreach ($strategies as $value => $label)
@@ -565,6 +610,20 @@ new class extends Component {
                             </p>
                         </div>
                     </div>
+                    {{-- Z kim gra w najbliższej kolejce: rozgrywki i sparingi (od najsilniejszego rywala) --}}
+                    @if ($next)
+                        <div class="space-y-1 border-t border-ui-line px-4 py-2.5 text-sm">
+                            <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Rivals in matchday :number', ['number' => $next->number]) }}</p>
+                            @forelse ($this->rivals[$automat->id] ?? [] as $rival)
+                                <p class="flex items-baseline justify-between gap-2">
+                                    <span @class(['shrink-0 rounded px-1.5 text-[11px] font-bold uppercase tracking-wide', 'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/20 dark:text-fuchsia-200' => $rival['friendly'], 'bg-ui-raised text-ui-muted' => ! $rival['friendly']])>{{ $rival['label'] }}</span>
+                                    <span @class(['min-w-0 truncate text-right font-medium', 'italic text-ui-muted' => $rival['bot']])>{{ $rival['name'] }}</span>
+                                </p>
+                            @empty
+                                <p class="text-ui-muted">—</p>
+                            @endforelse
+                        </div>
+                    @endif
                     <div class="flex justify-end gap-1 border-t border-ui-line px-2 py-1.5">
                         <x-ui.btn variant="ghost" size="sm" icon="user-group" wire:click="openSquad({{ $automat->id }})" @class(['text-club' => $squadId === $automat->id])>{{ __('Squad') }}</x-ui.btn>
                         <x-ui.btn variant="ghost" size="sm" icon="pencil" wire:click="edit({{ $automat->id }})">{{ __('Edit') }}</x-ui.btn>

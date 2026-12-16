@@ -524,7 +524,7 @@ new #[Layout('layouts::public')] class extends Component {
                     'type' => \App\Enums\CompetitionType::from($set),
                     'competition_id' => 'friendly-soon-'.$set,
                     'trophy' => \App\Support\Friendlies::COLORS,
-                    'status' => __('Rival right after the previous matchday is settled. Set your squad now.'),
+                    'status' => __('We look for a player from the pool, at the latest 3 hours before kick-off. Set your squad now.'),
                     'friendly' => true,
                 ];
             }
@@ -540,8 +540,20 @@ new #[Layout('layouts::public')] class extends Component {
             ];
         }
 
-        // Rozgrywki, z których gracz już odpadł (16.12.2026): bez wyszarzonego kafelka; w tym miejscu sparing
-        // w tym samym typie rozgrywek, a gdy go nie ma, nic. Liga Legend po odpadnięciu też znika z kolejki.
+        // Wolne miejsca bez sparingu (16.12.2026, MolaQ): wyszarzony kafelek z przyciskiem „Umów sparing”
+        // (dołącza do puli, więc miejsce od razu staje się kartą „Sparing · rywal wkrótce”). Tylko w kolejce sparingów.
+        $openSets = $this->freeFriendlySets;
+        $freeTile = fn (string $set, ?string $name) => [
+            'name' => $name ?? \App\Enums\CompetitionType::from($set)->label(),
+            'type' => \App\Enums\CompetitionType::from($set),
+            'competition_id' => 'friendly-free-'.$set,
+            'trophy' => \App\Support\Friendlies::COLORS,
+            'status' => $name !== null ? __('You are out. Play a friendly in this slot instead.') : __('Free slot: you can play a friendly here.'),
+            'free' => true,
+        ];
+
+        // Rozgrywki, z których gracz już odpadł: w tym miejscu sparing w tym samym typie rozgrywek, a gdy go nie ma,
+        // wolne miejsce na sparing (albo nic poza kolejką sparingów). Liga Legend po odpadnięciu też znika z kolejki.
         $number = $this->matchday?->number;
         $tiles = [];
         foreach ($this->myEntries as $entry) {
@@ -555,10 +567,47 @@ new #[Layout('layouts::public')] class extends Component {
             if (isset($friendlyTiles[$set])) {
                 $tiles[] = $friendlyTiles[$set];
                 unset($friendlyTiles[$set]);
+            } elseif (in_array($set, $openSets, true)) {
+                $tiles[] = $freeTile($set, $entry['name']);
+                $openSets = array_values(array_diff($openSets, [$set]));
+            }
+        }
+        foreach ($openSets as $set) {
+            if (! isset($friendlyTiles[$set])) {
+                $friendlyTiles[$set] = $freeTile($set, null);
             }
         }
 
         return [...$tiles, ...array_values($friendlyTiles)];
+    }
+
+    /**
+     * Wolne typy rozgrywek gracza bez sparingu w tej kolejce (16.12.2026): tylko gdy to kolejka sparingów i typowanie
+     * jest otwarte. Miejsca z puli (czekające na rywala) mają już swoje karty.
+     *
+     * @return list<string>
+     */
+    #[Computed]
+    public function freeFriendlySets(): array
+    {
+        $next = \App\Support\Friendlies::on() && auth()->check() ? \App\Support\Friendlies::nextMatchday() : null;
+        if (! $this->matchday || ! $next || $next->id !== $this->matchday->id) {
+            return [];
+        }
+
+        return array_values(array_diff(\App\Support\Friendlies::openSets((int) auth()->id(), $this->matchday), $this->waitingFriendlies));
+    }
+
+    /** „Umów sparing” na wolnym kafelku: dołącza do puli, więc wolne miejsca od razu są pewnymi sparingami. */
+    public function joinFriendlyPool(): void
+    {
+        $user = auth()->user();
+        if (! $user || ! \App\Support\Friendlies::on()) {
+            return;
+        }
+        \App\Support\FriendlyPairing::join($user);
+        unset($this->waitingFriendlies, $this->friendlies, $this->competitionTiles, $this->freeFriendlySets);
+        $this->dispatch('ui-toast', variant: 'success', text: __('You are in the friendly pool. Set your squad, the rival comes soon.'));
     }
 
     /** Wybrane rozgrywki w kroku „Rozgrywki” (albo pierwsze z rozgrywek gracza). */

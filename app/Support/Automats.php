@@ -192,35 +192,96 @@ final class Automats
         $max = max(0, Designation::value('max_players'));
         $override = ($automat->squad_override['matchday_id'] ?? null) === $matchday->id ? ($automat->squad_override['sets'] ?? []) : null;
         $opponents = self::opponents($user, $matchday);
-        $playing = array_map(fn (CompetitionType $set) => $set->value, $sets);
+        // Sparingi (16.12.2026) mają osobny wiersz ustawień: typy rozgrywek zajęte przez sparing nie biorą reguł rozgrywek.
+        $friendlySets = Friendlies::friendlySetsInRound($user->id, $matchday->season_id, $matchday->number);
+        $playing = array_values(array_diff(array_map(fn (CompetitionType $set) => $set->value, $sets), $friendlySets));
         $used = [];
+        /** @var array<string, array{label: string, opponents: array<int, string>, bot: bool, strategy: string, players: array<int, int>, manual: bool}> $plan */
         $plan = [];
 
-        // Rozgrywki w kolejności z panelu: pierwsze wybierają spośród wszystkich wolnych zawodników.
-        foreach (array_values(array_intersect($automat->setOrder(), $playing)) as $value) {
+        // Wybór jednego typu rozgrywek: skład poprawiony ręcznie albo strategia, najwyżej $count zawodników z wolnych.
+        /** @param array{label: string, opponents: array<int, string>, bot: bool} $row */
+        $pick = function (string $value, string $strategy, int $count, array $row) use (&$used, &$plan, $free, $override, $max, $automat, $matchday): void {
+            $pool = array_values(array_diff($free, $used));
+            $manual = $override !== null && array_key_exists($value, $override);
+            $players = $manual
+                ? array_slice(array_values(array_intersect(array_map('intval', (array) $override[$value]), $pool)), 0, $max)
+                : array_slice(self::orderBy($strategy, $pool, $automat, $matchday), 0, $count);
+            $used = array_merge($used, $players);
+            $plan[$value] = ['label' => $row['label'], 'opponents' => $row['opponents'], 'bot' => $row['bot'], 'strategy' => $strategy, 'players' => $players, 'manual' => $manual];
+        };
+
+        // Rozgrywki (i sparingi) w kolejności z panelu: pierwsze wybierają spośród wszystkich wolnych zawodników.
+        foreach ($automat->setOrder() as $value) {
+            if ($value === Automat::FRIENDLY) {
+                // Sparingi od najsilniejszego rywala: najpierw dostaje zawodników z góry kolejności strategii.
+                $rule = $automat->rule(Automat::FRIENDLY);
+                foreach (self::friendlyRivals($user, $matchday, $friendlySets) as $set => $rival) {
+                    $strategy = $rival['bot'] && $rule['bot'] !== Automat::SQUAD_SAME ? $rule['bot'] : $rule['strategy'];
+                    $pick($set, $strategy, $rule['count'], [
+                        'label' => __('Friendly').' · '.CompetitionType::from($set)->scoreSetLabel(),
+                        'opponents' => [$rival['name']],
+                        'bot' => $rival['bot'],
+                    ]);
+                }
+
+                continue;
+            }
+            if (! in_array($value, $playing, true)) {
+                continue;
+            }
+
             $rule = $automat->rule($value);
             $rivals = $opponents[$value] ?? [];
             $bot = $rivals !== [] && collect($rivals)->every(fn (array $rival) => $rival['bot']);
-            $strategy = $bot && $rule['bot'] !== Automat::SQUAD_SAME ? $rule['bot'] : $rule['strategy'];
-            $pool = array_values(array_diff($free, $used));
-            $manual = $override !== null && array_key_exists($value, $override);
-
-            $players = $manual
-                ? array_slice(array_values(array_intersect(array_map('intval', (array) $override[$value]), $pool)), 0, $max)
-                : array_slice(self::orderBy($strategy, $pool, $automat, $matchday), 0, $rule['count']);
-            $used = array_merge($used, $players);
-
-            $plan[$value] = [
+            $pick($value, $bot && $rule['bot'] !== Automat::SQUAD_SAME ? $rule['bot'] : $rule['strategy'], $rule['count'], [
                 'label' => CompetitionType::from($value)->scoreSetLabel(),
                 'opponents' => array_column($rivals, 'name'),
                 'bot' => $bot,
-                'strategy' => $strategy,
-                'players' => $players,
-                'manual' => $manual,
-            ];
+            ]);
         }
 
         return $plan;
+    }
+
+    /**
+     * Rywale sparingów automatu w kolejce, od najsilniejszego (16.12.2026): typ rozgrywek => rywal. Siła według listy
+     * sezonu z bieżących wyników (FriendlyPairing::teams, gracze i boty); miejsce czekające na rywala na końcu.
+     *
+     * @param  list<string>  $sets
+     * @return array<string, array{name: string, bot: bool}>
+     */
+    public static function friendlyRivals(User $user, Matchday $matchday, array $sets): array
+    {
+        if ($sets === []) {
+            return [];
+        }
+
+        $order = [];
+        foreach (FriendlyPairing::teams($matchday->season_id) as $index => $team) {
+            if ($team->user_id !== null) {
+                $order['u'.$team->user_id] ??= $index;
+            } elseif ($team->bot_id !== null) {
+                $order['b'.$team->bot_id] ??= $index;
+            }
+        }
+
+        $accepted = Friendlies::acceptedIn($user->id, $matchday);
+        $rows = [];
+        foreach ($sets as $set) {
+            $friendly = $accepted->get($set);
+            $rivalUser = $friendly?->rivalOf($user->id);
+            $botId = $friendly && $rivalUser === null ? $friendly->opponent_bot_id : null;
+            $key = $rivalUser ? 'u'.$rivalUser->id : ($botId ? 'b'.$botId : null);
+            $rows[$set] = [
+                'name' => $friendly ? $friendly->rivalName($user->id) : Friendlies::waitingLabel(),
+                'bot' => $botId !== null,
+                'rank' => $key !== null ? ($order[$key] ?? PHP_INT_MAX - 1) : PHP_INT_MAX,
+            ];
+        }
+        uasort($rows, fn (array $a, array $b) => $a['rank'] <=> $b['rank']);
+
+        return array_map(fn (array $row) => ['name' => $row['name'], 'bot' => $row['bot']], $rows);
     }
 
     /**

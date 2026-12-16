@@ -15,6 +15,7 @@ use App\Models\SeasonTeam;
 use App\Models\Tip;
 use App\Models\User;
 use App\Notifications\FriendlyAssigned;
+use App\Support\Automats;
 use App\Support\Friendlies;
 use App\Support\FriendlyPairing;
 use App\Support\Modules;
@@ -323,4 +324,22 @@ test('pool players pair up with people first and bots wait until three hours bef
 
     expect(collect($rivals($first))->contains($automat->id))->toBeTrue()
         ->and(Friendlies::openSets($first->id, $matchday))->toBe([]);
+});
+
+test('an automat sends its players to the friendlies from the strongest rival', function () {
+    $matchday = friendlyMatchday();
+    $strong = friendlyPlayer($matchday, 1);
+    $automatUser = friendlyPlayer($matchday, 3);
+    $weak = friendlyPlayer($matchday, 5);
+    Automat::create(['user_id' => $automatUser->id, 'tip_mode' => Automat::MODE_FIXED, 'tip_lech' => 1, 'tip_opponent' => 0, 'minutes_before' => 60, 'active' => true]);
+    $strong->forceFill(['friendly_pool' => true])->save();
+    $weak->forceFill(['friendly_pool' => true])->save();
+
+    // Najpierw sparing ze słabszym (pierwszy wolny typ), potem z silniejszym.
+    $first = Friendlies::challenge($automatUser->fresh(), $matchday, $weak->fresh());
+    $second = Friendlies::challenge($automatUser->fresh(), $matchday, $strong->fresh());
+    $sets = Friendlies::setsInRound($automatUser->id, $matchday->season_id, $matchday->number);
+
+    expect(array_keys(Automats::friendlyRivals($automatUser, $matchday, $sets)))
+        ->toBe([$second->setFor($automatUser->id), $first->setFor($automatUser->id)]);
 });
