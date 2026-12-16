@@ -28,7 +28,7 @@ use Livewire\Component;
 new #[Layout('layouts::public')] class extends Component {
     public User $user;
 
-    /** Zakładka: kadra (domyślna, 17.11.2026), przegląd (?widok=przeglad) albo nagrody (?widok=nagrody). */
+    /** Zakładka: kadra (domyślna, 17.11.2026), przegląd (?widok=przeglad), statystyki (?widok=statystyki) albo nagrody (?widok=nagrody). */
     #[Url(as: 'widok', except: 'kadra')]
     public string $tab = 'kadra';
 
@@ -280,6 +280,42 @@ new #[Layout('layouts::public')] class extends Component {
         return \App\Support\TeamHistory::for($this->user->id, null, $this->awards);
     }
 
+    /**
+     * Zakładka „Statystyki” (?widok=statystyki, 16.12.2026): rekordy, najlepsze miejsca i rozgrywki sezon po sezonie widzi
+     * każdy; postęp na tle wszystkich, percentyle, nawyki i rywali właściciel zawsze, a cudze tylko premium.
+     *
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function teamStats(): array
+    {
+        $viewer = auth()->user();
+        $full = $viewer && ($viewer->id === $this->user->id || \App\Support\Premium::isActive($viewer));
+        $season = $this->currentSeason;
+
+        $data = [
+            'full' => (bool) $full,
+            'records' => \App\Support\TeamRecords::matches($this->user),
+            'history' => \App\Support\PlayerStats::history($this->user),
+            'journey' => \App\Support\TeamRecords::journey($this->user),
+            'best_season' => \App\Support\PlayerStats::bestSeason($this->user),
+            'season' => $season ? \App\Support\PlayerStats::season($this->user, $season) : null,
+            'icons' => $this->icons,
+        ];
+
+        if ($full) {
+            $data['favourites'] = \App\Support\PlayerStats::favourites($this->user);
+            $data['rivals'] = \App\Support\TeamRecords::rivals($this->user);
+            if ($season) {
+                $data['progress'] = \App\Support\TeamRecords::progress($this->user, $season);
+                $data['percentiles'] = \App\Support\PlayerStats::percentiles($this->user, $season,
+                    ['tip_points', 'accuracy', 'exact', 'avg_tip', 'win_ratio', 'outcome_streak_best']);
+            }
+        }
+
+        return $data;
+    }
+
     /** Kadra drużyny: swoja dla każdego, cudza tylko w premium (null = zablokowane). */
     #[Computed]
     public function teamSquad(): ?array
@@ -477,14 +513,14 @@ new #[Layout('layouts::public')] class extends Component {
     {{-- Zakładki: przegląd zespołu i kadra --}}
     @php
         // Zakładka „Nagrody” tylko przy włączonym module wyścigu o nagrody (Modules::AWARDS).
-        $profileTabs = array_filter(['kadra' => [__('Roster'), 'user-group'], 'przeglad' => [__('Overview'), 'home'], 'nagrody' => [__('Awards'), 'trophy'], 'odznaki' => [__('Badges'), 'check-badge']],
+        $profileTabs = array_filter(['kadra' => [__('Roster'), 'user-group'], 'przeglad' => [__('Overview'), 'home'], 'statystyki' => [__('Statistics'), 'chart-bar'], 'nagrody' => [__('Awards'), 'trophy'], 'odznaki' => [__('Badges'), 'check-badge']],
             fn ($key) => $key !== 'nagrody' || \App\Support\Modules::enabled(\App\Support\Modules::AWARDS), ARRAY_FILTER_USE_KEY);
         $ownTeam = auth()->id() === $user->id;
         if ($ownTeam) {
             $profileTabs['ustawienia'] = [__('Settings'), 'pencil-square'];
         }
     @endphp
-    <div @class(['grid gap-1 rounded-2xl border border-ui-line bg-ui-raised p-1', 'grid-cols-5' => count($profileTabs) === 5, 'grid-cols-4' => count($profileTabs) === 4, 'grid-cols-3' => count($profileTabs) === 3]) role="tablist">
+    <div @class(['grid gap-1 rounded-2xl border border-ui-line bg-ui-raised p-1', 'grid-cols-3 sm:grid-cols-6' => count($profileTabs) === 6, 'grid-cols-5' => count($profileTabs) === 5, 'grid-cols-4' => count($profileTabs) === 4, 'grid-cols-3' => count($profileTabs) === 3]) role="tablist">
         @foreach ($profileTabs as $tabKey => [$tabLabel, $tabIcon])
             <button type="button" role="tab" wire:click="$set('tab', '{{ $tabKey }}')" aria-selected="{{ $tab === $tabKey ? 'true' : 'false' }}"
                 @class(['inline-flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold transition sm:flex-row sm:gap-2 sm:px-4 sm:text-sm', 'bg-club text-club-ink shadow' => $tab === $tabKey, 'text-ui-muted hover:bg-ui-surface hover:text-ui-ink' => $tab !== $tabKey])>
@@ -506,6 +542,8 @@ new #[Layout('layouts::public')] class extends Component {
                 </x-ui.card>
             @endif
         </div>
+    @elseif ($tab === 'statystyki')
+        @include('partials.team-stats', ['stats' => $this->teamStats, 'teamName' => $user->team_name ?: $user->name])
     @elseif ($tab === 'odznaki')
         @include('partials.team-badges', ['badges' => $this->badges, 'teamName' => $user->team_name ?: $user->name])
     @elseif ($tab === 'nagrody' && \App\Support\Modules::enabled(\App\Support\Modules::AWARDS))
