@@ -2021,7 +2021,7 @@
     "Tips placed": "Oddane typy",
     "Footer": "Stopka",
     ":members logged in, :guests guests": ":members zalogowanych, :guests gości",
-    "An unofficial tipping game for Lech Poznań fans.": "Nieoficjalna gra typerska kibiców :club_full_gen.",
+    "An unofficial tipping game for Lech Poznań fans.": "Gra typerska dla kibiców :club_full_gen.",
     "Views": "Wyświetlenia",
     "Unlike": "Cofnij polubienie",
     "Like this club": "Polub ten klub",
@@ -4597,5 +4597,6 @@
     "First tip": "Pierwszy typ",
     "Visit to player": "Z wizyty do gracza",
     "Confirmed e-mail": "Potwierdzone",
-    "Edit name and crest": "Zmień nazwę i herb"
+    "Edit name and crest": "Zmień nazwę i herb",
+    "Description under the game name (footer)": "Opis pod nazwą gry (stopka)"
 }
