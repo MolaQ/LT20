@@ -34,7 +34,7 @@ use Throwable;
  *    a kto gra we wszystkich czterech typach rozgrywek, nie ma żadnego; sparingi umawia się do pierwszego gwizdka,
  *  - wyzwanie do drużyny (wskazanie albo losowanie) od razu jest sparingiem, bez akceptacji i bez cofania
  *    (13.12.2026); otwarty link przyjmuje pierwszy, kto go otworzy i może zagrać; ta sama para gra w kolejce
- *    najwyżej jeden sparing; gracz z puli ma pewne miejsca, które najpóźniej 3 godziny przed meczem dostają
+ *    najwyżej jeden sparing; gracz z puli ma pewne miejsca, które zaraz po rozliczeniu poprzedniej kolejki (najpóźniej 3 godziny przed meczem) dostają
  *    rywala (App\Support\FriendlyPairing),
  *  - wynik liczony jak pojedynek ligowy (ScoreMatchday): atak (typ i zawodnicy) minus obrona rywala; pytania
  *    w sparingach nie są aktywne (13.12.2026), żeby obie strony grały według tych samych zasad,
@@ -136,7 +136,7 @@ final class Friendlies
     /**
      * Pewne miejsca w puli (13.12.2026): gracz z puli sparingów ma w najbliższej kolejce zagwarantowany sparing w każdym
      * wolnym typie rozgrywek, w którym jeszcze nie ma przyjętego sparingu. Od razu widzi kartę „Sparing · rywal wkrótce”
-     * i ustawia skład, a rywala dostaje najpóźniej 3 godziny przed meczem (FriendlyPairing::run). Wybory w miejscu,
+     * i ustawia skład, a rywala dostaje po rozliczeniu poprzedniej kolejki (FriendlyPairing::run). Wybory w miejscu,
      * zawsze dostaje rywala: gracza z puli, automat albo bota (także spoza listy sezonu), więc nigdy nie zostaje puste.
      *
      * @return list<string>

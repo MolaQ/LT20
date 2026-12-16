@@ -261,7 +261,7 @@ new #[Layout('layouts::shell')] class extends Component {
         return $this->resultsMatchday ? Friendlies::results($this->resultsMatchday) : [];
     }
 
-    /** Dopisanie do puli: pewne miejsca w najbliższej kolejce (rywale najpóźniej 3 godziny przed meczem). */
+    /** Dopisanie do puli: pewne miejsca w najbliższej kolejce (rywale po rozliczeniu poprzedniej kolejki). */
     public function joinPool(): void
     {
         \App\Support\FriendlyPairing::join($this->me());
@@ -417,7 +417,6 @@ new #[Layout('layouts::shell')] class extends Component {
     $fresh = count(array_filter($drawPool, fn ($row) => ($met[$row['user']->id] ?? 0) === 0));
     $left = $this->room['left'] ?? 0;
     $rivals = $active->map(fn ($f) => $f->rivalOf($me->id)?->id)->filter()->all();
-    $fillAt = $md?->kickoff_at?->copy()->subMinutes(\App\Support\FriendlyPairing::BOT_MINUTES_BEFORE);
     $purple = \App\Support\CompetitionColors::style(Friendlies::COLORS);
     // Bęben: twarze drużyn z puli (do 40), wylosowana zawsze jest wśród nich.
     $faces = array_slice($drawPool, 0, 40);
@@ -465,8 +464,8 @@ new #[Layout('layouts::shell')] class extends Component {
             @if ($md)
                 <div class="flex flex-wrap gap-2 text-xs font-bold">
                     <span class="rounded-full bg-black/25 px-3 py-1">{{ $left > 0 ? trans_choice('You have :n free slot left|You have :n free slots left|You have :n free slots left', $left, ['n' => $left]) : __('All your slots are taken') }}</span>
-                    @if ($me->friendly_pool && $fillAt)
-                        <span class="rounded-full bg-black/25 px-3 py-1">{{ __('Free slots get a rival at the latest at :time', ['time' => $fillAt->format('H:i')]) }}</span>
+                    @if ($me->friendly_pool && $left > 0)
+                        <span class="rounded-full bg-black/25 px-3 py-1">{{ __('Free slots get a rival right after the previous matchday is settled') }}</span>
                     @endif
                     <span class="rounded-full bg-black/25 px-3 py-1">{{ __('One friendly for each competition type you do not play in') }}</span>
                 </div>
@@ -647,7 +646,7 @@ new #[Layout('layouts::shell')] class extends Component {
                     <ul class="space-y-1 text-sm opacity-90">
                         @foreach ([
                             ['bolt', __('Every free slot is a sure friendly. Its card shows up at once in tips and squads, so you can set your squad right away.')],
-                            ['clock', __('If you have no friendly 3 hours before the match, you get a rival automatically.')],
+                            ['clock', __('In the pool you get rivals right after the previous matchday is settled.')],
                             ['eye', __('Other teams see you as "in the pool" and can draw you or point at you.')],
                         ] as [$icon, $text])
                             <li class="flex items-start gap-2"><x-ui.icon :name="$icon" variant="micro" class="mt-0.5 size-4 shrink-0 opacity-80" />{{ $text }}</li>
