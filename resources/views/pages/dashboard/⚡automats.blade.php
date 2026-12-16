@@ -738,7 +738,7 @@ new class extends Component {
                                     </button>
                                     <div x-show="open" x-collapse x-cloak class="mb-1.5 mt-1 rounded-lg bg-ui-raised/50 px-2.5 py-1.5 text-xs">
                                         @forelse ($rival['players'] as $player)
-                                            <p class="flex items-baseline justify-between gap-2 py-0.5">
+                                            <p class="-mx-1 flex items-baseline justify-between gap-2 rounded px-1 py-0.5 transition-colors hover:bg-ui-raised">
                                                 <span class="min-w-0 truncate"><b class="me-1 text-ui-muted">{{ $player['position'] }}</b>{{ $player['name'] }}</span>
                                                 <span class="shrink-0 tabular-nums text-ui-muted">★ {{ \App\Support\ClubStats::experience($player['experience']) }} · 🔥 {{ \App\Support\ClubStats::experience($player['form']) }}</span>
                                             </p>
