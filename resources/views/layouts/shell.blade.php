@@ -103,7 +103,7 @@
     <x-ui.toast />
 
     <div class="flex gap-7 2xl:gap-10 px-4 lg:px-10">
-        <main class="flex min-w-0 flex-1 flex-col gap-3.5 pb-6 pt-1 lg:pb-8 lg:pt-6 [view-transition-name:ui-main]"
+        <main class="flex min-w-0 flex-1 flex-col gap-3.5 pb-6 pt-1 lg:pb-8 lg:pt-6 [view-transition-name:ui-main]" wire:transition.navigate="ui-main"
             x-data="uiSwipeNav(@js($swipe->pluck('href')), @js($current === false ? -1 : $current))"
             @touchstart.passive="start($event)" @touchend="end($event)">
             {{ $slot }}
