@@ -840,11 +840,18 @@ new #[Layout('layouts::public')] class extends Component {
             <button type="button" wire:click="openMatchday({{ $option->number }})" wire:key="md-{{ $option->id }}" @if ($selected) aria-current="true" @endif
                 title="{{ __('Matchday :number', ['number' => $option->number]) }}: {{ $opponent }}"
                 @class([
-                    'flex w-28 shrink-0 snap-center flex-col items-start gap-0.5 rounded-xl border px-3 py-2 text-start transition sm:w-auto sm:min-w-0 sm:px-2.5',
-                    'border-club bg-club text-club-ink shadow-sm sm:col-span-2' => $selected,
-                    'border-ui-line bg-ui-surface hover:border-club/40 hover:bg-ui-raised/60' => ! $selected,
+                    'relative flex w-28 shrink-0 snap-center flex-col items-start gap-0.5 overflow-hidden rounded-xl border px-3 pb-2 pt-2.5 text-start transition hover:-translate-y-0.5 sm:w-auto sm:min-w-0 sm:px-2.5',
+                    'border-club bg-club text-club-ink shadow-md sm:col-span-2' => $selected,
+                    'border-ui-line bg-ui-surface hover:border-club/40 hover:shadow-sm' => ! $selected,
                 ])>
-                <span class="flex w-full items-center justify-between gap-1 text-xs font-medium opacity-80">
+                {{-- Barwy i tarcza rywala (16.12.2026): pasek u góry i duża przygaszona tarcza w tle, jak herby na stronie wyników --}}
+                @if (filled($option->opponent))
+                    @if ($rivalStripe = \App\Models\Rival::stripe(\App\Models\Rival::colorsFor($option->opponent)))
+                        <span class="absolute inset-x-0 top-0 h-1" style="{{ $rivalStripe }}"></span>
+                    @endif
+                    <x-rival-crest :name="$option->opponent" :size="54" class="pointer-events-none absolute -bottom-4 -right-3 {{ $selected ? 'opacity-30' : 'opacity-20 dark:opacity-25' }}" />
+                @endif
+                <span class="relative flex w-full items-center justify-between gap-1 text-xs font-medium opacity-80">
                     <span @class(['truncate', 'sm:hidden' => ! $selected])>{{ __('Matchday :number', ['number' => $option->number]) }}</span>
                     @unless ($selected)
                         <span class="hidden tabular-nums sm:inline">{{ $option->number }}.</span>
@@ -853,8 +860,8 @@ new #[Layout('layouts::public')] class extends Component {
                         <span class="size-2 shrink-0 rounded-full bg-good" title="{{ __('Tipping open') }}"></span>
                     @endif
                 </span>
-                <span @class(['w-full truncate font-medium', 'text-sm' => $selected, 'text-sm sm:text-xs' => ! $selected])>{{ $opponent }}</span>
-                <span class="text-base font-semibold leading-tight tabular-nums">{{ $hasResult ? $option->scoreLine() : ($option->kickoff_at?->translatedFormat('j M') ?? '?:?') }}</span>
+                <span @class(['relative w-full truncate font-medium', 'text-sm' => $selected, 'text-sm sm:text-xs' => ! $selected])>{{ $opponent }}</span>
+                <span class="relative text-base font-semibold leading-tight tabular-nums">{{ $hasResult ? $option->scoreLine() : ($option->kickoff_at?->translatedFormat('j M') ?? '?:?') }}</span>
             </button>
         @endforeach
     </div>
