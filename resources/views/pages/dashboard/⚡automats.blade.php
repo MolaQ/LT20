@@ -85,6 +85,43 @@ new class extends Component {
      *
      * @return \Illuminate\Support\Collection<int, User>
      */
+    /**
+     * Rywale automatów w najbliższej kolejce (16.12.2026): automat => wiersze (rozgrywki albo sparing, rywal, bot).
+     *
+     * @return array<int, list<array{label: string, name: string, bot: bool, friendly: bool}>>
+     */
+    #[Computed]
+    public function rivals(): array
+    {
+        $next = $this->nextMatchday;
+        if (! $next) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($this->automats as $automat) {
+            if (! $automat->user) {
+                continue;
+            }
+            $friendlySets = \App\Support\Friendlies::friendlySetsInRound($automat->user_id, $next->season_id, $next->number);
+            $rows = [];
+            foreach (Automats::opponents($automat->user, $next) as $set => $rivals) {
+                if (in_array($set, $friendlySets, true)) {
+                    continue;
+                }
+                foreach ($rivals as $rival) {
+                    $rows[] = ['label' => \App\Enums\CompetitionType::from($set)->scoreSetLabel(), 'name' => $rival['name'], 'bot' => $rival['bot'], 'friendly' => false];
+                }
+            }
+            foreach (Automats::friendlyRivals($automat->user, $next, $friendlySets) as $rival) {
+                $rows[] = ['label' => __('Friendly'), 'name' => $rival['name'], 'bot' => $rival['bot'], 'friendly' => true];
+            }
+            $out[$automat->id] = $rows;
+        }
+
+        return $out;
+    }
+
     #[Computed]
     public function matches()
     {
@@ -573,6 +610,20 @@ new class extends Component {
                             </p>
                         </div>
                     </div>
+                    {{-- Z kim gra w najbliższej kolejce: rozgrywki i sparingi (od najsilniejszego rywala) --}}
+                    @if ($next)
+                        <div class="space-y-1 border-t border-ui-line px-4 py-2.5 text-sm">
+                            <p class="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Rivals in matchday :number', ['number' => $next->number]) }}</p>
+                            @forelse ($this->rivals[$automat->id] ?? [] as $rival)
+                                <p class="flex items-baseline justify-between gap-2">
+                                    <span @class(['shrink-0 rounded px-1.5 text-[11px] font-bold uppercase tracking-wide', 'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/20 dark:text-fuchsia-200' => $rival['friendly'], 'bg-ui-raised text-ui-muted' => ! $rival['friendly']])>{{ $rival['label'] }}</span>
+                                    <span @class(['min-w-0 truncate text-right font-medium', 'italic text-ui-muted' => $rival['bot']])>{{ $rival['name'] }}</span>
+                                </p>
+                            @empty
+                                <p class="text-ui-muted">—</p>
+                            @endforelse
+                        </div>
+                    @endif
                     <div class="flex justify-end gap-1 border-t border-ui-line px-2 py-1.5">
                         <x-ui.btn variant="ghost" size="sm" icon="user-group" wire:click="openSquad({{ $automat->id }})" @class(['text-club' => $squadId === $automat->id])>{{ __('Squad') }}</x-ui.btn>
                         <x-ui.btn variant="ghost" size="sm" icon="pencil" wire:click="edit({{ $automat->id }})">{{ __('Edit') }}</x-ui.btn>

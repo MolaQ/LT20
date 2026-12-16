@@ -196,9 +196,11 @@ final class Automats
         $friendlySets = Friendlies::friendlySetsInRound($user->id, $matchday->season_id, $matchday->number);
         $playing = array_values(array_diff(array_map(fn (CompetitionType $set) => $set->value, $sets), $friendlySets));
         $used = [];
+        /** @var array<string, array{label: string, opponents: array<int, string>, bot: bool, strategy: string, players: array<int, int>, manual: bool}> $plan */
         $plan = [];
 
         // Wybór jednego typu rozgrywek: skład poprawiony ręcznie albo strategia, najwyżej $count zawodników z wolnych.
+        /** @param array{label: string, opponents: array<int, string>, bot: bool} $row */
         $pick = function (string $value, string $strategy, int $count, array $row) use (&$used, &$plan, $free, $override, $max, $automat, $matchday): void {
             $pool = array_values(array_diff($free, $used));
             $manual = $override !== null && array_key_exists($value, $override);
@@ -206,7 +208,7 @@ final class Automats
                 ? array_slice(array_values(array_intersect(array_map('intval', (array) $override[$value]), $pool)), 0, $max)
                 : array_slice(self::orderBy($strategy, $pool, $automat, $matchday), 0, $count);
             $used = array_merge($used, $players);
-            $plan[$value] = $row + ['strategy' => $strategy, 'players' => $players, 'manual' => $manual];
+            $plan[$value] = ['label' => $row['label'], 'opponents' => $row['opponents'], 'bot' => $row['bot'], 'strategy' => $strategy, 'players' => array_values($players), 'manual' => $manual];
         };
 
         // Rozgrywki (i sparingi) w kolejności z panelu: pierwsze wybierają spośród wszystkich wolnych zawodników.
