@@ -187,7 +187,7 @@
         </template>
     </div>
 
-    <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface">
+    <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm">
         {{-- Rozgrywki (w barwach systemu) i pozycje --}}
         {{-- Telefon (18.11.2026): rozgrywki w siatce po dwa, przyciski tej samej wysokości i szerokości, pozycje na całą szerokość --}}
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-ui-line px-4 py-3">
@@ -203,18 +203,18 @@
             <div class="flex w-full gap-1 rounded-full bg-ui-raised p-1 sm:inline-flex sm:w-auto">
                 @foreach ($positions as $posKey => $posLabel)
                     <button type="button" x-on:click="pos = '{{ $posKey }}'" title="{{ $posKey === 'all' ? $posLabel : \App\Enums\PlayerPosition::from($posKey)->label() }}"
-                        x-bind:class="pos === '{{ $posKey }}' ? '{{ $posKey === 'all' ? 'bg-club text-club-ink' : \App\Enums\PlayerPosition::tones()[$posKey] }} shadow ring-2 ring-white/70 dark:ring-white/30' : '{{ $posKey === 'all' ? 'text-ui-muted hover:text-ui-ink' : \App\Enums\PlayerPosition::tones()[$posKey].' opacity-45 hover:opacity-80' }}'"
-                        class="h-7 min-w-9 flex-[1_0_auto] whitespace-nowrap rounded-full px-3 text-xs font-black transition">{{ $posLabel }}</button>
+                        x-bind:class="pos === '{{ $posKey }}' ? '{{ $posKey === 'all' ? 'bg-club text-club-ink' : \App\Enums\PlayerPosition::tones()[$posKey] }} shadow ring-2 ring-white/70 dark:ring-white/30' : '{{ $posKey === 'all' ? 'text-ui-muted hover:text-ui-ink' : \App\Enums\PlayerPosition::tones()[$posKey].' opacity-70 hover:opacity-100' }}'"
+                        class="h-8 min-w-10 flex-[1_0_auto] whitespace-nowrap rounded-full px-3 text-xs font-black ring-1 ring-black/5 transition">{{ $posLabel }}</button>
                 @endforeach
             </div>
         </div>
 
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
-                <thead class="bg-zinc-50 text-[11px] font-bold uppercase tracking-wider text-ui-muted dark:bg-white/5">
+                <thead class="border-b border-ui-line bg-ui-raised/60 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                     <tr>
-                        @foreach (['number' => ['#', __('Number'), 'w-12 text-center ps-4'], 'name' => [__('Footballer'), __('Footballer'), 'text-left'], 'form' => [__('Form'), __('Form: experience from the last :count Lech matches', ['count' => \App\Support\MatchReport::FORM_MATCHES]), 'text-left']] + collect($cols)->map(fn ($c) => [$c[0], $c[1], 'text-right'])->all() + ['experience' => [__('Exp.'), __('Experience earned in this team'), 'text-left pe-4']] as $key => [$short, $long, $align])
-                            <th class="{{ $align }} whitespace-nowrap px-2 py-2" title="{{ $long }}" x-bind:class="sort === '{{ $key }}' && 'bg-club/[0.07]'">
+                        @foreach (['number' => ['#', __('Number'), 'w-14 text-center ps-4'], 'name' => [__('Footballer'), __('Footballer'), 'text-left'], 'form' => [__('Form'), __('Form: experience from the last :count Lech matches', ['count' => \App\Support\MatchReport::FORM_MATCHES]), 'w-px text-left']] + collect($cols)->map(fn ($c) => [$c[0], $c[1], 'w-px text-right'])->all() + ['experience' => [__('Exp.'), __('Experience earned in this team'), 'w-px text-left pe-4']] as $key => [$short, $long, $align])
+                            <th class="{{ $align }} whitespace-nowrap px-2.5 py-2.5" title="{{ $long }}" x-bind:class="sort === '{{ $key }}' && 'bg-club/[0.07]'">
                                 <button type="button" x-on:click="sortBy('{{ $key }}')" class="inline-flex items-center gap-1 uppercase hover:text-club" x-bind:class="sort === '{{ $key }}' && 'text-club'">
                                     {{ $short }}<span x-show="sort === '{{ $key }}'" x-text="dir > 0 ? '▲' : '▼'" class="text-[9px]"></span>
                                 </button>
@@ -223,22 +223,22 @@
                     </tr>
                 </thead>
                 <template x-for="(p, row) in list" :key="p.id">
-                    <tbody class="border-t border-ui-line">
+                    <tbody class="border-t border-ui-line/70 first:border-t-0">
                         <tr x-on:click="open = open === p.id ? null : p.id" x-bind:id="'sq-row-' + p.id"
-                            x-bind:class="[p.idle ? 'text-zinc-400 opacity-60 dark:text-zinc-500' : 'text-ui-ink', row % 2 ? 'bg-zinc-50/80 dark:bg-white/[0.03]' : '', open === p.id ? 'bg-club/[0.08]' : '']"
-                            class="cursor-pointer transition hover:bg-lech-50/70 dark:hover:bg-white/5">
-                            <td x-bind:class="sort === 'number' && 'bg-club/[0.07]'" class="py-2 pe-2 ps-4 text-center">
+                            x-bind:class="[p.idle ? 'text-ui-muted opacity-60' : 'text-ui-ink', open === p.id ? 'bg-club/[0.08] shadow-[inset_4px_0_0_var(--club-primary)]' : '']"
+                            class="cursor-pointer transition-colors hover:bg-ui-raised/60">
+                            <td x-bind:class="sort === 'number' && 'bg-club/[0.07]'" class="py-2.5 pe-2 ps-4 text-center">
                                 <span x-bind:class="tone[p.pos]" x-bind:title="p.posShort"
-                                    class="grid size-8 place-items-center rounded-lg text-xs font-black tabular-nums" x-text="p.number ?? '–'"></span>
+                                    class="mx-auto grid size-9 place-items-center rounded-xl text-sm font-black tabular-nums shadow-sm ring-1 ring-black/10" x-text="p.number ?? '–'"></span>
                             </td>
-                            <td x-bind:class="sort === 'name' && 'bg-club/[0.07]'" class="px-2 py-2">
-                                <span class="flex items-center gap-1.5 whitespace-nowrap font-semibold">
+                            <td x-bind:class="sort === 'name' && 'bg-club/[0.07]'" class="px-2.5 py-2.5">
+                                <span class="flex items-center gap-1.5 whitespace-nowrap text-[15px] font-semibold">
                                     <span x-text="p.name"></span>
                                     <span class="pos-tag" x-text="p.posShort"></span>
                                     <template x-if="p.academy"><x-ui.icon name="academic-cap" variant="micro" class="shrink-0 text-lech-600 dark:text-lech-300" /></template>
                                 </span>
                             </td>
-                            <td x-bind:class="sort === 'form' && 'bg-club/[0.07]'" class="px-2 py-2">
+                            <td x-bind:class="sort === 'form' && 'bg-club/[0.07]'" class="px-2.5 py-2.5">
                                 <span class="inline-flex items-center gap-2">
                                     <span class="min-w-7 text-right font-semibold tabular-nums" x-bind:class="! p.form && 'text-zinc-300 dark:text-zinc-600'" x-text="exp(p.form)"></span>
                                     <span class="flex h-10 items-end gap-[2px]" aria-hidden="true">
@@ -254,7 +254,7 @@
                                 </span>
                             </td>
                             @foreach (array_keys($cols) as $key)
-                                <td x-bind:class="sort === '{{ $key }}' && 'bg-club/[0.07]'" class="px-2 py-2 text-right tabular-nums">
+                                <td x-bind:class="sort === '{{ $key }}' && 'bg-club/[0.07]'" class="px-2.5 py-2.5 text-right tabular-nums">
                                     @if ($key === 'cards')
                                         <span class="inline-flex items-center gap-1 text-xs">
                                             <span x-show="p.s.yellow" class="inline-flex items-center gap-0.5"><span class="h-3 w-2 rounded-[2px] bg-yellow-400"></span><span x-text="p.s.yellow"></span></span>
@@ -271,18 +271,18 @@
                                     @endif
                                 </td>
                             @endforeach
-                            <td x-bind:class="sort === 'experience' && 'bg-club/[0.07]'" class="py-2 pe-4 ps-2">
+                            <td x-bind:class="sort === 'experience' && 'bg-club/[0.07]'" class="py-2.5 pe-4 ps-2.5">
                                 <span class="flex items-center gap-2">
-                                    <span class="w-10 font-display text-base font-bold tabular-nums text-club" x-text="exp(p.s.experience)"></span>
-                                    <span class="h-2 w-20 overflow-hidden rounded-full bg-ui-raised">
-                                        <span class="block h-full rounded-full bg-gradient-to-r from-lech-400 to-lech-800" x-bind:style="'width:' + Math.round(100 * p.s.experience / Math.max(1, ...list.map(x => x.s.experience))) + '%'"></span>
+                                    <span class="w-11 font-display text-lg font-bold tabular-nums text-club" x-text="exp(p.s.experience)"></span>
+                                    <span class="h-2 w-20 overflow-hidden rounded-full bg-ui-raised ring-1 ring-ui-line/60">
+                                        <span class="block h-full rounded-full bg-club" x-bind:style="'width:' + Math.round(100 * p.s.experience / Math.max(1, ...list.map(x => x.s.experience))) + '%'"></span>
                                     </span>
                                 </span>
                             </td>
                         </tr>
                         {{-- Rozwinięcie: dorobek w sezonach i rozgrywkach (w ramach filtrów) --}}
                         <tr x-show="open === p.id" x-cloak>
-                            <td colspan="11" class="bg-zinc-50/70 px-4 py-3 dark:bg-white/5">
+                            <td colspan="11" class="bg-ui-raised/50 px-4 py-3">
                                 <template x-if="detail(p.id).length === 0">
                                     <p class="text-sm text-ui-muted">{{ __('Not fielded by this team in the selected season and competition.') }}</p>
                                 </template>
