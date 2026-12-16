@@ -97,7 +97,7 @@
                             <x-ui.icon :name="$icon" variant="mini" class="{{ $tone }} size-5 shrink-0" />
                             <div class="min-w-0">
                                 <b class="block font-display text-xl leading-none tabular-nums">{{ $value }}</b>
-                                <span class="block truncate text-[11px] text-ui-muted" title="{{ $label }}">{{ $label }}</span>
+                                <span class="line-clamp-2 block text-[11px] leading-tight text-ui-muted" title="{{ $label }}">{{ $label }}</span>
                             </div>
                         </div>
                     @endforeach
@@ -151,25 +151,29 @@
             <ol class="divide-y divide-ui-line/70">
                 @foreach ($comp['seasons'] as $i => $row)
                     <li x-data="{ open: {{ $i === 0 ? 'true' : 'false' }} }" class="px-4 py-3 sm:px-5" wire:key="journey-{{ $slot }}-{{ $i }}">
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                            <button type="button" x-on:click="open = ! open" class="flex min-w-0 flex-1 items-center gap-3 text-left">
-                                <x-ui.icon name="chevron-right" variant="micro" class="size-4 shrink-0 text-ui-muted transition" x-bind:class="open && 'rotate-90'" />
+                        <div class="flex items-start gap-3">
+                            <button type="button" x-on:click="open = ! open" class="flex min-w-0 flex-1 items-start gap-2 text-left">
+                                <x-ui.icon name="chevron-right" variant="micro" class="mt-0.5 size-4 shrink-0 text-ui-muted transition" x-bind:class="open && 'rotate-90'" />
                                 <span class="min-w-0">
-                                    <span class="flex items-center gap-2">
-                                        <span class="font-semibold">{{ $row['season'] }}</span>
+                                    <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                        <span class="whitespace-nowrap font-semibold">{{ $row['season'] }}</span>
                                         @if ($row['current'])<span class="rounded-full bg-club/15 px-2 py-0.5 text-[10px] font-bold uppercase text-club">{{ __('now') }}</span>@endif
                                     </span>
                                     <span class="block truncate text-xs text-ui-muted">{{ $row['name'] }}</span>
                                 </span>
                             </button>
-                            <span @class([
-                                'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold',
-                                'bg-gold text-black' => $row['winner'],
-                                'bg-bad-soft text-bad' => ! $row['winner'] && $row['out'],
-                                'bg-ui-raised' => ! $row['winner'] && ! $row['out'],
-                            ])>@if ($row['winner'])<x-ui.icon name="trophy" variant="micro" />@endif{{ $row['status'] }}</span>
-                            <span class="text-xs font-bold tabular-nums"><span class="text-good">{{ $row['won'] }}</span>–<span class="text-ui-muted">{{ $row['drawn'] }}</span>–<span class="text-bad">{{ $row['lost'] }}</span></span>
-                            <a href="{{ $row['url'] }}" wire:navigate class="inline-flex items-center gap-1 text-xs font-semibold text-club hover:underline">{{ __('Results') }}<x-ui.icon name="arrow-right" variant="micro" /></a>
+                            <div class="flex shrink-0 flex-col items-end gap-1.5">
+                                <span @class([
+                                    'inline-flex max-w-44 items-center gap-1 truncate rounded-full px-2.5 py-1 text-xs font-bold',
+                                    'bg-gold text-black' => $row['winner'],
+                                    'bg-bad-soft text-bad' => ! $row['winner'] && $row['out'],
+                                    'bg-ui-raised' => ! $row['winner'] && ! $row['out'],
+                                ])>@if ($row['winner'])<x-ui.icon name="trophy" variant="micro" />@endif{{ $row['status'] }}</span>
+                                <span class="flex items-center gap-3">
+                                    <span class="text-xs font-bold tabular-nums"><span class="text-good">{{ $row['won'] }}</span>–<span class="text-ui-muted">{{ $row['drawn'] }}</span>–<span class="text-bad">{{ $row['lost'] }}</span></span>
+                                    <a href="{{ $row['url'] }}" wire:navigate class="inline-flex items-center gap-1 text-xs font-semibold text-club hover:underline">{{ __('Results') }}<x-ui.icon name="arrow-right" variant="micro" /></a>
+                                </span>
+                            </div>
                         </div>
                         <div x-show="open" x-collapse class="mt-2.5 ps-7">
                             @if ($row['matches'] === [])

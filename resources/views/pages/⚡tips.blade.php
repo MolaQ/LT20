@@ -515,10 +515,11 @@ new #[Layout('layouts::public')] class extends Component {
     #[Computed]
     public function competitionTiles(): array
     {
-        $tiles = $this->myEntries;
+        // Sparingi: typ rozgrywek => kafelek (pewne miejsce z puli bez rywala albo umówiony sparing).
+        $friendlyTiles = [];
         foreach ($this->waitingFriendlies as $set) {
             if (! $this->friendlies->has($set)) {
-                $tiles[] = [
+                $friendlyTiles[$set] = [
                     'name' => \App\Support\Friendlies::waitingLabel(),
                     'type' => \App\Enums\CompetitionType::from($set),
                     'competition_id' => 'friendly-soon-'.$set,
@@ -529,7 +530,7 @@ new #[Layout('layouts::public')] class extends Component {
             }
         }
         foreach ($this->friendlies as $set => $friendly) {
-            $tiles[] = [
+            $friendlyTiles[$set] = [
                 'name' => \App\Support\Friendlies::label($friendly, (int) auth()->id()),
                 'type' => \App\Enums\CompetitionType::from($set),
                 'competition_id' => 'friendly-'.$friendly->id,
@@ -539,7 +540,25 @@ new #[Layout('layouts::public')] class extends Component {
             ];
         }
 
-        return $tiles;
+        // Rozgrywki, z których gracz już odpadł (16.12.2026): bez wyszarzonego kafelka; w tym miejscu sparing
+        // w tym samym typie rozgrywek, a gdy go nie ma, nic. Liga Legend po odpadnięciu też znika z kolejki.
+        $number = $this->matchday?->number;
+        $tiles = [];
+        foreach ($this->myEntries as $entry) {
+            $set = $entry['type']->scoreSet()->value;
+            $out = ($entry['eliminated_round'] !== null && $number !== null && $entry['eliminated_round'] < $number) || isset($friendlyTiles[$set]);
+            if (! $out) {
+                $tiles[] = $entry;
+
+                continue;
+            }
+            if (isset($friendlyTiles[$set])) {
+                $tiles[] = $friendlyTiles[$set];
+                unset($friendlyTiles[$set]);
+            }
+        }
+
+        return [...$tiles, ...array_values($friendlyTiles)];
     }
 
     /** Wybrane rozgrywki w kroku „Rozgrywki” (albo pierwsze z rozgrywek gracza). */
