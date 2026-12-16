@@ -266,10 +266,12 @@ new class extends Component {
                 @endif
 
                 {{-- Dostępni zawodnicy według doświadczenia w klubie: barwa = typ rozgrywek, w którym są wystawieni --}}
-                <section class="space-y-2 rounded-2xl border border-ui-line bg-ui-surface p-4" x-data="{ pos: '' }">
+                {{-- Udostępnianie całej siatki z barwami składów (16.12.2026) --}}
+                <section data-share-target class="space-y-2 rounded-2xl border border-ui-line bg-ui-surface p-4" x-data="{ pos: '' }">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <x-ui.heading>{{ __('Available players') }} <span class="font-normal text-ui-muted">({{ $available->count() }})</span></x-ui.heading>
-                        <div class="flex gap-1">
+                        <div class="flex items-center gap-1">
+                            <x-share-image :title="__('Your line-ups')" class="me-1 !size-7 text-ui-muted" />
                             <button type="button" x-on:click="pos = ''" x-bind:class="pos === '' ? 'bg-club text-club-ink' : 'bg-ui-raised text-ui-muted '"
                                 class="rounded-full px-2.5 py-0.5 text-xs font-medium">{{ __('All') }}</button>
                             @foreach (\App\Enums\PlayerPosition::cases() as $position)
