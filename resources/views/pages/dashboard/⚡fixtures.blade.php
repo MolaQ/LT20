@@ -589,7 +589,7 @@ new class extends Component {
                                     <div class="flex items-center gap-2">
                                         <x-ui.heading>{{ __('Round :number', ['number' => $number]) }}</x-ui.heading>
                                         @if ($isNext)
-                                            <span class="rounded-md bg-(--club-accent) px-1.5 py-0.5 text-[10px] font-bold uppercase text-(--club-deep)">{{ __('Up next') }}</span>
+                                            <span class="rounded-md bg-(--club-accent) px-1.5 py-0.5 text-[11px] font-bold uppercase text-(--club-deep)">{{ __('Up next') }}</span>
                                         @endif
                                     </div>
                                     <div class="truncate text-xs text-ui-muted">

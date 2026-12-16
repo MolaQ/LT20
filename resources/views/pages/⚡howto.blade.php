@@ -265,7 +265,7 @@ new #[Layout('layouts::public')] class extends Component {
                             <span class="size-6 rounded-full border-4 border-ui-surface {{ $after === 0 ? 'bg-club' : ($ready ? 'bg-green-600' : ($isTired($after) ? 'bg-amber-400' : 'bg-red-600')) }}"></span>
                             <span class="mt-1 whitespace-nowrap text-center text-[11px] font-semibold leading-tight">{{ $when }}</span>
                             @if ($after > 0)
-                                <span class="whitespace-nowrap text-[10px] tabular-nums text-ui-muted">+{{ str_replace('.', ',', (string) $after) }} h</span>
+                                <span class="whitespace-nowrap text-[11px] tabular-nums text-ui-muted">+{{ str_replace('.', ',', (string) $after) }} h</span>
                             @endif
                         </div>
                     @endforeach
@@ -341,7 +341,7 @@ new #[Layout('layouts::public')] class extends Component {
                     @foreach ([['league_1', 'Ekstraklasa', __('Now setting'), 'ring-2 ring-amber-500 ring-offset-2 ring-offset-amber-50 dark:ring-offset-zinc-900'], ['cup', 'Puchar Polski', __('To set'), ''], ['conference', 'Liga Konferencji', __('To set'), ''], ['legends', 'Liga Legend', __('Set'), '']] as [$key, $name, $state, $classes])
                         <div class="comp-banner rounded-xl px-3 py-2.5 {{ $classes }}" style="{{ \App\Support\CompetitionColors::style($key) }}">
                             <p class="relative z-10 truncate text-sm font-semibold">{{ $name }}</p>
-                            <span class="comp-badge relative z-10 mt-1 inline-block rounded-full px-2 py-px text-[10px] font-bold uppercase tracking-wide">{{ $state }}</span>
+                            <span class="comp-badge relative z-10 mt-1 inline-block rounded-full px-2 py-px text-[11px] font-bold uppercase tracking-wide">{{ $state }}</span>
                         </div>
                     @endforeach
                 </div>
@@ -422,7 +422,7 @@ new #[Layout('layouts::public')] class extends Component {
                         <div @class(['rounded-xl bg-white/10 p-3', 'ring-2 ring-[var(--c-accent)]' => $wins])>
                             <p class="flex items-center justify-between gap-2 font-semibold">{{ $who }}
                                 @if ($wins)
-                                    <span class="comp-badge rounded-full px-2 py-px text-[10px] font-bold uppercase">{{ __('Goes through') }}</span>
+                                    <span class="comp-badge rounded-full px-2 py-px text-[11px] font-bold uppercase">{{ __('Goes through') }}</span>
                                 @endif
                             </p>
                             <p class="mt-1 font-mono text-sm tabular-nums opacity-90">{{ collect($players)->map(fn ($p) => $num($p))->implode(' + ') }} = <b>{{ $num(array_sum($players)) }}</b> {{ __('exp.') }}</p>

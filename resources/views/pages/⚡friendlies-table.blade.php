@@ -182,7 +182,7 @@ new #[Layout('layouts::public')] class extends Component
                                 <a href="{{ route('team.show', $row['user']) }}" wire:navigate class="group flex min-w-0 items-center gap-2.5">
                                     <x-crest :team="$row['user']" :size="28" class="shrink-0" />
                                     <span class="min-w-0 truncate font-semibold group-hover:text-club group-hover:underline">{{ Friendlies::teamName($row['user']) }}</span>
-                                    @if ($isMe)<span class="shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">{{ __('You') }}</span>@endif
+                                    @if ($isMe)<span class="shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-amber-950">{{ __('You') }}</span>@endif
                                 </a>
                                 <span class="mt-0.5 block ps-[38px] text-xs text-ui-muted sm:hidden">{{ $row['won'] }}–{{ $row['drawn'] }}–{{ $row['lost'] }} · {{ $row['for'] }}:{{ $row['against'] }}</span>
                             </td>

@@ -20,7 +20,7 @@
                 @foreach ([__('days'), __('hrs'), __('min'), __('sec')] as $i => $unit)
                     <div class="min-w-14 rounded-xl bg-white/12 px-2 py-1.5 text-center ring-1 ring-white/20">
                         <div class="ui-num font-display text-2xl font-bold leading-none tabular-nums" x-text="String(left[{{ $i }}]).padStart(2, '0')">--</div>
-                        <div class="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-100/80">{{ $unit }}</div>
+                        <div class="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-blue-100/80">{{ $unit }}</div>
                     </div>
                 @endforeach
             </div>

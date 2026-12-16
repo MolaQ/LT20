@@ -344,11 +344,11 @@ new #[Layout('layouts::public')] class extends Component {
             <div class="grid grid-cols-2 gap-2 text-center">
                 <div class="rounded-xl bg-white/10 px-4 py-2">
                     <div class="text-2xl font-black tabular-nums">{{ $race['remaining'] }}</div>
-                    <div class="text-[10px] font-semibold uppercase tracking-wider opacity-75">{{ __('Matchdays left') }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider opacity-75">{{ __('Matchdays left') }}</div>
                 </div>
                 <div class="rounded-xl bg-white/10 px-4 py-2">
                     <div class="text-2xl font-black tabular-nums">{{ count($race['rows']) }}</div>
-                    <div class="text-[10px] font-semibold uppercase tracking-wider opacity-75">{{ __('Teams in the race') }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider opacity-75">{{ __('Teams in the race') }}</div>
                 </div>
             </div>
         </x-slot:aside>
@@ -639,7 +639,7 @@ new #[Layout('layouts::public')] class extends Component {
                                         class="{{ $sort === $key || ($key === 'value' && $sort === '') ? 'text-club' : '' }} {{ $align === 'end' ? 'flex-row-reverse' : '' }} inline-flex items-center gap-1 uppercase tracking-wider hover:text-club">
                                         <span>{{ $label }}</span>
                                         @if ($sort === $key)
-                                            <span class="text-[9px]">{{ $dir > 0 ? '▲' : '▼' }}</span>
+                                            <span class="text-[11px]">{{ $dir > 0 ? '▲' : '▼' }}</span>
                                         @endif
                                     </button>
                                 </th>
@@ -695,13 +695,13 @@ new #[Layout('layouts::public')] class extends Component {
                                             <span class="{{ $row['bot'] ? 'italic' : '' }} font-semibold">{{ $row['name'] }}</span>
                                         @endif
                                         @if ($mine)
-                                            <span class="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-black uppercase text-zinc-900">{{ __('You') }}</span>
+                                            <span class="rounded bg-amber-400 px-1.5 py-0.5 text-[11px] font-black uppercase text-zinc-900">{{ __('You') }}</span>
                                         @endif
                                         @if ($row['bot'])
-                                            <span class="rounded bg-ui-raised px-1.5 py-0.5 text-[10px] font-bold uppercase text-ui-muted">{{ __('Bot') }}</span>
+                                            <span class="rounded bg-ui-raised px-1.5 py-0.5 text-[11px] font-bold uppercase text-ui-muted">{{ __('Bot') }}</span>
                                         @endif
                                     </div>
-                                    <span class="{{ $tierTone($row['tier']) }} mt-0.5 inline-block rounded px-1.5 text-[10px] font-semibold">{{ $leagueName($row['tier']) }}</span>
+                                    <span class="{{ $tierTone($row['tier']) }} mt-0.5 inline-block rounded px-1.5 text-[11px] font-semibold">{{ $leagueName($row['tier']) }}</span>
                                     @if ($outside)
                                         <span class="mt-0.5 block text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                                             {{ __(':minutes of :need min needed', ['minutes' => number_format($row['minutes'], 0, ',', ' '), 'need' => number_format((int) ceil(\App\Support\HallOfFame::FAIR_PLAY_SHARE * $fairMax), 0, ',', ' ')]) }}

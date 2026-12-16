@@ -33,15 +33,15 @@
             <div class="grid grid-cols-3 gap-2 text-center">
                 <div class="rounded-xl bg-white/10 px-4 py-2">
                     <div class="text-2xl font-black tabular-nums">{{ count($rivals) }}</div>
-                    <div class="text-[10px] font-semibold uppercase tracking-wider opacity-75">{{ __('Rivals') }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider opacity-75">{{ __('Rivals') }}</div>
                 </div>
                 <div class="rounded-xl bg-white/10 px-4 py-2">
                     <div class="text-2xl font-black tabular-nums">{{ $won + $drawn + $lost }}</div>
-                    <div class="text-[10px] font-semibold uppercase tracking-wider opacity-75">{{ __('Matches') }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider opacity-75">{{ __('Matches') }}</div>
                 </div>
                 <div class="rounded-xl bg-white/10 px-4 py-2">
                     <div class="whitespace-nowrap text-2xl font-black tabular-nums">{{ $won }}–{{ $drawn }}–{{ $lost }}</div>
-                    <div class="text-[10px] font-semibold uppercase tracking-wider opacity-75">{{ __('W–D–L') }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider opacity-75">{{ __('W–D–L') }}</div>
                 </div>
             </div>
         </div>
@@ -79,11 +79,11 @@
                 <div class="relative mt-3 flex items-end justify-between gap-2">
                     <div>
                         <div class="whitespace-nowrap text-2xl font-black tabular-nums">{{ $rival['won'] }}–{{ $rival['drawn'] }}–{{ $rival['lost'] }}</div>
-                        <div class="text-[10px] font-semibold uppercase tracking-wider text-white/70">{{ __('W–D–L') }}</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-white/70">{{ __('W–D–L') }}</div>
                     </div>
                     <div class="text-right">
                         <div class="whitespace-nowrap text-lg font-bold tabular-nums">{{ \App\Support\HallOfFame::format($rival['hof']) }}</div>
-                        <div class="text-[10px] font-semibold uppercase tracking-wider text-white/70">{{ __('Hall of Fame') }}</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-white/70">{{ __('Hall of Fame') }}</div>
                     </div>
                 </div>
                 <div class="relative mt-2 flex h-1.5 overflow-hidden rounded-full bg-white/10">

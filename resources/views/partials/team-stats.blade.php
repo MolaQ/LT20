@@ -157,7 +157,7 @@
                                 <span class="min-w-0">
                                     <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
                                         <span class="whitespace-nowrap font-semibold">{{ $row['season'] }}</span>
-                                        @if ($row['current'])<span class="rounded-full bg-club/15 px-2 py-0.5 text-[10px] font-bold uppercase text-club">{{ __('now') }}</span>@endif
+                                        @if ($row['current'])<span class="rounded-full bg-club/15 px-2 py-0.5 text-[11px] font-bold uppercase text-club">{{ __('now') }}</span>@endif
                                     </span>
                                     <span class="block truncate text-xs text-ui-muted">{{ $row['name'] }}</span>
                                 </span>
@@ -185,7 +185,7 @@
                                         <a href="{{ route('live-duel', $m['fixture_id']) }}" wire:navigate
                                             class="group/match flex h-10 items-center gap-2 rounded-xl border border-ui-line bg-ui-surface pe-2 ps-1.5 text-xs shadow-sm transition hover:-translate-y-px hover:border-club/50 hover:shadow-md">
                                             <span @class(['grid size-7 shrink-0 place-items-center rounded-lg text-[11px] font-black text-white shadow-sm', 'bg-good' => $m['outcome'] === 'W', 'bg-zinc-400 dark:bg-zinc-500' => $m['outcome'] === 'D', 'bg-bad' => $m['outcome'] === 'L'])>{{ ['W' => __('W'), 'D' => __('D'), 'L' => __('L')][$m['outcome']] ?? '–' }}</span>
-                                            <span class="w-9 shrink-0 text-[10px] font-bold uppercase tracking-wide text-ui-muted">{{ __('MD :number', ['number' => $m['round']]) }}</span>
+                                            <span class="w-9 shrink-0 text-[11px] font-bold uppercase tracking-wide text-ui-muted">{{ __('MD :number', ['number' => $m['round']]) }}</span>
                                             <span class="min-w-0 flex-1 truncate font-semibold text-ui-ink">{{ $m['rival'] }}</span>
                                             <b class="shrink-0 font-display text-sm tabular-nums">{{ $m['score'] }}</b>
                                             <x-ui.icon name="chevron-right" variant="micro" class="shrink-0 text-ui-muted transition group-hover/match:translate-x-0.5 group-hover/match:text-club" />
@@ -339,7 +339,7 @@
                             <button type="button" x-on:click="open = ! open" class="flex flex-col gap-2 text-left">
                                 <span class="grid grid-cols-4 gap-1 text-center">
                                     @foreach ([[$rival['played'], __('matches'), ''], [$rival['won'], __('wins'), 'text-good'], [$rival['drawn'], __('draws'), 'text-ui-muted'], [$rival['lost'], __('defeats'), 'text-bad']] as [$value, $label, $tone])
-                                        <span class="rounded-lg bg-ui-raised py-1.5"><b class="{{ $tone }} block font-display text-lg leading-none tabular-nums">{{ $value }}</b><span class="text-[10px] text-ui-muted">{{ $label }}</span></span>
+                                        <span class="rounded-lg bg-ui-raised py-1.5"><b class="{{ $tone }} block font-display text-lg leading-none tabular-nums">{{ $value }}</b><span class="text-[11px] text-ui-muted">{{ $label }}</span></span>
                                     @endforeach
                                 </span>
                                 <span class="flex h-2 overflow-hidden rounded-full bg-ui-raised">

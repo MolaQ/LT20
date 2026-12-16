@@ -175,14 +175,14 @@ new #[Layout('layouts::public')] class extends Component {
                 @foreach ($tiles as [$value, $label, $hot])
                     <div class="skew-box rounded-2xl bg-[rgb(4_16_44/0.5)] px-4 py-3">
                         <div class="pg-poster text-4xl leading-none {{ $hot ? 'text-(--award-gold)' : '' }}">{{ $value }}</div>
-                        <div class="mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-lech-200">{{ $label }}</div>
+                        <div class="mt-1 text-[11px] font-bold uppercase tracking-[0.14em] text-lech-200">{{ $label }}</div>
                     </div>
                 @endforeach
             </div>
             @if ($mine)
                 <a href="{{ $mine['url'] }}" wire:navigate class="skew-box mt-4 inline-flex items-center gap-5 rounded-2xl bg-(--award-gold) px-5 py-3 text-[#1a1300]">
                     <span>
-                        <span class="block text-[10px] font-extrabold uppercase tracking-[0.16em] opacity-70">{{ __('Your team') }}</span>
+                        <span class="block text-[11px] font-extrabold uppercase tracking-[0.16em] opacity-70">{{ __('Your team') }}</span>
                         <span class="block text-xl font-extrabold">{{ $mine['club'] }}</span>
                     </span>
                     <span class="pg-poster text-4xl leading-none">{{ __(':n. place', ['n' => $mine['rank']]) }}</span>
@@ -233,7 +233,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 <span class="pg-poster text-6xl leading-[0.9] text-(--award-gold) sm:text-7xl">{{ $team['rank'] }}</span>
                                 <span class="text-right">
                                     <span class="pg-poster block text-5xl leading-[0.9] sm:text-6xl">{{ $fmt($team['value']) }}</span>
-                                    <span class="mt-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-lech-200">{{ $units[$by] }}</span>
+                                    <span class="mt-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-lech-200">{{ $units[$by] }}</span>
                                 </span>
                             </span>
                             <span class="pg-poster relative mt-6 block truncate leading-none {{ $i === 0 ? 'text-4xl sm:text-5xl' : 'text-3xl sm:text-4xl' }} sm:mt-auto">{{ $team['club'] }}</span>
@@ -241,7 +241,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 @foreach ([...$cardKeys, 'win_pct'] as $key)
                                     <span>
                                         <b class="pg-poster block text-2xl leading-none {{ $key === 'win_pct' && $i === 0 ? 'text-(--award-gold)' : '' }}">{{ $key === 'win_pct' ? ($team['win_pct'] === null ? '—' : $fmt($team['win_pct']) . '%') : $fmt($team[$key]) }}</b>
-                                        <span class="text-[10px] font-bold uppercase tracking-[0.1em] text-lech-200">{{ $key === 'win_pct' ? __('Win %') : ($units[$key] ?? '') }}</span>
+                                        <span class="text-[11px] font-bold uppercase tracking-[0.1em] text-lech-200">{{ $key === 'win_pct' ? __('Win %') : ($units[$key] ?? '') }}</span>
                                     </span>
                                 @endforeach
                             </span>

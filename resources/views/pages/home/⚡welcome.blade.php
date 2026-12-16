@@ -353,7 +353,7 @@ new #[Layout('layouts::public')] class extends Component {
                             @class(['min-w-36 flex-1 basis-0 snap-start rounded-xl px-3 py-2 transition hover:-translate-y-0.5',
                                 'bg-club text-club-ink shadow-sm' => $itemCurrent,
                                 'border border-ui-line bg-ui-surface' => !$itemCurrent])>
-                            <span @class(['flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wide', 'text-(--club-accent)' => $itemCurrent, 'text-ui-muted' => !$itemCurrent])>
+                            <span @class(['flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wide', 'text-(--club-accent)' => $itemCurrent, 'text-ui-muted' => !$itemCurrent])>
                                 <span class="truncate">{{ __('Matchday :number', ['number' => $number]) }}</span>
                                 <span class="shrink-0 tabular-nums">{{ $item->kickoff_at?->format($itemPlayed ? 'j.m' : 'j.m H:i') }}</span>
                             </span>
@@ -367,7 +367,7 @@ new #[Layout('layouts::public')] class extends Component {
                     @else
                         {{-- Mecz jeszcze niewpisany: przerywana ramka, przygaszony tekst, bez linku --}}
                         <div wire:key="strip-{{ $number }}" class="min-w-36 flex-1 basis-0 snap-start rounded-xl border border-dashed border-ui-line px-3 py-2 text-ui-muted opacity-70">
-                            <span class="block truncate text-[10px] font-bold uppercase tracking-wide">{{ __('Matchday :number', ['number' => $number]) }}</span>
+                            <span class="block truncate text-[11px] font-bold uppercase tracking-wide">{{ __('Matchday :number', ['number' => $number]) }}</span>
                             <span class="mt-0.5 flex items-center justify-between gap-2 text-sm">
                                 <span class="truncate font-bold">{{ config('club.short_name') }}</span>
                                 <span class="font-display font-bold">–</span>
@@ -414,7 +414,7 @@ new #[Layout('layouts::public')] class extends Component {
                             <x-ui.icon :name="$played ? 'flag' : 'clock'" variant="mini" class="size-4 text-lech-100" />
                         </span>
                         <span class="min-w-0 leading-tight">
-                            <span class="block text-[10px] font-semibold uppercase tracking-widest text-lech-200">{{ $played ? __('Last matchday') : __('Next matchday') }}</span>
+                            <span class="block text-[11px] font-semibold uppercase tracking-widest text-lech-200">{{ $played ? __('Last matchday') : __('Next matchday') }}</span>
                             <span class="block truncate font-display text-base font-bold text-(--club-accent)">{{ __('Matchday :number', ['number' => $matchday->number]) }}</span>
                         </span>
                     </div>
@@ -565,7 +565,7 @@ new #[Layout('layouts::public')] class extends Component {
                                             'bg-amber-400' => $state === 'partial',
                                             'bg-red-400' => $state === 'missing',
                                         ])></span>
-                                        <span class="flex min-w-0 items-center justify-between gap-1 text-[10px] font-bold uppercase tracking-wide text-lech-100 sm:gap-2 sm:text-[11px] sm:tracking-wider">
+                                        <span class="flex min-w-0 items-center justify-between gap-1 text-[11px] font-bold uppercase tracking-wide text-lech-100 sm:gap-2 sm:text-[11px] sm:tracking-wider">
                                             <span class="min-w-0 truncate">{{ $label }}</span>
                                             <x-ui.icon :name="$state === 'done' ? 'check-circle' : ($state === 'partial' ? 'exclamation-circle' : 'plus-circle')" variant="mini"
                                                 :class="'shrink-0 '.($state === 'done' ? 'text-green-400' : ($state === 'partial' ? 'text-amber-400' : 'text-red-400'))" />
@@ -699,7 +699,7 @@ new #[Layout('layouts::public')] class extends Component {
                     </div>
 
                     {{-- Nagłówki kolumn: forma tylko od pierwszej kolejki z wynikiem i na szerszym ekranie --}}
-                    <div class="mx-3 flex items-center gap-2 pb-1 pe-2.5 ps-4 pt-3 text-[10px] font-bold uppercase tracking-wider text-ui-muted">
+                    <div class="mx-3 flex items-center gap-2 pb-1 pe-2.5 ps-4 pt-3 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                         <span class="w-7 shrink-0 text-center">#</span>
                         <span class="w-6 shrink-0"></span>
                         <span class="flex-1">{{ __('Team') }}</span>

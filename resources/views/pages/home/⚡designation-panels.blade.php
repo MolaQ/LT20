@@ -391,7 +391,7 @@ new class extends Component {
                                             @if (isset($tired[$player->id]))
                                                 <x-plaster :title="$tiredTitle" />
                                             @endif
-                                            <span class="shrink-0 text-[10px] tabular-nums opacity-60" title="{{ __('Experience in your club') }}">{{ $fmt($player->club_experience) }}</span>
+                                            <span class="shrink-0 text-[11px] tabular-nums opacity-60" title="{{ __('Experience in your club') }}">{{ $fmt($player->club_experience) }}</span>
                                             @if ($forfeit)
                                                 <x-ui.icon name="no-symbol" variant="micro" />
                                             @elseif ($open)
@@ -450,10 +450,10 @@ new class extends Component {
                                     <span class="min-w-0 truncate">{{ $player->name }}</span>
                                     @if ($in && $open && !isset($tired[$player->id]))
                                         {{-- Wystawiony, a potem odpoczywający (raport wpisany później): wybór przepada, można zdjąć. --}}
-                                        <button type="button" data-share-hide wire:click="toggle({{ $player->id }}, '{{ $in }}')" class="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white"
+                                        <button type="button" data-share-hide wire:click="toggle({{ $player->id }}, '{{ $in }}')" class="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white"
                                             title="{{ __('This player rests now: the pick does not count.') }}">{{ __('Remove') }}</button>
                                     @endif
-                                    <span style="{{ \App\Support\Squad::lockStyle(\App\Support\Squad::hoursLeft($freeAt)) }}" class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums shadow-sm"
+                                    <span style="{{ \App\Support\Squad::lockStyle(\App\Support\Squad::hoursLeft($freeAt)) }}" class="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums shadow-sm"
                                         title="{{ __(':count h left', ['count' => \App\Support\Squad::hoursLeft($freeAt)]) }}">
                                         {{ __('available from :date', ['date' => \Illuminate\Support\Carbon::createFromTimestamp($freeAt, config('app.timezone'))->format('d.m, H:i')]) }}
                                     </span>

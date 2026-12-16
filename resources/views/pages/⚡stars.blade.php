@@ -300,11 +300,11 @@ new #[Layout('layouts::public')] class extends Component {
             <div class="grid grid-cols-2 gap-2 text-center">
                 <div class="rounded-xl bg-white/10 px-4 py-2">
                     <div class="text-2xl font-black tabular-nums">{{ $this->summary['count'] }}</div>
-                    <div class="text-[10px] font-semibold uppercase tracking-wider opacity-75">{{ __('Players in clubs') }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider opacity-75">{{ __('Players in clubs') }}</div>
                 </div>
                 <div class="rounded-xl bg-white/10 px-4 py-2">
                     <div class="text-2xl font-black tabular-nums">{{ $this->summary['goals'] }}</div>
-                    <div class="text-[10px] font-semibold uppercase tracking-wider opacity-75">{{ __('Goals') }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider opacity-75">{{ __('Goals') }}</div>
                 </div>
             </div>
         </x-slot:aside>
@@ -325,10 +325,10 @@ new #[Layout('layouts::public')] class extends Component {
                     <div wire:key="leader-{{ $loop->index }}" style="--i: {{ $loop->index }}" class="lech-banner ui-rise ui-shine ui-lift relative overflow-hidden rounded-2xl p-4 text-white shadow-md ring-1 ring-white/10 {{ $loop->last ? 'col-span-2 md:col-span-1' : '' }}">
                         <span class="ui-stripes pointer-events-none absolute inset-0 opacity-40"></span>
                         <span class="pointer-events-none absolute -bottom-3 -right-1 select-none text-7xl font-black leading-none text-white/10 tabular-nums">{{ $row['number'] }}</span>
-                        <div class="relative flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-lech-200">
+                        <div class="relative flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-lech-200">
                             <span class="grid size-6 place-items-center rounded-lg bg-white/15 text-(--club-accent)"><x-ui.icon :name="$leader['icon']" variant="micro" /></span>{{ $leader['label'] }}
                         </div>
-                        <div class="relative mt-2 font-display text-4xl font-bold tabular-nums text-(--club-accent)">{{ $leader['value'] }}@if ($leader['note'])<span class="ml-1.5 align-middle text-[10px] font-semibold uppercase tracking-wider text-white/60">{{ $leader['note'] }}</span>@endif</div>
+                        <div class="relative mt-2 font-display text-4xl font-bold tabular-nums text-(--club-accent)">{{ $leader['value'] }}@if ($leader['note'])<span class="ml-1.5 align-middle text-[11px] font-semibold uppercase tracking-wider text-white/60">{{ $leader['note'] }}</span>@endif</div>
                         <a href="{{ \App\Support\PlayerGraphics::url($row['player_id'], $row['name']) }}" wire:navigate class="relative mt-1 block truncate font-bold hover:underline">{{ $row['name'] }}</a>
                         <span class="relative flex min-w-0 items-center gap-1"><x-crest :user-id="$row['user_id']" :size="14" /><a href="{{ $row['url'] }}" wire:navigate class="block truncate text-xs text-white/70 hover:text-white hover:underline">{{ $row['club'] }}</a></span>
                     </div>
@@ -381,7 +381,7 @@ new #[Layout('layouts::public')] class extends Component {
                     <x-ui.icon name="chevron-right" variant="micro" class="transition" x-bind:class="show && 'rotate-90'" />
                     {{ __('Players') }}
                     @if ($picked !== [])
-                        <span class="rounded-full bg-club text-club-ink px-1.5 text-[10px]">{{ count($picked) }}</span>
+                        <span class="rounded-full bg-club text-club-ink px-1.5 text-[11px]">{{ count($picked) }}</span>
                     @endif
                 </button>
                 <div x-show="show" x-collapse x-cloak class="mt-2 flex flex-wrap gap-1.5">
@@ -412,14 +412,14 @@ new #[Layout('layouts::public')] class extends Component {
                             @foreach (['number' => ['Nr', __('Number'), 'text-center w-10'], 'name' => [__('Footballer'), __('Player and club'), 'text-left']] as $sortKey => [$short, $long, $align])
                                 <th class="{{ $align }} px-1.5 py-1.5" title="{{ $long }}">
                                     <button type="button" wire:click="sortBy('{{ $sortKey }}')" class="{{ $sort === $sortKey ? 'text-club' : '' }} inline-flex items-center gap-1 uppercase hover:text-club">
-                                        {{ $short }}@if ($sort === $sortKey)<span class="text-[9px]">{{ $dir === 'asc' ? '▲' : '▼' }}</span>@endif
+                                        {{ $short }}@if ($sort === $sortKey)<span class="text-[11px]">{{ $dir === 'asc' ? '▲' : '▼' }}</span>@endif
                                     </button>
                                 </th>
                             @endforeach
                             @foreach ($cols as $col => [$short, $long])
                                 <th class="px-1.5 py-1.5 text-right last:pe-4" title="{{ $long }}">
                                     <button type="button" wire:click="sortBy('{{ $col }}')" class="{{ $sort === $col ? 'text-club' : '' }} inline-flex items-center gap-1 uppercase hover:text-club">
-                                        @if ($sort === $col)<span class="text-[9px]">{{ $dir === 'asc' ? '▲' : '▼' }}</span>@endif{{ $short }}
+                                        @if ($sort === $col)<span class="text-[11px]">{{ $dir === 'asc' ? '▲' : '▼' }}</span>@endif{{ $short }}
                                     </button>
                                 </th>
                             @endforeach
@@ -453,12 +453,11 @@ new #[Layout('layouts::public')] class extends Component {
                                     <a href="{{ \App\Support\PlayerGraphics::url($row['player_id'], $row['name']) }}" wire:navigate title="{{ __(':name: where does he play best?', ['name' => $row['name']]) }}"
                                         class="flex items-center gap-1.5 whitespace-nowrap font-semibold text-ui-ink hover:text-club hover:underline">
                                         {{ $row['name'] }}
-                                        <span class="pos-tag">{{ $row['position']->short() }}</span>
                                         @if ($row['academy'])
                                             <x-ui.icon name="academic-cap" variant="micro" class="shrink-0 text-lech-600 dark:text-lech-300" title="{{ __('Academy') }}" />
                                         @endif
                                     </a>
-                                    <span class="flex min-w-0 items-center gap-1"><x-crest :user-id="$row['user_id']" :size="14" /><a href="{{ $row['url'] }}" wire:navigate class="block max-w-48 truncate text-xs text-ui-muted hover:text-club hover:underline">{{ $row['club'] }}</a></span>
+                                    <span class="mt-0.5 flex min-w-0 items-center gap-1"><span class="pos-tag">{{ $row['position']->label() }}</span><x-crest :user-id="$row['user_id']" :size="14" /><a href="{{ $row['url'] }}" wire:navigate class="block max-w-48 truncate text-xs text-ui-muted hover:text-club hover:underline">{{ $row['club'] }}</a></span>
                                 </td>
                                 @foreach ($cols as $col => $label)
                                     @php

@@ -80,7 +80,7 @@ new class extends Component {
                         <div class="absolute inset-0 grid place-items-center text-center">
                             <div>
                                 <span class="font-display text-2xl font-bold tabular-nums"><span x-data="uiTween" data-to="{{ $live['percent'] }}" x-text="shown">{{ $live['percent'] }}</span>%</span>
-                                <span class="block text-[10px] font-semibold uppercase tracking-wider text-ui-muted">{{ __('tipped') }}</span>
+                                <span class="block text-[11px] font-semibold uppercase tracking-wider text-ui-muted">{{ __('tipped') }}</span>
                             </div>
                         </div>
                     </div>

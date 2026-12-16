@@ -135,7 +135,7 @@
                 <input x-ref="panelSearch" type="search" x-model="q" placeholder="{{ __('Search the panel') }}" autocomplete="off"
                     @keydown.enter.prevent="[...document.querySelectorAll('nav a[data-item]')].find((a) => a.offsetParent !== null)?.click()" @keydown.escape="q = ''"
                     class="w-full rounded-xl border border-white/10 bg-white/10 py-2 ps-8 pe-12 text-sm text-white placeholder:text-white/45 focus:border-white/30 focus:outline-none">
-                <kbd class="pointer-events-none absolute end-2 top-1/2 hidden -translate-y-1/2 rounded border border-white/20 px-1 text-[10px] text-white/50 lg:block">Ctrl K</kbd>
+                <kbd class="pointer-events-none absolute end-2 top-1/2 hidden -translate-y-1/2 rounded border border-white/20 px-1 text-[11px] text-white/50 lg:block">Ctrl K</kbd>
             </label>
 
             <nav class="flex flex-col gap-1" aria-label="{{ __('Dashboard') }}">

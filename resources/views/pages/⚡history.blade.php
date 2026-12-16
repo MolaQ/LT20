@@ -144,7 +144,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 <span class="w-4 text-xs font-bold tabular-nums text-zinc-400">{{ $i + 1 }}</span>
                                 <span class="min-w-0 flex-1 truncate">@include('partials.history-team', ['team' => $row['team'], 'strong' => $i === 0])</span>
                                 @if ($row['season'])
-                                    <span class="text-[10px] text-ui-muted">{{ $row['season'] }}</span>
+                                    <span class="text-[11px] text-ui-muted">{{ $row['season'] }}</span>
                                 @endif
                                 <span class="{{ $i === 0 ? 'text-lg text-club' : '' }} font-black tabular-nums">{{ $row['value'] }}</span>
                             </li>

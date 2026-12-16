@@ -213,11 +213,11 @@ new #[Layout('layouts::public')] class extends Component {
             <div class="grid grid-cols-2 gap-2 text-center">
                 <div class="rounded-xl bg-white/10 px-4 py-2">
                     <div class="text-2xl font-black tabular-nums">{{ $this->ranking->count() }}</div>
-                    <div class="text-[10px] font-semibold uppercase tracking-wider opacity-75">{{ $kind === 'bots' ? __('Bots') : __('Teams') }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider opacity-75">{{ $kind === 'bots' ? __('Bots') : __('Teams') }}</div>
                 </div>
                 <div class="rounded-xl bg-white/10 px-4 py-2">
                     <div class="text-2xl font-black tabular-nums">{{ $this->ranking->sum('trophy_count') }}</div>
-                    <div class="text-[10px] font-semibold uppercase tracking-wider opacity-75">{{ __('Trophies') }}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider opacity-75">{{ __('Trophies') }}</div>
                 </div>
             </div>
         </x-slot:aside>
@@ -276,13 +276,13 @@ new #[Layout('layouts::public')] class extends Component {
                                         @else
                                             <x-ui.icon name="trophy" variant="mini" class="text-amber-300" />
                                         @endif
-                                        @if ($count > 1)<span class="text-[10px] font-bold text-white/80">×{{ $count }}</span>@endif
+                                        @if ($count > 1)<span class="text-[11px] font-bold text-white/80">×{{ $count }}</span>@endif
                                     </span>
                                 @endforeach
                             </div>
                             <div class="text-right">
                                 <div class="whitespace-nowrap text-2xl font-black tabular-nums">{{ \App\Support\HallOfFame::format($row['total']) }}</div>
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-white/70">{{ __('Points') }}</div>
+                                <div class="text-[11px] font-semibold uppercase tracking-wider text-white/70">{{ __('Points') }}</div>
                             </div>
                         </div>
                     </a>
@@ -334,7 +334,7 @@ new #[Layout('layouts::public')] class extends Component {
                         <a href="{{ $row['url'] }}" wire:navigate class="group flex min-w-0 items-center gap-2.5">
                             <x-crest :user-id="$row['bot'] ? null : $row['id']" :bot="$row['bot']" :size="30" class="shrink-0" />
                             <span class="{{ $row['bot'] ? 'italic' : '' }} min-w-0 truncate font-semibold group-hover:text-club group-hover:underline"><x-supporter-name :user-id="$row['bot'] ? null : $row['id']">{{ $row['name'] }}</x-supporter-name></span>
-                            @if ($mine)<span class="shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold not-italic text-amber-950">{{ __('You') }}</span>@endif
+                            @if ($mine)<span class="shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold not-italic text-amber-950">{{ __('You') }}</span>@endif
                         </a>
                         {{-- Punkty: na telefonie w pierwszym wierszu, na komputerze w ostatniej kolumnie --}}
                         <div class="text-right sm:order-last">

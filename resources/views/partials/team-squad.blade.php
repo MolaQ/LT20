@@ -180,7 +180,7 @@
                     </span>
                     <span class="text-right">
                         <span class="block font-display text-3xl font-bold leading-none tabular-nums text-(--club-accent)" x-text="exp(p.s.experience)"></span>
-                        <span class="text-[10px] font-semibold uppercase tracking-wider text-lech-200">{{ __('Exp.') }}</span>
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-lech-200">{{ __('Exp.') }}</span>
                     </span>
                 </span>
             </button>
@@ -216,7 +216,7 @@
                         @foreach (['number' => ['#', __('Number'), 'w-14 text-center ps-4'], 'name' => [__('Footballer'), __('Footballer'), 'text-left'], 'form' => [__('Form'), __('Form: experience from the last :count Lech matches', ['count' => \App\Support\MatchReport::FORM_MATCHES]), 'w-px text-left']] + collect($cols)->map(fn ($c) => [$c[0], $c[1], 'w-px text-right'])->all() + ['experience' => [__('Exp.'), __('Experience earned in this team'), 'w-px text-left pe-4']] as $key => [$short, $long, $align])
                             <th class="{{ $align }} whitespace-nowrap px-2.5 py-2.5" title="{{ $long }}" x-bind:class="sort === '{{ $key }}' && 'bg-club/[0.07]'">
                                 <button type="button" x-on:click="sortBy('{{ $key }}')" class="inline-flex items-center gap-1 uppercase hover:text-club" x-bind:class="sort === '{{ $key }}' && 'text-club'">
-                                    {{ $short }}<span x-show="sort === '{{ $key }}'" x-text="dir > 0 ? '▲' : '▼'" class="text-[9px]"></span>
+                                    {{ $short }}<span x-show="sort === '{{ $key }}'" x-text="dir > 0 ? '▲' : '▼'" class="text-[11px]"></span>
                                 </button>
                             </th>
                         @endforeach

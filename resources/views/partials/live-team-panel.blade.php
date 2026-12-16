@@ -87,7 +87,7 @@
         {{-- Stała szerokość: plakietki (wygrana, remis, porażka, przegrywa) równe i wyrównane w pionie na liście meczów --}}
         <span class="w-24 shrink-0 rounded-lg px-2 py-1 text-center {{ $tone }}">
             <span class="block font-display text-2xl font-bold leading-none tabular-nums">{{ $now[0] }}:{{ $now[1] }}</span>
-            <span class="block text-[10px] font-semibold uppercase tracking-wide">{{ $verdict[1] }}</span>
+            <span class="block text-[11px] font-semibold uppercase tracking-wide">{{ $verdict[1] }}</span>
         </span>
         <x-ui.icon name="chevron-down" variant="micro" class="shrink-0 opacity-70 transition group-open:rotate-180" />
     </summary>
@@ -96,7 +96,7 @@
         {{-- Tablica: teraz i zakres, najgorzej i najlepiej --}}
         <div class="lech-banner grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 gap-y-1 rounded-xl px-4 py-4 text-center">
             <span class="truncate rounded-md bg-white/15 px-2 py-1 text-sm font-semibold">{{ $home['name'] }}</span>
-            <span class="text-[10px] font-semibold uppercase tracking-widest opacity-70">{{ $live ? __('now') : __('final') }}</span>
+            <span class="text-[11px] font-semibold uppercase tracking-widest opacity-70">{{ $live ? __('now') : __('final') }}</span>
             <span class="truncate rounded-md bg-white/15 px-2 py-1 text-sm font-semibold">{{ $away['name'] }}</span>
             <span class="font-display text-5xl font-bold tabular-nums">{{ $now[0] }}</span>
             <span class="font-display text-3xl font-bold opacity-60">:</span>
