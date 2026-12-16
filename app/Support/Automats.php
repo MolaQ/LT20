@@ -208,7 +208,7 @@ final class Automats
                 ? array_slice(array_values(array_intersect(array_map('intval', (array) $override[$value]), $pool)), 0, $max)
                 : array_slice(self::orderBy($strategy, $pool, $automat, $matchday), 0, $count);
             $used = array_merge($used, $players);
-            $plan[$value] = ['label' => $row['label'], 'opponents' => $row['opponents'], 'bot' => $row['bot'], 'strategy' => $strategy, 'players' => array_values($players), 'manual' => $manual];
+            $plan[$value] = ['label' => $row['label'], 'opponents' => $row['opponents'], 'bot' => $row['bot'], 'strategy' => $strategy, 'players' => $players, 'manual' => $manual];
         };
 
         // Rozgrywki (i sparingi) w kolejności z panelu: pierwsze wybierają spośród wszystkich wolnych zawodników.
