@@ -67,5 +67,7 @@ test('the season wrap sums the season of a player', function () {
     Livewire::actingAs($me)->test('pages::my-stats')
         ->assertSee(__('You vs your rival'))
         ->assertSee(__('Your seasons'))
-        ->assertSee(__('Your history appears here after your first finished season.'));
+        // Bieżący sezon jako kolumna „w trakcie” zamiast pustej karty (16.12.2026).
+        ->assertSee(__('in progress'))
+        ->assertDontSee(__('Your history appears here after your first finished season.'));
 });
