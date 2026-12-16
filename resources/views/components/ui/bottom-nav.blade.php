@@ -1,7 +1,8 @@
 {{-- Dolny pasek aplikacji: Start, Wyniki, duże środkowe Typuj, Mój klub, Więcej (arkusz). --}}
 @props(['items'])
 
-<nav class="fixed inset-x-0 bottom-0 z-30 border-t border-ui-line bg-[var(--ui-nav)] backdrop-blur-md" aria-label="{{ __('Main menu') }}">
+{{-- Szkło (16.12.2026): półprzezroczyste tło z mocnym rozmyciem, aktywna zakładka w pigułce, która przesuwa się przy zmianie strony --}}
+<nav class="fixed inset-x-0 bottom-0 z-30 border-t border-ui-line bg-[var(--ui-nav)] shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.18)] backdrop-blur-xl backdrop-saturate-150" aria-label="{{ __('Main menu') }}">
     <div class="mx-auto flex max-w-xl items-end justify-around px-1.5 pb-[calc(.75rem+env(safe-area-inset-bottom))] pt-2">
         @foreach ($items as $item)
             @php($tag = $item['href'] ? 'a' : 'button')
@@ -19,8 +20,14 @@
                     @if ($item['badge'] ?? false)
                         <span class="absolute -top-6 end-2 size-3.5 rounded-full border-2 border-ui-bg bg-bad" aria-label="{{ __('Tip missing') }}"></span>
                     @endif
+                @elseif ($item['active'])
+                    <span class="grid h-7 w-12 place-items-center rounded-full bg-club/15 [view-transition-name:ui-nav-pill]">
+                        <x-ui.icon :name="$item['key']" class="size-6" />
+                    </span>
                 @else
-                    <x-ui.icon :name="$item['key']" class="size-6" />
+                    <span class="grid h-7 w-12 place-items-center rounded-full transition active:scale-90">
+                        <x-ui.icon :name="$item['key']" class="size-6" />
+                    </span>
                 @endif
                 {{ $item['label'] }}
             </{{ $tag }}>

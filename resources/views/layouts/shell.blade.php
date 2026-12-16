@@ -40,7 +40,9 @@
 <body class="ui-shell min-h-dvh bg-ui-bg font-ui text-ui-ink antialiased" x-data>
     <x-maintenance-notice />
 
-    <header class="sticky top-0 z-20 border-b border-transparent bg-ui-bg/90 backdrop-blur-md lg:border-ui-line">
+    {{-- Szkło (16.12.2026): mocniejsze rozmycie, a po przewinięciu delikatny cień oddzielający nagłówek od treści --}}
+    <header class="sticky top-0 z-20 border-b border-transparent bg-ui-bg/75 backdrop-blur-xl backdrop-saturate-150 transition-shadow lg:border-ui-line"
+        x-data="{ scrolled: window.scrollY > 8 }" x-on:scroll.window.passive="scrolled = window.scrollY > 8" x-bind:class="scrolled && 'shadow-[0_8px_24px_-14px_rgb(0_0_0/0.25)] border-ui-line'">
         <div class="flex items-center gap-2.5 px-4 lg:px-10 pb-2 pt-[calc(1rem+env(safe-area-inset-top))] lg:pb-3 lg:pt-3">
             <a href="{{ route('home') }}" wire:navigate class="flex items-center gap-2.5">
                 {{-- Mała kopia logo (public/images/…-96.webp, 4 KB zamiast 57 KB PNG), jeśli leży obok oryginału. --}}
@@ -64,7 +66,7 @@
                         @else
                             <a href="{{ $item['href'] }}" wire:navigate @class([
                                 'rounded-lg px-3 py-1.5 text-sm font-semibold',
-                                'bg-ui-raised text-ui-ink' => $item['active'],
+                                'bg-ui-raised text-ui-ink [view-transition-name:ui-top-pill]' => $item['active'],
                                 'text-ui-muted hover:bg-ui-raised hover:text-ui-ink' => ! $item['active'],
                             ]) @if ($item['active']) aria-current="page" @endif>{{ $item['label'] }}</a>
                         @endif
