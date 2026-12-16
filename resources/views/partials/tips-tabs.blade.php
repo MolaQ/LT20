@@ -248,6 +248,40 @@
         </div>
     </x-lech-panel>
 
+    {{-- Bieżący sezon (16.12.2026): historia tworzy się już w trakcie sezonu, rozgrywki z PlayerStats::competitions (myEntries) --}}
+    @if ($this->season && $this->season->status !== \App\Enums\SeasonStatus::Finished && count($this->myEntries) > 0)
+        <x-lech-panel :title="__('Current season')" icon="calendar-days" flush>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-zinc-50 text-[11px] font-bold uppercase tracking-wider text-ui-muted dark:bg-white/5">
+                        <tr>
+                            <th class="px-4 py-2 text-left">{{ __('Competition') }}</th>
+                            <th class="hidden px-2 py-2 text-left sm:table-cell">{{ __('Status') }}</th>
+                            <th class="px-2 py-2 text-right">{{ __('W–D–L') }}</th>
+                            <th class="px-4 py-2 text-right">{{ __('Points') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-ui-line">
+                        @foreach ($this->myEntries as $entry)
+                            <tr wire:key="hist-now-{{ $entry['entry_id'] }}">
+                                <td class="px-4 py-2.5">
+                                    <span class="flex items-center gap-2 font-semibold">
+                                        <span class="comp-badge {{ \App\Support\CompetitionColors::dashed($entry['trophy']) ? 'comp-dashed' : '' }} size-3 shrink-0 rounded-full" style="{{ \App\Support\CompetitionColors::style($entry['trophy']) }}"></span>
+                                        {{ $entry['name'] }}
+                                    </span>
+                                    <span class="mt-0.5 block ps-5 text-xs text-ui-muted sm:hidden">{{ $entry['status'] }}</span>
+                                </td>
+                                <td class="hidden px-2 py-2.5 text-ui-muted sm:table-cell">{{ $entry['status'] }}</td>
+                                <td class="whitespace-nowrap px-2 py-2.5 text-right tabular-nums">{{ $entry['won'] }}–{{ $entry['drawn'] }}–{{ $entry['lost'] }}</td>
+                                <td class="px-4 py-2.5 text-right font-black tabular-nums">{{ $entry['points'] ?? '—' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </x-lech-panel>
+    @endif
+
     {{-- Starty w rozgrywkach (tabele końcowe zakończonych sezonów) w barwach rozgrywek --}}
     <x-lech-panel :title="__('History in competitions')" icon="building-library" flush>
         <x-slot:actions>
@@ -298,7 +332,7 @@
         @endif
     </x-lech-panel>
 @elseif ($tab === 'scalps')
-    {{-- Moje skalpy (premium): gracze, z którymi mam lepszy bilans bezpośredni, od najwyżej w rankingu Hall of Fame. --}}
+    {{-- Moje skalpy (premium): gracze, z którymi mam lepszy bilans bezpośredni, od największej przewagi. --}}
     @if (!$isPremium)
         <x-premium-lock :title="__('My scalps')" :text="__('With premium you see the rivals you beat more often than they beat you, all seasons and competitions together.')" />
     @elseif (count($this->myScalps) === 0)
@@ -309,7 +343,7 @@
         @include('partials.rival-list', [
             'rivals' => $this->myScalps,
             'title' => __('My scalps'),
-            'subtitle' => __('Players you have a better head-to-head record against, from the highest in the Hall of Fame ranking. Bots and banned accounts are left out.'),
+            'subtitle' => __('Players you beat more often than they beat you. The biggest lead is on top.'),
             'icon' => 'fire',
             'tone' => 'scalps',
         ])
@@ -326,7 +360,7 @@
         @include('partials.rival-list', [
             'rivals' => $this->myBlacklist,
             'title' => __('Blacklist'),
-            'subtitle' => __('Players you have a worse head-to-head record against, from the worst record. Bots and banned accounts are left out.'),
+            'subtitle' => __('Players who beat you more often than you beat them. The biggest deficit is on top.'),
             'icon' => 'no-symbol',
             'tone' => 'blacklist',
         ])
