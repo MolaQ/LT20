@@ -203,8 +203,8 @@
             <div class="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap">
                 @foreach ($positions as $posKey => $posLabel)
                     <button type="button" x-on:click="pos = '{{ $posKey }}'" title="{{ $posKey === 'all' ? $posLabel : \App\Enums\PlayerPosition::from($posKey)->label() }}"
-                        x-bind:class="pos === '{{ $posKey }}' ? '{{ $posKey === 'all' ? 'bg-club text-club-ink' : \App\Enums\PlayerPosition::tones()[$posKey] }} shadow ring-2 ring-white/70 dark:ring-white/30' : '{{ $posKey === 'all' ? 'text-ui-muted hover:text-ui-ink' : \App\Enums\PlayerPosition::tones()[$posKey].' opacity-70 hover:opacity-100' }}'"
-                        class="{{ $posKey === 'all' ? 'col-span-2' : '' }} h-8 whitespace-nowrap rounded-full px-3 text-xs font-black ring-1 ring-black/5 transition">{{ $posLabel }}</button>
+                        x-bind:class="pos === '{{ $posKey }}' ? 'border-club bg-club text-club-ink shadow-sm' : 'border-ui-line bg-ui-surface text-ui-muted hover:border-club/40 hover:text-ui-ink'"
+                        class="{{ $posKey === 'all' ? 'col-span-2' : '' }} h-8 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition">{{ $posLabel }}</button>
                 @endforeach
             </div>
         </div>
@@ -219,6 +219,10 @@
                                     {{ $short }}<span x-show="sort === '{{ $key }}'" x-text="dir > 0 ? '▲' : '▼'" class="text-[11px]"></span>
                                 </button>
                             </th>
+                            @if ($key === 'number')
+                                {{-- Wychowankowie w osobnej, wąskiej kolumnie (16.12.2026) --}}
+                                <th class="w-8 px-1 py-2.5 text-center" title="{{ __('Academy') }}"><x-ui.icon name="academic-cap" variant="micro" class="mx-auto" /></th>
+                            @endif
                         @endforeach
                     </tr>
                 </thead>
@@ -231,15 +235,13 @@
                                 <span x-bind:class="tone[p.pos]" x-bind:title="p.posLabel"
                                     class="mx-auto grid size-9 place-items-center rounded-xl text-sm font-black tabular-nums shadow-sm ring-1 ring-black/10" x-text="p.number ?? '–'"></span>
                             </td>
+                            <td class="px-1 py-2.5 text-center">
+                                <template x-if="p.academy"><x-ui.icon name="academic-cap" variant="mini" class="mx-auto text-lech-600 dark:text-lech-300" title="{{ __('Academy') }}" /></template>
+                            </td>
                             <td x-bind:class="sort === 'name' && 'bg-club/[0.07]'" class="px-2.5 py-2.5">
-                                {{-- Pełna nazwa pozycji (16.12.2026): na telefonie pod nazwiskiem, na komputerze obok --}}
-                                <span class="flex flex-col items-start gap-0.5 whitespace-nowrap sm:flex-row sm:items-center sm:gap-1.5">
-                                    <span class="flex items-center gap-1.5 text-[15px] font-semibold">
-                                        <span x-text="p.name"></span>
-                                        <template x-if="p.academy"><x-ui.icon name="academic-cap" variant="micro" class="shrink-0 text-lech-600 dark:text-lech-300" /></template>
-                                    </span>
-                                    <span class="pos-tag" x-text="p.posLabel"></span>
-                                </span>
+                                {{-- Pozycja zwykłym tekstem pod nazwiskiem (16.12.2026) --}}
+                                <span class="block whitespace-nowrap text-[15px] font-semibold" x-text="p.name"></span>
+                                <span class="block text-xs text-ui-muted" x-text="p.posLabel"></span>
                             </td>
                             <td x-bind:class="sort === 'form' && 'bg-club/[0.07]'" class="px-2.5 py-2.5">
                                 <span class="inline-flex items-center gap-2">
@@ -285,7 +287,7 @@
                         </tr>
                         {{-- Rozwinięcie: dorobek w sezonach i rozgrywkach (w ramach filtrów) --}}
                         <tr x-show="open === p.id" x-cloak>
-                            <td colspan="11" class="bg-ui-raised/50 px-4 py-3">
+                            <td colspan="12" class="bg-ui-raised/50 px-4 py-3">
                                 <template x-if="detail(p.id).length === 0">
                                     <p class="text-sm text-ui-muted">{{ __('Not fielded by this team in the selected season and competition.') }}</p>
                                 </template>
