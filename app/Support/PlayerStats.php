@@ -330,12 +330,12 @@ final class PlayerStats
 
     /**
      * Moje skalpy (premium): rywale-gracze (bez botów i zbanowanych), z którymi gracz ma lepszy bilans bezpośredni (więcej wygranych
-     * niż porażek) ze wszystkich sezonów i rozgrywek, od najwyżej w rankingu Hall of Fame (potem bilans, potem nazwa).
+     * niż porażek) ze wszystkich sezonów i rozgrywek, od największej przewagi (wygrane minus porażki, potem Hall of Fame, potem nazwa).
      *
-     * $blacklist = true: Czarna lista (premium), czyli odwrotnie: rywale z gorszym dla gracza bilansem
-     * (więcej porażek niż wygranych), od najgorszego bilansu (potem ranking Hall of Fame).
+     * $blacklist = true: Czarna lista (premium), lustro skalpów: rywale z gorszym dla gracza bilansem
+     * (więcej porażek niż wygranych), od największej straty (potem Hall of Fame). Obie listy w tym samym porządku od 16.12.2026.
      *
-     * @return list<array{name: string, owner: string, url: string, bot: bool, won: int, drawn: int, lost: int, hof: float}>
+     * @return list<array{id: int, name: string, owner: string, url: string, bot: bool, won: int, drawn: int, lost: int, hof: float}>
      */
     public static function scalps(User $user, bool $blacklist = false): array
     {
@@ -350,14 +350,14 @@ final class PlayerStats
 
         $out = [];
         foreach (User::whereIn('id', $ids)->get(['id', 'name', 'team_name']) as $rival) {
-            $out[] = ['name' => $rival->team_name ?: $rival->name, 'owner' => $rival->name, 'url' => route('team.show', $rival), 'bot' => false,
+            $out[] = ['id' => $rival->id, 'name' => $rival->team_name ?: $rival->name, 'owner' => $rival->name, 'url' => route('team.show', $rival), 'bot' => false,
                 'hof' => round((float) ($hof[$rival->id] ?? 0), 1)] + $records[$rival->id];
         }
 
         if ($blacklist) {
             usort($out, fn ($a, $b) => [$b['lost'] - $b['won'], $b['hof'], $a['name']] <=> [$a['lost'] - $a['won'], $a['hof'], $b['name']]);
         } else {
-            usort($out, fn ($a, $b) => [$b['hof'], $b['won'] - $b['lost'], $a['name']] <=> [$a['hof'], $a['won'] - $a['lost'], $b['name']]);
+            usort($out, fn ($a, $b) => [$b['won'] - $b['lost'], $b['hof'], $a['name']] <=> [$a['won'] - $a['lost'], $a['hof'], $b['name']]);
         }
 
         return $out;

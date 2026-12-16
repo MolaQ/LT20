@@ -1,7 +1,7 @@
 {{--
     Lista rywali z bilansem bezpośrednim (Moje skalpy i Czarna lista na /tips, PlayerStats::scalps), 16.10.2026:
     baner z podsumowaniem (rywale, bilans łączny, mecze), podium pierwszej trójki w stylu Hall of Fame,
-    dalej siatka kart z miejscem, zespołem, punktami HoF i paskiem W–R–P. Wyszukiwarka nad podium w Alpine (od 2 liter, zespół albo gracz, przeszukuje wszystkich i chowa podium),
+    dalej sortowalna tabela wszystkich rywali (od 16.12.2026, wcześniej siatka kart). Wyszukiwarka nad podium w Alpine (od 2 liter, zespół albo gracz, przeszukuje wszystkich i chowa podium),
     najpierw 24 karty, reszta po „Pokaż wszystkie”. Tylko gracze (bez botów i zbanowanych).
     Zmienne: $rivals, $title, $subtitle, $icon, $tone ('scalps' albo 'blacklist').
 --}}
@@ -69,6 +69,7 @@
             <a href="{{ $rival['url'] }}" wire:navigate wire:key="{{ $tone }}-podium-{{ $i }}"
                 class="{{ $m['order'] }} lech-banner group relative overflow-hidden rounded-2xl p-4 text-white shadow-lg ring-2 {{ $m['ring'] }} transition hover:-translate-y-1">
                 <span class="pointer-events-none absolute -right-2 -top-6 text-[7rem] font-black leading-none text-white/10">{{ $i + 1 }}</span>
+                <x-crest :user-id="$rival['id'] ?? null" :size="88" class="pointer-events-none absolute -bottom-6 right-16 opacity-20" />
                 <div class="relative flex items-center gap-3">
                     <span class="{{ $m['badge'] }} grid size-10 shrink-0 place-items-center rounded-full text-lg font-black shadow">{{ $i + 1 }}</span>
                     <div class="min-w-0">
@@ -96,45 +97,86 @@
     </div>
 
     @if ($rest !== [])
-        {{-- Pozostali: filtr i siatka kart --}}
-        <x-lech-panel :title="__('Other rivals')" icon="users">
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                @foreach ($rest as $i => $rival)
-                    @php
-                        $g = max(1, $rival['won'] + $rival['drawn'] + $rival['lost']);
-                    @endphp
-                    <a href="{{ $rival['url'] }}" wire:navigate wire:key="{{ $tone }}-{{ $i }}"
-                        x-show="q.length >= 2 ? match(@js($rival['name'].' '.$rival['owner'])) : {{ $i < 3 ? 'false' : ($i < $limit ? 'true' : 'all') }}" @if ($i < 3 || $i >= $limit) x-cloak @endif
-                        class="group flex items-center gap-3 rounded-xl border border-ui-line bg-ui-surface p-3 transition hover:-translate-y-0.5 hover:border-lech-300 hover:shadow-md dark:hover:border-lech-500">
-                        <span class="grid size-9 shrink-0 place-items-center rounded-full bg-lech-50 text-xs font-black tabular-nums text-club dark:bg-white/10">{{ $i + 1 }}</span>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-baseline justify-between gap-2">
-                                <span class="truncate font-semibold group-hover:text-lech-700 group-hover:underline dark:group-hover:text-lech-300">{{ $rival['name'] }}</span>
-                                <span class="whitespace-nowrap text-sm font-bold tabular-nums">
-                                    <span class="{{ $key === 'won' ? 'text-green-600' : 'text-ui-muted' }}">{{ $rival['won'] }}</span>–<span class="text-ui-muted">{{ $rival['drawn'] }}</span>–<span class="{{ $key === 'lost' ? 'text-red-600' : 'text-ui-muted' }}">{{ $rival['lost'] }}</span>
-                                </span>
-                            </div>
-                            <div class="flex items-baseline justify-between gap-2 text-xs text-ui-muted">
-                                <span class="truncate">{{ $rival['owner'] }}</span>
-                                <span class="whitespace-nowrap tabular-nums">{{ __('HoF :points', ['points' => \App\Support\HallOfFame::format($rival['hof'])]) }}</span>
-                            </div>
-                            <div class="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-ui-raised">
-                                <span class="bg-green-500" style="width: {{ $rival['won'] / $g * 100 }}%"></span>
-                                <span class="bg-zinc-300 dark:bg-zinc-500" style="width: {{ $rival['drawn'] / $g * 100 }}%"></span>
-                                <span class="bg-red-500" style="width: {{ $rival['lost'] / $g * 100 }}%"></span>
-                            </div>
-                        </div>
-                    </a>
-                @endforeach
-            </div>
-            @if (count($rest) > $limit)
-                <div class="mt-4 text-center" x-show="q.length < 2">
-                    <x-ui.btn size="sm" variant="ghost" x-on:click="all = ! all">
-                        <span x-show="! all">{{ __('Show all (:count)', ['count' => count($rivals)]) }}</span>
-                        <span x-show="all" x-cloak>{{ __('Show less') }}</span>
-                    </x-ui.btn>
+        {{-- Wszyscy rywale (16.12.2026): sortowalna tabela ze szczegółami (Alpine przestawia wiersze), herb rywala przy nazwie, na podium delikatny herb w tle.
+             Najpierw 24 wiersze w bieżącym porządku, reszta po „Pokaż wszystkie”; wyszukiwarka przeszukuje wszystkich. --}}
+        <x-lech-panel :title="__('All rivals')" :subtitle="__('Click a column to sort.')" icon="users" flush>
+            <div x-data="{
+                    sort: 'pos', dir: 1, order: @js(array_keys($rivals)),
+                    sortBy(key) {
+                        if (this.sort === key) { this.dir = -this.dir } else { this.sort = key; this.dir = ['pos', 'name'].includes(key) ? 1 : -1 }
+                        const body = this.$refs.body, attr = 'data-' + key, dir = this.dir;
+                        const rows = [...body.children].sort((a, b) => {
+                            const x = a.getAttribute(attr), y = b.getAttribute(attr);
+                            const cmp = key === 'name' ? x.localeCompare(y, 'pl') : parseFloat(x) - parseFloat(y);
+                            return cmp * dir || parseFloat(a.dataset.pos) - parseFloat(b.dataset.pos);
+                        });
+                        rows.forEach(row => body.appendChild(row));
+                        this.order = rows.map(row => parseInt(row.dataset.pos) - 1);
+                    },
+                    shown(i, name) { return q.length >= 2 ? match(name) : (all || this.order.indexOf(i) < {{ $limit }}) },
+                }">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm sm:min-w-[36rem]">
+                        <thead class="bg-zinc-50 text-[11px] font-bold uppercase tracking-wider text-ui-muted dark:bg-white/5">
+                            <tr>
+                                @foreach (['pos' => ['#', '#', 'w-12 text-center ps-4'], 'name' => [__('Team'), __('Team'), 'text-left'], 'games' => [__('Matches'), __('Matches'), 'hidden sm:table-cell text-right'], 'won' => [__('W'), __('Won'), 'text-right'], 'drawn' => [__('D'), __('Drawn'), 'hidden sm:table-cell text-right'], 'lost' => [__('L'), __('Lost'), 'text-right'], 'diff' => ['+/−', __('Balance'), 'text-right'], 'rate' => [__('Win %'), __('Win %'), 'hidden sm:table-cell text-right'], 'hof' => [__('HoF'), __('Hall of Fame'), 'text-right pe-3 sm:pe-4']] as $sortKey => [$short, $long, $align])
+                                    <th class="{{ $align }} whitespace-nowrap px-1.5 py-2" title="{{ $long }}" x-bind:class="sort === '{{ $sortKey }}' && 'bg-club/[0.07]'">
+                                        <button type="button" x-on:click="sortBy('{{ $sortKey }}')" class="inline-flex items-center gap-1 uppercase hover:text-club" x-bind:class="sort === '{{ $sortKey }}' && 'text-club'">
+                                            {{ $short }}<span x-show="sort === '{{ $sortKey }}'" x-cloak x-text="dir > 0 ? '▲' : '▼'" class="text-[11px]"></span>
+                                        </button>
+                                    </th>
+                                @endforeach
+                            </tr>
+                        </thead>
+                        <tbody x-ref="body" class="divide-y divide-ui-line">
+                            @foreach ($rivals as $i => $rival)
+                                @php
+                                    $g = max(1, $rival['won'] + $rival['drawn'] + $rival['lost']);
+                                    $diff = $rival['won'] - $rival['lost'];
+                                    $rate = round($rival['won'] / $g * 100);
+                                @endphp
+                                <tr wire:key="{{ $tone }}-row-{{ $i }}" x-show="shown({{ $i }}, @js($rival['name'].' '.$rival['owner']))" @if ($i >= $limit) x-cloak @endif
+                                    data-pos="{{ $i + 1 }}" data-name="{{ $rival['name'] }}" data-games="{{ $g }}" data-won="{{ $rival['won'] }}" data-drawn="{{ $rival['drawn'] }}"
+                                    data-lost="{{ $rival['lost'] }}" data-diff="{{ $diff }}" data-rate="{{ $rate }}" data-hof="{{ $rival['hof'] }}"
+                                    class="group relative transition hover:bg-zinc-50 dark:hover:bg-white/5">
+                                    <td class="py-2.5 ps-4 text-center">
+                                        <span class="relative grid size-8 place-items-center rounded-full bg-lech-50 text-xs font-black tabular-nums text-club dark:bg-white/10">{{ $i + 1 }}</span>
+                                    </td>
+                                    <td class="px-1.5 py-2.5 sm:px-2">
+                                        <a href="{{ $rival['url'] }}" wire:navigate class="flex min-w-0 items-center gap-2.5">
+                                            <x-crest :user-id="$rival['id'] ?? null" :size="28" />
+                                            <span class="min-w-0">
+                                                <span class="block truncate font-semibold group-hover:text-lech-700 group-hover:underline dark:group-hover:text-lech-300">{{ $rival['name'] }}</span>
+                                                <span class="block truncate text-xs text-ui-muted">{{ $rival['owner'] }}</span>
+                                            </span>
+                                        </a>
+                                        <div class="mt-1 flex h-1 max-w-48 overflow-hidden rounded-full bg-ui-raised">
+                                            <span class="bg-green-500" style="width: {{ $rival['won'] / $g * 100 }}%"></span>
+                                            <span class="bg-zinc-300 dark:bg-zinc-500" style="width: {{ $rival['drawn'] / $g * 100 }}%"></span>
+                                            <span class="bg-red-500" style="width: {{ $rival['lost'] / $g * 100 }}%"></span>
+                                        </div>
+                                    </td>
+                                    <td class="hidden px-1.5 py-2.5 sm:px-2 text-right tabular-nums sm:table-cell">{{ $g }}</td>
+                                    <td class="px-1.5 py-2.5 sm:px-2 text-right font-bold tabular-nums {{ $key === 'won' ? 'text-green-600 dark:text-green-400' : 'text-ui-muted' }}">{{ $rival['won'] }}</td>
+                                    <td class="hidden px-1.5 py-2.5 sm:px-2 text-right tabular-nums text-ui-muted sm:table-cell">{{ $rival['drawn'] }}</td>
+                                    <td class="px-1.5 py-2.5 sm:px-2 text-right font-bold tabular-nums {{ $key === 'lost' ? 'text-red-600 dark:text-red-400' : 'text-ui-muted' }}">{{ $rival['lost'] }}</td>
+                                    <td class="px-1.5 py-2.5 sm:px-2 text-right font-black tabular-nums {{ $diff > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }}">{{ $diff > 0 ? '+' : '−' }}{{ abs($diff) }}</td>
+                                    <td class="hidden px-1.5 py-2.5 sm:px-2 text-right tabular-nums sm:table-cell">{{ $rate }}%</td>
+                                    <td class="py-2.5 pe-3 ps-1.5 sm:pe-4 text-right tabular-nums">{{ \App\Support\HallOfFame::format($rival['hof']) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
-            @endif
+                @if (count($rivals) > $limit)
+                    <div class="border-t border-ui-line p-3 text-center" x-show="q.length < 2">
+                        <x-ui.btn size="sm" variant="ghost" x-on:click="all = ! all">
+                            <span x-show="! all">{{ __('Show all (:count)', ['count' => count($rivals)]) }}</span>
+                            <span x-show="all" x-cloak>{{ __('Show less') }}</span>
+                        </x-ui.btn>
+                    </div>
+                @endif
+            </div>
         </x-lech-panel>
     @endif
 </div>
