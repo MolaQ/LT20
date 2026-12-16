@@ -79,6 +79,7 @@ final class TeamRecords
                     'trophy' => $competition?->trophyKey(),
                     'season' => $seasons->get($row->sid)->title ?? '',
                     'round' => (int) $row->rnd,
+                    'fixture' => (int) $row->fid,
                 ];
             }, $records);
         });
@@ -211,7 +212,7 @@ final class TeamRecords
      */
     public static function headToHead(User $user): array
     {
-        return PageCache::remember('team-h2h:'.$user->id, function () use ($user): array {
+        return PageCache::remember('team-h2h2:'.$user->id, function () use ($user): array {
             $rows = DB::query()->fromSub(
                 self::duelSide($user->id, 'home_entry_id', 'away_entry_id', 'rs.user_id as rival, c.id as cid, se.id as sid, se.number as sn, f.round as rnd, f.id as fid, f.home_goals as mine, f.away_goals as theirs,
                     CASE WHEN f.winner_entry_id IS NULL THEN 0 WHEN f.winner_entry_id = f.home_entry_id THEN 1 ELSE -1 END as tb')
@@ -236,6 +237,7 @@ final class TeamRecords
                     'trophy' => $competition?->trophyKey() ?? '',
                     'season' => $seasons->get($row->sid)->title ?? '',
                     'round' => (int) $row->rnd,
+                    'fixture' => (int) $row->fid,
                 ];
             }
 
