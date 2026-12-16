@@ -1839,3 +1839,32 @@
 @media (prefers-reduced-motion: reduce) {
     .ui-celebrate { animation: none; }
 }
+
+/* Mieniący się przycisk (16.12.2026, np. „Umów sparing”): co kilka sekund przelatuje po nim błysk, a poświata
+   delikatnie pulsuje. Wyłączone przy „ogranicz ruch”. */
+.ui-shimmer {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    animation: ui-shimmer-glow 2.8s ease-in-out infinite;
+}
+.ui-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+    transform: translateX(-120%);
+    animation: ui-shimmer-sweep 3.2s ease-in-out infinite;
+}
+@keyframes ui-shimmer-sweep {
+    0%, 55% { transform: translateX(-120%); }
+    85%, 100% { transform: translateX(120%); }
+}
+@keyframes ui-shimmer-glow {
+    0%, 100% { box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.35), 0 0 0 0 color-mix(in srgb, currentColor 0%, transparent); }
+    50% { box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.35), 0 0 18px 2px rgb(255 255 255 / 0.35); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ui-shimmer, .ui-shimmer::after { animation: none; }
+}
