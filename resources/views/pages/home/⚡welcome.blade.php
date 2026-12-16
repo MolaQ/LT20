@@ -482,13 +482,14 @@ new #[Layout('layouts::public')] class extends Component {
                         @endphp
                         <a href="{{ $itemPlayed ? route('results') : route('tips', ['matchday_slug' => 'kolejka-' . $item->number]) }}" wire:navigate wire:key="strip-{{ $number }}"
                             title="{{ $item->is_home ? config('club.short_name') . ' – ' . $item->opponent : $item->opponent . ' – ' . config('club.short_name') }}" @if ($itemCurrent) data-current @endif
-                            @class(['relative min-w-36 flex-1 basis-0 snap-start overflow-hidden rounded-xl px-3 py-2 transition hover:-translate-y-0.5',
+                            @class(['group relative min-w-36 flex-1 basis-0 snap-start overflow-hidden rounded-xl px-3 py-2 transition hover:-translate-y-0.5',
                                 'bg-club text-club-ink shadow-sm' => $itemCurrent,
                                 'border border-ui-line bg-ui-surface' => !$itemCurrent])>
-                            {{-- Barwy i delikatny herb rywala w tle (16.12.2026), jak na wyborze kolejki w typowaniu --}}
+                            {{-- Barwy rywala (16.12.2026): pasek u góry i skośne pasy w rogu, jak na wyborze kolejki w typowaniu --}}
                             @if ($rivalStripe = \App\Models\Rival::stripe(\App\Models\Rival::colorsFor($item->opponent)))
                                 <span class="absolute inset-x-0 top-0 h-1" style="{{ $rivalStripe }}"></span>
                             @endif
+                            <x-rival-bands :name="$item->opponent" :class="$itemCurrent ? 'opacity-40' : 'opacity-30 dark:opacity-25'" />
                             <span @class(['relative flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wide', 'text-(--club-accent)' => $itemCurrent, 'text-ui-muted' => !$itemCurrent])>
                                 <span class="truncate">{{ __('Matchday :number', ['number' => $number]) }}</span>
                                 <span class="shrink-0 tabular-nums">{{ $item->kickoff_at?->format($itemPlayed ? 'j.m' : 'j.m H:i') }}</span>
