@@ -1,12 +1,14 @@
 {{--
-    Gablota trofeów (profil zespołu, profil bota, podgląd w panelu Hall of Fame). Puchary stoją na półce (wyrównane do dołu),
-    a ich wysokość idzie za hierarchią (HallOfFame::trophyScale): Liga Legend, mistrz Ekstraklasy i Liga Mistrzów największe,
-    nagrody indywidualne najmniejsze. Wielkości (procent) ustawia się w panelu Hall of Fame.
-    $items: lista {key, label, count, seasons}; $icons: klucz => adres ikony;
+    Gablota trofeów (profil zespołu, profil bota, podgląd w panelu Hall of Fame i w panelu Gablota). Puchary stoją
+    na półprzezroczystych kafelkach (wyrównane do dołu), a ich wysokość idzie za hierarchią (HallOfFame::trophyScale):
+    Liga Legend, mistrz Ekstraklasy i Liga Mistrzów największe, nagrody indywidualne najmniejsze. Wielkości (procent)
+    ustawia się w panelu Hall of Fame.
+    $items: lista {key, label, count, seasons, note?, faded?}; $icons: klucz => adres ikony;
     $scales: opcjonalnie klucz => procent (podgląd w panelu przed zapisem).
-    glass (16.12.2026): półki jak matowe szkło na zdjęciu gabloty (CabinetBackdrop), napisy białe.
+    Od 16.12.2026: sezony rzymskimi cyframi jako „SEZON I” albo „SEZONY: I, III”; note zamiast sezonów (np. „od zawsze”
+    pod trofeum zastępczym), faded = przygaszony puchar (trofeum zastępcze „Zero tituli”, 30% krycia).
 --}}
-@props(['items' => [], 'icons' => [], 'scales' => [], 'glass' => false])
+@props(['items' => [], 'icons' => [], 'scales' => []])
 
 <div {{ $attributes->class('grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4') }}>
     @foreach ($items as $item)
@@ -15,24 +17,35 @@
                 ? max(\App\Support\HallOfFame::SCALE_MIN, min(\App\Support\HallOfFame::SCALE_MAX, (int) $scales[$item['key']]))
                 : \App\Support\HallOfFame::trophyScale($item['key']);
             $height = (int) round(96 * $scale / 100);
+            $seasons = array_values($item['seasons'] ?? []);
+            $faded = ! empty($item['faded']);
         @endphp
-        <div @class(['flex flex-col items-center gap-2 rounded-xl border p-4 text-center', 'border-ui-line' => ! $glass, 'border-white/20 bg-white/10 text-white backdrop-blur-sm' => $glass]) wire:key="cab-{{ $item['key'] }}">
-            {{-- Półka: stała wysokość, puchar przy dolnej krawędzi --}}
-            <div class="flex h-24 w-full items-end justify-center border-b-2 border-amber-700/30 pb-0.5 dark:border-amber-300/20">
-                <div class="relative" style="height: {{ $height }}px">
+        <div class="group relative flex h-full flex-col items-center gap-1.5 overflow-hidden rounded-2xl bg-ui-raised/45 p-4 text-center ring-1 ring-ui-line backdrop-blur-sm transition hover:bg-ui-raised/70"
+            wire:key="cab-{{ $item['key'] }}">
+            {{-- Delikatna poświata za pucharem --}}
+            <span @class(['pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(closest-side,rgb(245_158_11/0.16),transparent)]', 'opacity-0' => $faded]) aria-hidden="true"></span>
+            {{-- Półka: stała wysokość, puchar przy dolnej krawędzi, cień pod spodem --}}
+            <div class="relative flex h-24 w-full items-end justify-center pb-1">
+                <span class="absolute bottom-0 left-1/2 h-1.5 w-16 -translate-x-1/2 rounded-full bg-black/15 blur-[3px] dark:bg-black/40" aria-hidden="true"></span>
+                <div @class(['relative transition group-hover:-translate-y-0.5', 'opacity-30' => $faded]) style="height: {{ $height }}px">
                     @if (isset($icons[$item['key']]))
-                        <img loading="lazy" decoding="async" src="{{ $icons[$item['key']] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="h-full w-auto object-contain drop-shadow-md">
+                        <img loading="lazy" decoding="async" src="{{ $icons[$item['key']] }}" alt="{{ $item['label'] }}" title="{{ $item['label'] }}" class="h-full w-auto object-contain drop-shadow-md">
                     @else
                         <x-ui.icon name="trophy" class="h-full w-auto text-amber-500" />
                     @endif
-                    @if (($item['count'] ?? 1) > 1)
-                        <span class="absolute -right-3 -top-1 rounded-full bg-amber-500 px-1.5 text-xs font-bold text-white">×{{ $item['count'] }}</span>
-                    @endif
                 </div>
+                @if (($item['count'] ?? 1) > 1)
+                    <span class="absolute right-1 top-0 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-black tabular-nums text-white shadow-sm">×{{ $item['count'] }}</span>
+                @endif
             </div>
-            <span class="text-sm font-medium">{{ $item['label'] }}</span>
-            @if (!empty($item['seasons']))
-                <span @class(['text-xs', 'text-ui-muted' => ! $glass, 'text-white/75' => $glass])>{{ implode(', ', $item['seasons']) }}</span>
+            {{-- Nazwa w polu na dwie linie, sezony przy dolnej krawędzi: kafelki w rzędzie mają równe wysokości i wyrównane napisy --}}
+            <span @class(['relative mt-1 flex min-h-[2.5rem] items-center text-sm font-semibold leading-tight', 'text-ui-muted' => $faded])><span class="line-clamp-2">{{ $item['label'] }}</span></span>
+            @if (filled($item['note'] ?? null))
+                <span class="relative mt-auto text-[11px] font-semibold uppercase tracking-wider text-ui-muted">{{ $item['note'] }}</span>
+            @elseif ($seasons !== [])
+                <span class="relative mt-auto text-[11px] font-semibold uppercase tracking-wider text-ui-muted">
+                    {{ count($seasons) === 1 ? __('Season :list', ['list' => $seasons[0]]) : __('Seasons: :list', ['list' => implode(', ', $seasons)]) }}
+                </span>
             @endif
         </div>
     @endforeach

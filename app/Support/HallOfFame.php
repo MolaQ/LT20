@@ -211,10 +211,59 @@ final class HallOfFame
         return $out;
     }
 
-    /** Pozycja trofeum na liście ważności (do sortowania gabloty i ikon w rankingu). */
+    /** Przedrostek klucza pozycji trofeum w gablocie (kolejność z panelu Hall of Fame, 16.12.2026), np. „order:mvp”. */
+    public const ORDER_PREFIX = 'order:';
+
+    /** @var list<string>|null */
+    private static ?array $order = null;
+
+    /**
+     * Kolejność trofeów w gablocie: ułożona przeciąganiem w panelu Hall of Fame, a bez niej kolejność ważności
+     * z trophies(). Trofea dodane później (bez zapisanej pozycji) idą na koniec w kolejności ważności.
+     *
+     * @return list<string>
+     */
+    public static function trophyOrder(): array
+    {
+        if (self::$order === null) {
+            $saved = Schema::hasTable('hall_of_fame_settings')
+                ? DB::table('hall_of_fame_settings')->where('key', 'like', self::ORDER_PREFIX.'%')->pluck('value', 'key')->all()
+                : [];
+            $keys = array_keys(self::trophies());
+            $default = array_flip($keys);
+            usort($keys, function (string $a, string $b) use ($saved, $default): int {
+                $pa = $saved[self::ORDER_PREFIX.$a] ?? null;
+                $pb = $saved[self::ORDER_PREFIX.$b] ?? null;
+
+                return [$pa === null ? 1 : 0, (float) $pa, $default[$a]] <=> [$pb === null ? 1 : 0, (float) $pb, $default[$b]];
+            });
+            self::$order = $keys;
+        }
+
+        return self::$order;
+    }
+
+    /**
+     * Zapis kolejności trofeów w gablocie (pełna lista kluczy po przeciągnięciu w panelu).
+     *
+     * @param  list<string>  $keys
+     */
+    public static function saveTrophyOrder(array $keys): void
+    {
+        $known = array_keys(self::trophies());
+        $position = 0;
+        foreach ($keys as $key) {
+            if (in_array($key, $known, true)) {
+                DB::table('hall_of_fame_settings')->updateOrInsert(['key' => self::ORDER_PREFIX.$key], ['value' => $position++, 'updated_at' => now(), 'created_at' => now()]);
+            }
+        }
+        self::$order = null;
+    }
+
+    /** Pozycja trofeum w kolejności gabloty (do sortowania gabloty i ikon w rankingu). */
     public static function trophyRank(string $key): int
     {
-        $index = array_search($key, array_keys(self::trophies()), true);
+        $index = array_search($key, self::trophyOrder(), true);
 
         return $index === false ? PHP_INT_MAX : $index;
     }

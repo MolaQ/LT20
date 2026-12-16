@@ -237,7 +237,18 @@ new class extends Component {
         unset($this->icons);
     }
 
-    public function resetIcon(): void
+    /** Przeciągnięcie trofeum na nową pozycję w kolejności gabloty (wire:sort, 16.12.2026). */
+    public function sortTrophy(string $key, int $position): void
+    {
+        $this->authorizeAbility(Permission::SeasonEdit);
+        $order = array_values(array_filter(HallOfFame::trophyOrder(), fn (string $k) => $k !== $key));
+        abort_unless(array_key_exists($key, HallOfFame::trophies()), 422);
+        array_splice($order, max(0, min($position, count($order))), 0, [$key]);
+        HallOfFame::saveTrophyOrder($order);
+        Audit::log('hall_of_fame.settings', null, [], ['order' => implode(', ', array_slice($order, 0, 5)).'…'], __('Hall of Fame'));
+    }
+
+        public function resetIcon(): void
     {
         $this->reset('iconKey', 'icon');
     }
@@ -323,11 +334,20 @@ new class extends Component {
         </div>
         <x-ui.text>{{ __('Trophy size in the cabinet is a percentage of the shelf height (:min-:max%). The cabinet preview shows the values from the form before saving.', ['min' => \App\Support\HallOfFame::SCALE_MIN, 'max' => \App\Support\HallOfFame::SCALE_MAX]) }}</x-ui.text>
 
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            @foreach (\App\Support\HallOfFame::trophies() as $key => $label)
-                <div class="{{ isset($this->icons[$key]) ? 'border-ui-line' : 'border-dashed border-ui-line' }} flex items-center gap-3 rounded-xl border p-3 transition hover:border-club/40"
+        {{-- Kolejność w gablotach drużyn (16.12.2026): przeciąganie za uchwyt, zapis od razu (HallOfFame::saveTrophyOrder) --}}
+        <x-ui.text>{{ __('Drag the trophies by the handle to set their order in team cabinets. The order is saved right away.') }}</x-ui.text>
+        @php($trophyNames = \App\Support\HallOfFame::trophies())
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" @can(\App\Enums\Permission::SeasonEdit->value) wire:sort="sortTrophy" @endcan>
+            @foreach (\App\Support\HallOfFame::trophyOrder() as $key)
+                @php($label = $trophyNames[$key])
+                <div class="{{ isset($this->icons[$key]) ? 'border-ui-line' : 'border-dashed border-ui-line' }} flex items-center gap-3 rounded-xl border bg-ui-surface p-3 transition hover:border-club/40"
                     x-show="tq.length < 2 || @js(mb_strtolower($label)).includes(tq.toLowerCase())"
-                    wire:key="trophy-{{ $key }}">
+                    wire:key="trophy-{{ $key }}" wire:sort:item="{{ $key }}">
+                    @can(\App\Enums\Permission::SeasonEdit->value)
+                        <span wire:sort:handle class="-ms-1 flex shrink-0 cursor-grab items-center text-ui-muted active:cursor-grabbing" title="{{ __('Drag to change the order') }}">
+                            <x-ui.icon name="bars-3" variant="mini" class="size-4" />
+                        </span>
+                    @endcan
                     @if (isset($this->icons[$key]))
                         <img src="{{ $this->icons[$key] }}" alt="" class="size-10 shrink-0 rounded object-contain">
                     @else
@@ -380,7 +400,7 @@ new class extends Component {
             <x-ui.text>{{ __('A team cabinet with every trophy, in the order and sizes used on team pages.') }}</x-ui.text>
             <div class="max-h-[70vh] overflow-y-auto">
                 <x-trophy-cabinet :icons="$this->icons" :scales="$scales"
-                    :items="collect(\App\Support\HallOfFame::trophies())->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'count' => 1, 'seasons' => ['I']])->values()->all()" />
+                    :items="collect(\App\Support\HallOfFame::trophyOrder())->map(fn ($key) => ['key' => $key, 'label' => \App\Support\HallOfFame::trophies()[$key], 'count' => 1, 'seasons' => ['I']])->values()->all()" />
             </div>
         </div>
     </x-ui.modal>

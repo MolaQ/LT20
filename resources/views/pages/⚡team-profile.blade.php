@@ -53,10 +53,21 @@ new #[Layout('layouts::public')] class extends Component {
             return;
         }
         $this->tab = in_array($widok, self::TABS, true) ? $widok : 'kadra';
+        $this->showStandIn = ! $user->hide_stand_in;
 
         $this->countView();
         \App\Support\Seo::description(__(':team in #LechTYPER: trophies, Hall of Fame points and season history.', ['team' => $user->team_name ?: $user->name]));
         \App\Support\Seo::image(route('og.team', $user));
+    }
+
+    /** Trofeum zastępcze w pustej gablocie widoczne (ustawienie właściciela, 16.12.2026). */
+    public bool $showStandIn = true;
+
+    public function updatedShowStandIn(): void
+    {
+        abort_unless(auth()->id() === $this->user->id, 403);
+        $this->user->forceFill(['hide_stand_in' => ! $this->showStandIn])->save();
+        $this->dispatch('ui-toast', variant: 'success', text: __('Saved.'));
     }
 
     /** Adres profilu z zakładką w ścieżce; kadra (domyślna) bez dopisku. */
@@ -287,10 +298,11 @@ new #[Layout('layouts::public')] class extends Component {
                 'key' => $key,
                 'label' => $names[$key] ?? $key,
                 'count' => $rows->count(),
-                'seasons' => $rows->map(fn($a) => $a->season?->roman_number)->filter()->sort()->values()->all(),
+                // Sezony rosnąco po numerze (sortowanie zapisu rzymskiego alfabetycznie dawało I, II, IV, IX, V).
+                'seasons' => $rows->sortBy(fn ($a) => $a->season?->number)->map(fn ($a) => $a->season?->roman_number)->filter()->unique()->values()->all(),
             ])
-            // Kolejność według ważności trofeów (HallOfFame::trophies(): od Ligi Legend w dół).
-            ->sortBy(fn($item) => array_search($item['key'], array_keys($names), true))
+            // Kolejność trofeów z panelu Hall of Fame (HallOfFame::trophyRank), domyślnie według ważności.
+            ->sortBy(fn($item) => HallOfFame::trophyRank($item['key']))
             ->values()
             ->all();
     }
@@ -578,6 +590,19 @@ new #[Layout('layouts::public')] class extends Component {
                     <livewire:pages::settings.crest-editor />
                 </x-ui.card>
             @endif
+            {{-- Trofeum zastępcze w pustej gablocie (16.12.2026): gracz może je ukryć --}}
+            @if (\App\Models\CabinetPlaceholder::active())
+                <x-ui.card class="space-y-3">
+                    <x-ui.heading size="lg">{{ __('Trophy cabinet') }}</x-ui.heading>
+                    <label class="flex items-start gap-3 text-sm">
+                        <input type="checkbox" wire:model.live="showStandIn" class="mt-0.5 size-4 rounded accent-(--club-primary)">
+                        <span>
+                            <span class="font-semibold">{{ __('Show “:name” in an empty cabinet', ['name' => \App\Models\CabinetPlaceholder::active()->label]) }}</span>
+                            <span class="block text-ui-muted">{{ __('It disappears anyway once your team wins its first trophy.') }}</span>
+                        </span>
+                    </label>
+                </x-ui.card>
+            @endif
         </div>
     @elseif ($tab === 'wyniki')
         @include('partials.competition-matches', ['competitions' => $this->teamCompetitions, 'teamName' => $user->team_name ?: $user->name])
@@ -587,7 +612,7 @@ new #[Layout('layouts::public')] class extends Component {
         @include('partials.team-badges', ['badges' => $this->badges, 'teamName' => $user->team_name ?: $user->name])
     @elseif ($tab === 'nagrody' && \App\Support\Modules::enabled(\App\Support\Modules::AWARDS))
         {{-- Trofea drużyny nad wyścigiem o nagrody sezonu (16.12.2026) --}}
-        @include('partials.team-cabinet', ['cabinet' => $this->cabinet, 'icons' => $this->icons])
+        @include('partials.team-cabinet', ['cabinet' => $this->cabinet, 'icons' => $this->icons, 'standIn' => ! $user->hide_stand_in])
         @include('partials.team-awards', ['race' => $this->awardRace, 'teamName' => $user->team_name ?: $user->name, 'mine' => auth()->id() === $user->id])
     @elseif ($tab !== 'przeglad')
         @if ($this->teamSquad)
@@ -664,7 +689,7 @@ new #[Layout('layouts::public')] class extends Component {
     @endif
 
     {{-- Gablota --}}
-    @include('partials.team-cabinet', ['cabinet' => $this->cabinet, 'icons' => $this->icons])
+    @include('partials.team-cabinet', ['cabinet' => $this->cabinet, 'icons' => $this->icons, 'standIn' => ! $user->hide_stand_in])
 
     {{-- Statystyki sezonu (jak zakładka Statystyki na /tips): swoje dla każdego, cudze w premium --}}
     @if ($this->currentSeason)
