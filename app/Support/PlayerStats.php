@@ -151,7 +151,7 @@ final class PlayerStats
      * i punkty za typ w tej kolejce (null: bez typu albo przed wynikami).
      *
      * @param  array<int, ?int>  $tipPoints  numer kolejki => punkty za typ
-     * @return array<int, array{fixture_id: int, round: int, rival: string, score: ?string, outcome: ?string, tip_points: ?int, played: bool}>
+     * @return array<int, array{fixture_id: int, round: int, rival: string, rival_team: ?\App\Models\SeasonTeam, score: ?string, outcome: ?string, tip_points: ?int, played: bool}>
      */
     private static function entryMatches(CompetitionEntry $entry, SeasonTeam $team, array $tipPoints): array
     {
@@ -172,6 +172,8 @@ final class PlayerStats
                 'fixture_id' => (int) $fixture->id,
                 'round' => (int) $fixture->round,
                 'rival' => $rival?->seasonTeam?->name ?? Fixture::virtualOpponent(),
+                // Zespół rywala do delikatnego herbu w tle kafelka meczu (16.12.2026).
+                'rival_team' => $rival?->seasonTeam,
                 'score' => $played ? $for.':'.$against.($fixture->decided_by_time ? ' '.__('(pen.)') : '') : null,
                 'outcome' => $outcome,
                 'tip_points' => $played ? ($tipPoints[(int) $fixture->round] ?? null) : null,
