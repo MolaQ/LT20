@@ -110,6 +110,7 @@ class Audit
             'hall_of_fame.settings' => __('Hall of Fame points changed'),
             'hall_of_fame.recalculated' => __('Hall of Fame recalculated'),
             'hall_of_fame.icon' => __('Trophy icon changed'),
+            'cabinet.backdrop' => __('Cabinet graphic changed'),
 
             // Boty
             'bot.renamed' => __('Bot renamed'),
