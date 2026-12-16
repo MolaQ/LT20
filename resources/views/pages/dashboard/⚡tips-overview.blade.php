@@ -10,8 +10,10 @@ use App\Models\QuestionAnswer;
 use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\Tip;
+use App\Support\AwardRace;
 use App\Support\CompetitionColors;
 use App\Support\HomeStats;
+use App\Support\Oracle;
 use App\Support\Players;
 use App\Support\Questions;
 use Illuminate\Contracts\View\View;
@@ -44,6 +46,10 @@ new class extends Component {
 
     #[Url(as: 'dir', except: 'asc')]
     public string $dir = 'asc';
+
+    /** Podsumowanie odpowiedzi (16.12.2026): 0 = wszyscy, 10/20/50 = tylko najlepiej odpowiadający w sezonie (Wyrocznia). */
+    #[Url(as: 'top', except: 0)]
+    public int $top = 0;
 
     /** Gracz (user_id) w oknie z pytaniami, odpowiedziami i składami. */
     public int $peek = 0;
@@ -123,6 +129,7 @@ new class extends Component {
             $this->seasonId = Season::current()?->id ?? (int) Season::orderByDesc('number')->value('id');
         }
         $this->pickDefaultMatchday();
+        $this->updatedTop();
     }
 
     /** Domyślnie pierwsza nierozliczona kolejka sezonu, a gdy wszystkie są rozliczone, ostatnia. */
@@ -156,6 +163,67 @@ new class extends Component {
     public function updatedShow(): void
     {
         $this->resetPage();
+    }
+
+    public function updatedTop(): void
+    {
+        if (! in_array($this->top, [0, 10, 20, 50], true)) {
+            $this->top = 0;
+        }
+    }
+
+    /**
+     * Najlepiej odpowiadający w sezonie (klasyfikacja Wyroczni, tylko gracze z wymaganą liczbą odpowiedzi), pierwsze $top miejsc.
+     *
+     * @return list<array<string, mixed>>
+     */
+    #[Computed]
+    public function oracleTop(): array
+    {
+        $season = Season::find($this->seasonId);
+        if (! $season || $this->top <= 0) {
+            return [];
+        }
+
+        return array_slice(array_values(array_filter(AwardRace::ranking($season, Oracle::KEY), fn (array $row) => $row['rank'] !== null)), 0, $this->top);
+    }
+
+    /**
+     * Odpowiedzi na pytania kolejki (16.12.2026): w każdym zestawie pytania z liczbą odpowiedzi TAK i NIE,
+     * prawidłową odpowiedzią i unieważnieniem. Przy filtrze top tylko odpowiedzi najlepiej odpowiadających.
+     *
+     * @return array<string, list<array{text: string, yes: int, no: int, correct: ?bool, voided: bool}>>
+     */
+    #[Computed]
+    public function answerSummary(): array
+    {
+        $md = $this->matchday;
+        if (! $md) {
+            return [];
+        }
+        $questions = Questions::for($md);
+        $counts = QuestionAnswer::whereIn('matchday_question_id', $questions->pluck('id'))
+            ->when($this->top > 0, fn ($q) => $q->whereIn('user_id', array_map(fn (array $row) => (int) $row['user_id'], $this->oracleTop)))
+            ->selectRaw('matchday_question_id, answer, count(*) as total')
+            ->groupBy('matchday_question_id', 'answer')
+            ->toBase()->get();
+        $tally = [];
+        foreach ($counts as $row) {
+            $tally[(int) $row->matchday_question_id][(bool) $row->answer ? 'yes' : 'no'] = (int) $row->total;
+        }
+
+        $out = [];
+        foreach ($questions as $question) {
+            $out[$question->score_set][] = [
+                'text' => $question->text,
+                'yes' => $tally[$question->id]['yes'] ?? 0,
+                'no' => $tally[$question->id]['no'] ?? 0,
+                'correct' => $question->correct,
+                'voided' => (bool) $question->voided,
+            ];
+        }
+
+        return $out;
     }
 
     #[Computed]
@@ -392,6 +460,7 @@ new class extends Component {
         </x-ui.card>
     @else
         @php $sets = $this->sets; @endphp
+        @include('partials.tips-answer-summary')
         <section class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface">
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[960px] text-sm">
