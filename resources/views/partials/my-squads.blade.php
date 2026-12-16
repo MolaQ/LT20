@@ -30,7 +30,7 @@
                 {{-- Zawsze tyle wierszy, ile wolno wystawić: puste miejsca zachowują stałą wysokość bloku, pierwsze prowadzi do wyboru --}}
                 <ul class="divide-y divide-ui-line px-1.5 py-1">
                     @foreach ($squad['players'] as $player)
-                        <li class="grid grid-cols-[1.75rem_minmax(0,1fr)_2.75rem_2.25rem] items-center gap-2 px-1.5 py-1.5 text-sm">
+                        <li class="grid grid-cols-[1.75rem_minmax(0,1fr)_2.75rem_2.25rem] items-center gap-2 rounded-md px-1.5 py-1.5 text-sm transition-colors duration-150 hover:bg-ui-raised">
                             <span class="rounded-md border border-ui-line bg-ui-surface py-0.5 text-center text-[11px] font-bold tabular-nums text-ui-muted">{{ $player['number'] ?? '–' }}</span>
                             <span class="flex min-w-0 items-center gap-1 font-semibold">
                                 <span class="truncate">{{ $player['name'] }}</span>
