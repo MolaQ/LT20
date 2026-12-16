@@ -165,15 +165,16 @@ final class PlayerStats
         foreach ($fixtures as $fixture) {
             $home = (int) $fixture->home_entry_id === $entry->id;
             $rival = $home ? $fixture->away : $fixture->home;
+            $rivalTeam = $rival?->seasonTeam;
             $played = $fixture->isPlayed();
             [$outcome, $for, $against] = $played ? self::result($fixture, $entry->id, $home) : [null, null, null];
 
             $out[] = [
                 'fixture_id' => (int) $fixture->id,
                 'round' => (int) $fixture->round,
-                'rival' => $rival?->seasonTeam?->name ?? Fixture::virtualOpponent(),
+                'rival' => $rivalTeam?->name ?? Fixture::virtualOpponent(),
                 // Zespół rywala do delikatnego herbu w tle kafelka meczu (16.12.2026).
-                'rival_team' => $rival?->seasonTeam,
+                'rival_team' => $rivalTeam,
                 'score' => $played ? $for.':'.$against.($fixture->decided_by_time ? ' '.__('(pen.)') : '') : null,
                 'outcome' => $outcome,
                 'tip_points' => $played ? ($tipPoints[(int) $fixture->round] ?? null) : null,
