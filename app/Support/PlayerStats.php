@@ -151,7 +151,7 @@ final class PlayerStats
      * i punkty za typ w tej kolejce (null: bez typu albo przed wynikami).
      *
      * @param  array<int, ?int>  $tipPoints  numer kolejki => punkty za typ
-     * @return array<int, array{fixture_id: int, round: int, rival: string, rival_team: ?\App\Models\SeasonTeam, score: ?string, outcome: ?string, tip_points: ?int, played: bool}>
+     * @return array<int, array{fixture_id: int, round: int, rival: string, rival_team: ?SeasonTeam, score: ?string, outcome: ?string, tip_points: ?int, played: bool}>
      */
     private static function entryMatches(CompetitionEntry $entry, SeasonTeam $team, array $tipPoints): array
     {
