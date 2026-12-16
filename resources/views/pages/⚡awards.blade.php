@@ -448,36 +448,6 @@ new #[Layout('layouts::public')] class extends Component {
         </div>
         </section>
 
-        {{-- Zakładki nagród --}}
-        {{-- Równa siatka (12.12.2026): 9 zakładek to trzy rzędy po trzy, na telefonie po dwie, wszystkie tej samej szerokości.
-             Wyraźniejsze przyciski (16.12.2026): osobne kafle z ramką i ikoną w kolorze nagrody, wybrany w barwie klubu.
-             Tokeny motywu (ui-*, club), więc działa w jasnym i ciemnym. --}}
-        <div id="pelna-tabela" class="grid scroll-mt-20 grid-cols-2 gap-2 sm:grid-cols-3" role="tablist">
-            @foreach ($tabs as $key => $tab)
-                @php $on = $award === $key; @endphp
-                <button type="button" role="tab" wire:click="show('{{ $key }}')" aria-selected="{{ $on ? 'true' : 'false' }}" wire:key="tab-{{ $key }}"
-                    @class([
-                        'group flex min-w-0 items-center gap-2.5 rounded-2xl border px-2.5 py-2 text-left text-sm font-bold transition sm:px-3 sm:py-2.5',
-                        'border-club bg-club text-club-ink shadow-md shadow-club/25 ring-2 ring-club/30' => $on,
-                        'border-ui-line bg-ui-surface text-ui-ink shadow-sm hover:-translate-y-0.5 hover:border-club/50 hover:shadow-md' => !$on,
-                    ])>
-                    <span @class([
-                        'grid size-8 shrink-0 place-items-center rounded-xl text-white shadow-sm sm:size-9',
-                        'bg-white/20 ring-1 ring-white/30' => $on,
-                        'bg-gradient-to-br '.($tab['grad'] ?? 'from-zinc-500 to-zinc-700') => !$on,
-                    ])>
-                        <x-ui.icon :name="$tab['icon']" variant="mini" class="size-4 sm:size-5" />
-                    </span>
-                    <span class="min-w-0 flex-1 truncate">{{ $tab['label'] }}</span>
-                    @if ($on)
-                        <x-ui.icon name="check-circle" variant="mini" class="hidden size-5 shrink-0 opacity-90 sm:block" />
-                    @else
-                        <x-ui.icon name="chevron-right" variant="micro" class="hidden size-4 shrink-0 text-ui-muted transition group-hover:translate-x-0.5 group-hover:text-club sm:block" />
-                    @endif
-                </button>
-            @endforeach
-        </div>
-
         {{-- Obrazek na sociale tabeli (03.12.2026): zamiast zdjęcia tabeli grafika 4:5 w stylu kart (podium i miejsca 4–9),
              leży poza ekranem; przycisk w belce panelu wskazuje ją przez data-share-for. Od 07.12.2026 poza ekranem są grafiki
              wszystkich nagród (galeria w panelu mediów pokazuje każdą), a strzelcy tylko wybranej ligi. --}}
@@ -550,8 +520,50 @@ new #[Layout('layouts::public')] class extends Component {
             </div>
         @endif
 
-        {{-- Tabela (16.12.2026): węższa i wyśrodkowana zamiast na całą szerokość, medale dla podium, pasek do lidera --}}
-        <div class="mx-auto flex w-full max-w-4xl flex-col gap-4">
+        {{-- Kategorie po lewej i tabela (16.12.2026): na komputerze dwie kolumny, na telefonie jedna pod drugą --}}
+        <div class="mx-auto grid w-full max-w-6xl items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
+            {{-- Zakładki nagród --}}
+            {{-- Od 16.12.2026 na komputerze kolumna po lewej stronie tabeli (przyklejona przy przewijaniu), większe kafle z pucharem
+                 nagrody (obrazek z gabloty, bez niego ikona w kolorze nagrody). Na telefonie siatka po dwie nad tabelą.
+                 Tokeny motywu (ui-*, club), więc działa w jasnym i ciemnym. --}}
+            <div id="pelna-tabela" class="grid scroll-mt-20 grid-cols-2 gap-2 sm:grid-cols-3 lg:sticky lg:top-20 lg:grid-cols-1" role="tablist">
+                @foreach ($tabs as $key => $tab)
+                    @php $on = $award === $key; $tabTrophy = $this->icons[$key] ?? null; @endphp
+                    <button type="button" role="tab" wire:click="show('{{ $key }}')" aria-selected="{{ $on ? 'true' : 'false' }}" wire:key="tab-{{ $key }}"
+                        @class([
+                            'group flex min-w-0 items-center gap-3 rounded-2xl border px-2.5 py-2 text-left text-sm font-bold transition sm:px-3 lg:py-2.5 lg:text-[15px]',
+                            'border-club bg-club text-club-ink shadow-md shadow-club/25 ring-2 ring-club/30' => $on,
+                            'border-ui-line bg-ui-surface text-ui-ink shadow-sm hover:-translate-y-0.5 hover:border-club/50 hover:shadow-md' => !$on,
+                        ])>
+                        @if ($tabTrophy)
+                            <span @class([
+                                'grid size-11 shrink-0 place-items-center rounded-xl lg:size-14',
+                                'bg-white/15 ring-1 ring-white/25' => $on,
+                                'bg-ui-raised' => !$on,
+                            ])>
+                                <img loading="lazy" decoding="async" src="{{ $tabTrophy }}" alt="" class="size-9 object-contain drop-shadow-md transition group-hover:scale-110 lg:size-12">
+                            </span>
+                        @else
+                            <span @class([
+                                'grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-sm lg:size-14',
+                                'bg-white/20 ring-1 ring-white/30' => $on,
+                                'bg-gradient-to-br '.($tab['grad'] ?? 'from-zinc-500 to-zinc-700') => !$on,
+                            ])>
+                                <x-ui.icon :name="$tab['icon']" class="size-6 transition group-hover:scale-110 lg:size-7" />
+                            </span>
+                        @endif
+                        <span class="min-w-0 flex-1 truncate">{{ $tab['label'] }}</span>
+                        @if ($on)
+                            <x-ui.icon name="check-circle" variant="mini" class="hidden size-5 shrink-0 opacity-90 sm:block" />
+                        @else
+                            <x-ui.icon name="chevron-right" variant="micro" class="hidden size-4 shrink-0 text-ui-muted transition group-hover:translate-x-0.5 group-hover:text-club sm:block" />
+                        @endif
+                    </button>
+                @endforeach
+            </div>
+
+        {{-- Tabela (16.12.2026): medale dla podium, pasek do lidera --}}
+        <div class="flex min-w-0 flex-col gap-4">
         <x-lech-panel :title="$current['label']" :subtitle="$current['rule']" :icon="$current['icon']" flush :share="! $hasGraphic">
             @if ($hasGraphic)
                 <x-slot:actions>
@@ -750,6 +762,7 @@ new #[Layout('layouts::public')] class extends Component {
         {{ $this->pageItems->links() }}
 
         <x-ui.text class="text-xs">{{ __('During the season a tie is decided by the higher league and then the higher place on the list. After the season, as in the rules, more trophies of the season decide first, then the higher place in the league table.') }}</x-ui.text>
+        </div>
         </div>
 
         {{-- Pasek z moim miejscem, gdy mój wiersz nie jest na tej stronie tabeli --}}
