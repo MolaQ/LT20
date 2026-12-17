@@ -9,7 +9,7 @@
     $oracleTop = $this->oracleTop;
     $oracleNeed = $oracleTop[0]['need'] ?? null;
 @endphp
-<x-ui.card id="odpowiedzi" class="space-y-4">
+<x-ui.card id="odpowiedzi" class="space-y-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0 space-y-1">
             <x-ui.heading size="lg">{{ __('Answers to the questions') }}</x-ui.heading>
@@ -30,9 +30,9 @@
     @elseif ($summary === [])
         <x-ui.text>{{ __('No questions in this matchday.') }}</x-ui.text>
     @else
-        <div class="grid gap-4 lg:grid-cols-2">
+        <div class="grid gap-5 pt-1 lg:grid-cols-2">
             @foreach ($summary as $setKey => $questions)
-                <div class="space-y-2" wire:key="answers-{{ $setKey }}">
+                <div class="space-y-2.5" wire:key="answers-{{ $setKey }}">
                     <span class="comp-chip inline-flex rounded-lg px-2 py-1 text-[11px] font-bold" style="{{ $sets[$setKey]['style'] ?? '' }}">{{ $sets[$setKey]['label'] ?? $setKey }}</span>
                     <ul class="divide-y divide-ui-line rounded-xl border border-ui-line">
                         @foreach ($questions as $q)
