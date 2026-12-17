@@ -252,7 +252,10 @@ final class AwardRace
      */
     public static function keys(): array
     {
-        return [...array_keys(self::AWARDS), Oracle::KEY, ...(Friendlies::on() ? [self::FRIENDLIES] : [])];
+        // Ambasador na końcu (17.12.2026): najpierw nagrody za grę.
+        $awards = array_diff(array_keys(self::AWARDS), ['ambassador']);
+
+        return [...$awards, Oracle::KEY, ...(Friendlies::on() ? [self::FRIENDLIES] : []), 'ambassador'];
     }
 
     /**
