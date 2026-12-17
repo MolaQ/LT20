@@ -183,8 +183,8 @@ final class AwardRace
     {
         return [
             'mvp' => ['label' => __('Season MVP'), 'icon' => 'star', 'grad' => 'from-indigo-500 to-violet-600',
-                'short' => __('Outcomes + attack + defence in leagues'),
-                'rule' => __('Correct outcomes plus your players\' attack and defence points in league matches.'), 'unit' => __('Pts')],
+                'short' => __('Outcomes + attack + defence'),
+                'rule' => __('Correct outcomes plus your players\' attack and defence points in all competitions.'), 'unit' => __('Pts')],
             'golden_ball' => ['label' => __('Golden Ball'), 'icon' => 'sparkles', 'grad' => 'from-amber-400 to-yellow-600',
                 'short' => __('Goals in all competitions'),
                 'rule' => __('The most goals in all competitions (points for the tip plus your players\' attack points, without the rival\'s own goals).'), 'unit' => __('Goals')],
@@ -452,7 +452,7 @@ final class AwardRace
         }
 
         if ($rows !== [] && $lastId > 0) {
-            $league = CompetitionType::League->value;
+            // 17.12.2026: każda nagroda ze wszystkich rozgrywek (osobno tylko królowie strzelców lig).
             // Sumy z kolejek sezonu; „p_” = bez ostatniej kolejki (do strzałek zmiany miejsca).
             $sums = TeamScore::query()
                 ->join('matchdays', 'matchdays.id', '=', 'team_scores.matchday_id')
@@ -463,22 +463,22 @@ final class AwardRace
                     sum(team_scores.offense) as goals,
                     sum(team_scores.offense_bonus) as boot,
                     sum(team_scores.defense_bonus) as gloves,
-                    sum(case when team_scores.score_set = ? then team_scores.offense_bonus else 0 end) as attack,
-                    sum(case when team_scores.score_set = ? then team_scores.defense_bonus else 0 end) as defense,
-                    sum(case when team_scores.score_set = ? and team_scores.outcome_hit then 1 else 0 end) as outcomes,
+                    sum(team_scores.offense_bonus) as attack,
+                    sum(team_scores.defense_bonus) as defense,
+                    sum(case when team_scores.outcome_hit then 1 else 0 end) as outcomes,
                     sum(case when team_scores.matchday_id <> ? then team_scores.offense else 0 end) as p_goals,
                     sum(case when team_scores.matchday_id <> ? then team_scores.offense_bonus else 0 end) as p_boot,
                     sum(case when team_scores.matchday_id <> ? then team_scores.defense_bonus else 0 end) as p_gloves,
-                    sum(case when team_scores.matchday_id <> ? and team_scores.score_set = ? then team_scores.offense_bonus else 0 end) as p_attack,
-                    sum(case when team_scores.matchday_id <> ? and team_scores.score_set = ? then team_scores.defense_bonus else 0 end) as p_defense,
-                    sum(case when team_scores.matchday_id <> ? and team_scores.score_set = ? and team_scores.outcome_hit then 1 else 0 end) as p_outcomes,
+                    sum(case when team_scores.matchday_id <> ? then team_scores.offense_bonus else 0 end) as p_attack,
+                    sum(case when team_scores.matchday_id <> ? then team_scores.defense_bonus else 0 end) as p_defense,
+                    sum(case when team_scores.matchday_id <> ? and team_scores.outcome_hit then 1 else 0 end) as p_outcomes,
                     sum(team_scores.yellow_cards) as yellow,
                     sum(team_scores.red_cards) as red,
                     sum(team_scores.card_points) as cards,
                     sum(case when team_scores.matchday_id <> ? then team_scores.card_points else 0 end) as p_cards,
                     count(*) as matches,
                     sum(case when team_scores.matchday_id <> ? then 1 else 0 end) as p_matches',
-                    [$league, $league, $league, $lastId, $lastId, $lastId, $lastId, $league, $lastId, $league, $lastId, $league, $lastId, $lastId])
+                    [$lastId, $lastId, $lastId, $lastId, $lastId, $lastId, $lastId, $lastId])
                 ->toBase()
                 ->get();
 
