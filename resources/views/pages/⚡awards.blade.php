@@ -420,8 +420,8 @@ new #[Layout('layouts::public')] class extends Component {
             <h2 class="text-sm font-bold uppercase tracking-wider text-ui-muted">{{ __('Race leaders') }}</h2>
             <x-share-image :title="__('Race for the awards')" class="text-ui-muted" />
         </div>
-        {{-- Wszystkie nagrody naraz (11.12.2026): 8 nagród to dwa rzędy po cztery; klik pokazuje pełną tabelę niżej. --}}
-        <div data-rotate-grid class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {{-- Wszystkie nagrody naraz: 9 nagród to trzy rzędy po trzy (17.12.2026); klik pokazuje pełną tabelę niżej. --}}
+        <div data-rotate-grid class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             @foreach ($this->podiums as $key => $podium)
                 <button type="button" wire:click="show('{{ $key }}')" wire:key="podium-{{ $key }}" data-rotate-item
                     x-on:click="setTimeout(() => document.getElementById('pelna-tabela')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350)"
