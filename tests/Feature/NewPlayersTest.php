@@ -96,7 +96,7 @@ test('the tips overview shows attack and defence answers for each competition th
     $admin = User::factory()->create();
     $admin->givePermissionTo(Permission::SeasonList->value);
 
-    $page = Livewire::actingAs($admin)->test('pages::dashboard.tips-overview')->set('seasonId', $season->id)->set('number', 2);
+    $page = Livewire::actingAs($admin)->test('pages::dashboard.tips-overview')->set('seasonId', $season->id)->set('number', 2)->set('show', 'all');
 
     expect($page->instance()->details[$team->user_id]['sets'])->toBe(['league' => ['attack' => 2, 'defense' => 1, 'answered' => 3, 'players' => 0]]);
     $page->assertOk()->assertSee('Kolejorz Kaczory')->assertSee(__('European cups'));
