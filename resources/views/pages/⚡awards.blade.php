@@ -626,7 +626,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 $heads['name'] = [__('Team'), '', 'px-2 text-left', 'start'];
                                 $heads += match ($award) {
                                     'mvp' => [
-                                        'outcomes' => [__('Outc.'), __('Correct outcomes in league matches'), $right, 'end'],
+                                        'outcomes' => [__('Outc.'), __('Correct outcomes in all competitions'), $right, 'end'],
                                         'attack' => [__('Att.'), __('Attack points'), $right, 'end'],
                                         'defense' => [__('Def.'), __('Defence points'), $right, 'end'],
                                     ],
