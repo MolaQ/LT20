@@ -7,6 +7,7 @@ use App\Enums\League;
 use App\Enums\SeasonStatus;
 use App\Models\Season;
 use App\Models\SeasonTeam;
+use App\Models\User;
 use App\Support\Audit;
 use App\Support\Players;
 use App\Support\Roster;
@@ -56,6 +57,9 @@ class ApproveSeason
             }
 
             $botsAdded = $this->fillWithBots->handle($season);
+
+            // Nowy sezon (17.12.2026): wszyscy gracze w puli sparingów, oprócz tych, którzy sami się z niej wypisali.
+            User::where('friendly_pool_opt_out', false)->where('friendly_pool', false)->update(['friendly_pool' => true]);
 
             $total = SeasonTeam::where('season_id', $season->id)->count();
             $top = SeasonTeam::where('season_id', $season->id)

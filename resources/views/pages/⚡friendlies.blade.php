@@ -651,7 +651,7 @@ new #[Layout('layouts::shell')] class extends Component {
                     <ul class="space-y-1 text-sm opacity-90">
                         @foreach ([
                             ['bolt', __('Every free slot is a sure friendly. Its card shows up at once in tips and squads, so you can set your squad right away.')],
-                            ['clock', __('In the pool you get rivals right after the previous matchday is settled.')],
+                            ['clock', __('Rivals for your free slots are assigned 3 hours before kick-off, by the friendlies table. You can join even without a free slot: you are in for the next matchdays.')],
                             ['eye', __('Other teams see you as "in the pool" and can draw you or point at you.')],
                         ] as [$icon, $text])
                             <li class="flex items-start gap-2"><x-ui.icon :name="$icon" variant="micro" class="mt-0.5 size-4 shrink-0 opacity-80" />{{ $text }}</li>

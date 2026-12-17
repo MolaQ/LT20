@@ -110,7 +110,7 @@ final class FriendlyPairing
     /** Gracz dopisuje się do puli: przyjmuje czekające wyzwania i ma pewne miejsca w najbliższej kolejce. */
     public static function join(User $user): ?Friendly
     {
-        $user->forceFill(['friendly_pool' => true])->save();
+        $user->forceFill(['friendly_pool' => true, 'friendly_pool_opt_out' => false])->save();
         $matchday = Friendlies::nextMatchday();
 
         if ($matchday === null) {
@@ -141,7 +141,8 @@ final class FriendlyPairing
     {
         $matchday = Friendlies::nextMatchday();
         $reserved = $matchday ? Friendlies::reservedInRound($user->id, $matchday->season_id, $matchday->number) : [];
-        $user->forceFill(['friendly_pool' => false])->save();
+        // Sam się wypisał: nie wraca do puli na nowy sezon (17.12.2026).
+        $user->forceFill(['friendly_pool' => false, 'friendly_pool_opt_out' => true])->save();
 
         if ($matchday && $reserved !== []) {
             DesignatedPlayer::where('matchday_id', $matchday->id)->where('user_id', $user->id)->whereIn('score_set', $reserved)->delete();
