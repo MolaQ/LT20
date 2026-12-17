@@ -52,7 +52,7 @@ new #[Layout('layouts::public')] class extends Component {
     public int $dir = 1;
 
     /** Kolumny, po których można sortować tabelę. */
-    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'won', 'drawn', 'lost', 'diff', 'answered', 'hits', 'tip', 'players_att', 'q_att', 'players_def', 'q_def', 'value'];
+    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'won', 'drawn', 'lost', 'diff', 'answered', 'hits', 'tip', 'players_att', 'q_att', 'players_def', 'q_def', 'yellow', 'red', 'value'];
 
     public function mount(?string $award_slug = null): void
     {
@@ -643,6 +643,10 @@ new #[Layout('layouts::public')] class extends Component {
                                         'players_def' => [__('Squad pts'), __('Defence points of your players (clean sheets)'), $right, 'end'],
                                         'q_def' => [__('Quest.'), __('Correct defence questions'), $right, 'end'],
                                     ],
+                                    'hooligans' => [
+                                        'yellow' => [__('YC'), __('Yellow cards'), $right, 'end'],
+                                        'red' => [__('RC'), __('Red cards'), $right, 'end'],
+                                    ],
                                     'fair_play' => [
                                         'minutes' => [__('Minutes'), __('Minutes played by the designated players'), $right, 'end'],
                                         'cards' => [__('Card points'), '', $right, 'end'],
@@ -759,6 +763,9 @@ new #[Layout('layouts::public')] class extends Component {
                                     @foreach ($award === 'golden_ball' ? ['tip', 'players_att', 'q_att'] : ($award === 'golden_boot' ? ['players_att', 'q_att'] : ['players_def', 'q_def']) as $part)
                                         <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row[$part] ?? 0 }}</td>
                                     @endforeach
+                                @elseif ($award === 'hooligans')
+                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['yellow'] ?? 0 }}</td>
+                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['red'] ?? 0 }}</td>
                                 @elseif ($award === 'scorers')
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['place'] }}.</td>
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['played'] }}</td>
