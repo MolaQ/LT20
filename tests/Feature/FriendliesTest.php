@@ -257,7 +257,7 @@ test('the admin turns modules on and off in the panel', function () {
     expect(Friendlies::on())->toBeFalse();
 });
 
-test('a pool player without a rival plays the best free bot three hours before kick-off', function () {
+test('a pool player without a rival gets no bot three hours before kick-off', function () {
     $matchday = friendlyMatchday();
     $matchday->update(['kickoff_at' => now()->addHours(2)]);
     $human = friendlyPlayer($matchday, 1);
@@ -265,14 +265,11 @@ test('a pool player without a rival plays the best free bot three hours before k
     SeasonTeam::create(['season_id' => $matchday->season_id, 'position' => 2, 'bot_id' => $bot->id]);
     $human->forceFill(['friendly_pool' => true])->save();
 
+    // Bez botów (17.12.2026): kto zostanie bez pary, ma wolny slot i sam może znaleźć rywala.
     FriendlyPairing::run();
-    $friendly = Friendly::where('challenger_id', $human->id)->first();
 
-    expect($friendly?->opponent_bot_id)->toBe($bot->id)
-        ->and($friendly?->status)->toBe(Friendly::ACCEPTED)
-        ->and($friendly?->opponent_set)->toBe('league')
-        ->and(Friendlies::botSets($matchday))->toBe([$bot->id => ['league']])
-        ->and(Friendlies::label($friendly, $human->id))->toContain('Bot FC');
+    expect(Friendly::where('challenger_id', $human->id)->exists())->toBeFalse()
+        ->and(Friendlies::botSets($matchday))->toBe([]);
 });
 
 test('the friendlies page lists teams with free slots and the pool, and a pool player gets a push and an email', function () {
@@ -296,7 +293,7 @@ test('the friendlies page lists teams with free slots and the pool, and a pool p
     Notification::assertSentTo($pool, FriendlyAssigned::class);
 });
 
-test('pool players pair up with people first and bots wait until three hours before kick-off', function () {
+test('the pool pairs up only three hours before kick-off, people first, automats last and no bots', function () {
     $matchday = friendlyMatchday();
     $first = friendlyPlayer($matchday, 1);
     $second = friendlyPlayer($matchday, 2);
@@ -308,22 +305,21 @@ test('pool players pair up with people first and bots wait until three hours bef
         $user->forceFill(['friendly_pool' => true])->save();
     }
 
-    // Sparing z botem przydzielony za wcześnie: odwołany, a jego miejsce dostaje człowiek.
+    // Wcześniej pula nikogo nie łączy, a sparing z botem przydzielony za wcześnie jest odwoływany.
     $early = FriendlyPairing::withBot($first, $matchday);
     FriendlyPairing::run();
 
     $rivals = fn (User $user) => Friendlies::activeFor($user->id, $matchday)->map(fn (Friendly $f) => $f->rivalOf($user->id)?->id)->values()->all();
     expect($early->fresh()->status)->toBe(Friendly::CANCELLED)
-        ->and($rivals($first))->toBe([$second->id])
-        ->and(Friendly::where('matchday_id', $matchday->id)->whereNotNull('opponent_bot_id')->where('status', Friendly::ACCEPTED)->exists())->toBeFalse()
-        ->and(Friendlies::activeFor($automat->id, $matchday)->count())->toBe(0);
+        ->and($rivals($first))->toBe([]);
 
-    // 3 godziny przed meczem: wolne miejsca dostają automat, a dopiero potem bota.
+    // 3 godziny przed meczem: ludzie najpierw ze sobą, automat na końcu kolejki, bez botów.
     $this->travelTo($matchday->kickoff_at->copy()->subHours(2));
     FriendlyPairing::run();
 
-    expect(collect($rivals($first))->contains($automat->id))->toBeTrue()
-        ->and(Friendlies::openSets($first->id, $matchday))->toBe([]);
+    expect($rivals($first)[0] ?? null)->toBe($second->id)
+        ->and(collect($rivals($first))->contains($automat->id))->toBeTrue()
+        ->and(Friendly::where('matchday_id', $matchday->id)->whereNotNull('opponent_bot_id')->where('status', Friendly::ACCEPTED)->exists())->toBeFalse();
 });
 
 test('an automat sends its players to the friendlies from the strongest rival', function () {
