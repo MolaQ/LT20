@@ -435,21 +435,24 @@ new class extends Component {
                             <x-ui.heading>{{ __('Resting players') }} <span class="font-normal text-ui-muted">({{ $resting->count() }})</span></x-ui.heading>
                             <x-share-image :title="__('Fitness of the squad')" class="text-ui-muted" />
                         </div>
-                        <div class="flex flex-wrap gap-1.5">
+                        {{-- Siatka równych wierszy (17.12.2026): ikona, pozycja i plakietka zawsze w tej samej kolumnie, plakietka do prawej. --}}
+                        <div class="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
                             @foreach ($resting as $player)
                                 @php
                                     $freeAt = $locks[$player->id];
                                     $in = $pickedIn[$player->id] ?? null;
                                 @endphp
-                                <div class="flex max-w-full items-center gap-1.5 rounded-md border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-muted" wire:key="rest-{{ $player->id }}">
+                                <div class="flex min-w-0 items-center gap-1.5 rounded-md border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-muted" wire:key="rest-{{ $player->id }}">
                                     {{-- Z lewej, przed pozycją: plaster (zmęczony, do wyboru) albo czerwony krzyż (niedostępny) --}}
-                                    @if (isset($tired[$player->id]))
-                                        <x-plaster :title="$tiredTitle" class="size-3.5" />
-                                    @else
-                                        <x-injury :title="__('Unavailable')" />
-                                    @endif
-                                    <span class="w-4 shrink-0 text-[10px] font-semibold uppercase">{{ $player->position->short() }}</span>
-                                    <span class="min-w-0 truncate">{{ $player->name }}</span>
+                                    <span class="flex w-4 shrink-0 justify-center">
+                                        @if (isset($tired[$player->id]))
+                                            <x-plaster :title="$tiredTitle" class="size-3.5" />
+                                        @else
+                                            <x-injury :title="__('Unavailable')" />
+                                        @endif
+                                    </span>
+                                    <span class="w-4 shrink-0 text-center text-[10px] font-semibold uppercase">{{ $player->position->short() }}</span>
+                                    <span class="min-w-0 flex-1 truncate">{{ $player->name }}</span>
                                     @if ($in && $open && !isset($tired[$player->id]))
                                         {{-- Wystawiony, a potem odpoczywający (raport wpisany później): wybór przepada, można zdjąć. --}}
                                         <button type="button" data-share-hide wire:click="toggle({{ $player->id }}, '{{ $in }}')" class="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white"
