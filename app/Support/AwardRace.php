@@ -192,8 +192,8 @@ final class AwardRace
                 'short' => __('Players\' attack points'),
                 'rule' => __('The most attack points of your players (goals and assists) in all competitions.'), 'unit' => __('Pts')],
             'golden_gloves' => ['label' => __('Golden Gloves'), 'icon' => 'shield-check', 'grad' => 'from-teal-500 to-emerald-600',
-                'short' => __('Players\' defence and defence questions in leagues'),
-                'rule' => __('The most defensive bonus points in league matches: your players\' defence (clean sheets) plus correct defence questions.'), 'unit' => __('Pts')],
+                'short' => __('Players\' defence and defence questions'),
+                'rule' => __('The most defensive bonus points in all competitions: your players\' defence (clean sheets) plus correct defence questions.'), 'unit' => __('Pts')],
             'hooligans' => ['label' => __('Pitch hooligans'), 'icon' => 'hand-raised', 'grad' => 'from-rose-500 to-red-700',
                 'short' => __('Cards of your players'),
                 'rule' => __('The most cards of your players in all competitions: a yellow card is :yellow point, two yellow cards :second points, a red card :red points.', ['yellow' => self::YELLOW_POINTS, 'second' => self::SECOND_YELLOW_POINTS, 'red' => self::RED_POINTS]), 'unit' => __('Pts')],
@@ -462,11 +462,13 @@ final class AwardRace
                 ->selectRaw('team_scores.season_team_id as team_id, team_scores.user_id as owner_user, team_scores.bot_id as owner_bot,
                     sum(team_scores.offense) as goals,
                     sum(team_scores.offense_bonus) as boot,
+                    sum(team_scores.defense_bonus) as gloves,
                     sum(case when team_scores.score_set = ? then team_scores.offense_bonus else 0 end) as attack,
                     sum(case when team_scores.score_set = ? then team_scores.defense_bonus else 0 end) as defense,
                     sum(case when team_scores.score_set = ? and team_scores.outcome_hit then 1 else 0 end) as outcomes,
                     sum(case when team_scores.matchday_id <> ? then team_scores.offense else 0 end) as p_goals,
                     sum(case when team_scores.matchday_id <> ? then team_scores.offense_bonus else 0 end) as p_boot,
+                    sum(case when team_scores.matchday_id <> ? then team_scores.defense_bonus else 0 end) as p_gloves,
                     sum(case when team_scores.matchday_id <> ? and team_scores.score_set = ? then team_scores.offense_bonus else 0 end) as p_attack,
                     sum(case when team_scores.matchday_id <> ? and team_scores.score_set = ? then team_scores.defense_bonus else 0 end) as p_defense,
                     sum(case when team_scores.matchday_id <> ? and team_scores.score_set = ? and team_scores.outcome_hit then 1 else 0 end) as p_outcomes,
@@ -476,7 +478,7 @@ final class AwardRace
                     sum(case when team_scores.matchday_id <> ? then team_scores.card_points else 0 end) as p_cards,
                     count(*) as matches,
                     sum(case when team_scores.matchday_id <> ? then 1 else 0 end) as p_matches',
-                    [$league, $league, $league, $lastId, $lastId, $lastId, $league, $lastId, $league, $lastId, $league, $lastId, $lastId])
+                    [$league, $league, $league, $lastId, $lastId, $lastId, $lastId, $league, $lastId, $league, $lastId, $league, $lastId, $lastId])
                 ->toBase()
                 ->get();
 
@@ -493,7 +495,8 @@ final class AwardRace
                 $row['mvp'] = $row['outcomes'] + $row['attack'] + $row['defense'];
                 $row['goals'] = (int) $sum->goals;
                 $row['boot'] = (int) $sum->boot;
-                $row['gloves'] = $row['defense'];
+                // Złote Rękawice (17.12.2026): jak Złoty But, ze wszystkich rozgrywek.
+                $row['gloves'] = (int) $sum->gloves;
                 $row['yellow'] = (int) $sum->yellow;
                 $row['red'] = (int) $sum->red;
                 $row['cards'] = (int) $sum->cards;
@@ -501,7 +504,7 @@ final class AwardRace
                     'mvp' => (int) $sum->p_outcomes + (int) $sum->p_attack + (int) $sum->p_defense,
                     'goals' => (int) $sum->p_goals,
                     'boot' => (int) $sum->p_boot,
-                    'gloves' => (int) $sum->p_defense,
+                    'gloves' => (int) $sum->p_gloves,
                     'cards' => (int) $sum->p_cards,
                     'matches' => (int) $sum->p_matches,
                     'minutes' => 0,
