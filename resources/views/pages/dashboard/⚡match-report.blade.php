@@ -688,12 +688,20 @@ new class extends Component {
                 'questions' => $md && $this->liveQuestions->isNotEmpty() ? __('Questions') : null,
             ]);
             $only = fn (string $tab) => "{ 'max-lg:hidden': tab !== '{$tab}' }";
+            // 17.12.2026: na komputerze też zakładki (wynik i etap zawsze po lewej), żeby do pytań nie przewijać przez skład.
+            $tabOnly = fn (string $tab) => "{ 'hidden': tab !== '{$tab}' }";
+            $openQuestions = $md ? $this->liveQuestions->flatten()->filter(fn ($q) => !$q->voided && $q->correct === null)->count() : 0;
+            $deskTabs = array_filter([
+                'events' => [__('Events'), 'list-bullet', $this->events->count()],
+                'squad' => [__('Squad'), 'user-group', $starters->count().'/'.$this::STARTERS],
+                'questions' => $md && $this->liveQuestions->isNotEmpty() ? [__('Questions'), 'question-mark-circle', $openQuestions] : null,
+            ]);
         @endphp
         <div x-data="{ tab: '{{ $appearances->isEmpty() ? 'squad' : 'events' }}' }">
-        <div class="grid gap-6 max-lg:gap-3 lg:grid-cols-3">
-            {{-- 1/3: wynik --}}
-            <div class="max-lg:contents lg:space-y-4">
-                <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm max-lg:order-1 max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none">
+        <div class="grid gap-3 lg:grid-cols-3 lg:grid-rows-[auto_auto_1fr] lg:gap-x-6 lg:gap-y-0">
+            {{-- 1/3: wynik (na komputerze cała wysokość po lewej), 2/3: zakładki --}}
+            <div class="contents">
+                <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm max-lg:order-1 max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:self-start">
                     <div class="space-y-4 px-4 py-5 max-lg:hidden">
                         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                             {{-- Gospodarz po lewej, jak w prawdziwym meczu --}}
@@ -889,9 +897,23 @@ new class extends Component {
                     </div>
                 </nav>
 
-                @foreach ($this->warnings as $warning)
-                    <div class="max-lg:order-3"><x-ui.callout variant="warning" icon="exclamation-triangle" :heading="$warning" /></div>
-                @endforeach
+                <div class="max-lg:contents lg:col-span-2 lg:col-start-2 lg:row-start-1 lg:mb-4 lg:space-y-3">
+                    {{-- Komputer: zakładki nad prawą kolumną --}}
+                    <nav class="flex gap-1 rounded-2xl border border-ui-line bg-ui-surface p-1 shadow-sm max-lg:hidden" aria-label="{{ __('Match report') }}">
+                        @foreach ($deskTabs as $tabKey => [$tabLabel, $tabIcon, $tabCount])
+                            <button type="button" x-on:click="tab = '{{ $tabKey }}'" x-bind:aria-pressed="tab === '{{ $tabKey }}'"
+                                x-bind:class="tab === '{{ $tabKey }}' ? 'bg-club text-club-ink shadow-sm' : 'text-ui-muted hover:bg-ui-raised hover:text-ui-ink'"
+                                class="flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition">
+                                <x-ui.icon :name="$tabIcon" variant="micro" />
+                                <span>{{ $tabLabel }}</span>
+                                <span class="rounded-full bg-ui-raised px-1.5 text-xs font-bold tabular-nums text-ui-ink">{{ $tabCount }}</span>
+                            </button>
+                        @endforeach
+                    </nav>
+                    @foreach ($this->warnings as $warning)
+                        <div class="max-lg:order-3"><x-ui.callout variant="warning" icon="exclamation-triangle" :heading="$warning" /></div>
+                    @endforeach
+                </div>
 
                 {{--
                     Pytania kolejki ze wszystkich zestawów (akordeon, jeden zestaw na raz): rozstrzygasz, gdy odpowiedź jest pewna.
@@ -910,7 +932,7 @@ new class extends Component {
                         $segBtn = 'min-h-11 rounded-xl border text-sm font-bold transition disabled:opacity-40 lg:min-h-8 lg:rounded-lg lg:text-xs';
                         $segOff = 'border-ui-line bg-ui-surface text-ui-ink hover:border-club/50';
                     @endphp
-                    <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm max-lg:order-4" x-bind:class="{{ $only('questions') }}"
+                    <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm max-lg:order-4 lg:col-span-2 lg:col-start-2 lg:row-start-2" x-bind:class="{{ $tabOnly('questions') }}"
                         x-data="{ all: false }">
                         <div class="flex items-center justify-between gap-2 px-4 pt-4">
                             <x-ui.heading size="sm">{{ __('Matchday questions') }}</x-ui.heading>
@@ -946,7 +968,7 @@ new class extends Component {
                             $settledCount = $questionGroups->filter(fn ($group) => in_array($groupState($group), ['yes', 'no', 'void'], true))->count();
                             $settledShown = false;
                         @endphp
-                        <div class="space-y-2 p-4" x-data="flipList" x-on:click.capture="snap()">
+                        <div class="space-y-2 p-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-2 lg:space-y-0" x-data="flipList" x-on:click.capture="snap()">
                             @foreach ($questionGroups as $groupKey => $group)
                                 @php
                                     $ids = $group->pluck('id')->all();
@@ -969,7 +991,7 @@ new class extends Component {
                                     @php
                                         $settledShown = true;
                                     @endphp
-                                    <p class="flex items-center gap-2 pt-2 text-[11px] font-bold uppercase tracking-wide text-ui-muted" wire:key="lqg-settled-head" data-flip="settled-head">
+                                    <p class="flex items-center gap-2 pt-2 text-[11px] font-bold uppercase tracking-wide text-ui-muted lg:col-span-2" wire:key="lqg-settled-head" data-flip="settled-head">
                                         <span class="h-px flex-1 bg-ui-line"></span>{{ __('Settled questions') }} ({{ $settledCount }})<span class="h-px flex-1 bg-ui-line"></span>
                                     </p>
                                 @endif
@@ -993,14 +1015,14 @@ new class extends Component {
                                     </div>
                                 </div>
                             @endforeach
-                            <x-ui.text class="pt-1 text-xs">{{ __('Settle a question as soon as the answer is certain; tapping the same button again undoes it. “Void” cancels the question for everyone. The same question in several sets is settled once for all of them.') }}</x-ui.text>
+                            <x-ui.text class="pt-1 text-xs lg:col-span-2">{{ __('Settle a question as soon as the answer is certain; tapping the same button again undoes it. “Void” cancels the question for everyone. The same question in several sets is settled once for all of them.') }}</x-ui.text>
                         </div>
                     </div>
                 @endif
             </div>
 
             {{-- 2/3: kadra w czterech kolumnach --}}
-            <div class="space-y-3 max-lg:order-5 lg:col-span-2" x-bind:class="{{ $only('squad') }}">
+            <div class="space-y-3 max-lg:order-5 lg:col-span-2 lg:col-start-2 lg:row-start-2" x-bind:class="{{ $tabOnly('squad') }}">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="rounded-full px-3 py-1 text-sm font-bold tabular-nums {{ $starters->count() === $this::STARTERS ? 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300' }}">
                         {{ __('Starting eleven') }}: {{ $starters->count() }}/{{ $this::STARTERS }}
@@ -1051,11 +1073,10 @@ new class extends Component {
                     @endforeach
                 </div>
             </div>
-        </div>
 
-        {{-- Telefon, zakładka Zdarzenia bez składu: najpierw skład --}}
+        {{-- Zakładka Zdarzenia bez składu: najpierw skład --}}
         @if ($appearances->isEmpty())
-            <div class="mt-3 lg:hidden" x-bind:class="{{ $only('events') }}">
+            <div class="max-lg:order-6 lg:col-span-2 lg:col-start-2 lg:row-start-3 lg:mt-4" x-bind:class="{{ $tabOnly('events') }}">
                 <x-ui.callout icon="information-circle" :heading="__('Set the line-up first: events are added for players of the match.')">
                     <x-slot name="actions"><x-ui.btn size="sm" x-on:click="tab = 'squad'">{{ __('Squad') }}</x-ui.btn></x-slot>
                 </x-ui.callout>
@@ -1097,13 +1118,14 @@ new class extends Component {
                 $stepLabel = 'text-[11px] font-bold uppercase tracking-wide text-ui-muted';
                 $th = 'px-2 py-2 text-center font-semibold';
             @endphp
-            <div class="mt-6 grid items-start gap-6 max-lg:mt-3 lg:grid-cols-4">
-                {{-- 1/4: protokół --}}
-                <div class="overflow-hidden rounded-xl border border-ui-line bg-ui-surface max-lg:overflow-visible" x-bind:class="{{ $only('events') }}">
+            <div class="space-y-3 max-lg:order-6 lg:col-span-2 lg:col-start-2 lg:row-start-3 lg:mt-4">
+                {{-- Zakładka Zdarzenia: protokół (na komputerze formularz obok listy) --}}
+                <div class="overflow-hidden rounded-xl border border-ui-line bg-ui-surface max-lg:overflow-visible" x-bind:class="{{ $tabOnly('events') }}">
                     <div class="lech-bar px-3 py-2 text-xs font-bold uppercase tracking-wide">{{ __('Match protocol') }}</div>
+                    <div class="lg:grid lg:grid-cols-2 lg:items-start">
 
                     @if ($editable)
-                        <div class="space-y-3 border-b border-ui-line p-3 ">
+                        <div class="space-y-3 border-b border-ui-line p-3 lg:border-b-0 lg:border-r">
                             <div class="grid grid-cols-2 gap-1">
                                 @foreach ($typeLabels as $typeKey => $typeLabel)
                                     <button type="button" wire:click="setEventType('{{ $typeKey }}')"
@@ -1202,10 +1224,11 @@ new class extends Component {
                             @include('partials.match-protocol', ['events' => $this->events, 'deletable' => $editable])
                         @endif
                     </div>
+                    </div>
                 </div>
 
-                {{-- 3/4: tabela zbiorcza (tylko odczyt, liczona z protokołu); na telefonie w zakładce Skład --}}
-                <div class="lg:col-span-3" x-bind:class="{{ $only('squad') }}">
+                {{-- Zakładka Skład: tabela zbiorcza pod wyborem kadry (tylko odczyt, liczona z protokołu) --}}
+                <div x-bind:class="{{ $tabOnly('squad') }}">
                     <div class="overflow-x-auto rounded-xl border border-ui-line bg-ui-surface">
                         <table class="w-full min-w-[46rem] text-sm">
                             <thead class="lech-bar text-xs uppercase tracking-wide">
@@ -1308,6 +1331,7 @@ new class extends Component {
                 </div>
             </div>
         @endif
+        </div>
         </div>
     @endif
 </div>
