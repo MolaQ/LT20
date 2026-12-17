@@ -42,8 +42,8 @@ function raceSeason(): array
     raceScore($first, $teams['ada'], 'league', ['outcome_hit' => true, 'offense_bonus' => 1, 'defense_bonus' => 1, 'offense' => 2]);
     raceScore($first, $teams['bot'], 'league', ['offense_bonus' => 1, 'offense' => 1]);
     raceScore($second, $teams['ada'], 'league', ['outcome_hit' => true, 'offense_bonus' => 4, 'defense_bonus' => 2, 'offense' => 6]);
-    // Puchar liczy się do Złotej Piłki, Złotego Buta i Złotych Rękawic, ale nie do MVP.
-    raceScore($second, $teams['bob'], 'cup', ['outcome_hit' => true, 'offense_bonus' => 5, 'defense_bonus' => 3, 'offense' => 8]);
+    // Puchar liczy się do każdej nagrody (17.12.2026): Bob ma w nim 1 punkt ataku i 1 obrony.
+    raceScore($second, $teams['bob'], 'cup', ['outcome_hit' => false, 'offense_bonus' => 1, 'defense_bonus' => 1, 'offense' => 8]);
 
     return [$season, $teams, $ada, $bob];
 }
@@ -55,14 +55,14 @@ test('the race ranks every award live and shows the change after the last matchd
     expect(array_column($mvp, 'name'))->toBe(['Ada FC', 'Bob United', 'Robo Lech'])
         ->and($mvp[0]['value'])->toBe(10) // 2 rozstrzygnięcia + 5 ataku + 3 obrony
         ->and($mvp[0]['move'])->toBe(1)
-        ->and($mvp[1]['value'])->toBe(6)
+        ->and($mvp[1]['value'])->toBe(8) // 6 z ligi + 2 z pucharu
         ->and($mvp[1]['move'])->toBe(-1);
 
     $ball = AwardRace::ranking($season, 'golden_ball');
     expect($ball[0]['name'])->toBe('Bob United')->and($ball[0]['value'])->toBe(13);
 
     $gloves = AwardRace::ranking($season, 'golden_gloves');
-    expect($gloves[0]['value'])->toBe(5)->and($gloves[1]['value'])->toBe(3); // Bob 2 + 3 z pucharu, Ada 1 + 2
+    expect($gloves[0]['value'])->toBe(3)->and($gloves[1]['value'])->toBe(3); // Bob 2 + 1 z pucharu, Ada 1 + 2
 
     // Remis bez punktów: wyższa liga, potem wyższa pozycja na liście.
     expect(AwardRace::data($season)['remaining'])->toBe(1)
