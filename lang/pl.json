@@ -4717,5 +4717,11 @@
     "Best answering players (:count)": "Najlepiej odpowiadający (:count)",
     "Hits": "Trafne",
     "The pool assigns a rival 3 hours before kick-off. If no pair is left, the slot stays free and you can find a rival yourself. Set your squad now.": "Pula przydzieli rywala 3 godziny przed meczem. Jeśli zabraknie pary, slot zostanie wolny i możesz sam znaleźć rywala. Skład ustaw już teraz.",
-    "Rivals for your free slots are assigned 3 hours before kick-off, by the friendlies table. You can join even without a free slot: you are in for the next matchdays.": "Rywale na wolne sloty są przydzielani 3 godziny przed meczem według tabeli sparingów. Możesz dołączyć nawet bez wolnego slotu: jesteś w puli na kolejne kolejki."
+    "Rivals for your free slots are assigned 3 hours before kick-off, by the friendlies table. You can join even without a free slot: you are in for the next matchdays.": "Rywale na wolne sloty są przydzielani 3 godziny przed meczem według tabeli sparingów. Możesz dołączyć nawet bez wolnego slotu: jesteś w puli na kolejne kolejki.",
+    "Squad pts": "Zawodnicy",
+    "Attack points of your players (goals and assists)": "Punkty ataku Twoich zawodników (gole i asysty)",
+    "Quest.": "Pytania",
+    "Correct attack questions": "Trafione pytania w ataku",
+    "Defence points of your players (clean sheets)": "Punkty obrony Twoich zawodników (czyste konta)",
+    "Correct defence questions": "Trafione pytania w obronie"
 }

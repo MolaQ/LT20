@@ -52,7 +52,7 @@ new #[Layout('layouts::public')] class extends Component {
     public int $dir = 1;
 
     /** Kolumny, po których można sortować tabelę. */
-    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'won', 'drawn', 'lost', 'diff', 'answered', 'hits', 'value'];
+    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'won', 'drawn', 'lost', 'diff', 'answered', 'hits', 'tip', 'players_att', 'q_att', 'players_def', 'q_def', 'value'];
 
     public function mount(?string $award_slug = null): void
     {
@@ -630,6 +630,19 @@ new #[Layout('layouts::public')] class extends Component {
                                         'attack' => [__('Att.'), __('Attack points'), $right, 'end'],
                                         'defense' => [__('Def.'), __('Defence points'), $right, 'end'],
                                     ],
+                                    'golden_ball' => [
+                                        'tip' => [__('Tip'), __('Points for the tip'), $right, 'end'],
+                                        'players_att' => [__('Squad pts'), __('Attack points of your players (goals and assists)'), $right, 'end'],
+                                        'q_att' => [__('Quest.'), __('Correct attack questions'), $right, 'end'],
+                                    ],
+                                    'golden_boot' => [
+                                        'players_att' => [__('Squad pts'), __('Attack points of your players (goals and assists)'), $right, 'end'],
+                                        'q_att' => [__('Quest.'), __('Correct attack questions'), $right, 'end'],
+                                    ],
+                                    'golden_gloves' => [
+                                        'players_def' => [__('Squad pts'), __('Defence points of your players (clean sheets)'), $right, 'end'],
+                                        'q_def' => [__('Quest.'), __('Correct defence questions'), $right, 'end'],
+                                    ],
                                     'fair_play' => [
                                         'minutes' => [__('Minutes'), __('Minutes played by the designated players'), $right, 'end'],
                                         'cards' => [__('Card points'), '', $right, 'end'],
@@ -742,6 +755,10 @@ new #[Layout('layouts::public')] class extends Component {
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['outcomes'] }}</td>
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['attack'] }}</td>
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['defense'] }}</td>
+                                @elseif (in_array($award, ['golden_ball', 'golden_boot', 'golden_gloves'], true))
+                                    @foreach ($award === 'golden_ball' ? ['tip', 'players_att', 'q_att'] : ($award === 'golden_boot' ? ['players_att', 'q_att'] : ['players_def', 'q_def']) as $part)
+                                        <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row[$part] ?? 0 }}</td>
+                                    @endforeach
                                 @elseif ($award === 'scorers')
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['place'] }}.</td>
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['played'] }}</td>
