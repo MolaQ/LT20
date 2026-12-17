@@ -4715,5 +4715,7 @@
     "Nobody has enough settled answers this season yet.": "Nikt nie ma jeszcze w tym sezonie wymaganej liczby rozstrzygniętych odpowiedzi.",
     "No questions in this matchday.": "W tej kolejce nie ma pytań.",
     "Best answering players (:count)": "Najlepiej odpowiadający (:count)",
-    "Hits": "Trafne"
+    "Hits": "Trafne",
+    "Waiting for a rival from the pool. If nobody turns up, 15 minutes before kick-off you play a bot. Set your squad now.": "Czekasz na rywala z puli. Jeśli nikt się nie znajdzie, 15 minut przed meczem zagrasz z botem. Skład ustaw już teraz.",
+    "Friendly · waiting for a rival": "Sparing · czekasz na rywala"
 }

@@ -524,7 +524,7 @@ new #[Layout('layouts::public')] class extends Component {
                     'type' => \App\Enums\CompetitionType::from($set),
                     'competition_id' => 'friendly-soon-'.$set,
                     'trophy' => \App\Support\Friendlies::COLORS,
-                    'status' => __('We look for a player from the pool, at the latest 3 hours before kick-off. Set your squad now.'),
+                    'status' => __('Waiting for a rival from the pool. If nobody turns up, 15 minutes before kick-off you play a bot. Set your squad now.'),
                     'friendly' => true,
                 ];
             }

@@ -34,7 +34,7 @@ use Throwable;
  *    a kto gra we wszystkich czterech typach rozgrywek, nie ma żadnego; sparingi umawia się do pierwszego gwizdka,
  *  - wyzwanie do drużyny (wskazanie albo losowanie) od razu jest sparingiem, bez akceptacji i bez cofania
  *    (13.12.2026); otwarty link przyjmuje pierwszy, kto go otworzy i może zagrać; ta sama para gra w kolejce
- *    najwyżej jeden sparing; gracz z puli ma pewne miejsca, które zaraz po rozliczeniu poprzedniej kolejki (najpóźniej 3 godziny przed meczem) dostają
+ *    najwyżej jeden sparing; gracz z puli ma pewne miejsca, które zaraz po rozliczeniu poprzedniej kolejki (najpóźniej 15 minut przed meczem, 17.12.2026) dostają
  *    rywala (App\Support\FriendlyPairing),
  *  - wynik liczony jak pojedynek ligowy (ScoreMatchday): atak (typ i zawodnicy) minus obrona rywala; pytania
  *    w sparingach nie są aktywne (13.12.2026), żeby obie strony grały według tych samych zasad,
@@ -156,7 +156,7 @@ final class Friendlies
     /** Nazwa miejsca w puli, które czeka na rywala (karta w typowaniu i składach). */
     public static function waitingLabel(): string
     {
-        return __('Friendly · rival soon');
+        return __('Friendly · waiting for a rival');
     }
 
     /**
