@@ -69,7 +69,7 @@ final class AwardRace
     {
         return match ($award) {
             'fair_play' => number_format((float) $value, 2, ',', ''),
-            Oracle::KEY => rtrim(rtrim(number_format((float) $value, 1, ',', ''), '0'), ','),
+            Oracle::KEY => number_format((float) $value, 2, ',', ''),
             default => (string) (int) $value,
         };
     }

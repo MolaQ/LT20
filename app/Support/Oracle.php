@@ -60,9 +60,9 @@ final class Oracle
         return max(self::MIN_ANSWERS, (int) ceil(self::SHARE * $max));
     }
 
-    /** Skuteczność w procentach z jednym miejscem po przecinku. */
+    /** Skuteczność w procentach z dwoma miejscami po przecinku (od 17.12.2026). */
     public static function accuracy(int $hits, int $answered): float
     {
-        return $answered > 0 ? round($hits * 100 / $answered, 1) : 0.0;
+        return $answered > 0 ? round($hits * 100 / $answered, 2) : 0.0;
     }
 }
