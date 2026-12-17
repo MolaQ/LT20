@@ -445,7 +445,7 @@ final class AwardRace
                 'url' => $team->profileUrl(),
                 'tier' => League::forPosition($team->position)->value,
                 'position' => $team->position,
-                'outcomes' => 0, 'attack' => 0, 'defense' => 0, 'mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0,
+                'outcomes' => 0, 'attack' => 0, 'defense' => 0, 'mvp' => 0, 'tip' => 0, 'players_att' => 0, 'q_att' => 0, 'players_def' => 0, 'q_def' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0,
                 'yellow' => 0, 'red' => 0, 'matches' => 0, 'minutes' => 0, 'fair' => 0.0, 'eligible' => false, 'invites' => 0,
                 'prev' => ['mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0, 'matches' => 0, 'minutes' => 0, 'fair' => 0.0, 'eligible' => false, 'invites' => 0],
             ];
@@ -464,6 +464,9 @@ final class AwardRace
                     sum(team_scores.offense) as goals,
                     sum(team_scores.offense_bonus) as boot,
                     sum(team_scores.defense_bonus) as gloves,
+                    sum(team_scores.tip_points) as tip,
+                    sum(team_scores.question_offense) as q_att,
+                    sum(team_scores.question_defense) as q_def,
                     sum(team_scores.offense_bonus) as attack,
                     sum(team_scores.defense_bonus) as defense,
                     count(distinct case when team_scores.outcome_hit then team_scores.matchday_id end) as outcomes,
@@ -498,6 +501,12 @@ final class AwardRace
                 $row['boot'] = (int) $sum->boot;
                 // Złote Rękawice (17.12.2026): jak Złoty But, ze wszystkich rozgrywek.
                 $row['gloves'] = (int) $sum->gloves;
+                // Rozbicie na stronie nagród (17.12.2026): gole = typ + atak zawodników + pytania w ataku, obrona = zawodnicy + pytania w obronie.
+                $row['tip'] = (int) $sum->tip;
+                $row['q_att'] = (int) $sum->q_att;
+                $row['players_att'] = $row['boot'] - $row['q_att'];
+                $row['q_def'] = (int) $sum->q_def;
+                $row['players_def'] = $row['gloves'] - $row['q_def'];
                 $row['yellow'] = (int) $sum->yellow;
                 $row['red'] = (int) $sum->red;
                 $row['cards'] = (int) $sum->cards;
