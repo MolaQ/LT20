@@ -36,9 +36,13 @@ new class extends Component {
     #[Url(as: 'matchday', except: 0)]
     public int $number = 0;
 
-    /** all | tipped | missing */
-    #[Url(as: 'show', except: 'all')]
-    public string $show = 'all';
+    /** all | tipped | missing; od 17.12.2026 domyślnie „Już typowali”. */
+    #[Url(as: 'show', except: 'tipped')]
+    public string $show = 'tipped';
+
+    /** Zakładka (17.12.2026): typy (tabela graczy) albo odpowiedzi (podsumowanie odpowiedzi na pytania). */
+    #[Url(as: 'widok', except: 'typy')]
+    public string $tab = 'typy';
 
     /** Sortowanie tabeli (09.12.2026): position | team | tip | saved | zestaw pytań (score_set, liczba odpowiedzi). */
     #[Url(as: 'sort', except: 'position')]
@@ -130,6 +134,12 @@ new class extends Component {
         }
         $this->pickDefaultMatchday();
         $this->updatedTop();
+        if (! in_array($this->tab, ['typy', 'odpowiedzi'], true)) {
+            $this->tab = 'typy';
+        }
+        if (! in_array($this->show, ['all', 'tipped', 'missing'], true)) {
+            $this->show = 'tipped';
+        }
     }
 
     /** Domyślnie pierwsza nierozliczona kolejka sezonu, a gdy wszystkie są rozliczone, ostatnia. */
@@ -433,6 +443,32 @@ new class extends Component {
         @endif
     </x-admin-hero>
 
+    {{-- Zakładki (17.12.2026): Typy i Odpowiedzi na pytania --}}
+    @php
+        $questionCount = array_sum(array_column($this->sets, 'questions'));
+        $tabs = [
+            'typy' => [__('Tips'), __('Tips'), 'check-badge', $md ? $done . ' / ' . $total : null],
+            'odpowiedzi' => [__('Answers to the questions'), __('Answers'), 'question-mark-circle', $md ? (string) $questionCount : null],
+        ];
+    @endphp
+    <div class="grid grid-cols-2 gap-1.5 rounded-2xl border border-ui-line bg-ui-surface p-1.5 shadow-sm sm:inline-grid sm:w-fit" role="tablist">
+        @foreach ($tabs as $tabKey => [$tabLabel, $tabShort, $tabIcon, $tabCount])
+            <button type="button" role="tab" wire:click="$set('tab', '{{ $tabKey }}')" aria-selected="{{ $tab === $tabKey ? 'true' : 'false' }}"
+                @class([
+                    'group flex min-w-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition sm:justify-start sm:px-5',
+                    'bg-club text-club-ink shadow-md shadow-club/25' => $tab === $tabKey,
+                    'text-ui-muted hover:bg-ui-raised hover:text-ui-ink' => $tab !== $tabKey,
+                ])>
+                <x-ui.icon :name="$tabIcon" variant="mini" class="size-4 shrink-0" />
+                <span class="truncate sm:hidden">{{ $tabShort }}</span>
+                <span class="hidden truncate sm:inline">{{ $tabLabel }}</span>
+                @if ($tabCount !== null)
+                    <span @class(['shrink-0 rounded-full px-2 py-0.5 text-[11px] tabular-nums', 'bg-white/20' => $tab === $tabKey, 'bg-ui-raised text-ui-muted group-hover:bg-ui-surface' => $tab !== $tabKey])>{{ $tabCount }}</span>
+                @endif
+            </button>
+        @endforeach
+    </div>
+
     {{-- Wybór sezonu, kolejki i filtra --}}
     <div class="flex flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-4">
         <div class="flex flex-wrap items-end gap-3">
@@ -445,8 +481,10 @@ new class extends Component {
                     </x-ui.select>
                 </div>
             @endif
-            <x-ui.segmented wire:model.live="show" class="w-full sm:ms-auto sm:w-96"
-                :options="['all' => __('Everyone'), 'tipped' => __('Already tipped'), 'missing' => __('Not tipped yet')]" />
+            @if ($tab === 'typy')
+                <x-ui.segmented wire:model.live="show" class="w-full sm:ms-auto sm:w-96"
+                    :options="['tipped' => __('Already tipped'), 'missing' => __('Not tipped yet'), 'all' => __('Everyone')]" />
+            @endif
         </div>
         @if ($this->matchdays->isNotEmpty())
             <x-ui.filter-pills model="number" :value="$number" :label="__('Matchday')" class="w-full"
@@ -460,7 +498,9 @@ new class extends Component {
         </x-ui.card>
     @else
         @php $sets = $this->sets; @endphp
-        @include('partials.tips-answer-summary')
+        @if ($tab === 'odpowiedzi')
+            @include('partials.tips-answer-summary')
+        @else
         <section class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface">
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[960px] text-sm">
@@ -535,6 +575,8 @@ new class extends Component {
                 <div class="border-t border-ui-line px-4 py-3">{{ $this->players->links() }}</div>
             @endif
         </section>
+
+        @endif
 
         {{-- Okno: pytania z odpowiedziami gracza i wystawieni zawodnicy (09.12.2026) --}}
         <x-ui.modal name="tip-peek" class="w-full md:w-[40rem]">
