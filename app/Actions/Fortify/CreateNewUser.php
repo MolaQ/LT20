@@ -42,6 +42,9 @@ class CreateNewUser implements CreatesNewUsers
             'team_name' => $input['team_name'],
         ]);
 
+        // Nowy gracz od razu w puli sparingów (17.12.2026); może się z niej wypisać na stronie Sparingi.
+        $user->forceFill(['friendly_pool' => true])->save();
+
         // Skąd przyszło konto i kto je zaprosił (statystyki w panelu, nagrody za zaproszenia).
         Referrals::attach($user);
 

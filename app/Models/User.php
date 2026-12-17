@@ -26,6 +26,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property array<string, mixed>|null $crest herb drużyny (App\Support\Crests)
  * @property string|null $crest_core
  * @property Carbon|null $crest_by_user_at kiedy gracz sam zmienił herb (null: przydzielony albo zmieniony przez administratora)
+ * @property bool $friendly_pool_opt_out sam wypisał się z puli sparingów: nie wraca do niej na nowy sezon (17.12.2026)
  * @property bool $friendly_pool w puli sparingów: sam akceptuje wyzwania i dostaje sparing z automatem (App\Support\FriendlyPairing)
  * @property string $email
  * @property Carbon|null $email_verified_at
@@ -94,6 +95,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'crest' => 'array',
             'crest_by_user_at' => 'datetime',
             'friendly_pool' => 'boolean',
+            'friendly_pool_opt_out' => 'boolean',
             'hide_stand_in' => 'boolean',
             'verification_code_expires_at' => 'datetime',
             'verification_reminded_at' => 'datetime',
