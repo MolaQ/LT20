@@ -453,6 +453,7 @@ final class AwardRace
 
         if ($rows !== [] && $lastId > 0) {
             // 17.12.2026: każda nagroda ze wszystkich rozgrywek (osobno tylko królowie strzelców lig).
+            // Rozstrzygnięcie raz na kolejkę: typ jest jeden, choć gra w kilku rozgrywkach.
             // Sumy z kolejek sezonu; „p_” = bez ostatniej kolejki (do strzałek zmiany miejsca).
             $sums = TeamScore::query()
                 ->join('matchdays', 'matchdays.id', '=', 'team_scores.matchday_id')
@@ -465,13 +466,13 @@ final class AwardRace
                     sum(team_scores.defense_bonus) as gloves,
                     sum(team_scores.offense_bonus) as attack,
                     sum(team_scores.defense_bonus) as defense,
-                    sum(case when team_scores.outcome_hit then 1 else 0 end) as outcomes,
+                    count(distinct case when team_scores.outcome_hit then team_scores.matchday_id end) as outcomes,
                     sum(case when team_scores.matchday_id <> ? then team_scores.offense else 0 end) as p_goals,
                     sum(case when team_scores.matchday_id <> ? then team_scores.offense_bonus else 0 end) as p_boot,
                     sum(case when team_scores.matchday_id <> ? then team_scores.defense_bonus else 0 end) as p_gloves,
                     sum(case when team_scores.matchday_id <> ? then team_scores.offense_bonus else 0 end) as p_attack,
                     sum(case when team_scores.matchday_id <> ? then team_scores.defense_bonus else 0 end) as p_defense,
-                    sum(case when team_scores.matchday_id <> ? and team_scores.outcome_hit then 1 else 0 end) as p_outcomes,
+                    count(distinct case when team_scores.matchday_id <> ? and team_scores.outcome_hit then team_scores.matchday_id end) as p_outcomes,
                     sum(team_scores.yellow_cards) as yellow,
                     sum(team_scores.red_cards) as red,
                     sum(team_scores.card_points) as cards,
