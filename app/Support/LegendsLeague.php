@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\CompetitionType;
+use App\Enums\MatchdayStatus;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\Fixture;
@@ -165,6 +166,14 @@ final class LegendsLeague
         }
 
         $drawn = Fixture::where('competition_id', $competition->id)->where('round', $next)->exists();
+
+        // Kolejka już się zaczęła (17.12.2026): bez losowania od nowa w trakcie meczu, bo zmieniłyby się pary, które
+        // gracze już widzą, a strona na żywo straciłaby pojedynki Ligi Legend. Nowy zespół gra od następnej kolejki
+        // (drawNext po rozliczeniu), a odchodzący ma już wpisaną kolejkę odpadnięcia.
+        $matchday = Matchday::where('season_id', $competition->season_id)->where('number', $next)->first();
+        if ($matchday !== null && ($matchday->status !== MatchdayStatus::Planned || ($matchday->kickoff_at !== null && $matchday->kickoff_at->isPast()))) {
+            return 0;
+        }
 
         return $next === 1 || $drawn ? self::draw($competition, $next) : 0;
     }
