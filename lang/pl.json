@@ -4725,5 +4725,10 @@
     "Defence points of your players (clean sheets)": "Punkty obrony Twoich zawodników (czyste konta)",
     "Correct defence questions": "Trafione pytania w obronie",
     "YC": "ŻK",
-    "RC": "CK"
+    "RC": "CK",
+    ":count point|:count points": ":count punkt|:count punkty|:count punktów",
+    "Card points:": "Punkty za kartki:",
+    "2×YC": "2×ŻK",
+    "Two yellow cards in one match": "Dwie żółte kartki w jednym meczu",
+    "Cards of your designated players who played, in all competitions. Two yellow cards in one match count once as a second yellow.": "Kartki Twoich wystawionych zawodników, którzy zagrali, we wszystkich rozgrywkach. Dwie żółte w jednym meczu liczą się raz, jako podwójna żółta."
 }

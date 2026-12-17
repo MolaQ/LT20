@@ -52,7 +52,7 @@ new #[Layout('layouts::public')] class extends Component {
     public int $dir = 1;
 
     /** Kolumny, po których można sortować tabelę. */
-    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'won', 'drawn', 'lost', 'diff', 'answered', 'hits', 'tip', 'players_att', 'q_att', 'players_def', 'q_def', 'yellow', 'red', 'value'];
+    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'won', 'drawn', 'lost', 'diff', 'answered', 'hits', 'tip', 'players_att', 'q_att', 'players_def', 'q_def', 'singles', 'doubles', 'red', 'value'];
 
     public function mount(?string $award_slug = null): void
     {
@@ -644,7 +644,8 @@ new #[Layout('layouts::public')] class extends Component {
                                         'q_def' => [__('Quest.'), __('Correct defence questions'), $right, 'end'],
                                     ],
                                     'hooligans' => [
-                                        'yellow' => [__('YC'), __('Yellow cards'), $right, 'end'],
+                                        'singles' => [__('YC'), __('Yellow cards'), $right, 'end'],
+                                        'doubles' => [__('2×YC'), __('Two yellow cards in one match'), $right, 'end'],
                                         'red' => [__('RC'), __('Red cards'), $right, 'end'],
                                     ],
                                     'fair_play' => [
@@ -764,7 +765,8 @@ new #[Layout('layouts::public')] class extends Component {
                                         <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row[$part] ?? 0 }}</td>
                                     @endforeach
                                 @elseif ($award === 'hooligans')
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['yellow'] ?? 0 }}</td>
+                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['singles'] ?? 0 }}</td>
+                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['doubles'] ?? 0 }}</td>
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['red'] ?? 0 }}</td>
                                 @elseif ($award === 'scorers')
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['place'] }}.</td>
@@ -805,6 +807,17 @@ new #[Layout('layouts::public')] class extends Component {
         </x-lech-panel>
 
         {{ $this->pageItems->links() }}
+
+        @if (in_array($award, ['hooligans', 'fair_play'], true))
+            {{-- Jak liczone są punkty za kartki (AwardRace::cardPoints) --}}
+            <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-ui-line bg-ui-surface px-4 py-3 text-sm">
+                <span class="font-semibold">{{ __('Card points:') }}</span>
+                <span class="inline-flex items-center gap-1.5 rounded-lg bg-ui-raised px-2 py-1"><span class="h-4 w-3 rounded-sm bg-yellow-400"></span>{{ trans_choice(':count point|:count points', \App\Support\AwardRace::YELLOW_POINTS, ['count' => \App\Support\AwardRace::YELLOW_POINTS]) }}</span>
+                <span class="inline-flex items-center gap-1.5 rounded-lg bg-ui-raised px-2 py-1"><span class="h-4 w-3 rounded-sm bg-yellow-400"></span><span class="-ms-1 h-4 w-3 rounded-sm bg-yellow-400 ring-2 ring-ui-raised"></span>{{ trans_choice(':count point|:count points', \App\Support\AwardRace::SECOND_YELLOW_POINTS, ['count' => \App\Support\AwardRace::SECOND_YELLOW_POINTS]) }}</span>
+                <span class="inline-flex items-center gap-1.5 rounded-lg bg-ui-raised px-2 py-1"><span class="h-4 w-3 rounded-sm bg-red-600"></span>{{ trans_choice(':count point|:count points', \App\Support\AwardRace::RED_POINTS, ['count' => \App\Support\AwardRace::RED_POINTS]) }}</span>
+                <span class="text-xs text-ui-muted">{{ __('Cards of your designated players who played, in all competitions. Two yellow cards in one match count once as a second yellow.') }}</span>
+            </div>
+        @endif
 
         <x-ui.text class="text-xs">{{ __('During the season a tie is decided by the higher league and then the higher place on the list. After the season, as in the rules, more trophies of the season decide first, then the higher place in the league table.') }}</x-ui.text>
         </div>

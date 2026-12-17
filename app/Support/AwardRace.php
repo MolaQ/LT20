@@ -446,7 +446,7 @@ final class AwardRace
                 'tier' => League::forPosition($team->position)->value,
                 'position' => $team->position,
                 'outcomes' => 0, 'attack' => 0, 'defense' => 0, 'mvp' => 0, 'tip' => 0, 'players_att' => 0, 'q_att' => 0, 'players_def' => 0, 'q_def' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0,
-                'yellow' => 0, 'red' => 0, 'matches' => 0, 'minutes' => 0, 'fair' => 0.0, 'eligible' => false, 'invites' => 0,
+                'yellow' => 0, 'red' => 0, 'singles' => 0, 'doubles' => 0, 'matches' => 0, 'minutes' => 0, 'fair' => 0.0, 'eligible' => false, 'invites' => 0,
                 'prev' => ['mvp' => 0, 'goals' => 0, 'boot' => 0, 'gloves' => 0, 'cards' => 0, 'matches' => 0, 'minutes' => 0, 'fair' => 0.0, 'eligible' => false, 'invites' => 0],
             ];
         }
@@ -510,6 +510,9 @@ final class AwardRace
                 $row['yellow'] = (int) $sum->yellow;
                 $row['red'] = (int) $sum->red;
                 $row['cards'] = (int) $sum->cards;
+                // Podwójne żółte z sumy punktów: każda daje SECOND_YELLOW_POINTS zamiast dwóch pojedynczych żółtych.
+                $row['doubles'] = max(0, intdiv($row['cards'] - self::RED_POINTS * $row['red'] - self::YELLOW_POINTS * $row['yellow'], max(1, self::SECOND_YELLOW_POINTS - 2 * self::YELLOW_POINTS)));
+                $row['singles'] = max(0, $row['yellow'] - 2 * $row['doubles']);
                 $row['prev'] = [
                     'mvp' => (int) $sum->p_outcomes + (int) $sum->p_attack + (int) $sum->p_defense,
                     'goals' => (int) $sum->p_goals,
