@@ -23,7 +23,7 @@
     {{-- Liczby typów --}}
     <div @class(['grid gap-2 text-center', 'grid-cols-2 sm:grid-cols-4' => $full, 'grid-cols-2' => ! $full])>
         <div class="flex flex-col items-center justify-center rounded-xl px-1 py-2 {{ $resultClass }}">
-            <span class="max-w-full truncate text-[11px] font-semibold uppercase tracking-wide opacity-80">{{ $club }}</span>
+            <span class="max-w-full truncate text-[11px] font-semibold uppercase tracking-wide">{{ $club }}</span>
             <span class="text-sm font-bold leading-tight">{{ $resultLabel }}</span>
         </div>
         @foreach ([[__('Tips'), $stats['tips']], [__('Exact score'), $stats['exact']], [__('Outcome'), $stats['outcome'].'%']] as [$label, $value])
