@@ -412,7 +412,8 @@ final class Automats
     {
         $given = [];
 
-        foreach (PlayerCompetitions::types($user->id, $matchday->season_id, $matchday->number) as $set) {
+        // Tylko rozgrywki sezonu: w sparingach pytania nie są aktywne (13.12.2026), więc automat na nie nie odpowiada.
+        foreach (PlayerCompetitions::entryTypes($user->id, $matchday->season_id, $matchday->number) as $set) {
             $questions = Questions::for($matchday, $set->value)->where('voided', false)->keyBy('id');
 
             if ($questions->isEmpty()) {

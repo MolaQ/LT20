@@ -139,6 +139,8 @@ final class LiveTeam
                     ? SeasonTeam::where('season_id', $matchday->season_id)->where('bot_id', $friendly->opponent_bot_id)->first()
                     : self::userTeam($friendly->opponent, $matchday), (string) $friendly->opponent_set, $sides[$fx['away_key']] ?? null, [$lech, $opponent], $final),
             ];
+            // Sparingi bez pytań (13.12.2026): odpowiedzi z zestawu sparingu (np. automatu) nie pokazujemy.
+            $panel['home']['questions'] = $panel['away']['questions'] = ['attack' => [], 'defense' => []];
             $panels[] = $friendly->challenger_id === $team->user_id ? $panel : self::swap($panel);
         }
 
