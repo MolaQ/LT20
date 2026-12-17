@@ -743,7 +743,10 @@ new #[Layout('layouts::public')] class extends Component {
                                             <span class="rounded bg-ui-raised px-1.5 py-0.5 text-[11px] font-bold uppercase text-ui-muted">{{ __('Bot') }}</span>
                                         @endif
                                     </div>
-                                    <span class="mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-bold shadow-sm" style="background: linear-gradient(120deg, {{ $lc['bg1'] }}, {{ $lc['bg2'] }}); color: {{ $lc['ink'] }};">{{ $leagueName($row['tier']) }}</span>
+                                    {{-- Jedna liga w tabeli (królowie strzelców, filtr „Moja liga”): bez plakietki ligi, wynika z filtra --}}
+                                    @if ($award !== 'scorers' && $filter !== 'league')
+                                        <span class="mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-bold shadow-sm" style="background: linear-gradient(120deg, {{ $lc['bg1'] }}, {{ $lc['bg2'] }}); color: {{ $lc['ink'] }};">{{ $leagueName($row['tier']) }}</span>
+                                    @endif
                                     @if ($outside && $award === \App\Support\Oracle::KEY)
                                         <span class="mt-0.5 block text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                                             {{ __(':answered of :need answers needed', ['answered' => $row['answered'], 'need' => $row['need']]) }}
