@@ -1300,9 +1300,9 @@ new #[Layout('layouts::public')] class extends Component {
                                                 @if ($outRound !== null)
                                                     <span title="{{ __('Knocked out after matchday :number', ['number' => $outRound]) }}" class="flex w-5 text-zinc-400"><x-ui.icon name="arrow-right-start-on-rectangle" variant="micro" class="size-3.5" /></span>
                                                 @elseif ($move > 0)
-                                                    <span title="{{ __('Up :count places', ['count' => $move]) }}" class="flex w-5 items-center text-[10px] font-semibold text-green-600 dark:text-green-400"><svg class="size-2.5" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1 9.5 9h-9z" fill="currentColor" /></svg>{{ $move }}</span>
+                                                    <span title="{{ __('Up :count places', ['count' => $move]) }}" class="flex w-5 items-center text-[10px] font-semibold text-green-700 dark:text-green-400"><svg class="size-2.5" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1 9.5 9h-9z" fill="currentColor" /></svg>{{ $move }}</span>
                                                 @elseif ($move < 0)
-                                                    <span title="{{ __('Down :count places', ['count' => -$move]) }}" class="flex w-5 items-center text-[10px] font-semibold text-red-600 dark:text-red-400"><svg class="size-2.5" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9 .5 1h9z" fill="currentColor" /></svg>{{ -$move }}</span>
+                                                    <span title="{{ __('Down :count places', ['count' => -$move]) }}" class="flex w-5 items-center text-[10px] font-semibold text-red-700 dark:text-red-400"><svg class="size-2.5" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9 .5 1h9z" fill="currentColor" /></svg>{{ -$move }}</span>
                                                 @else
                                                     {{-- Puste miejsce o szerokości trójkąta, żeby numery stały w jednej kolumnie --}}
                                                     <span class="w-5"></span>

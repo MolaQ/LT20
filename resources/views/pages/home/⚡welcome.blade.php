@@ -866,9 +866,9 @@ new #[Layout('layouts::public')] class extends Component {
                                 {{-- Zmiana miejsca po ostatniej kolejce --}}
                                 <span class="w-6 shrink-0 text-center text-[10px] font-bold tabular-nums">
                                     @if ($row['move'] > 0)
-                                        <span class="text-green-600 dark:text-green-400" title="{{ __('Up :count places', ['count' => $row['move']]) }}">&#9650;{{ $row['move'] }}</span>
+                                        <span class="text-green-700 dark:text-green-400" title="{{ __('Up :count places', ['count' => $row['move']]) }}">&#9650;{{ $row['move'] }}</span>
                                     @elseif ($row['move'] < 0)
-                                        <span class="text-red-600 dark:text-red-400" title="{{ __('Down :count places', ['count' => -$row['move']]) }}">&#9660;{{ -$row['move'] }}</span>
+                                        <span class="text-red-700 dark:text-red-400" title="{{ __('Down :count places', ['count' => -$row['move']]) }}">&#9660;{{ -$row['move'] }}</span>
                                     @else
                                         <span class="text-ui-muted">&middot;</span>
                                     @endif
