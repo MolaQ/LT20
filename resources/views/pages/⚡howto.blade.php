@@ -208,6 +208,11 @@ new #[Layout('layouts::public')] class extends Component {
                 [0, __('Empty (red): up to :hours h left, cannot play.', ['hours' => \App\Support\Designation::value('battery_empty')])],
                 [-1, __('Empty and greyed out: more than :hours h left, cannot play.', ['hours' => \App\Support\Designation::value('battery_empty')])],
             ];
+            // Mnożniki ładowania: kreski w chwili gwizdka razy rodzaj rozgrywek (mnożą się).
+            $competitionFactors = [
+                ['trophy', __('Liga Legend (two duels): charging ×:factor.', ['factor' => \App\Support\ClubStats::experience(\App\Support\Designation::number('battery_legends_factor'))])],
+                ['hand-raised', __('Friendly: charging ×:factor, lighter than in other competitions.', ['factor' => \App\Support\ClubStats::experience(\App\Support\Designation::number('battery_friendly_factor'))])],
+            ];
             $examples = [
                 [__('Sunday 15:00'), 0, __('Kickoff of the matchday. Your player plays the whole match (90 min).')],
                 [__('Wednesday 18:00'), 75, null],
@@ -252,7 +257,11 @@ new #[Layout('layouts::public')] class extends Component {
                         @foreach ($batteryLegend as [$bars, $text])
                             <li class="grid grid-cols-[1.75rem_1fr] items-center gap-2"><span class="grid place-items-center"><x-battery :bars="$bars" /></span><span>{{ $text }}</span></li>
                         @endforeach
+                        @foreach ($competitionFactors as [$icon, $text])
+                            <li class="grid grid-cols-[1.75rem_1fr] items-center gap-2"><span class="grid place-items-center"><x-ui.icon :name="$icon" variant="micro" class="size-4 text-club" /></span><span>{{ $text }}</span></li>
+                        @endforeach
                     </ul>
+                    <p class="text-xs text-ui-muted">{{ __('The multipliers depend on the battery at the kickoff and multiply with the competition, e.g. 2 bars in Liga Legend: ×:a × :b.', ['a' => \App\Support\ClubStats::experience(\App\Support\Squad::restFactor(2)), 'b' => \App\Support\ClubStats::experience(\App\Support\Designation::number('battery_legends_factor'))]) }}</p>
                 </div>
             </div>
 

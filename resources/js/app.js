@@ -177,7 +177,7 @@ document.addEventListener('alpine:init', () => {
             this.timer = setTimeout(() => {
                 const r = el.getBoundingClientRect();
                 this.tip = el.dataset.hold;
-                this.x = Math.min(Math.max(r.left + r.width / 2, 132), window.innerWidth - 132);
+                this.x = Math.min(Math.max(r.left + r.width / 2, 100), window.innerWidth - 100);
                 this.y = r.bottom + 6;
                 this.show = true;
                 this.held = true;

@@ -54,6 +54,7 @@ new class extends Component {
                 'battery_factor_2' => [__('Next charging with 2 bars: multiplier'), null, 1, 5, 0.1],
                 'battery_factor_1' => [__('Next charging with 1 bar: multiplier'), null, 1, 5, 0.1],
                 'battery_legends_factor' => [__('Liga Legend: charging multiplier'), __('Two duels from one pick, so the charging after it is longer.'), 1, 5, 0.05],
+                'battery_friendly_factor' => [__('Friendly: charging multiplier'), __('Below 1: after a friendly the battery charges faster than after other competitions.'), 0.1, 1, 0.05],
             ],
             __('Experience') => [
                 'exp_start' => [__('Starting eleven'), __('Experience decides drawn cup ties before the tip time.'), 0, 10, 0.5],

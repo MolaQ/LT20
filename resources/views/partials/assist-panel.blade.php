@@ -106,10 +106,9 @@
         <div class="space-y-1.5">
             <div class="flex items-center gap-1.5 px-0.5 text-[11px] font-bold uppercase tracking-wide text-ui-muted"><x-battery :bars="2" class="!h-2.5 !w-[18px]" />{{ __('Fitness') }}</div>
             <div class="{{ $row }}">
-                <span class="grid place-items-center"><x-battery :bars="2" /></span>
+                <span></span>
                 <span class="min-w-0">
-                    <span class="block text-[13px] font-semibold leading-tight">{{ __('Tired players') }}</span>
-                    <span class="hidden text-[11px] leading-snug text-ui-muted sm:block">{{ __('Counted at the kickoff. Resting players are never picked.') }}</span>
+                    <span class="flex items-center gap-1" title="{{ __('Counted at the kickoff. Resting players are never picked.') }}"><x-battery :bars="1" /><x-battery :bars="2" /><x-battery :bars="3" /></span>
                 </span>
                 @include('partials.assist-dropdown', ['model' => 'prefs.tired', 'menuKey' => 'tired', 'options' => $tiredOptions])
             </div>

@@ -159,7 +159,7 @@ class Squad
         foreach ($picks as $pick) {
             $played = $previous[$pick->matchday_id];
             // Zmęczony zawodnik w tamtym meczu: regeneracja razy mnożnik zapisany przy wyborze.
-            $hours = (int) round((self::report($played)[$pick->lech_player_id]['rest_hours'] ?? 0) * max(1, (float) $pick->rest_factor));
+            $hours = (int) round((self::report($played)[$pick->lech_player_id]['rest_hours'] ?? 0) * max(0.1, (float) $pick->rest_factor));
             $freeAt = $played->kickoff_at->getTimestamp() + $hours * 3600;
 
             if ($hours > 0 && $freeAt > ($from ?? $kickoff->getTimestamp())) {
@@ -428,8 +428,8 @@ class Squad
             $club = self::clubKey($pick->user_id, $pick->bot_id);
             $freeAt = $locks[$club][$pick->lech_player_id] ?? null;
             $locked = $freeAt !== null && ! self::isTired($freeAt, $matchday);
-            $values = self::pickValues($pick, $report, $freeAt, $matchday, $cleanGk, $cleanDf);
             $set = $pick->score_set->value;
+            $values = self::pickValues($pick, $report, $freeAt, $matchday, $cleanGk, $cleanDf, isset($friendlies[$club][$set]));
             $values['matches'] = $matches[$club][$set] ?? 0;
             $stored = isset($friendlies[$club][$set])
                 ? ['goals' => 0, 'assists' => 0, 'own_goals' => 0, 'clean_sheet' => null, 'yellow' => 0, 'red' => false, 'attack' => 0, 'defense' => 0] + $values
@@ -460,16 +460,17 @@ class Squad
      * @param  array<int, array<string, mixed>>  $report  raport meczu (self::report)
      * @return array{counted: bool, play_time: float|int, goals: int, assists: int, own_goals: int, clean_sheet: mixed, yellow: int, red: bool, attack: int, defense: int, experience: float, rest_hours: int, rest_factor: float|int}
      */
-    public static function pickValues(DesignatedPlayer $pick, array $report, ?int $freeAt, Matchday $matchday, ?int $cleanGk = null, ?int $cleanDf = null): array
+    public static function pickValues(DesignatedPlayer $pick, array $report, ?int $freeAt, Matchday $matchday, ?int $cleanGk = null, ?int $cleanDf = null, bool $friendly = false): array
     {
         $cleanGk ??= Designation::value('clean_sheet_goalkeeper');
         $cleanDf ??= Designation::value('clean_sheet_defender');
         // Zmęczony (koniec regeneracji blisko): gra normalnie, ale następna regeneracja trwa dłużej.
         $tired = $freeAt !== null && self::isTired($freeAt, $matchday);
         $locked = $freeAt !== null && ! $tired;
-        // Mnożnik ładowania: kreski w chwili gwizdka, a w Lidze Legend (dwa pojedynki) jeszcze battery_legends_factor.
-        $factor = ($tired ? self::restFactor(self::barsAtKickoff($freeAt, $matchday)) : 1)
-            * ($pick->score_set->value === CompetitionType::Legends->value ? max(1, Designation::number('battery_legends_factor')) : 1);
+        // Mnożnik ładowania: kreski w chwili gwizdka, w Lidze Legend (dwa pojedynki) battery_legends_factor,
+        // w sparingu battery_friendly_factor (lżejsze ładowanie niż w innych rozgrywkach).
+        $factor = round(($tired ? self::restFactor(self::barsAtKickoff($freeAt, $matchday)) : 1)
+            * ($friendly ? min(1, max(0.1, Designation::number('battery_friendly_factor'))) : ($pick->score_set->value === CompetitionType::Legends->value ? max(1, Designation::number('battery_legends_factor')) : 1)), 2);
         $r = $report[$pick->lech_player_id] ?? null;
         // W kadrze meczowej (jedenastka albo ławka): doświadczenie za powołanie i kartki; zagrał: reszta dorobku.
         $inSquad = ! $locked && $r !== null;
@@ -583,6 +584,25 @@ class Squad
     }
 
     /** Dymek baterii: kreski, godziny do pełnego naładowania i do następnej kreski. */
+    /**
+     * Kolejne stany baterii aż do pełnej (dymek po przytrzymaniu zawodnika): kreski => chwila osiągnięcia (timestamp).
+     *
+     * @param  array{bars: int, hours: int, next: int, selectable_at: int|null}  $battery
+     * @return array<int, int>
+     */
+    public static function batterySchedule(array $battery): array
+    {
+        $thresholds = [0 => Designation::value('battery_empty'), 1 => Designation::value('battery_bar_1'), 2 => Designation::value('battery_bar_2'), 3 => Designation::value('battery_bar_3'), 4 => 0];
+        $schedule = [];
+        foreach ($thresholds as $bars => $hours) {
+            if ($bars > $battery['bars']) {
+                $schedule[$bars] = now()->addHours(max(1, $battery['hours'] - $hours))->getTimestamp();
+            }
+        }
+
+        return $schedule;
+    }
+
     /**
      * @param  array{bars: int, hours: int, next: int, selectable_at: int|null}  $battery
      */

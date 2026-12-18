@@ -261,6 +261,8 @@ new class extends Component {
             @php
                 // Zmęczeni (koniec regeneracji blisko) też są do wyboru, z żółtą baterią.
                 $available = $squad->filter(fn ($p) => !isset($locks[$p->id]) || isset($tired[$p->id]));
+                // Bez kreski w chwili gwizdka: kafelek wyszarzony i nie do wybrania, na końcu siatki (18.12.2026)
+                $blocked = $squad->filter(fn ($p) => isset($locks[$p->id]) && !isset($tired[$p->id]));
             @endphp
             <div class="space-y-3">
                 <div class="flex flex-wrap items-end justify-between gap-2">
@@ -327,8 +329,8 @@ new class extends Component {
                     <div class="relative grid grid-cols-2 gap-1 sm:grid-cols-3" x-data="holdTip"
                         x-on:pointerdown="start($event)" x-on:pointerup="end()" x-on:pointerleave="cancel()" x-on:pointercancel="cancel()"
                         x-on:click.capture="click($event)" x-on:contextmenu="held && $event.preventDefault()" x-on:scroll.window.passive="cancel(); show = false">
-                        <div x-show="show" x-cloak x-transition.opacity.duration.150ms role="status" x-text="tip" x-on:click.outside="show = false"
-                            class="pointer-events-none fixed z-50 w-60 -translate-x-1/2 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium leading-snug text-white shadow-xl dark:bg-zinc-100 dark:text-zinc-900"
+                        <div x-show="show" x-cloak x-transition.opacity.duration.150ms role="status" x-html="tip" x-on:click.outside="show = false"
+                            class="pointer-events-none fixed z-50 w-44 -translate-x-1/2 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium leading-snug text-white shadow-xl dark:bg-zinc-100 dark:text-zinc-900"
                             :style="`left: ${x}px; top: ${y}px`"></div>
                         @foreach ($available as $player)
                             @php
@@ -337,7 +339,7 @@ new class extends Component {
                                 $full = $active && $in !== $this->active && count($picks[$this->active] ?? []) >= $max;
                                 $title = ($inSet ? $inSet->scoreSetLabel() . '. ' : '') . (!$open ? '' : ($in === $this->active ? __('Remove') : ($full ? __('You can field at most :count players here.', ['count' => $max]) : ($in ? __('Move to :set', ['set' => $active?->scoreSetLabel()]) : __('Add to :set', ['set' => $active?->scoreSetLabel()])))));
                             @endphp
-                            <button type="button" wire:click="toggle({{ $player->id }})" wire:key="avail-{{ $player->id }}" @disabled(!$open || $full) data-hold="{{ $player->name }}: {{ $batteryTitle($player) }}"
+                            <button type="button" wire:click="toggle({{ $player->id }})" wire:key="avail-{{ $player->id }}" @disabled(!$open || $full) data-hold="{{ view('partials.battery-hold', ['name' => $player->name, 'battery' => $battery($player)])->render() }}"
                                 x-show="pos === '' || pos === '{{ $player->position->value }}'" title="{{ $title }}"
                                 @if ($in) style="{{ \App\Support\CompetitionColors::style($colors[$in] ?? 'league_1') }}" @endif
                                 class="{{ $in ? 'comp-chip shadow-sm' : 'border border-ui-line hover:border-club/40 hover:bg-ui-raised/60' }} {{ $full && !$in ? 'opacity-50' : '' }} flex min-w-0 select-none flex-col gap-0.5 rounded-lg px-2.5 py-1.5 text-left transition [-webkit-touch-callout:none] disabled:cursor-default">
@@ -364,15 +366,25 @@ new class extends Component {
                                 </span>
                             </button>
                         @endforeach
+                        @foreach ($blocked as $player)
+                            @php $b = $battery($player); @endphp
+                            <div role="button" aria-disabled="true" tabindex="-1" wire:key="blocked-{{ $player->id }}" data-hold="{{ view('partials.battery-hold', ['name' => $player->name, 'battery' => $b])->render() }}"
+                                x-show="pos === '' || pos === '{{ $player->position->value }}'" title="{{ __('Without a bar at the kickoff: can not play this matchday.') }}"
+                                class="flex min-w-0 cursor-not-allowed select-none flex-col gap-0.5 rounded-lg border border-dashed border-ui-line bg-ui-raised/40 px-2.5 py-1.5 text-left text-ui-muted opacity-60 [-webkit-touch-callout:none]">
+                                <span class="flex w-full min-w-0 items-center gap-1">
+                                    <span class="min-w-0 flex-1 truncate text-[13px] font-semibold">{{ $player->name }}</span>
+                                </span>
+                                <span class="flex w-full min-w-0 items-center gap-1 overflow-hidden text-[11px] tabular-nums">
+                                    <span class="w-4 shrink-0 text-right font-semibold">{{ $player->number }}</span>
+                                    <span class="w-3 shrink-0 font-semibold uppercase" title="{{ $player->position->label() }}">{{ $player->position->short() }}</span>
+                                    <span class="flex w-8 shrink-0 items-center gap-0.5"><x-ui.icon name="fire" variant="micro" class="size-3" />{{ $fmt($player->club_form) }}</span>
+                                    <span class="flex w-8 shrink-0 items-center gap-0.5"><x-ui.icon name="star" variant="micro" class="size-3" />{{ $fmt($player->club_experience) }}</span>
+                                    <x-battery :bars="$b['bars']" :title="$batteryTitle($player)" class="ms-auto" />
+                                </span>
+                            </div>
+                        @endforeach
                     </div>
                 </section>
-                {{-- Żółta bateria (zamiast plastra, 18.12.2026): zawodnik niezregenerowany, po meczu regeneruje się dłużej. --}}
-                @if ($tired !== [])
-                    <div class="flex items-start gap-2 rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-100">
-                        <span class="mt-0.5 flex shrink-0 gap-0.5"><x-battery :bars="3" /><x-battery :bars="2" /><x-battery :bars="1" /></span>
-                        <span>{{ __('Not fully charged at the kickoff (1-3 bars): he can play, but after this match he charges longer: ×:f3 with 3 bars, ×:f2 with 2, ×:f1 with 1.', ['f3' => \App\Support\ClubStats::experience(\App\Support\Designation::number('battery_factor_3')), 'f2' => \App\Support\ClubStats::experience(\App\Support\Designation::number('battery_factor_2')), 'f1' => \App\Support\ClubStats::experience(\App\Support\Designation::number('battery_factor_1'))]) }}</span>
-                    </div>
-                @endif
                 <x-ui.text class="text-xs">{{ __('Under a player: the flame shows his form in your club (experience from the last :count matchdays), the star his experience in your club and the battery his fitness now. A click picks a player, holding him shows when his battery gets the next bar. A player can be in only one competition type per matchday: clicking him with another type selected moves him there.', ['count' => \App\Support\Squad::CLUB_FORM_MATCHDAYS]) }}</x-ui.text>
             </div>
         @else
@@ -402,8 +414,8 @@ new class extends Component {
                         $plastered = $resting->filter(fn ($p) => isset($tired[$p->id]))->count();
                     @endphp
                     <div class="ml-auto flex shrink-0 gap-2 text-xs font-bold">
-                        <span class="flex items-center gap-1.5 rounded-lg bg-white/90 px-2 py-1 text-zinc-900"><x-battery :bars="0" /> {{ __('Resting: :count', ['count' => $resting->count() - $plastered]) }}</span>
-                        <span class="flex items-center gap-1.5 rounded-lg bg-white/90 px-2 py-1 text-zinc-900"><x-battery :bars="2" /> {{ __('Tired: :count', ['count' => $plastered]) }}</span>
+                        <span class="flex items-center gap-1.5 rounded-lg bg-white/90 px-2 py-1 text-zinc-900"><x-battery :bars="0" /> {{ $resting->count() - $plastered }}</span>
+                        <span class="flex items-center gap-1.5 rounded-lg bg-white/90 px-2 py-1 text-zinc-900"><x-battery :bars="2" /> {{ $plastered }}</span>
                     </div>
                 </div>
                 <div class="grid items-start gap-3 sm:grid-cols-2">
