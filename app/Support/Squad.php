@@ -476,6 +476,53 @@ class Squad
             ->all();
     }
 
+    /** Ile ostatnich kolejek liczy się do formy w klubie gracza (płomień przy wyborze składu). */
+    public const CLUB_FORM_MATCHDAYS = 10;
+
+    /**
+     * Forma w klubie (18.12.2026): doświadczenie zawodników zebrane w klubie z ostatnich CLUB_FORM_MATCHDAYS kolejek
+     * (po gwizdku, rozliczone). Automaty dalej używają formy w Lechu (MatchReport::formTotals).
+     *
+     * @return array<int, float> lech_player_id => forma
+     */
+    public static function clubForm(?int $userId, ?int $botId): array
+    {
+        if ($userId === null && $botId === null) {
+            return [];
+        }
+
+        $recent = Matchday::whereNotNull('kickoff_at')->where('kickoff_at', '<=', now())
+            ->orderByDesc('kickoff_at')->limit(self::CLUB_FORM_MATCHDAYS)->pluck('id');
+
+        return DesignatedPlayer::query()
+            ->where('designated_players.counted', true)
+            ->whereIn('designated_players.matchday_id', $recent)
+            ->where($userId !== null ? 'user_id' : 'bot_id', $userId ?? $botId)
+            ->groupBy('lech_player_id')
+            ->selectRaw('lech_player_id, '.self::EXPERIENCE_SQL.' as total')
+            ->get()
+            ->mapWithKeys(fn ($row) => [(int) $row->lech_player_id => round((float) $row->getAttribute('total'), 1)])
+            ->all();
+    }
+
+    /**
+     * Bateria kondycji (18.12.2026): poziom teraz (100 = wypoczęty, 0 = najdłuższa regeneracja przed nim) i barwa:
+     * full (wypoczęty), tired (zmęczony w chwili gwizdka kolejki: może grać), empty (odpoczywa, nie może grać).
+     *
+     * @return array{level: int, tone: string}
+     */
+    public static function battery(?int $freeAt, Matchday $matchday): array
+    {
+        if ($freeAt === null || self::hoursLeft($freeAt) === 0) {
+            return ['level' => 100, 'tone' => 'full'];
+        }
+
+        $longest = max(1, Designation::value('rest_hours_8'));
+        $level = (int) round(100 * (1 - min(1, self::hoursLeft($freeAt) / $longest)));
+
+        return ['level' => min(95, $level), 'tone' => self::isTired($freeAt, $matchday) ? 'tired' : 'empty'];
+    }
+
     /**
      * Doświadczenie zawodników zebrane w klubach przed tą kolejką (wszystkie sezony, mecze z wcześniejszym gwizdkiem).
      *

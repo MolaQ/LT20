@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\CompetitionType;
 use App\Models\Automat;
 use App\Models\Matchday;
 use App\Models\MatchdayQuestion;
@@ -33,14 +34,23 @@ final class PlayerAssist
     /**
      * Ustawienia asystenta gracza z domyślnymi wartościami.
      *
-     * @return array{strategy: string, tired: string, like_before: bool, sides: string}
+     * sets: strategia dla typu rozgrywek ('global' = jak strategia globalna).
+     *
+     * @return array{strategy: string, sets: array<string, string>, tired: string, like_before: bool, sides: string}
      */
     public static function prefs(User $user): array
     {
         $saved = is_array($user->assist_prefs) ? $user->assist_prefs : [];
+        $sets = [];
+        foreach (is_array($saved['sets'] ?? null) ? $saved['sets'] : [] as $set => $strategy) {
+            if (CompetitionType::tryFrom((string) $set) && in_array($strategy, self::STRATEGIES, true)) {
+                $sets[(string) $set] = $strategy;
+            }
+        }
 
         return [
             'strategy' => in_array($saved['strategy'] ?? null, self::STRATEGIES, true) ? $saved['strategy'] : 'experience',
+            'sets' => $sets,
             'tired' => in_array($saved['tired'] ?? null, self::TIRED_RULES, true) ? $saved['tired'] : 'bots',
             'like_before' => (bool) ($saved['like_before'] ?? true),
             'sides' => in_array($saved['sides'] ?? null, self::SIDE_RULES, true) ? $saved['sides'] : 'keep',
@@ -51,11 +61,11 @@ final class PlayerAssist
      * Zapisuje ustawienia asystenta (nieznane wartości wracają do domyślnych).
      *
      * @param  array<string, mixed>  $prefs
-     * @return array{strategy: string, tired: string, like_before: bool, sides: string}
+     * @return array{strategy: string, sets: array<string, string>, tired: string, like_before: bool, sides: string}
      */
     public static function savePrefs(User $user, array $prefs): array
     {
-        $user->assist_prefs = array_intersect_key($prefs, array_flip(['strategy', 'tired', 'like_before', 'sides']));
+        $user->assist_prefs = array_intersect_key($prefs, array_flip(['strategy', 'sets', 'tired', 'like_before', 'sides']));
         $clean = self::prefs($user);
         $user->assist_prefs = $clean;
         $user->save();
@@ -66,12 +76,12 @@ final class PlayerAssist
     /**
      * Jeden przycisk: wolne miejsca w składach, a potem puste odpowiedzi jak poprzednio i strony pytań według ustawień.
      *
-     * @param  array{strategy: string, tired: string, like_before: bool, sides: string}  $prefs
+     * @param  array{strategy: string, sets: array<string, string>, tired: string, like_before: bool, sides: string}  $prefs
      * @return array{players: int, answers: int, sides: int}
      */
     public static function fillAll(User $user, Matchday $matchday, array $prefs): array
     {
-        $players = self::fillSquad($user, $matchday, $prefs['strategy'], $prefs['tired']);
+        $players = self::fillSquad($user, $matchday, $prefs);
         $answers = 0;
         $sides = 0;
 
@@ -116,40 +126,37 @@ final class PlayerAssist
 
     /**
      * Dobiera zawodników na wolne miejsca w każdych rozgrywkach gracza w tej kolejce. Zwraca, ilu dodał.
-     * Zawodnik trafia tylko do jednych rozgrywek; bez niedostępnych i odpoczywających. Zmęczeni według $tired:
+     * Strategia globalna albo osobna dla typu rozgrywek. Zawodnik trafia tylko do jednych rozgrywek; bez niedostępnych
+     * i odpoczywających. Stan zawodnika liczony w chwili gwizdka kolejki. Zmęczeni według $prefs['tired']:
      * never (pomijani), bots (tylko w rozgrywkach, gdzie rywalem jest bot), last (na końcu kolejki), always (jak inni).
+     *
+     * @param  array{strategy: string, sets: array<string, string>, tired: string, like_before: bool, sides: string}  $prefs
      */
-    public static function fillSquad(User $user, Matchday $matchday, string $strategy, string $tired = 'never'): int
+    public static function fillSquad(User $user, Matchday $matchday, array $prefs): int
     {
-        $strategy = in_array($strategy, self::STRATEGIES, true) ? $strategy : 'experience';
-        $tired = in_array($tired, self::TIRED_RULES, true) ? $tired : 'never';
+        $tired = in_array($prefs['tired'], self::TIRED_RULES, true) ? $prefs['tired'] : 'never';
         $max = max(0, Designation::value('max_players'));
         $picks = Squad::picks($user->id, null, $matchday);
         $used = array_merge(...array_values(array_map(fn ($ids) => array_map('intval', $ids), $picks ?: [[]])));
         $pool = array_values(array_diff(Automats::squadOrder($user, $matchday), $used));
-        // Zmęczeni: zablokowani tylko „miękko”, w kolejności jak cała kadra (dostępni, od doświadczenia).
         $tiredIds = array_keys(array_filter(Squad::locks($user->id, null, $matchday), fn (int $freeAt) => Squad::isTired($freeAt, $matchday)));
         $tiredPool = $tired === 'never' ? [] : array_values(array_diff(
-            Squad::available()->pluck('id')->map(fn ($id) => (int) $id)->intersect($tiredIds)->all(),
+            Squad::available()->pluck('id')->map(fn ($id) => (int) $id)->intersect($tiredIds)->values()->all(),
             $used,
         ));
-        // Losowo: ziarno z kolejki i gracza, więc ponowne kliknięcie daje to samo (automat bez zapisu, tylko do ziarna).
-        $seed = new Automat;
-        $seed->id = $user->id;
-        $fresh = Automats::orderBy($strategy, $pool, $seed, $matchday);
-        $mixed = Automats::orderBy($strategy, array_merge($pool, $tiredPool), $seed, $matchday);
-        $tiredOrdered = Automats::orderBy($strategy, $tiredPool, $seed, $matchday);
         $opponents = $tired === 'bots' ? Automats::opponents($user, $matchday) : [];
+        $club = ['experience' => Squad::clubExperience($user->id, null), 'form' => Squad::clubForm($user->id, null)];
         $taken = [];
         $added = 0;
 
         foreach (PlayerCompetitions::types($user->id, $matchday->season_id, $matchday->number) as $set) {
+            $strategy = $prefs['sets'][$set->value] ?? $prefs['strategy'];
             $vsBots = ($opponents[$set->value] ?? []) !== [] && collect($opponents[$set->value])->every(fn (array $rival) => $rival['bot']);
             $ordered = match ($tired) {
-                'always' => $mixed,
-                'last' => array_merge($fresh, $tiredOrdered),
-                'bots' => $vsBots ? $mixed : $fresh,
-                default => $fresh,
+                'always' => self::order($strategy, array_merge($pool, $tiredPool), $club, $user, $matchday),
+                'last' => array_merge(self::order($strategy, $pool, $club, $user, $matchday), self::order($strategy, $tiredPool, $club, $user, $matchday)),
+                'bots' => self::order($strategy, $vsBots ? array_merge($pool, $tiredPool) : $pool, $club, $user, $matchday),
+                default => self::order($strategy, $pool, $club, $user, $matchday),
             };
             $need = $max - count($picks[$set->value] ?? []);
 
@@ -172,6 +179,34 @@ final class PlayerAssist
         }
 
         return $added;
+    }
+
+    /**
+     * Kolejność zawodników według strategii gracza: doświadczenie i forma w klubie gracza (gwiazdka i płomień przy
+     * wyborze składu), przy remisie zostaje kolejność z $pool (doświadczenie w Lechu). Losowo: stałe ziarno kolejki i gracza.
+     *
+     * @param  array<int, int>  $pool
+     * @param  array{experience: array<int, float>, form: array<int, float>}  $club
+     * @return array<int, int>
+     */
+    private static function order(string $strategy, array $pool, array $club, User $user, Matchday $matchday): array
+    {
+        if ($strategy === 'random') {
+            $seed = new Automat;
+            $seed->id = $user->id;
+
+            return Automats::orderBy('random', $pool, $seed, $matchday);
+        }
+
+        [$values, $sign] = match ($strategy) {
+            'form' => [$club['form'], -1],
+            'least' => [$club['experience'], 1],
+            default => [$club['experience'], -1],
+        };
+        $rows = array_map(fn (int $id, int $index) => ['id' => $id, 'key' => [$sign * ($values[$id] ?? 0.0), $index]], $pool, array_keys($pool));
+        usort($rows, fn (array $a, array $b) => $a['key'] <=> $b['key']);
+
+        return array_column($rows, 'id');
     }
 
     /**

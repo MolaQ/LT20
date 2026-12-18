@@ -70,11 +70,11 @@ new class extends Component {
     public function squad()
     {
         $experience = Squad::clubExperience(auth()->id(), null);
-        // Forma: doświadczenie z ostatnich 10 meczów Lecha (taka sama we wszystkich klubach).
-        $form = \App\Support\MatchReport::formTotals();
+        // Forma (18.12.2026): doświadczenie w klubie gracza z ostatnich 10 kolejek (automaty liczą formę w Lechu).
+        $form = Squad::clubForm(auth()->id(), null);
 
         return Squad::available()->sortByDesc(fn ($p) => $experience[$p->id] ?? 0)->values()
-            ->each(fn ($p) => $p->setAttribute('club_experience', $experience[$p->id] ?? 0.0)->setAttribute('lech_form', $form[$p->id] ?? 0.0));
+            ->each(fn ($p) => $p->setAttribute('club_experience', $experience[$p->id] ?? 0.0)->setAttribute('club_form', $form[$p->id] ?? 0.0));
     }
 
     /** Protokoły meczów rozliczonej kolejki: typ rozgrywek => mecze. */
@@ -240,6 +240,9 @@ new class extends Component {
             $tiredFactor = rtrim(rtrim(number_format(\App\Support\Designation::number('tired_rest_factor'), 1, ',', ''), '0'), ',');
             $tiredTitle = __('Almost recovered: he can play, but after this match his recovery takes :factor times longer.', ['factor' => $tiredFactor]);
             $squad = $this->squad;
+            // Bateria kondycji każdego zawodnika: stan teraz, barwa według stanu w chwili gwizdka.
+            $battery = fn ($p) => \App\Support\Squad::battery($locks[$p->id] ?? null, $this->matchday);
+            $batteryTitle = fn ($p) => isset($tired[$p->id]) ? $tiredTitle : (isset($locks[$p->id]) ? __('Resting: he cannot play in this matchday.') : __('Fully rested'));
             $colors = $this->setColors;
             $sets = collect($this->sets)->keyBy(fn ($set) => $set->value);
             // Gdzie wystawiony jest zawodnik: id => typ rozgrywek (wartość).
@@ -256,7 +259,7 @@ new class extends Component {
 
         @if ($part === 'select')
             @php
-                // Zmęczeni (koniec regeneracji blisko) też są do wyboru, z ikoną plastra.
+                // Zmęczeni (koniec regeneracji blisko) też są do wyboru, z żółtą baterią.
                 $available = $squad->filter(fn ($p) => !isset($locks[$p->id]) || isset($tired[$p->id]));
             @endphp
             <div class="space-y-3">
@@ -274,7 +277,7 @@ new class extends Component {
 
                 {{-- Szybki skład (18.12.2026): dobór na wolne miejsca we wszystkich rozgrywkach, potem można poprawiać ręcznie --}}
                 @if ($open)
-                    @include('partials.assist-panel', ['prefs' => \App\Support\PlayerAssist::prefs(auth()->user())])
+                    @include('partials.assist-panel', ['prefs' => \App\Support\PlayerAssist::prefs(auth()->user()), 'sets' => $sets, 'setNames' => $this->setNames, 'colors' => $colors])
                 @endif
 
                 {{-- Wybór typu rozgrywek, do którego trafia kliknięty zawodnik (albo tylko nazwa, gdy wybór jest wyżej na stronie) --}}
@@ -340,9 +343,6 @@ new class extends Component {
                                             <x-ui.icon name="academic-cap" variant="micro" class="inline opacity-70" />
                                         @endif
                                     </span>
-                                    @if (isset($tired[$player->id]))
-                                        <x-plaster :title="$tiredTitle" />
-                                    @endif
                                     @if ($inSet)
                                         <x-ui.icon name="check-circle" variant="micro" class="size-4 shrink-0" />
                                     @endif
@@ -351,21 +351,23 @@ new class extends Component {
                                 <span class="flex w-full min-w-0 items-center gap-1 overflow-hidden text-[11px] tabular-nums">
                                     <span class="w-4 shrink-0 text-right font-semibold opacity-70">{{ $player->number }}</span>
                                     <span class="w-3 shrink-0 font-semibold uppercase opacity-70" title="{{ $player->position->label() }}">{{ $player->position->short() }}</span>
-                                    <span class="flex w-8 shrink-0 items-center gap-0.5 {{ $in ? 'opacity-90' : 'text-amber-600 dark:text-amber-400' }}" title="{{ __('Form: experience from the last :count Lech matches', ['count' => \App\Support\MatchReport::FORM_MATCHES]) }}"><x-ui.icon name="fire" variant="micro" class="size-3" />{{ $fmt($player->lech_form) }}</span>
-                                    <span class="flex items-center gap-0.5 opacity-75" title="{{ __('Experience in your club') }}"><x-ui.icon name="star" variant="micro" class="size-3" />{{ $fmt($player->club_experience) }}</span>
+                                    <span class="flex w-8 shrink-0 items-center gap-0.5 {{ $in ? 'opacity-90' : 'text-amber-600 dark:text-amber-400' }}" title="{{ __('Form: experience in your club from the last :count matchdays', ['count' => \App\Support\Squad::CLUB_FORM_MATCHDAYS]) }}"><x-ui.icon name="fire" variant="micro" class="size-3" />{{ $fmt($player->club_form) }}</span>
+                                    <span class="flex w-8 shrink-0 items-center gap-0.5 opacity-75" title="{{ __('Experience in your club') }}"><x-ui.icon name="star" variant="micro" class="size-3" />{{ $fmt($player->club_experience) }}</span>
+                                    @php $b = $battery($player); @endphp
+                                    <x-battery :level="$b['level']" :tone="$b['tone']" :title="$batteryTitle($player)" class="ms-auto" />
                                 </span>
                             </button>
                         @endforeach
                     </div>
                 </section>
-                {{-- Plaster (26.11.2026): zawodnik niezregenerowany, wystawienie grozi kontuzją, czyli dłuższą regeneracją po meczu. --}}
+                {{-- Żółta bateria (zamiast plastra, 18.12.2026): zawodnik niezregenerowany, po meczu regeneruje się dłużej. --}}
                 @if ($tired !== [])
                     <div class="flex items-start gap-2 rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-100">
-                        <x-plaster class="mt-px size-4" />
-                        <span>{{ __('Plaster: the player has not fully recovered yet. You can field him, but he risks an injury: after this match his return to full fitness takes :factor times longer.', ['factor' => $tiredFactor]) }}</span>
+                        <x-battery :level="60" tone="tired" class="mt-0.5" />
+                        <span>{{ __('Yellow battery: the player will not be fully recovered at the kickoff. You can field him, but after this match his recovery takes :factor times longer.', ['factor' => $tiredFactor]) }}</span>
                     </div>
                 @endif
-                <x-ui.text class="text-xs">{{ __('Under a player: the flame shows his form (experience from the last :count Lech matches), the star his experience in your club. A player can be in only one competition type per matchday: clicking him with another type selected moves him there.', ['count' => \App\Support\MatchReport::FORM_MATCHES]) }}</x-ui.text>
+                <x-ui.text class="text-xs">{{ __('Under a player: the flame shows his form in your club (experience from the last :count matchdays), the star his experience in your club and the battery his fitness now. A player can be in only one competition type per matchday: clicking him with another type selected moves him there.', ['count' => \App\Support\Squad::CLUB_FORM_MATCHDAYS]) }}</x-ui.text>
             </div>
         @else
             @php
@@ -389,13 +391,13 @@ new class extends Component {
                         <div class="text-xs font-semibold uppercase tracking-wider opacity-80">{{ $this->matchday ? __('Matchday :number', ['number' => $this->matchday->number]) : '' }}</div>
                         <div class="truncate font-display text-lg font-bold">{{ __(':team: line-up and fitness', ['team' => auth()->user()->team_name ?: auth()->user()->name]) }}</div>
                     </div>
-                    {{-- Stan kadry na grafice: niedostępni (krzyż) i prawie zregenerowani (plaster) --}}
+                    {{-- Stan kadry na grafice: odpoczywający (pusta bateria) i zmęczeni (żółta bateria) --}}
                     @php
                         $plastered = $resting->filter(fn ($p) => isset($tired[$p->id]))->count();
                     @endphp
                     <div class="ml-auto flex shrink-0 gap-2 text-xs font-bold">
-                        <span class="flex items-center gap-1.5 rounded-lg bg-white/90 px-2 py-1 text-zinc-900"><x-injury :title="__('Unavailable')" /> {{ __('Injured: :count', ['count' => $resting->count() - $plastered]) }}</span>
-                        <span class="flex items-center gap-1.5 rounded-lg bg-white/90 px-2 py-1 text-zinc-900"><x-plaster class="size-3.5" /> {{ __('Plaster: :count', ['count' => $plastered]) }}</span>
+                        <span class="flex items-center gap-1.5 rounded-lg bg-white/90 px-2 py-1 text-zinc-900"><x-battery :level="0" tone="empty" /> {{ __('Resting: :count', ['count' => $resting->count() - $plastered]) }}</span>
+                        <span class="flex items-center gap-1.5 rounded-lg bg-white/90 px-2 py-1 text-zinc-900"><x-battery :level="60" tone="tired" /> {{ __('Tired: :count', ['count' => $plastered]) }}</span>
                     </div>
                 </div>
                 <div class="grid items-start gap-3 sm:grid-cols-2">
@@ -429,7 +431,8 @@ new class extends Component {
                                             <span class="w-4 shrink-0 text-[10px] opacity-60">{{ $player->position->short() }}</span>
                                             <span class="min-w-0 flex-1 truncate">{{ $player->name }}</span>
                                             @if (isset($tired[$player->id]))
-                                                <x-plaster :title="$tiredTitle" />
+                                                @php $b = $battery($player); @endphp
+                                                <x-battery :level="$b['level']" tone="tired" :title="$tiredTitle" />
                                             @endif
                                             <span class="shrink-0 text-[11px] tabular-nums opacity-60" title="{{ __('Experience in your club') }}">{{ $fmt($player->club_experience) }}</span>
                                             @if ($forfeit)
@@ -481,13 +484,10 @@ new class extends Component {
                                     $in = $pickedIn[$player->id] ?? null;
                                 @endphp
                                 <div class="flex min-w-0 items-center gap-1.5 rounded-md border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-muted" wire:key="rest-{{ $player->id }}">
-                                    {{-- Z lewej, przed pozycją: plaster (zmęczony, do wyboru) albo czerwony krzyż (niedostępny) --}}
-                                    <span class="flex w-4 shrink-0 justify-center">
-                                        @if (isset($tired[$player->id]))
-                                            <x-plaster :title="$tiredTitle" class="size-3.5" />
-                                        @else
-                                            <x-injury :title="__('Unavailable')" />
-                                        @endif
+                                    {{-- Z lewej, przed pozycją: bateria (żółta: zmęczony, do wyboru; czerwona: odpoczywa), z prawej: kiedy się naładuje --}}
+                                    @php $b = $battery($player); @endphp
+                                    <span class="flex w-[22px] shrink-0 justify-center">
+                                        <x-battery :level="$b['level']" :tone="$b['tone']" :title="$batteryTitle($player)" />
                                     </span>
                                     <span class="w-4 shrink-0 text-center text-[10px] font-semibold uppercase">{{ $player->position->short() }}</span>
                                     <span class="min-w-0 flex-1 truncate">{{ $player->name }}</span>
@@ -498,7 +498,7 @@ new class extends Component {
                                     @endif
                                     <span style="{{ \App\Support\Squad::lockStyle(\App\Support\Squad::hoursLeft($freeAt)) }}" class="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums shadow-sm"
                                         title="{{ __(':count h left', ['count' => \App\Support\Squad::hoursLeft($freeAt)]) }}">
-                                        {{ __('available from :date', ['date' => \Illuminate\Support\Carbon::createFromTimestamp($freeAt, config('app.timezone'))->format('d.m, H:i')]) }}
+                                        {{ __('charged from :date', ['date' => \Illuminate\Support\Carbon::createFromTimestamp($freeAt, config('app.timezone'))->format('d.m, H:i')]) }}
                                     </span>
                                 </div>
                             @endforeach
