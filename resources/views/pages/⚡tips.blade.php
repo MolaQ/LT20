@@ -401,7 +401,8 @@ new #[Layout('layouts::public')] class extends Component {
     #[On('designation-changed')]
     public function refreshSetStatus(): void
     {
-        unset($this->setStatus);
+        // Asystent typowania odpowiada też na pytania, więc odświeżamy odpowiedzi.
+        unset($this->setStatus, $this->myAnswers, $this->previousAnswers);
     }
 
     /**
