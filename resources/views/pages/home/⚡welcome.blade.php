@@ -613,9 +613,7 @@ new #[Layout('layouts::public')] class extends Component {
                         $protocol = $this->protocolOf($played ? $matchday : null);
                     @endphp
                     @if ($protocol->isNotEmpty())
-                        <div class="relative mx-auto w-full max-w-md rounded-xl bg-white px-3 py-1 text-zinc-900">
-                            @include('partials.match-protocol', ['events' => $protocol])
-                        </div>
+                        @include('partials.match-protocol-hero', ['events' => $protocol])
                     @endif
 
                     @if ($matchday->kickoff_at)
@@ -762,12 +760,9 @@ new #[Layout('layouts::public')] class extends Component {
                         </span>
                     </div>
                     @if ($lastProtocol->isNotEmpty())
-                        {{-- Telefon: lista; szerszy ekran: kolumny (gole, kartki, zmiany), żeby protokół nie był wąskim paskiem pośrodku --}}
-                        <div class="px-5 py-2 sm:hidden">
-                            @include('partials.match-protocol', ['events' => $lastProtocol])
-                        </div>
-                        <div class="hidden px-5 py-4 sm:block">
-                            @include('partials.match-protocol-columns', ['events' => $lastProtocol])
+                        {{-- 18.12.2026: zwarty protokół (plakietki zdarzeń, siatka zmian) bez legendy zegara --}}
+                        <div class="px-5 py-4">
+                            @include('partials.match-protocol-hero', ['events' => $lastProtocol, 'dark' => false])
                         </div>
                     @endif
                 </section>
