@@ -44,7 +44,7 @@
                     <span class="w-full text-xs">{{ $entry['status'] }}</span>
                     {{-- Puste pola składu, jak na kafelkach rozgrywek --}}
                     <span class="grid w-full grid-cols-3 gap-1.5 opacity-60" aria-hidden="true">
-                        @foreach ([__('Squad'), __('Exp.'), __('Form')] as $statLabel)
+                        @foreach ([__('Squad'), __('Exp.'), __('Fitness')] as $statLabel)
                             <span class="min-w-0 rounded-lg border border-dashed border-ui-line px-2 py-1.5">
                                 <span class="block truncate text-[11px] font-bold uppercase tracking-wide">{{ $statLabel }}</span>
                                 <span class="block text-sm font-bold">–</span>
@@ -105,16 +105,23 @@
                 </span>
                 <span class="w-full truncate text-xs opacity-90">{{ $entry['status'] ?: '—' }}</span>
                 @if ($playing)
-                    {{-- Skład, suma doświadczenia w klubie gracza i średnia forma wystawionych --}}
+                    {{-- Skład, suma doświadczenia w klubie gracza i kondycja (średnia kresek baterii wystawionych w chwili gwizdka) --}}
                     <span class="grid w-full grid-cols-3 gap-1.5 tabular-nums">
                         @foreach ([
                             [__('Squad'), 'user-group', count($line['players'] ?? []).'/'.($line['max'] ?? 0)],
                             [__('Exp.'), 'star', \App\Support\ClubStats::experience($line['experience'] ?? 0)],
-                            [__('Form'), 'fire', isset($line['form']) ? \App\Support\ClubStats::experience($line['form']) : '–'],
+                            [__('Fitness'), 'battery', isset($line['fitness']) ? \App\Support\ClubStats::experience($line['fitness']).'/4' : '–'],
                         ] as [$statLabel, $statIcon, $statValue])
                             <span class="min-w-0 rounded-lg bg-black/20 px-2 py-1.5">
                                 <span class="block truncate text-[11px] font-bold uppercase tracking-wide opacity-75">{{ $statLabel }}</span>
-                                <span class="flex items-center gap-1 text-sm font-bold"><x-ui.icon :name="$statIcon" variant="micro" class="size-3.5 shrink-0" />{{ $statValue }}</span>
+                                <span class="flex items-center gap-1 text-sm font-bold">
+                                    @if ($statIcon === 'battery')
+                                        <x-battery :bars="isset($line['fitness']) ? (int) floor($line['fitness']) : 4" />
+                                    @else
+                                        <x-ui.icon :name="$statIcon" variant="micro" class="size-3.5 shrink-0" />
+                                    @endif
+                                    {{ $statValue }}
+                                </span>
                             </span>
                         @endforeach
                     </span>

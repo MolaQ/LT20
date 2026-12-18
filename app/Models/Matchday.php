@@ -6,6 +6,7 @@ use App\Enums\MatchCompetition;
 use App\Enums\MatchdayStatus;
 use App\Support\Audit;
 use App\Support\ScoreLine;
+use App\Support\Squad;
 use App\Support\SystemFeed;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -61,6 +62,19 @@ class Matchday extends Model
         'is_draft' => false,
         'is_home' => true,
     ];
+
+    /**
+     * Zmiana daty meczu (18.12.2026): zawodnik, który w nowej chwili gwizdka nie ma choćby jednej kreski baterii,
+     * wypada ze składów zaplanowanych kolejek (Squad::dropResting), także ze składów automatów.
+     */
+    protected static function booted(): void
+    {
+        static::saved(function (Matchday $matchday) {
+            if ($matchday->wasChanged('kickoff_at') && $matchday->status === MatchdayStatus::Planned) {
+                Squad::dropResting();
+            }
+        });
+    }
 
     protected function casts(): array
     {

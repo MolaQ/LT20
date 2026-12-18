@@ -23,18 +23,29 @@ class Designation
         // R6: odpoczynek w godzinach od gwizdka kolejki, w której klub wystawił zawodnika, osobno dla każdego czasu gry
         // (19.11.2026, wcześniej podstawa + godziny za połowę). Klucz rest_hours_{n}: n = 2 × całe połowy + części połów,
         // czyli 1 = część 1. połowy, 2 = cała połowa, 3 = do 90 min bez całości … 8 = cały mecz z dogrywką. Ławka bez wejścia: 0.
-        'rest_hours_1' => 40,
-        'rest_hours_2' => 70,
-        'rest_hours_3' => 100,
-        'rest_hours_4' => 130,
-        'rest_hours_5' => 160,
-        'rest_hours_6' => 190,
-        'rest_hours_7' => 220,
-        'rest_hours_8' => 250,
-        // Zmęczony zawodnik (19.11.2026): jeśli w chwili gwizdka do końca regeneracji zostało najwyżej tyle godzin,
-        // można go wystawić i gra normalnie, ale regeneracja po tym meczu trwa tyle razy dłużej. 0 godzin = wyłączone.
-        'tired_threshold_hours' => 72,
-        'tired_rest_factor' => 2,
+        // Kondycja (18.12.2026, baterie): godziny do pełnego naładowania po meczu, dłuższe niż dawny odpoczynek.
+        'rest_hours_1' => 48,
+        'rest_hours_2' => 96,
+        'rest_hours_3' => 144,
+        'rest_hours_4' => 192,
+        'rest_hours_5' => 240,
+        'rest_hours_6' => 256,
+        'rest_hours_7' => 272,
+        'rest_hours_8' => 288,
+        // Baterie (18.12.2026): kreski według godzin do pełnego naładowania. 4 kreski = 0 h, 3 = do battery_bar_3,
+        // 2 = do battery_bar_2, 1 = do battery_bar_1 (ostatnia kreska do wyboru), pusta do battery_empty, dalej kontuzja.
+        'battery_bar_3' => 24,
+        'battery_bar_2' => 48,
+        'battery_bar_1' => 96,
+        'battery_empty' => 120,
+        // Mnożnik następnej regeneracji według kresek w chwili gwizdka (4 kreski: 1).
+        'battery_factor_3' => 1.1,
+        'battery_factor_2' => 1.3,
+        'battery_factor_1' => 1.6,
+        // Liga Legend: dwa pojedynki z jednego wyboru, więc ładowanie po niej trwa dłużej.
+        'battery_legends_factor' => 1.25,
+        // Sparing: ładowanie lżejsze niż w innych rozgrywkach.
+        'battery_friendly_factor' => 0.75,
         // Doświadczenie, premia za skład: wyjściowa jedenastka, wejście z ławki.
         'exp_start' => 1,
         'exp_sub' => 0.5,

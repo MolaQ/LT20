@@ -12,6 +12,7 @@ use App\Support\Push;
 use App\Support\RecapMail;
 use App\Support\SocialAutoPost;
 use App\Support\SocialSchedules;
+use App\Support\Squad;
 use App\Support\Threads;
 use App\Support\Unverified;
 use Illuminate\Foundation\Inspiring;
@@ -29,6 +30,14 @@ Artisan::command('premium:expire', function () {
 })->purpose('Remove the Premium role after its expiry date');
 
 Schedule::command('premium:expire')->hourly();
+
+// Kondycja (18.12.2026): co godzinę ze składów zaplanowanych kolejek wypadają zawodnicy bez kreski baterii w chwili gwizdka
+// (np. po przesunięciu meczu albo zmianie progów w ustawieniach). Zmiana daty kolejki robi to od razu (Matchday::booted).
+Artisan::command('squad:drop-resting', function () {
+    $this->info('Dropped picks: '.Squad::dropResting());
+})->purpose('Remove picked players who will have no battery bar at the kickoff');
+
+Schedule::command('squad:drop-resting')->hourly()->withoutOverlapping();
 
 // Kolejka zadań (etap F: przeliczenie kolejki w tle z paskiem postępu). Na hostingu współdzielonym bez procesów w tle
 // zadania wykonuje ten sam cron co harmonogram: co minutę worker kończy pracę, gdy kolejka jest pusta.
