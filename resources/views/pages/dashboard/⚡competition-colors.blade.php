@@ -66,6 +66,21 @@ new class extends Component {
         $this->dispatch('ui-toast', variant: 'success', text: __('Colours saved.'));
     }
 
+    /**
+     * Kolor wpisany z klawiatury (18.12.2026): „1d4ed8”, „#1D4ED8” albo skrót „#fff” zamieniamy na pełny zapis #rrggbb.
+     * Niepoprawny wpis zostaje, a „Zapisz” pokaże błąd walidacji.
+     */
+    public function updatedColors(mixed $value, string $path): void
+    {
+        $hex = strtolower(ltrim(trim((string) $value), '#'));
+        if (preg_match('/^[0-9a-f]{3}$/', $hex)) {
+            $hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];
+        }
+        if (preg_match('/^[0-9a-f]{6}$/', $hex)) {
+            data_set($this->colors, $path, '#'.$hex);
+        }
+    }
+
     /** Przywraca barwy domyślne jednych rozgrywek (zapis dopiero po „Zapisz”). */
     public function restore(string $key): void
     {
@@ -117,8 +132,14 @@ new class extends Component {
                             <span class="flex items-center gap-1.5">
                                 <input type="color" wire:model.live="colors.{{ $key }}.{{ $field }}" id="cc-{{ $key }}-{{ $field }}"
                                     class="h-8 w-10 cursor-pointer rounded border border-zinc-300 bg-transparent p-0.5 dark:border-zinc-600">
-                                <code class="text-[11px] text-ui-ink">{{ $c[$field] }}</code>
+                                {{-- Kod szesnastkowy z klawiatury (telefonowy próbnik kolorów nie ma pola na kod) --}}
+                                <input type="text" wire:model.blur="colors.{{ $key }}.{{ $field }}" maxlength="7" spellcheck="false" autocomplete="off" inputmode="text"
+                                    aria-label="{{ $fieldLabel }} (HEX)"
+                                    class="h-8 w-[5.5rem] min-w-0 rounded border border-zinc-300 bg-ui-surface px-1.5 font-mono text-xs text-ui-ink uppercase dark:border-zinc-600">
                             </span>
+                            @error("colors.$key.$field")
+                                <span class="text-[11px] font-semibold text-red-600 dark:text-red-400">{{ __('Use the #RRGGBB format, e.g. #1D4ED8.') }}</span>
+                            @enderror
                         </label>
                     @endforeach
                 </div>
