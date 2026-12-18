@@ -62,7 +62,7 @@ final class ResponsiveImage
     {
         $srcset = self::forUrl($url, [$width], $width)['srcset'];
 
-        return $srcset === null ? $url : strtok($srcset, ' ');
+        return $srcset === null ? $url : explode(' ', $srcset, 2)[0];
     }
 
     /**
