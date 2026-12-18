@@ -640,7 +640,7 @@ new #[Layout('layouts::public')] class extends Component {
         }
 
         $this->questionSet = $set;
-        unset($this->questions);
+        unset($this->questions, $this->previousAnswers);
         $this->followSet($set);
         $this->dispatch('designation-active', set: $set);
     }
@@ -651,7 +651,7 @@ new #[Layout('layouts::public')] class extends Component {
     {
         if (isset($this->questionSets[$set]) && $this->questionSet !== $set) {
             $this->questionSet = $set;
-            unset($this->questions);
+            unset($this->questions, $this->previousAnswers);
             $this->followSet($set);
         }
     }
@@ -704,6 +704,71 @@ new #[Layout('layouts::public')] class extends Component {
         }
 
         unset($this->myAnswers, $this->setStatus);
+    }
+
+    /** Poprzednie odpowiedzi gracza na te same pytania z banku (zestaw wybranych rozgrywek, Support\PlayerAssist). */
+    #[Computed]
+    public function previousAnswers(): array
+    {
+        return $this->matchday && auth()->id() ? \App\Support\PlayerAssist::previousAnswers((int) auth()->id(), $this->matchday, $this->questions) : [];
+    }
+
+    /** „Jak poprzednio” (18.12.2026): pytania bez odpowiedzi dostają odpowiedź i stronę z ostatniego razu. */
+    public function answerLikeBefore(): void
+    {
+        $set = $this->activeQuestionSet();
+        if (!$this->canPlay || $this->isFriendlySet($set)) {
+            return;
+        }
+
+        $mine = $this->myAnswers->get($set, collect());
+        $done = 0;
+        try {
+            foreach ($this->questions as $question) {
+                $previous = $this->previousAnswers[$question->id] ?? null;
+                if ($previous === null || $mine->has($question->id) || $question->voided) {
+                    continue;
+                }
+                \App\Support\Questions::answer(auth()->user(), $question, $previous['answer']);
+                \App\Support\Questions::side(auth()->user(), $question, $previous['side']);
+                $done++;
+            }
+        } catch (DomainException $e) {
+            $this->dispatch('ui-toast', variant: 'danger', text: $e->getMessage());
+        }
+
+        unset($this->myAnswers, $this->setStatus);
+        if ($done > 0) {
+            $this->dispatch('ui-toast', variant: 'success', text: trans_choice('Answered :count question like before.|Answered :count questions like before.', $done, ['count' => $done]));
+        }
+    }
+
+    /** „Zaproponuj podział” (18.12.2026): strony pytań z odpowiedzią według skuteczności gracza w kategoriach. */
+    public function suggestSplit(): void
+    {
+        $set = $this->activeQuestionSet();
+        if (!$this->canPlay || $this->isFriendlySet($set)) {
+            return;
+        }
+
+        $mine = $this->myAnswers->get($set, collect());
+        $answered = $this->questions->filter(fn ($q) => $mine->has($q->id))->values();
+        if ($answered->isEmpty()) {
+            $this->dispatch('ui-toast', variant: 'warning', text: __('Answer some questions first.'));
+
+            return;
+        }
+
+        try {
+            foreach (\App\Support\PlayerAssist::randomSides($answered) as $questionId => $side) {
+                \App\Support\Questions::side(auth()->user(), $answered->firstWhere('id', $questionId), $side);
+            }
+        } catch (DomainException $e) {
+            $this->dispatch('ui-toast', variant: 'danger', text: $e->getMessage());
+        }
+
+        unset($this->myAnswers, $this->setStatus);
+        $this->dispatch('ui-toast', variant: 'success', text: __('Sides drawn at random. You can still change them.'));
     }
 
     /** Strona bonusu pytania: 'attack' albo 'defense'. */

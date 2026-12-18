@@ -4732,5 +4732,18 @@
     "Two yellow cards in one match": "Dwie żółte kartki w jednym meczu",
     "Cards of your designated players who played, in all competitions. Two yellow cards in one match count once as a second yellow.": "Kartki Twoich wystawionych zawodników, którzy zagrali, we wszystkich rozgrywkach. Dwie żółte w jednym meczu liczą się raz, jako podwójna żółta.",
     "Goals and cards": "Bramki i kartki",
-    "Use the #RRGGBB format, e.g. #1D4ED8.": "Wpisz w formacie #RRGGBB, np. #1D4ED8."
+    "Use the #RRGGBB format, e.g. #1D4ED8.": "Wpisz w formacie #RRGGBB, np. #1D4ED8.",
+    "Fill the line-ups automatically": "Wypełnij skład automatycznie",
+    "Fill": "Wypełnij",
+    "Only free places in every competition. Your picks stay, tired and resting players are skipped. You can change everything afterwards.": "Tylko wolne miejsca we wszystkich rozgrywkach. Twoi wybrani zostają, zmęczeni i odpoczywający są pomijani. Potem możesz wszystko zmienić.",
+    "Added :count player.|Added :count players.": "Dodano :count zawodnika.|Dodano :count zawodników.|Dodano :count zawodników.",
+    "No free places or no available players.": "Brak wolnych miejsc albo dostępnych zawodników.",
+    "Answered :count question like before.|Answered :count questions like before.": "Odpowiedziano jak poprzednio na :count pytanie.|Odpowiedziano jak poprzednio na :count pytania.|Odpowiedziano jak poprzednio na :count pytań.",
+    "Answer some questions first.": "Najpierw odpowiedz na kilka pytań.",
+    "Answer like before": "Jak poprzednio",
+    "Your answer last time": "Twoja odpowiedź ostatnim razem",
+    "Last time": "Ostatnio",
+    "Sides drawn at random. You can still change them.": "Strony wylosowane. Nadal możesz je zmienić.",
+    "Random split": "Losowy podział",
+    "Half of your answered questions go to attack and the rest to defence, at random.": "Połowa pytań z odpowiedzią losowo trafia do ataku, reszta do obrony."
 }

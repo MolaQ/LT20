@@ -176,6 +176,23 @@ new class extends Component {
         unset($this->picks, $this->squad);
     }
 
+    /** „Wypełnij skład automatycznie” (18.12.2026): wolne miejsca we wszystkich rozgrywkach według strategii (Support\PlayerAssist). */
+    public function autoFill(string $strategy = 'experience'): void
+    {
+        $user = auth()->user();
+        if (!$user || !$this->matchday || !$this->isOpen) {
+            return;
+        }
+
+        $added = \App\Support\PlayerAssist::fillSquad($user, $this->matchday, $strategy);
+
+        unset($this->picks, $this->squad);
+        $this->dispatch('designation-changed');
+        $this->dispatch('ui-toast', variant: $added > 0 ? 'success' : 'warning', text: $added > 0
+            ? trans_choice('Added :count player.|Added :count players.', $added, ['count' => $added])
+            : __('No free places or no available players.'));
+    }
+
     /** Klik w zawodnika: do wybranego typu rozgrywek (albo podanego, np. zdjęcie z karty typu). */
     public function toggle(int $playerId, string $set = ''): void
     {
@@ -238,6 +255,22 @@ new class extends Component {
                         <x-ui.badge color="zinc" icon="lock-closed">{{ __('Line-ups closed') }}</x-ui.badge>
                     @endif
                 </div>
+
+                {{-- Szybki skład (18.12.2026): dobór na wolne miejsca we wszystkich rozgrywkach, potem można poprawiać ręcznie --}}
+                @if ($open)
+                    <div x-data="{ strategy: 'experience' }" class="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-ui-line bg-ui-raised/40 p-2">
+                        <x-ui.icon name="sparkles" variant="micro" class="size-4 shrink-0 text-club" />
+                        <span class="text-xs font-semibold">{{ __('Fill the line-ups automatically') }}</span>
+                        <select x-model="strategy" aria-label="{{ __('Strategy') }}" class="h-8 min-w-0 flex-1 rounded-lg border border-ui-line bg-ui-surface px-2 text-xs sm:flex-none">
+                            @foreach (\App\Support\PlayerAssist::STRATEGIES as $strategy)
+                                <option value="{{ $strategy }}">{{ \App\Support\PlayerAssist::strategyLabel($strategy) }}</option>
+                            @endforeach
+                        </select>
+                        <button type="button" x-on:click="$wire.autoFill(strategy)" wire:loading.attr="disabled" wire:target="autoFill"
+                            class="h-8 rounded-lg bg-club px-3 text-xs font-bold text-club-ink shadow-sm transition active:scale-95 disabled:opacity-60">{{ __('Fill') }}</button>
+                        <span class="basis-full text-[11px] text-ui-muted">{{ __('Only free places in every competition. Your picks stay, tired and resting players are skipped. You can change everything afterwards.') }}</span>
+                    </div>
+                @endif
 
                 {{-- Wybór typu rozgrywek, do którego trafia kliknięty zawodnik (albo tylko nazwa, gdy wybór jest wyżej na stronie) --}}
                 @if ($open && !$chooser && $active)

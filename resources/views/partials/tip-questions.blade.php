@@ -20,6 +20,9 @@
     // Odpowiedzi kibiców pokazujemy dopiero po zamknięciu typowania, żeby nikt nie typował pod tłum.
     $crowd = $open ? [] : \App\Support\Questions::crowd($questions->pluck('id'));
     $md = $this->matchday;
+    // Podpowiedzi (18.12.2026): poprzednia odpowiedź na to samo pytanie z banku; „Jak poprzednio” dla pytań bez odpowiedzi.
+    $previous = $open ? $this->previousAnswers : [];
+    $likeBefore = collect($previous)->keys()->reject(fn ($id) => $answers->has($id))->count();
 @endphp
 
 <section data-share-target class="flex flex-col gap-2.5 rounded-2xl border border-ui-line bg-ui-surface p-4">
@@ -82,6 +85,24 @@
             @endif
         </div>
 
+        {{-- Szybkie odpowiedzi (18.12.2026): jak poprzednio i propozycja podziału na atak i obronę --}}
+        @if ($open && ($likeBefore > 0 || $answers->count() > 1))
+            <div class="flex flex-wrap gap-1.5">
+                @if ($likeBefore > 0)
+                    <button type="button" wire:click="answerLikeBefore" wire:loading.attr="disabled" wire:target="answerLikeBefore"
+                        class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-ui-line bg-ui-raised px-2.5 text-xs font-semibold transition hover:border-club/50 active:scale-95">
+                        <x-ui.icon name="arrow-path" variant="micro" class="size-3.5 text-club" />{{ __('Answer like before') }} <span class="tabular-nums text-ui-muted">({{ $likeBefore }})</span>
+                    </button>
+                @endif
+                @if ($answers->count() > 1)
+                    <button type="button" wire:click="suggestSplit" wire:loading.attr="disabled" wire:target="suggestSplit" title="{{ __('Half of your answered questions go to attack and the rest to defence, at random.') }}"
+                        class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-ui-line bg-ui-raised px-2.5 text-xs font-semibold transition hover:border-club/50 active:scale-95">
+                        <x-ui.icon name="scale" variant="micro" class="size-3.5 text-club" />{{ __('Random split') }}
+                    </button>
+                @endif
+            </div>
+        @endif
+
         @foreach ($questions as $question)
             @php
                 $mine = $answers->get($question->id);
@@ -102,7 +123,15 @@
                 ])>
                 <div class="flex min-w-0 flex-1 items-start gap-1.5 text-[13px]">
                     <span class="w-4 shrink-0 font-semibold tabular-nums text-ui-muted">{{ $loop->iteration }}.</span>
-                    <span class="min-w-0 flex-1 font-medium leading-snug">{{ $question->text }}</span>
+                    <span class="min-w-0 flex-1 font-medium leading-snug">{{ $question->text }}
+                        @if ($was = $previous[$question->id] ?? null)
+                            {{-- Poprzednia odpowiedź na to samo pytanie z banku --}}
+                            <span class="ms-1 inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-ui-raised px-1.5 align-middle text-[10px] font-semibold text-ui-muted" title="{{ __('Your answer last time') }}">
+                                {{ __('Last time') }}: {{ $was['answer'] ? __('Yes') : __('No') }}
+                                <x-ui.icon :name="$was['side'] === 'defense' ? 'shield' : 'swords'" variant="micro" class="size-3" />
+                            </span>
+                        @endif
+                    </span>
                     @if ($result)
                         <x-ui.chip :variant="$result[0]">{{ $result[1] }}</x-ui.chip>
                     @elseif ($question->correct !== null)
