@@ -197,10 +197,22 @@ new #[Layout('layouts::public')] class extends Component {
             ]);
             $fullMatch = \App\Support\Designation::value('rest_hours_4');
             $scale = max(170, $fullMatch + 20);
-            // Zmęczony („na żółto”): w chwili gwizdka zostało najwyżej tyle godzin regeneracji; 0 = zasada wyłączona
-            $tiredHours = \App\Support\Designation::value('tired_threshold_hours');
-            $tiredFactor = rtrim(rtrim(number_format(\App\Support\Designation::number('tired_rest_factor'), 1, ',', ''), '0'), ',');
-            $isTired = fn (float $after) => $tiredHours > 0 && $after > 0 && $after < $fullMatch && $fullMatch - $after <= $tiredHours;
+            // Baterie (18.12.2026): kreski według godzin do pełnego naładowania w chwili gwizdka.
+            $barsAfter = fn (float $after) => $after === 0.0 || $after === 0 ? 4 : \App\Support\Squad::bars((int) ceil(max(0, $fullMatch - $after)));
+            $factorText = fn (int $bars) => \App\Support\ClubStats::experience(\App\Support\Squad::restFactor($bars));
+            $batteryLegend = [
+                [4, __('4 bars (blue): fully charged.')],
+                [3, __('3 bars (green): up to :hours h left, next charging ×:factor.', ['hours' => \App\Support\Designation::value('battery_bar_3'), 'factor' => $factorText(3)])],
+                [2, __('2 bars (yellow): up to :hours h left, next charging ×:factor.', ['hours' => \App\Support\Designation::value('battery_bar_2'), 'factor' => $factorText(2)])],
+                [1, __('1 bar (orange): up to :hours h left, next charging ×:factor. The last bar you can pick.', ['hours' => \App\Support\Designation::value('battery_bar_1'), 'factor' => $factorText(1)])],
+                [0, __('Empty (red): up to :hours h left, cannot play.', ['hours' => \App\Support\Designation::value('battery_empty')])],
+                [-1, __('Empty and greyed out: more than :hours h left, cannot play.', ['hours' => \App\Support\Designation::value('battery_empty')])],
+            ];
+            // Mnożniki ładowania: kreski w chwili gwizdka razy rodzaj rozgrywek (mnożą się).
+            $competitionFactors = [
+                ['trophy', __('Liga Legend (two duels): charging ×:factor.', ['factor' => \App\Support\ClubStats::experience(\App\Support\Designation::number('battery_legends_factor'))])],
+                ['hand-raised', __('Friendly: charging ×:factor, lighter than in other competitions.', ['factor' => \App\Support\ClubStats::experience(\App\Support\Designation::number('battery_friendly_factor'))])],
+            ];
             $examples = [
                 [__('Sunday 15:00'), 0, __('Kickoff of the matchday. Your player plays the whole match (90 min).')],
                 [__('Wednesday 18:00'), 75, null],
@@ -209,16 +221,16 @@ new #[Layout('layouts::public')] class extends Component {
         @endphp
         <div id="recovery" class="scroll-mt-24 space-y-5 rounded-2xl border border-ui-line bg-ui-surface p-5">
             <div class="flex items-start gap-3">
-                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500"><x-ui.icon name="clock" class="size-6" /></span>
+                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-600/15 text-ui-muted"><x-battery :bars="3" class="!h-4 !w-7" /></span>
                 <div>
-                    <p class="font-display text-lg font-semibold">{{ __('How recovery works') }}</p>
-                    <p class="mt-1 text-sm text-ui-muted">{{ __('Like in real football: a player who played needs time to recover before he can play for your club again. The longer he was on the pitch, the longer it takes.') }}</p>
+                    <p class="font-display text-lg font-semibold">{{ __('How fitness works') }}</p>
+                    <p class="mt-1 text-sm text-ui-muted">{{ __('Like in real football: a player who played has to recharge his battery. The longer he was on the pitch, the longer it takes. What counts is the battery at the kickoff.') }}</p>
                 </div>
             </div>
 
             {{-- 1. Ile trwa regeneracja: czas gry => godziny --}}
             <div class="space-y-2">
-                <p class="text-xs font-bold uppercase tracking-wider text-ui-muted">1. {{ __('Time on the pitch decides how long the recovery takes') }}</p>
+                <p class="text-xs font-bold uppercase tracking-wider text-ui-muted">1. {{ __('Time on the pitch decides how long the battery charges') }}</p>
                 {{-- Legenda zegara czasu gry: ten sam symbol co przy zawodniku na stronie typowania --}}
                 <div class="rounded-xl bg-ui-raised/60 p-3">
                     <p class="text-sm">{{ __('The clock next to a player shows his time on the pitch: the filled part of the circle is the part of the match he played.') }}</p>
@@ -237,14 +249,20 @@ new #[Layout('layouts::public')] class extends Component {
                         </div>
                     @endforeach
                 </div>
-                <p class="text-xs text-ui-muted">{{ __('A substitute who did not come on needs no recovery.') }}</p>
-                {{-- Zmęczony („na żółto”): może grać, ale po meczu regeneruje się dłużej --}}
-                @if ($tiredHours > 0)
-                    <div class="flex items-start gap-3 rounded-xl border border-amber-400/60 bg-amber-50 p-3 text-sm dark:border-amber-400/40 dark:bg-amber-500/10">
-                        <x-plaster class="mt-0.5 size-5" />
-                        <span><b>{{ __('Almost recovered (yellow):') }}</b> {{ __('if at the kickoff at most :hours h of his recovery are left, he can play and counts normally, but after this match he needs :factor times longer to recover. Handy before a break in the season.', ['hours' => $tiredHours, 'factor' => $tiredFactor]) }}</span>
-                    </div>
-                @endif
+                <p class="text-xs text-ui-muted">{{ __('Hours to a full battery. A substitute who did not come on does not need charging.') }}</p>
+                {{-- Baterie: kreski według godzin do pełnego naładowania; liczy się stan w chwili gwizdka --}}
+                <div class="space-y-1.5 rounded-xl bg-ui-raised/60 p-3 text-sm">
+                    <p class="font-semibold">{{ __('Battery: what counts is the state at the kickoff') }}</p>
+                    <ul class="grid gap-1.5 sm:grid-cols-2">
+                        @foreach ($batteryLegend as [$bars, $text])
+                            <li class="grid grid-cols-[1.75rem_1fr] items-center gap-2"><span class="grid place-items-center"><x-battery :bars="$bars" /></span><span>{{ $text }}</span></li>
+                        @endforeach
+                        @foreach ($competitionFactors as [$icon, $text])
+                            <li class="grid grid-cols-[1.75rem_1fr] items-center gap-2"><span class="grid place-items-center"><x-ui.icon :name="$icon" variant="micro" class="size-4 text-club" /></span><span>{{ $text }}</span></li>
+                        @endforeach
+                    </ul>
+                    <p class="text-xs text-ui-muted">{{ __('The multipliers depend on the battery at the kickoff and multiply with the competition, e.g. 2 bars in Liga Legend: ×:a × :b.', ['a' => \App\Support\ClubStats::experience(\App\Support\Squad::restFactor(2)), 'b' => \App\Support\ClubStats::experience(\App\Support\Designation::number('battery_legends_factor'))]) }}</p>
+                </div>
             </div>
 
             {{-- 2. Przykład na osi czasu --}}
@@ -253,7 +271,7 @@ new #[Layout('layouts::public')] class extends Component {
                 <div class="relative h-24 sm:h-20">
                     {{-- Oś i pasek regeneracji --}}
                     <div class="absolute inset-x-0 top-4 h-3 rounded-full bg-ui-raised"></div>
-                    <div class="absolute left-0 top-4 h-3 rounded-full bg-gradient-to-r from-red-600 via-orange-500 to-yellow-400" style="width: {{ round($fullMatch / $scale * 100, 2) }}%"></div>
+                    <div class="absolute left-0 top-4 h-3 rounded-full" style="width: {{ round($fullMatch / $scale * 100, 2) }}%; background: linear-gradient(90deg, #71717a 0%, #dc2626 {{ round(100 - \App\Support\Designation::value('battery_empty') / max(1, $fullMatch) * 100, 1) }}%, #f97316 {{ round(100 - \App\Support\Designation::value('battery_bar_1') / max(1, $fullMatch) * 100, 1) }}%, #eab308 {{ round(100 - \App\Support\Designation::value('battery_bar_2') / max(1, $fullMatch) * 100, 1) }}%, #16a34a {{ round(100 - \App\Support\Designation::value('battery_bar_3') / max(1, $fullMatch) * 100, 1) }}%, #2563eb 100%)"></div>
                     <div class="absolute top-0 -translate-x-1/2 text-[11px] font-bold tabular-nums text-ui-ink" style="left: {{ round($fullMatch / $scale * 100, 2) }}%">{{ $fullMatch }} h</div>
                     @foreach ($examples as [$when, $after])
                         @php
@@ -262,7 +280,7 @@ new #[Layout('layouts::public')] class extends Component {
                         @endphp
                         {{-- Pierwszy znacznik przy lewej krawędzi, żeby podpis nie wychodził poza ramkę na telefonie --}}
                         <div @class(['absolute top-2.5 flex flex-col', 'items-start' => $after === 0, '-translate-x-1/2 items-center' => $after !== 0]) style="left: {{ $after === 0 ? 0 : min(94, $left) }}%">
-                            <span class="size-6 rounded-full border-4 border-ui-surface {{ $after === 0 ? 'bg-club' : ($ready ? 'bg-green-600' : ($isTired($after) ? 'bg-amber-400' : 'bg-red-600')) }}"></span>
+                            <span class="size-6 rounded-full border-4 border-ui-surface {{ $after === 0 ? 'bg-club' : '' }}" @if ($after !== 0) style="background-color: {{ \App\Support\Squad::BATTERY_COLORS[$barsAfter($after)] }}" @endif></span>
                             <span class="mt-1 whitespace-nowrap text-center text-[11px] font-semibold leading-tight">{{ $when }}</span>
                             @if ($after > 0)
                                 <span class="whitespace-nowrap text-[11px] tabular-nums text-ui-muted">+{{ str_replace('.', ',', (string) $after) }} h</span>
@@ -278,24 +296,24 @@ new #[Layout('layouts::public')] class extends Component {
                         <div @class([
                             'rounded-xl border p-3 text-sm',
                             'border-club/40 bg-club/5' => $after === 0,
-                            'border-red-500/40 bg-red-500/5' => $after > 0 && !$ready && !$isTired($after),
-                            'border-amber-400/60 bg-amber-400/10' => $isTired($after),
+                            'border-red-500/40 bg-red-500/5' => $after > 0 && !$ready && $barsAfter($after) < 1,
+                            'border-amber-400/60 bg-amber-400/10' => $after > 0 && !$ready && $barsAfter($after) >= 1,
                             'border-green-500/40 bg-green-500/5' => $after > 0 && $ready,
                         ])>
                             <p class="flex items-center gap-2 font-semibold">{{ $when }}
-                                @if ($isTired($after))
-                                    <x-plaster />
+                                @if ($after > 0)
+                                    <x-battery :bars="$barsAfter($after)" />
                                 @endif
                             </p>
                             <p class="mt-0.5 text-ui-muted">
                                 @if ($after === 0)
                                     {{ $what }}
-                                @elseif ($isTired($after))
-                                    {{ __('Almost recovered (:hours h left): he can play and counts, but afterwards he needs :factor times longer to recover.', ['hours' => str_replace('.', ',', (string) ($fullMatch - $after)), 'factor' => $tiredFactor]) }}
                                 @elseif ($ready)
-                                    {{ __('Recovered: you can pick him again.') }}
+                                    {{ __('Fully charged: you can pick him again.') }}
+                                @elseif ($barsAfter($after) >= 1)
+                                    {{ __(':bars/4 bars (:hours h left): he can play and counts, but afterwards he charges ×:factor longer.', ['bars' => $barsAfter($after), 'hours' => str_replace('.', ',', (string) ($fullMatch - $after)), 'factor' => $factorText($barsAfter($after))]) }}
                                 @else
-                                    {{ __('Still recovering: if you pick him, the pick gives nothing.') }}
+                                    {{ __('Battery empty: if you pick him, the pick gives nothing.') }}
                                 @endif
                             </p>
                         </div>
@@ -309,9 +327,9 @@ new #[Layout('layouts::public')] class extends Component {
                 <ul class="grid gap-2 text-sm sm:grid-cols-2">
                     @foreach ([
                         ['flag', __('Counted from the kickoff of the matchday in which you fielded him, not from the end of the match.')],
-                        ['squares-2x2', __('Recovery counts in your club in all competitions at once.')],
-                        ['x-circle', __('A recovering player in your squad gives no points and no experience, but takes a place. Swap him for someone else.')],
-                        ['eye', __('On the tipping page a recovering player has a coloured badge with the time when he is ready again.')],
+                        ['squares-2x2', __('The battery counts in your club in all competitions at once.')],
+                        ['x-circle', __('A player with an empty battery in your squad gives no points and no experience, but takes a place. Swap him for someone else.')],
+                        ['eye', __('On the tipping page every player has a battery. Hold a player to see when he gets the next bar.')],
                     ] as [$icon, $text])
                         <li class="flex items-start gap-2 rounded-xl bg-ui-raised/60 p-3">
                             <x-ui.icon :name="$icon" variant="mini" class="mt-0.5 size-4 shrink-0 text-club" />

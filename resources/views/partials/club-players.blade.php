@@ -184,8 +184,13 @@
                             </td>
                             <td x-show="cols.status" x-cloak class="px-4 py-2 text-right text-xs">
                                 @if ($club['free_at'])
-                                    <span style="{{ \App\Support\Squad::lockStyle(\App\Support\Squad::hoursLeft($club['free_at'])) }}" class="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold">
-                                        {{ __('available from :date', ['date' => \Illuminate\Support\Carbon::createFromTimestamp($club['free_at'], config('app.timezone'))->format('d.m, H:i')]) }}
+                                    {{-- Bateria i czas do następnej kreski (18.12.2026) --}}
+                                    @php $b = \App\Support\Squad::battery($club['free_at']); @endphp
+                                    <span class="inline-flex items-center gap-1.5" title="{{ \App\Support\Squad::batteryTitle($b) }}">
+                                        <x-battery :bars="$b['bars']" />
+                                        <span style="{{ \App\Support\Squad::lockStyle($b['hours']) }}" class="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold">
+                                            {{ __('next bar :date', ['date' => now()->addHours(max(1, $b['next']))->timezone(config('app.timezone'))->format('d.m, H:i')]) }}
+                                        </span>
                                     </span>
                                 @else
                                     <span class="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-green-600 dark:text-green-400"><span class="size-1.5 rounded-full bg-green-500"></span>{{ __('Ready to play') }}</span>
