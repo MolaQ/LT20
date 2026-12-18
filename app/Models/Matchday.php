@@ -5,12 +5,14 @@ namespace App\Models;
 use App\Enums\MatchCompetition;
 use App\Enums\MatchdayStatus;
 use App\Support\Audit;
+use App\Support\PageCache;
 use App\Support\ScoreLine;
 use App\Support\SystemFeed;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Kolejka sezonu z jednym rzeczywistym meczem Lecha.
@@ -143,6 +145,65 @@ class Matchday extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Wstawia pustą kolejkę przed tę kolejkę, np. sparing Lecha dopisany przed otwartymi już meczami pucharowymi.
+     * Najbliższa pusta kolejka za tą (bez rywala, terminu i typów) dostaje numer tej kolejki, a ta kolejka
+     * i kolejne aż do pustej przesuwają się o jeden numer dalej. Typy, pytania, składy, sparingi graczy
+     * i publikacja są przypięte do kolejki (matchday_id), więc jadą razem ze swoim meczem.
+     * Terminarze rozgrywek (rundy) zostają przy numerach, więc runda tej kolejki przypada teraz na wstawiony mecz.
+     *
+     * @return self pusta kolejka z numerem tej kolejki (do uzupełnienia meczem)
+     *
+     * @throws \DomainException gdy za tą kolejką nie ma pustej albo po drodze jest kolejka rozegrana
+     */
+    public function insertBefore(): self
+    {
+        $number = $this->number;
+
+        $free = DB::transaction(function () use ($number): self {
+            $later = self::where('season_id', $this->season_id)->where('number', '>=', $number)->orderBy('number')->lockForUpdate()->get();
+
+            $free = $later->first(fn (self $m) => $m->number > $number && $m->isEmptySlot());
+
+            if ($free === null) {
+                throw new \DomainException(__('There is no empty matchday after matchday :number. Clear one of the later matchdays first.', ['number' => $number]));
+            }
+
+            $moving = $later->filter(fn (self $m) => $m->number < $free->number);
+
+            if ($moving->contains(fn (self $m) => $m->status === MatchdayStatus::Played)) {
+                throw new \DomainException(__('A played matchday cannot be moved.'));
+            }
+
+            // Unikalny klucz (season_id, number): najpierw numery tymczasowe, potem docelowe.
+            foreach ($moving as $m) {
+                self::whereKey($m->id)->update(['number' => $m->number + 100]);
+            }
+
+            self::whereKey($free->id)->update(['number' => $number]);
+
+            foreach ($moving as $m) {
+                self::whereKey($m->id)->update(['number' => $m->number + 1]);
+            }
+
+            return $free;
+        });
+
+        PageCache::flush();
+        Audit::log('matchday.inserted', null, [], ['number' => $number, 'moved' => $free->number - $number], Season::find($this->season_id)?->title);
+
+        return $free->fresh();
+    }
+
+    /** Pusta kolejka: bez rywala i terminu (co najwyżej „mecz bez nazwy”), nierozegrana i bez typów. */
+    public function isEmptySlot(): bool
+    {
+        return blank($this->opponent)
+            && $this->kickoff_at === null
+            && $this->status !== MatchdayStatus::Played
+            && ! $this->hasTips();
     }
 
     public function season(): BelongsTo
