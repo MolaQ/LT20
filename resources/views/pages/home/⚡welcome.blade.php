@@ -773,26 +773,29 @@ new #[Layout('layouts::public')] class extends Component {
         @if ($duel = $this->duel)
             @php $duelPlayed = $duel['home_goals'] !== null && $duel['away_goals'] !== null; @endphp
             <button type="button" wire:click="$dispatch('show-duel', { id: {{ $duel['fixture_id'] }} })" title="{{ __('Match details') }}"
-                class="comp-banner group block w-full overflow-hidden rounded-2xl px-4 py-4 text-left shadow-md transition hover:-translate-y-px hover:shadow-lg sm:px-6"
+                class="comp-banner group relative block w-full overflow-hidden rounded-2xl px-4 py-4 text-left shadow-md transition hover:-translate-y-px hover:shadow-lg sm:px-6 sm:py-5"
                 style="{{ \App\Support\CompetitionColors::style($duel['key']) }}">
+                {{-- Duże herby w tle po bokach, jak w kafelkach meczów (18.12.2026) --}}
+                <x-crest :user-id="$duel['home_user']" :bot="$duel['home_bot']" :size="200" class="pointer-events-none absolute -bottom-12 -left-8 -rotate-12 opacity-20 sm:-bottom-20 sm:left-[3%] sm:origin-bottom-left sm:scale-150" />
+                <x-crest :user-id="$duel['away_user']" :bot="$duel['away_bot']" :size="200" class="pointer-events-none absolute -bottom-12 -right-8 rotate-12 opacity-20 sm:-bottom-20 sm:right-[3%] sm:origin-bottom-right sm:scale-150" />
                 <div class="relative mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] font-bold uppercase tracking-widest">
                     <span class="flex items-center gap-1.5"><x-ui.icon name="bolt" variant="micro" class="comp-accent" />{{ __('Duel of the matchday') }}</span>
                     <span class="truncate opacity-80">{{ $duel['competition'] }} &middot; {{ __('Matchday :number', ['number' => $this->matchday->number]) }}</span>
                 </div>
-                <div class="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 sm:gap-6">
+                <div class="relative mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 sm:gap-8">
                     @foreach ([['home', 'items-end text-right'], ['away', 'items-start text-left']] as [$side, $align])
                         @if ($side === 'away')
                             <div class="self-center text-center">
                                 @if ($duelPlayed)
-                                    <span class="comp-badge inline-block min-w-14 rounded-xl px-2 py-1 font-display text-2xl font-black tabular-nums shadow sm:min-w-20 sm:px-3 sm:text-3xl">{{ $duel['home_goals'] }}:{{ $duel['away_goals'] }}</span>
+                                    <span class="comp-badge inline-block min-w-14 rounded-xl px-2 py-1 font-display text-2xl font-black tabular-nums shadow sm:min-w-24 sm:px-4 sm:py-1.5 sm:text-4xl">{{ $duel['home_goals'] }}:{{ $duel['away_goals'] }}</span>
                                 @else
                                     <span class="font-display text-2xl font-black opacity-80">VS</span>
                                 @endif
                             </div>
                         @endif
                         <div class="flex min-w-0 flex-col gap-1.5 {{ $align }}">
-                            <x-crest :user-id="$duel[$side . '_user']" :bot="$duel[$side . '_bot']" :size="44" class="drop-shadow" />
-                            <span class="line-clamp-2 w-full break-words font-display text-sm font-bold leading-tight sm:text-xl {{ $duel[$side . '_bot'] ? 'italic' : '' }}">{{ $duel[$side] }}</span>
+                            <x-crest :user-id="$duel[$side . '_user']" :bot="$duel[$side . '_bot']" :size="56" class="drop-shadow-lg sm:my-2 sm:scale-125 {{ $side === 'home' ? 'sm:origin-right' : 'sm:origin-left' }}" />
+                            <span class="line-clamp-2 w-full break-words font-display text-sm font-bold leading-tight sm:text-2xl {{ $duel[$side . '_bot'] ? 'italic' : '' }}">{{ $duel[$side] }}</span>
                             @if ($duel[$side . '_note'] !== '')
                                 <span class="text-[11px] font-semibold opacity-80">{{ $duel[$side . '_note'] }} {{ __('place') }}</span>
                             @endif

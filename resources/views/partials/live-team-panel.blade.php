@@ -401,11 +401,13 @@
                                         default => ['possible', __('waiting')],
                                     };
                                 @endphp
-                                <div class="flex items-center gap-2 border-t border-ui-line py-1.5 first:border-t-0">
+                                {{-- Rozstrzygnięcie na żywo (18.12.2026): gdy pytanie zmieni się z „czeka” na trafione albo pudło, wiersz miga (liveQ w app.js, live-q-* w app.css) --}}
+                                <div class="flex items-center gap-2 rounded-lg border-t border-ui-line py-1.5 first:border-t-0"
+                                    @if ($live) x-data="liveQ" data-key="{{ $sideKey }}-{{ md5($q['text']) }}" data-state="{{ $q['status'] }}" @if (($side['user_id'] ?? null) !== null && $side['user_id'] === auth()->id()) data-own="1" @endif @endif>
                                     <span class="min-w-0 flex-1 leading-snug">{{ $q['text'] }}</span>
                                     <span class="flex w-16 shrink-0 flex-col items-center gap-0.5 text-center">
                                         <span class="text-[11px] font-bold">{{ $q['answer'] ? __('Yes') : __('No') }}</span>
-                                        <span class="w-full rounded-md px-1 text-[11px] font-semibold {{ $chip[$state] }}" @if ($missed && $q['status'] === 'hit') title="{{ __('hit, but wiped') }}" @endif>{{ $label }}</span>
+                                        <span data-q-chip class="w-full rounded-md px-1 text-[11px] font-semibold {{ $chip[$state] }}" @if ($missed && $q['status'] === 'hit') title="{{ __('hit, but wiped') }}" @endif>{{ $label }}</span>
                                     </span>
                                 </div>
                             @empty

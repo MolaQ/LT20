@@ -624,6 +624,87 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    // Pytanie w panelu pojedynku na żywo (partials/live-team-panel, 18.12.2026): po odświeżeniu danych, gdy pytanie
+    // przejdzie z „czeka” na trafione albo pudło, wiersz miga: trafienie zielone z pieczątką na plakietce, pudło czerwone
+    // z drżeniem. U właściciela zespołu do tego wibracja, a przy trafieniu krótkie konfetti.
+    Alpine.data('liveQ', () => ({
+        key: '',
+        state: '',
+        observer: null,
+        init() {
+            this.key = this.$el.dataset.key || '';
+            this.state = this.$el.dataset.state || '';
+            this.observer = new MutationObserver(() => this.check());
+            this.observer.observe(this.$el, { attributes: true, attributeFilter: ['data-state', 'data-key'] });
+        },
+        destroy() {
+            this.observer?.disconnect();
+        },
+        check() {
+            const key = this.$el.dataset.key || '';
+            const next = this.$el.dataset.state || '';
+            const was = this.key === key ? this.state : null;
+            this.key = key;
+            this.state = next;
+            if (was !== 'open' || (next !== 'hit' && next !== 'miss') || reducedMotion()) {
+                return;
+            }
+            const el = this.$el;
+            const flash = next === 'hit' ? 'live-q-hit' : 'live-q-miss';
+            el.classList.remove('live-q-hit', 'live-q-miss');
+            void el.offsetWidth;
+            el.classList.add(flash);
+            setTimeout(() => el.classList.remove(flash), 2200);
+            if (el.dataset.own) {
+                vibrate();
+                if (next === 'hit') {
+                    confetti(45);
+                }
+            }
+        },
+    }));
+
+    // To samo dla zwiniętej listy pytań na karcie strony w oknie pojedynku (partials/live-side-card): data-state to
+    // „trafione|pudła”; przybyło pudło = mignięcie czerwone, przybyło trafienie = zielone.
+    Alpine.data('liveQSet', () => ({
+        key: '',
+        state: '',
+        observer: null,
+        init() {
+            this.key = this.$el.dataset.key || '';
+            this.state = this.$el.dataset.state || '';
+            this.observer = new MutationObserver(() => this.check());
+            this.observer.observe(this.$el, { attributes: true, attributeFilter: ['data-state', 'data-key'] });
+        },
+        destroy() {
+            this.observer?.disconnect();
+        },
+        check() {
+            const key = this.$el.dataset.key || '';
+            const next = this.$el.dataset.state || '';
+            const was = this.key === key ? this.state : next;
+            this.key = key;
+            this.state = next;
+            const [hits, misses] = was.split('|').map(Number);
+            const [hits2, misses2] = next.split('|').map(Number);
+            const flash = misses2 > misses ? 'live-q-miss' : hits2 > hits ? 'live-q-hit' : null;
+            if (!flash || reducedMotion()) {
+                return;
+            }
+            const el = this.$el;
+            el.classList.remove('live-q-hit', 'live-q-miss');
+            void el.offsetWidth;
+            el.classList.add(flash);
+            setTimeout(() => el.classList.remove(flash), 2200);
+            if (el.dataset.own) {
+                vibrate();
+                if (flash === 'live-q-hit') {
+                    confetti(45);
+                }
+            }
+        },
+    }));
+
     // Klapka tablicy jak na starym dworcu (odliczanie na stronie głównej): przy zmianie cyfry górna połówka
     // ze starą cyfrą opada, a dolna z nową dochodzi do końca. CSS: .flap w app.css.
     Alpine.data('uiFlap', (initial) => ({
