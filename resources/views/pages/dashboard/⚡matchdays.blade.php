@@ -402,6 +402,34 @@ new class extends Component {
         $this->dispatch('ui-toast', variant: 'success', text: __('Matchday :number is published, tipping is open.', ['number' => $matchday->number]));
     }
 
+    /**
+     * „Wstaw mecz przed”: np. sparing dopisany przed otwartymi już meczami Ligi Europy.
+     * Ta kolejka i kolejne przesuwają się o numer dalej (razem z typami), a jej numer dostaje najbliższa pusta kolejka,
+     * którą od razu otwieramy w formularzu do uzupełnienia meczem.
+     */
+    public function insertBefore(int $id): void
+    {
+        $this->authorizeAbility(Permission::SeasonEdit);
+
+        $matchday = $this->findMatchday($id);
+
+        if (!$this->canChange($matchday)) {
+            return;
+        }
+
+        try {
+            $free = $matchday->insertBefore();
+        } catch (\DomainException $e) {
+            $this->dispatch('ui-toast', text: $e->getMessage(), variant: 'warning');
+
+            return;
+        }
+
+        unset($this->matchdays, $this->stats, $this->progress, $this->accuracy);
+        $this->dispatch('ui-toast', variant: 'success', text: __('Matchday :number is empty now, the next matchdays moved by one. Fill in the new match.', ['number' => $free->number]));
+        $this->edit($free->id);
+    }
+
     private function findMatchday(int $id): Matchday
     {
         return Matchday::where('season_id', $this->seasonId)->findOrFail($id);
@@ -618,6 +646,13 @@ new class extends Component {
                                 <x-ui.btn size="sm" icon="pencil-square" wire:click="edit({{ $matchday->id }})"
                                     :variant="$matchday->isFilled() || $draft ? 'filled' : 'primary'">
                                     {{ $matchday->isFilled() ? __('Edit match') : __('Fill in') }}
+                                </x-ui.btn>
+                            @endif
+                            @if ($canEdit && !$played && $matchday->isFilled())
+                                <x-ui.btn size="sm" variant="ghost" icon="arrows-up-down" wire:click="insertBefore({{ $matchday->id }})"
+                                    :title="__('Adds an empty matchday before this one, e.g. for a friendly announced later. This and the next matchdays move by one, tips stay with their matches.')"
+                                    wire:confirm="{{ __('Insert a match before matchday :number? This matchday and the next ones move by one number, tips stay with their matches.', ['number' => $matchday->number]) }}">
+                                    {{ __('Insert match before') }}
                                 </x-ui.btn>
                             @endif
                             <x-ui.btn size="sm" variant="ghost" icon="question-mark-circle" :href="route('dashboard.questions', ['sezon' => $this->season->number, 'kolejka' => $matchday->number])" wire:navigate>
