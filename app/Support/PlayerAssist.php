@@ -28,29 +28,35 @@ final class PlayerAssist
     /** Zasady dla zmęczonych (plaster): nigdy, tylko na mecze z botem, gdy brakuje innych, jak pozostali. */
     public const TIRED_RULES = ['never', 'bots', 'last', 'always'];
 
+    /** Grupy rozgrywek w ustawieniach asystenta (kolejność domyślna = kolejność wypełniania): typy wyników i sparingi. */
+    public const GROUPS = ['league', 'cup', 'champions', 'legends', 'friendly'];
+
     /** Podział stron pytań: zostaw (jak poprzednio albo ręcznie) albo losuj. */
     public const SIDE_RULES = ['keep', 'random'];
 
     /**
      * Ustawienia asystenta gracza z domyślnymi wartościami.
      *
-     * sets: strategia dla typu rozgrywek ('global' = jak strategia globalna).
+     * sets: strategia dla grupy rozgrywek (GROUPS; bez wpisu = jak strategia globalna), order: kolejność wypełniania grup.
      *
-     * @return array{strategy: string, sets: array<string, string>, tired: string, like_before: bool, sides: string}
+     * @return array{strategy: string, sets: array<string, string>, order: list<string>, tired: string, like_before: bool, sides: string}
      */
     public static function prefs(User $user): array
     {
         $saved = is_array($user->assist_prefs) ? $user->assist_prefs : [];
         $sets = [];
         foreach (is_array($saved['sets'] ?? null) ? $saved['sets'] : [] as $set => $strategy) {
-            if (CompetitionType::tryFrom((string) $set) && in_array($strategy, self::STRATEGIES, true)) {
+            if (in_array((string) $set, self::GROUPS, true) && in_array($strategy, self::STRATEGIES, true)) {
                 $sets[(string) $set] = $strategy;
             }
         }
+        $order = array_values(array_intersect(is_array($saved['order'] ?? null) ? array_map('strval', $saved['order']) : [], self::GROUPS));
+        $order = array_values(array_unique([...$order, ...self::GROUPS]));
 
         return [
             'strategy' => in_array($saved['strategy'] ?? null, self::STRATEGIES, true) ? $saved['strategy'] : 'experience',
             'sets' => $sets,
+            'order' => $order,
             'tired' => in_array($saved['tired'] ?? null, self::TIRED_RULES, true) ? $saved['tired'] : 'bots',
             'like_before' => (bool) ($saved['like_before'] ?? true),
             'sides' => in_array($saved['sides'] ?? null, self::SIDE_RULES, true) ? $saved['sides'] : 'keep',
@@ -61,11 +67,11 @@ final class PlayerAssist
      * Zapisuje ustawienia asystenta (nieznane wartości wracają do domyślnych).
      *
      * @param  array<string, mixed>  $prefs
-     * @return array{strategy: string, sets: array<string, string>, tired: string, like_before: bool, sides: string}
+     * @return array{strategy: string, sets: array<string, string>, order: list<string>, tired: string, like_before: bool, sides: string}
      */
     public static function savePrefs(User $user, array $prefs): array
     {
-        $user->assist_prefs = array_intersect_key($prefs, array_flip(['strategy', 'sets', 'tired', 'like_before', 'sides']));
+        $user->assist_prefs = array_intersect_key($prefs, array_flip(['strategy', 'sets', 'order', 'tired', 'like_before', 'sides']));
         $clean = self::prefs($user);
         $user->assist_prefs = $clean;
         $user->save();
@@ -76,7 +82,7 @@ final class PlayerAssist
     /**
      * Jeden przycisk: wolne miejsca w składach, a potem puste odpowiedzi jak poprzednio i strony pytań według ustawień.
      *
-     * @param  array{strategy: string, sets: array<string, string>, tired: string, like_before: bool, sides: string}  $prefs
+     * @param  array{strategy: string, sets: array<string, string>, order: list<string>, tired: string, like_before: bool, sides: string}  $prefs
      * @return array{players: int, answers: int, sides: int}
      */
     public static function fillAll(User $user, Matchday $matchday, array $prefs): array
@@ -130,7 +136,7 @@ final class PlayerAssist
      * i odpoczywających. Stan zawodnika liczony w chwili gwizdka kolejki. Zmęczeni według $prefs['tired']:
      * never (pomijani), bots (tylko w rozgrywkach, gdzie rywalem jest bot), last (na końcu kolejki), always (jak inni).
      *
-     * @param  array{strategy: string, sets: array<string, string>, tired: string, like_before: bool, sides: string}  $prefs
+     * @param  array{strategy: string, sets: array<string, string>, order: list<string>, tired: string, like_before: bool, sides: string}  $prefs
      */
     public static function fillSquad(User $user, Matchday $matchday, array $prefs): int
     {
@@ -149,8 +155,14 @@ final class PlayerAssist
         $taken = [];
         $added = 0;
 
-        foreach (PlayerCompetitions::types($user->id, $matchday->season_id, $matchday->number) as $set) {
-            $strategy = $prefs['sets'][$set->value] ?? $prefs['strategy'];
+        // Kolejność wypełniania według ustawień: najpierw grupa z góry listy (sparing gra w wolnym typie rozgrywek).
+        $friendlies = Friendlies::friendlySetsInRound($user->id, $matchday->season_id, $matchday->number);
+        $group = fn (CompetitionType $set): string => in_array($set->value, $friendlies, true) ? 'friendly' : $set->value;
+        $types = PlayerCompetitions::types($user->id, $matchday->season_id, $matchday->number);
+        usort($types, fn (CompetitionType $a, CompetitionType $b) => array_search($group($a), $prefs['order'], true) <=> array_search($group($b), $prefs['order'], true));
+
+        foreach ($types as $set) {
+            $strategy = $prefs['sets'][$group($set)] ?? $prefs['strategy'];
             $vsBots = ($opponents[$set->value] ?? []) !== [] && collect($opponents[$set->value])->every(fn (array $rival) => $rival['bot']);
             $ordered = match ($tired) {
                 'always' => self::order($strategy, array_merge($pool, $tiredPool), $club, $user, $matchday),

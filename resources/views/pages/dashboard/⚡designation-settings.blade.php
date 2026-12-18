@@ -45,9 +45,14 @@ new class extends Component {
                 $step === 1 ? __('Hours of recovery from the kickoff of the matchday in which the club fielded the player, for every playing time. A whole half counts in full, part of a half as half of it.') : null,
                 0, 500, 1,
             ]])->all() + [
-                // Zmęczony zawodnik (19.11.2026): koniec regeneracji blisko, może grać, ale następna regeneracja dłuższa.
-                'tired_threshold_hours' => [__('Almost recovered: hours left'), __('A player who at the kickoff needs at most this many hours to finish his recovery can play, but his next recovery is longer. 0 turns it off.'), 0, 500, 1],
-                'tired_rest_factor' => [__('Almost recovered: recovery multiplier'), __('How many times longer the recovery after his match is.'), 1, 5, 0.5],
+                // Baterie (18.12.2026): progi kresek (godziny do pełnego naładowania) i mnożniki następnego ładowania.
+                'battery_bar_3' => [__('3 bars: up to hours left'), __('Battery bars count the hours left to a full charge. 4 bars: fully charged.'), 1, 500, 1],
+                'battery_bar_2' => [__('2 bars: up to hours left'), null, 1, 500, 1],
+                'battery_bar_1' => [__('1 bar: up to hours left'), __('The last bar a player can be picked with.'), 1, 500, 1],
+                'battery_empty' => [__('Empty battery: up to hours left'), __('More hours left means an injury.'), 1, 1000, 1],
+                'battery_factor_3' => [__('Next charging with 3 bars: multiplier'), __('Counted from the bars at the kickoff.'), 1, 5, 0.1],
+                'battery_factor_2' => [__('Next charging with 2 bars: multiplier'), null, 1, 5, 0.1],
+                'battery_factor_1' => [__('Next charging with 1 bar: multiplier'), null, 1, 5, 0.1],
             ],
             __('Experience') => [
                 'exp_start' => [__('Starting eleven'), __('Experience decides drawn cup ties before the tip time.'), 0, 10, 0.5],

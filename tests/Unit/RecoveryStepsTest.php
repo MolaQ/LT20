@@ -17,8 +17,8 @@ test('the playing time maps to one of eight recovery steps', function () {
 test('every step takes its own hours from the settings', function () {
     $settings = array_map('floatval', Designation::DEFAULTS);
 
-    expect(MatchReport::restHours(2, 0, $settings))->toBe(130)
-        ->and(MatchReport::restHours(0, 1, $settings))->toBe(40)
+    expect(MatchReport::restHours(2, 0, $settings))->toBe(192)
+        ->and(MatchReport::restHours(0, 1, $settings))->toBe(48)
         ->and(MatchReport::restHours(4, 0, ['rest_hours_8' => 300.0] + $settings))->toBe(300)
         ->and(MatchReport::restHours(0, 0, $settings))->toBe(0);
 });

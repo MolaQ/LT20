@@ -227,7 +227,7 @@ class Guide
      * @param  array<string, int|string>  $replace
      */
     /**
-     * Zasada regeneracji po meczu (19.11.2026): godziny dla czasów gry i zmęczony zawodnik, liczby z ustawień (Designation).
+     * Zasada kondycji (18.12.2026, baterie): godziny ładowania dla czasów gry, kreski i mnożniki, liczby z ustawień (Designation).
      * Też w migracji dla zasad z panelu.
      *
      * @return array<int, array{0: string, 1: string}>
@@ -235,19 +235,16 @@ class Guide
     public static function recoveryRules(?string $locale = null): array
     {
         $h = fn (int $step): string => Designation::value('rest_hours_'.$step).' h';
-        $factor = rtrim(rtrim(number_format(Designation::number('tired_rest_factor'), 1, ',', ''), '0'), ',');
+        $f = fn (int $bars): string => ClubStats::experience(Squad::restFactor($bars));
 
-        $body = '<p>'.self::text('A Lech player who played needs recovery in your club before he can play for it again. It is counted from the kickoff of the matchday in which you fielded him and depends on his time on the pitch:', [], $locale).'</p><ul>'
+        $body = '<p>'.self::text('Every player has fitness, shown as a battery. After a match in which he played, he charges in your club from the kickoff of the matchday in which you fielded him. The longer he played, the longer it takes to charge fully:', [], $locale).'</p><ul>'
             .'<li>'.self::text('less than 45 min: :a, 45 min: :b,', ['a' => $h(1), 'b' => $h(2)], $locale).'</li>'
             .'<li>'.self::text('less than 90 min: :a, 90 min: :b,', ['a' => $h(3), 'b' => $h(4)], $locale).'</li>'
             .'<li>'.self::text('with extra time: less than 105 min: :a, 105 min: :b, less than 120 min: :c, 120 min: :d.', ['a' => $h(5), 'b' => $h(6), 'c' => $h(7), 'd' => $h(8)], $locale).'</li>'
-            .'</ul><p>'.self::text('A substitute who did not come on needs no recovery. Recovery counts in your club in all competitions at once. A player still recovering at the kickoff gives nothing: no points and no experience.', [], $locale).'</p>';
+            .'</ul><p>'.self::text('Bars: 4 (blue) fully charged, 3 (green) up to :b3 h left, 2 (yellow) up to :b2 h, 1 (orange) up to :b1 h, empty (red) up to :empty h, longer means an injury.', ['b3' => Designation::value('battery_bar_3'), 'b2' => Designation::value('battery_bar_2'), 'b1' => Designation::value('battery_bar_1'), 'empty' => Designation::value('battery_empty')], $locale).'</p>'
+            .'<p>'.self::text('What counts is the battery at the kickoff. With 1-3 bars he plays and counts normally, but his next charging takes longer: ×:f3 with 3 bars, ×:f2 with 2, ×:f1 with 1. With an empty battery or an injury the pick gives nothing: no points and no experience. A substitute who did not come on does not need charging. Fitness counts in your club in all competitions at once.', ['f3' => $f(3), 'f2' => $f(2), 'f1' => $f(1)], $locale).'</p>';
 
-        if (Designation::value('tired_threshold_hours') > 0) {
-            $body .= '<p><strong>'.self::text('Almost recovered (yellow):', [], $locale).'</strong> '.self::text('if at the kickoff at most :hours h of his recovery are left, he plays and counts normally, but after that match he recovers :factor times longer.', ['hours' => Designation::value('tired_threshold_hours'), 'factor' => $factor], $locale).'</p>';
-        }
-
-        return [[self::text('Recovery', [], $locale), $body]];
+        return [[self::text('Fitness', [], $locale), $body]];
     }
 
     /**

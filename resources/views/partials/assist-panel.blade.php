@@ -2,7 +2,8 @@
     Asystent typowania (18.12.2026, tryby automatu dla graczy): domyślnie zwinięty (nagłówek, przycisk i podsumowanie).
     Ustawienia w jednej siatce wierszy (ikona, nazwa, wybór): strategia globalna, strategia dla każdego typu rozgrywek,
     zmęczeni (bateria), pytania jak poprzednio, strony pytań. Jeden przycisk „Uzupełnij wszystko” (Support\PlayerAssist::fillAll).
-    Parametry: $prefs (PlayerAssist::prefs), $sets (wartość => CompetitionType), $setNames, $colors.
+    Grupy rozgrywek (ligi, Puchar Polski, puchary europejskie, Liga Legend, sparingi) zawsze wszystkie, w kolejności
+    wypełniania ustawianej strzałkami. Parametry: $prefs (PlayerAssist::prefs), $setNames, $seasonId.
 --}}
 @php
     $strategyOptions = [
@@ -11,23 +12,32 @@
         'least' => ['icon' => 'arrow-trending-up', 'tone' => 'text-sky-500', 'label' => __('Least experienced'), 'hint' => __('A chance for those who play less often in your club.')],
         'random' => ['icon' => 'arrows-right-left', 'tone' => 'text-violet-500', 'label' => __('Random'), 'hint' => __('A draw from the available players.')],
     ];
-    $setOptions = ['global' => ['icon' => 'globe-europe-africa', 'tone' => 'text-ui-muted', 'label' => __('Like the global one'), 'hint' => __('Uses the global strategy above.')]] + $strategyOptions;
+    $setOptions = ['global' => ['icon' => 'globe-europe-africa', 'tone' => 'text-ui-muted', 'label' => __('Global'), 'hint' => __('Uses the global strategy above.')]] + $strategyOptions;
     $tiredOptions = [
-        'never' => ['battery' => [0, 'empty'], 'label' => __('Never'), 'hint' => __('Tired players are always skipped.')],
+        'never' => ['battery' => 0, 'label' => __('Never'), 'hint' => __('Tired players are always skipped.')],
         'bots' => ['icon' => 'cpu-chip', 'tone' => 'text-sky-500', 'label' => __('Only against bots'), 'hint' => __('Tired players only where your rival is a bot.')],
-        'last' => ['battery' => [60, 'tired'], 'label' => __('When others are missing'), 'hint' => __('First the rested players, the tired ones fill the gaps.')],
-        'always' => ['battery' => [100, 'full'], 'label' => __('Like everybody else'), 'hint' => __('The strategy decides, tiredness does not matter.')],
+        'last' => ['battery' => 2, 'label' => __('When others are missing'), 'hint' => __('First the rested players, the tired ones fill the gaps.')],
+        'always' => ['battery' => 4, 'label' => __('Like everybody else'), 'hint' => __('The strategy decides, tiredness does not matter.')],
     ];
+    $baseColors = \App\Support\PlayerCompetitions::colors((int) auth()->id(), (int) $seasonId);
+    $groups = [];
+    foreach (\App\Support\PlayerAssist::GROUPS as $group) {
+        $type = \App\Enums\CompetitionType::tryFrom($group);
+        $groups[$group] = [
+            'label' => $group === 'friendly' ? __('Friendlies') : ($setNames[$group] ?? $type?->scoreSetLabel() ?? $group),
+            'color' => $group === 'friendly' ? \App\Support\Friendlies::COLORS : ($baseColors[$group] ?? ['league' => 'league_1', 'cup' => 'cup', 'champions' => 'champions', 'legends' => 'legends'][$group]),
+        ];
+    }
     $alpinePrefs = $prefs;
     $alpinePrefs['sets'] = [];
-    foreach ($sets as $setValue => $set) {
-        $alpinePrefs['sets'][$setValue] = $prefs['sets'][$setValue] ?? 'global';
+    foreach ($groups as $group => $info) {
+        $alpinePrefs['sets'][$group] = $prefs['sets'][$group] ?? 'global';
     }
-    $row = 'grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,9.5rem)] sm:grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,11rem)] items-center gap-2.5 rounded-xl border border-ui-line bg-ui-surface px-2.5 py-2 shadow-sm';
+    $row = 'grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,11rem)] items-center gap-2.5 rounded-xl border border-ui-line bg-ui-surface px-2.5 py-2 shadow-sm';
     $chip = 'inline-flex h-6 items-center gap-1 rounded-full bg-ui-surface px-2 shadow-sm ring-1 ring-ui-line/60';
 @endphp
 
-<div x-data="{ prefs: @js($alpinePrefs), open: false, menu: null }" class="rounded-2xl border border-club/25 bg-gradient-to-br from-club/[0.07] to-transparent">
+<div x-data="{ prefs: @js($alpinePrefs), open: false, menu: null, move(group, step) { const i = this.prefs.order.indexOf(group); const j = i + step; if (i < 0 || j < 0 || j >= this.prefs.order.length) return; this.prefs.order.splice(i, 1); this.prefs.order.splice(j, 0, group) } }" class="rounded-2xl border border-club/25 bg-gradient-to-br from-club/[0.07] to-transparent">
     {{-- Nagłówek: ikona, nazwa i opis w jednej kolumnie, przycisk po prawej (na telefonie pod spodem na całą szerokość) --}}
     <div class="grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 p-3 sm:grid-cols-[2.25rem_minmax(0,1fr)_auto]">
         <span class="grid size-9 place-items-center rounded-xl bg-club text-club-ink shadow-sm"><x-ui.icon name="sparkles" variant="mini" class="size-5" /></span>
@@ -52,7 +62,7 @@
             @endforeach
             <span x-show="Object.values(prefs.sets).some(v => v !== 'global')" class="{{ $chip }}"><x-ui.icon name="squares-2x2" variant="micro" class="size-3.5 text-club" />{{ __('Own per competition') }}</span>
             @foreach ($tiredOptions as $value => $option)
-                <span x-show="prefs.tired === '{{ $value }}'" class="{{ $chip }}"><x-battery :level="60" tone="tired" class="!h-2.5 !w-[18px]" />{{ $option['label'] }}</span>
+                <span x-show="prefs.tired === '{{ $value }}'" class="{{ $chip }}"><x-battery :bars="2" class="!h-2.5 !w-[18px]" />{{ $option['label'] }}</span>
             @endforeach
             <span x-show="prefs.like_before" class="{{ $chip }}"><x-ui.icon name="arrow-path" variant="micro" class="size-3.5 text-club" />{{ __('Answer like before') }}</span>
             <span x-show="prefs.sides === 'random'" class="{{ $chip }}"><x-ui.icon name="swords" class="size-3.5 text-orange-500" /><x-ui.icon name="shield" class="-ms-1 size-3.5 text-sky-500" />{{ __('Random sides') }}</span>
@@ -68,27 +78,38 @@
                 <span class="grid place-items-center"><x-ui.icon name="globe-europe-africa" variant="mini" class="size-5 text-club" /></span>
                 <span class="min-w-0">
                     <span class="block text-[13px] font-semibold leading-tight">{{ __('Global strategy') }}</span>
-                    <span class="block text-[11px] leading-snug text-ui-muted">{{ __('For every competition without its own choice.') }}</span>
+                    <span class="hidden text-[11px] leading-snug text-ui-muted sm:block">{{ __('For every competition without its own choice.') }}</span>
                 </span>
                 @include('partials.assist-dropdown', ['model' => 'prefs.strategy', 'menuKey' => 'strategy', 'options' => $strategyOptions])
             </div>
-            @foreach ($sets as $setValue => $set)
-                <div class="{{ $row }}" wire:key="assist-set-{{ $setValue }}">
-                    <span class="comp-chip grid size-6 place-items-center justify-self-center rounded-md" style="{{ \App\Support\CompetitionColors::style($colors[$setValue] ?? 'league_1') }}"><x-ui.icon name="trophy" variant="micro" class="size-3.5" /></span>
-                    <span class="min-w-0 truncate text-[13px] font-semibold">{{ $setNames[$setValue] ?? $set->scoreSetLabel() }}</span>
-                    @include('partials.assist-dropdown', ['model' => "prefs.sets['".$setValue."']", 'menuKey' => 'set-'.$setValue, 'options' => $setOptions, 'compact' => true])
-                </div>
-            @endforeach
+            <div class="flex items-center gap-1.5 px-0.5 pt-1 text-[11px] text-ui-muted"><x-ui.icon name="arrows-up-down" variant="micro" class="size-3.5" />{{ __('Order: players go first to the competitions at the top.') }}</div>
+            <div class="flex flex-col gap-1.5">
+                @foreach ($groups as $group => $info)
+                    <div class="grid grid-cols-[1.5rem_1.75rem_minmax(0,1fr)_minmax(0,9.5rem)] items-center gap-2 rounded-xl border border-ui-line bg-ui-surface py-2 pe-2.5 ps-1.5 shadow-sm sm:grid-cols-[1.5rem_1.75rem_minmax(0,1fr)_minmax(0,11rem)]"
+                        :style="'order:' + prefs.order.indexOf('{{ $group }}')" wire:key="assist-group-{{ $group }}">
+                        {{-- Strzałki kolejności (na telefonie łatwiejsze niż przeciąganie) --}}
+                        <span class="flex flex-col">
+                            <button type="button" x-on:click="move('{{ $group }}', -1)"
+                                :disabled="prefs.order.indexOf('{{ $group }}') === 0" class="grid h-4 place-items-center rounded text-ui-muted hover:text-club disabled:opacity-25" aria-label="{{ __('Move up') }}"><x-ui.icon name="chevron-up" variant="micro" class="size-4" /></button>
+                            <button type="button" x-on:click="move('{{ $group }}', 1)"
+                                :disabled="prefs.order.indexOf('{{ $group }}') === prefs.order.length - 1" class="grid h-4 place-items-center rounded text-ui-muted hover:text-club disabled:opacity-25" aria-label="{{ __('Move down') }}"><x-ui.icon name="chevron-down" variant="micro" class="size-4" /></button>
+                        </span>
+                        <span class="comp-chip grid size-6 place-items-center justify-self-center rounded-md" style="{{ \App\Support\CompetitionColors::style($info['color']) }}"><x-ui.icon :name="$group === 'friendly' ? 'hand-raised' : 'trophy'" variant="micro" class="size-3.5" /></span>
+                        <span class="min-w-0 truncate text-[13px] font-semibold">{{ $info['label'] }}</span>
+                        @include('partials.assist-dropdown', ['model' => "prefs.sets['".$group."']", 'menuKey' => 'set-'.$group, 'options' => $setOptions, 'compact' => true])
+                    </div>
+                @endforeach
+            </div>
         </div>
 
         {{-- Kondycja: zmęczeni (żółta bateria w chwili gwizdka) --}}
         <div class="space-y-1.5">
-            <div class="flex items-center gap-1.5 px-0.5 text-[11px] font-bold uppercase tracking-wide text-ui-muted"><x-battery :level="60" tone="tired" class="!h-2.5 !w-[18px]" />{{ __('Fitness') }}</div>
+            <div class="flex items-center gap-1.5 px-0.5 text-[11px] font-bold uppercase tracking-wide text-ui-muted"><x-battery :bars="2" class="!h-2.5 !w-[18px]" />{{ __('Fitness') }}</div>
             <div class="{{ $row }}">
-                <span class="grid place-items-center"><x-battery :level="60" tone="tired" /></span>
+                <span class="grid place-items-center"><x-battery :bars="2" /></span>
                 <span class="min-w-0">
                     <span class="block text-[13px] font-semibold leading-tight">{{ __('Tired players') }}</span>
-                    <span class="block text-[11px] leading-snug text-ui-muted">{{ __('Counted at the kickoff. Resting players are never picked.') }}</span>
+                    <span class="hidden text-[11px] leading-snug text-ui-muted sm:block">{{ __('Counted at the kickoff. Resting players are never picked.') }}</span>
                 </span>
                 @include('partials.assist-dropdown', ['model' => 'prefs.tired', 'menuKey' => 'tired', 'options' => $tiredOptions])
             </div>

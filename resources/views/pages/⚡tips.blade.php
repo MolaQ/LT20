@@ -409,9 +409,9 @@ new #[Layout('layouts::public')] class extends Component {
      * Stan każdych rozgrywek gracza (kafelki „Twoje rozgrywki”): barwy, wystawieni zawodnicy i pytania zestawu
      * (stan każdego pytania: attack / defense = odpowiedź z bonusem ataku / obrony, null = pominięte).
      *
-     * 18.11.2026: suma doświadczenia wystawionych w klubie gracza i średnia forma (MatchReport::formTotals) na kafelek.
+     * 18.11.2026: suma doświadczenia wystawionych w klubie gracza; 18.12.2026: średnia kresek baterii w chwili gwizdka (kondycja).
      *
-     * @return list<array{set: string, label: string, style: string, players: list<string>, max: int, experience: float, form: float|null, questions: list<string|null>, summary: array{answered: int, attack: int, defense: int}}>
+     * @return list<array{set: string, label: string, style: string, players: list<string>, max: int, experience: float, fitness: float|null, questions: list<string|null>, summary: array{answered: int, attack: int, defense: int}}>
      */
     #[Computed]
     public function setStatus(): array
@@ -426,9 +426,11 @@ new #[Layout('layouts::public')] class extends Component {
         $questions = $this->allQuestions->groupBy('score_set');
         $max = (int) \App\Support\Designation::value('max_players');
         $experience = \App\Support\Squad::clubExperience((int) auth()->id(), null);
-        $form = \App\Support\MatchReport::formTotals();
+        $locks = \App\Support\Squad::locks(auth()->id(), null, $this->matchday);
+        $matchday = $this->matchday;
+        $bars = fn ($id) => max(0, \App\Support\Squad::barsAtKickoff($locks[$id] ?? null, $matchday));
 
-        return collect($this->questionSets)->map(function (array $set, string $value) use ($picks, $names, $answers, $questions, $max, $experience, $form) {
+        return collect($this->questionSets)->map(function (array $set, string $value) use ($picks, $names, $answers, $questions, $max, $experience, $bars) {
             $mine = $answers->get($value, collect());
             $ids = collect($picks[$value] ?? []);
 
@@ -439,7 +441,7 @@ new #[Layout('layouts::public')] class extends Component {
                 'players' => $ids->map(fn ($id) => (string) ($names[$id] ?? '?'))->values()->all(),
                 'max' => $max,
                 'experience' => (float) $ids->sum(fn ($id) => (float) ($experience[$id] ?? 0)),
-                'form' => $ids->isEmpty() ? null : (float) $ids->avg(fn ($id) => (float) ($form[$id] ?? 0)),
+                'fitness' => $ids->isEmpty() ? null : round((float) $ids->avg($bars), 1),
                 'questions' => $questions->get($value, collect())->map(fn ($q) => $mine->get($q->id)?->side)->values()->all(),
                 'summary' => \App\Support\Questions::summary($mine),
             ];

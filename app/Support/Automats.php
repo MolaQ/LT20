@@ -17,6 +17,7 @@ use App\Models\SeasonTeam;
 use App\Models\Tip;
 use App\Models\User;
 use DomainException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Random\Engine\Mt19937;
@@ -93,9 +94,25 @@ final class Automats
             }
             self::attempt($automat, 'squad', fn () => self::pickSquad($automat, $matchday));
             self::attempt($automat, 'questions', fn () => self::answerQuestions($user, $matchday));
+            self::markSeen($user, $matchday);
         }
 
         $automat->update(['last_matchday_id' => $matchday->id, 'last_run_at' => now()]);
+    }
+
+    /**
+     * „Ostatnio widziany” automatu (18.12.2026): chwila oddania typu w tej kolejce ±5 minut, nigdy w przyszłości.
+     * Zmienia się po każdym oddanym typie, więc automat wygląda w panelu jak gracz, który wpadł wpisać typ.
+     */
+    public static function markSeen(User $user, Matchday $matchday): void
+    {
+        $tipAt = Tip::where('matchday_id', $matchday->id)->where('user_id', $user->id)->value('updated_at');
+        if ($tipAt === null) {
+            return;
+        }
+
+        $seen = Carbon::parse($tipAt)->addSeconds(random_int(-300, 300));
+        DB::table('users')->where('id', $user->id)->update(['last_seen_at' => $seen->greaterThan(now()) ? now() : $seen]);
     }
 
     /**

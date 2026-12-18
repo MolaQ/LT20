@@ -7,7 +7,7 @@
     $compact = $compact ?? false;
     $renderIcon = function (array $option, string $size) {
         return isset($option['battery'])
-            ? view('components.battery', ['level' => $option['battery'][0], 'tone' => $option['battery'][1], 'title' => null, 'attributes' => new \Illuminate\View\ComponentAttributeBag()])->render()
+            ? view('components.battery', ['bars' => $option['battery'], 'title' => null, 'attributes' => new \Illuminate\View\ComponentAttributeBag()])->render()
             : view('components.ui.icon', ['name' => $option['icon'], 'variant' => 'mini', 'attributes' => new \Illuminate\View\ComponentAttributeBag(['class' => $size.' '.($option['tone'] ?? '')])])->render();
     };
 @endphp
