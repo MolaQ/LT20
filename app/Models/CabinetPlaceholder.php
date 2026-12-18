@@ -49,7 +49,7 @@ class CabinetPlaceholder extends Model
 
     public function url(): ?string
     {
-        return $this->path ? Storage::disk('public')->url($this->path) : null;
+        return $this->path ? \App\Support\ResponsiveImage::webp(Storage::disk('public')->url($this->path), \App\Support\HallOfFame::ICON_WIDTH) : null;
     }
 
     /**

@@ -19,7 +19,7 @@
             $height = (int) round(96 * $scale / 100);
             $seasons = array_values($item['seasons'] ?? []);
         @endphp
-        <div class="group relative flex h-full flex-col items-center gap-1.5 overflow-hidden rounded-2xl bg-ui-raised/45 p-4 text-center ring-1 ring-ui-line backdrop-blur-sm transition hover:bg-ui-raised/70"
+        <div class="group relative flex h-full flex-col items-center gap-1.5 overflow-hidden rounded-2xl bg-ui-raised/45 p-4 text-center ring-1 ring-ui-line transition hover:bg-ui-raised/70"
             wire:key="cab-{{ $item['key'] }}">
             {{-- Delikatna poświata za pucharem --}}
             <span @class(['pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(closest-side,rgb(245_158_11/0.16),transparent)]']) aria-hidden="true"></span>

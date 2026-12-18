@@ -692,7 +692,7 @@ new #[Layout('layouts::public')] class extends Component {
                             <div @class(['grid w-full gap-2 sm:gap-3', 'grid-cols-3' => count($tiles) === 3, 'grid-cols-2' => count($tiles) === 2])>
                                 @foreach ($tiles as [$label, $value, $state])
                                     <a href="{{ $tipUrl }}" wire:navigate @class([
-                                        'group relative flex min-h-20 flex-col justify-between gap-2 overflow-hidden rounded-xl border border-white/15 bg-white/10 px-2.5 py-3 text-left shadow-sm backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/15 hover:shadow-md sm:min-h-24 sm:gap-3 sm:px-4 sm:py-3.5',
+                                        'group relative flex min-h-20 flex-col justify-between gap-2 overflow-hidden rounded-xl border border-white/15 bg-white/10 px-2.5 py-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:bg-white/15 hover:shadow-md sm:min-h-24 sm:gap-3 sm:px-4 sm:py-3.5',
                                     ])>
                                         <span @class([
                                             'absolute inset-x-0 top-0 h-1',
@@ -864,9 +864,9 @@ new #[Layout('layouts::public')] class extends Component {
                                 {{-- Zmiana miejsca po ostatniej kolejce --}}
                                 <span class="w-6 shrink-0 text-center text-[10px] font-bold tabular-nums">
                                     @if ($row['move'] > 0)
-                                        <span class="text-green-700 dark:text-green-400" title="{{ __('Up :count places', ['count' => $row['move']]) }}">&#9650;{{ $row['move'] }}</span>
+                                        <span class="text-green-700 dark:text-green-400" data-reveal="up" style="--i: {{ $loop->index }}" title="{{ __('Up :count places', ['count' => $row['move']]) }}">&#9650;{{ $row['move'] }}</span>
                                     @elseif ($row['move'] < 0)
-                                        <span class="text-red-700 dark:text-red-400" title="{{ __('Down :count places', ['count' => -$row['move']]) }}">&#9660;{{ -$row['move'] }}</span>
+                                        <span class="text-red-700 dark:text-red-400" data-reveal="down" style="--i: {{ $loop->index }}" title="{{ __('Down :count places', ['count' => -$row['move']]) }}">&#9660;{{ -$row['move'] }}</span>
                                     @else
                                         <span class="text-ui-muted">&middot;</span>
                                     @endif
@@ -1131,7 +1131,7 @@ new #[Layout('layouts::public')] class extends Component {
         @php
             $trophyIcons = \App\Support\HallOfFame::iconUrls();
         @endphp
-        <section data-share-target class="space-y-3">
+        <section data-share-target class="ui-defer space-y-3">
             <div class="flex flex-wrap items-end justify-between gap-2">
                 <div class="flex items-end gap-3">
                     <div>
@@ -1171,10 +1171,15 @@ new #[Layout('layouts::public')] class extends Component {
 
 
     {{-- Newsy z panelu z ocenami kciukami: siatka 3 x 5 z paginacją --}}
-    <livewire:pages::home.news />
+    {{-- ui-defer (18.12.2026): przeglądarka rysuje te sekcje dopiero, gdy zbliżą się do ekranu --}}
+    <div class="ui-defer">
+        <livewire:pages::home.news />
+    </div>
 
     {{-- Liczby serwisu: osobny komponent, żeby odświeżanie co minutę nie przeliczało całej strony głównej (szybkość, 02.12.2026) --}}
-    <livewire:pages::home.site-numbers />
+    <div class="ui-defer">
+        <livewire:pages::home.site-numbers />
+    </div>
 
     <x-table-criteria />
 </div>

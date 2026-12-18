@@ -327,10 +327,15 @@ final class HallOfFame
         return self::$scales;
     }
 
-    /** @return array<string, string> klucz trofeum => adres ikony */
+    /** Szerokość lżejszej kopii WebP ikony trofeum (pokazujemy je najwyżej w ~110 px, więc z zapasem na ekrany 2x). */
+    public const ICON_WIDTH = 256;
+
+    /** @return array<string, string> klucz trofeum => adres ikony (lekka kopia WebP, gdy się da) */
     public static function iconUrls(): array
     {
-        return TrophyIcon::pluck('path', 'key')->map(fn ($path) => asset('storage/'.$path))->all();
+        return TrophyIcon::pluck('path', 'key')
+            ->map(fn ($path) => (string) ResponsiveImage::webp(asset('storage/'.$path), self::ICON_WIDTH))
+            ->all();
     }
 
     /**

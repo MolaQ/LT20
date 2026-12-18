@@ -41,7 +41,7 @@
     <x-maintenance-notice />
 
     {{-- Szkło (16.12.2026): mocniejsze rozmycie, a po przewinięciu delikatny cień oddzielający nagłówek od treści --}}
-    <header class="sticky top-0 z-20 border-b border-transparent bg-ui-bg/75 backdrop-blur-xl backdrop-saturate-150 transition-shadow lg:border-ui-line"
+    <header class="sticky top-0 z-20 border-b border-transparent bg-ui-bg/75 backdrop-blur-xl backdrop-saturate-150 ui-glass transition-shadow lg:border-ui-line"
         x-data="{ scrolled: window.scrollY > 8 }" x-on:scroll.window.passive="scrolled = window.scrollY > 8" x-bind:class="scrolled && 'shadow-[0_8px_24px_-14px_rgb(0_0_0/0.25)] border-ui-line'">
         <div class="flex items-center gap-2.5 px-4 lg:px-10 pb-2 pt-[calc(1rem+env(safe-area-inset-top))] lg:pb-3 lg:pt-3">
             <a href="{{ route('home') }}" wire:navigate class="flex items-center gap-2.5">

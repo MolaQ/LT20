@@ -55,6 +55,17 @@ final class ResponsiveImage
     }
 
     /**
+     * Jeden lżejszy adres zamiast oryginału (18.12.2026): kopia WebP o szerokości $width (np. ikony trofeów z ChatGPT
+     * wgrywane jako PNG 512 px, a pokazywane najwyżej w ~110 px). Bez kopii zostaje oryginalny adres.
+     */
+    public static function webp(?string $url, int $width): ?string
+    {
+        $srcset = self::forUrl($url, [$width], $width)['srcset'];
+
+        return $srcset === null ? $url : strtok($srcset, ' ');
+    }
+
+    /**
      * @param  list<int>  $sizes
      * @return array{srcset: string|null, width: int|null, height: int|null}
      */

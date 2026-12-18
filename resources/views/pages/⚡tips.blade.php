@@ -1022,7 +1022,8 @@ new #[Layout('layouts::public')] class extends Component {
                     @endif
                     <p class="flex items-center justify-center gap-1.5 text-center text-xs text-lech-100">
                         @if ($this->tip)
-                            <x-ui.icon name="check-circle" variant="micro" class="text-green-400" />
+                            {{-- Po każdym zapisie ikona wskakuje na nowo (nowy klucz = nowy element, 18.12.2026) --}}
+                            <span wire:key="tip-saved-{{ $this->tip->saved_at->getTimestamp() }}" class="ui-pop inline-flex"><x-ui.icon name="check-circle" variant="micro" class="text-green-400" /></span>
                             {{ __('Saved tip: :score, last change :time.', ['score' => $this->tip->score($md->is_home), 'time' => $this->tip->saved_at->translatedFormat('j F, H:i:s')]) }}
                         @else
                             {{ __('You have not tipped this matchday yet.') }}

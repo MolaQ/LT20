@@ -662,7 +662,22 @@
     background: linear-gradient(140deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.04));
     box-shadow: 0 14px 30px -16px rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.15);
     backdrop-filter: blur(6px);
+}
+/* Oddech kafelka przez opacity pseudo-elementu (18.12.2026), bez animowanego cienia. */
+.tip-tile::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: 0 0 0 8px rgb(252 211 77 / 0.14);
+    opacity: 0;
     animation: tip-breathe 2.4s ease-in-out infinite;
+}
+/* Na telefonie złoty refleks obiega kafelek dwa razy i staje (gradient stożkowy przelicza się w każdej klatce). */
+@media (pointer: coarse) {
+    .tip-tile::before { animation-iteration-count: 2; }
 }
 .tip-tile::before {
     content: "";
@@ -702,7 +717,7 @@
     animation: tip-flap 0.7s ease-out both;
 }
 @keyframes tip-breathe {
-    50% { box-shadow: 0 0 0 8px rgb(252 211 77 / 0.14); }
+    50% { opacity: 1; }
 }
 @keyframes tip-tile-out {
     to { transform: translateY(-30px) rotateX(70deg) scale(0.85); opacity: 0; filter: blur(4px); }
@@ -719,7 +734,7 @@
     100% { transform: rotateX(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-    .tip-tile, .tip-tile::before, .tip-tile-out, .tip-sweep, .tip-revealed .tip-counter, .tip-revealed .tip-counter .ui-num {
+    .tip-tile, .tip-tile::before, .tip-tile::after, .tip-tile-out, .tip-sweep, .tip-revealed .tip-counter, .tip-revealed .tip-counter .ui-num {
         animation: none;
     }
     .tip-sweep { display: none; }
@@ -732,8 +747,16 @@
     background: linear-gradient(110deg, var(--color-lech-950), var(--club-primary) 45%, var(--color-lech-950));
 }
 
+/* 18.12.2026: pulsowanie przez transform i opacity pseudo-elementu (bez przeliczania cienia w każdej klatce). */
 .live-dot {
-    box-shadow: 0 0 0 0 rgb(239 68 68 / 0.7);
+    position: relative;
+}
+.live-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: rgb(239 68 68 / 0.6);
     animation: live-ping 1.4s ease-out infinite;
 }
 
@@ -749,14 +772,10 @@
 }
 
 @keyframes live-ping {
-    70% {
-        box-shadow: 0 0 0 10px rgb(239 68 68 / 0);
-    }
-
-    100% {
-        box-shadow: 0 0 0 0 rgb(239 68 68 / 0);
-    }
+    from { transform: scale(1); opacity: 0.8; }
+    70%, to { transform: scale(2.6); opacity: 0; }
 }
+
 
 @media (prefers-reduced-motion: reduce) {
     .live-dot {
@@ -1857,13 +1876,23 @@
 .ui-celebrate {
     position: relative;
     box-shadow: 0 0 0 2px var(--club-accent), 0 0 18px -2px color-mix(in srgb, var(--club-accent) 70%, transparent);
+}
+/* Poświata pulsuje przez opacity pseudo-elementu (18.12.2026), cień rysuje się raz. */
+.ui-celebrate::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: 0 0 28px 2px color-mix(in srgb, var(--club-accent) 55%, transparent);
+    opacity: 0;
     animation: ui-celebrate 2.4s ease-in-out infinite;
 }
 @keyframes ui-celebrate {
-    50% { box-shadow: 0 0 0 2px var(--club-accent), 0 0 28px 2px color-mix(in srgb, var(--club-accent) 55%, transparent); }
+    50% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .ui-celebrate { animation: none; }
+    .ui-celebrate::after { animation: none; }
 }
 
 /* Mieniący się przycisk (16.12.2026, np. „Umów sparing”): co kilka sekund przelatuje po nim błysk, a poświata
@@ -1872,7 +1901,7 @@
     position: relative;
     overflow: hidden;
     isolation: isolate;
-    animation: ui-shimmer-glow 2.8s ease-in-out infinite;
+    box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.35);
 }
 .ui-shimmer::after {
     content: '';
@@ -1887,10 +1916,44 @@
     0%, 55% { transform: translateX(-120%); }
     85%, 100% { transform: translateX(120%); }
 }
-@keyframes ui-shimmer-glow {
-    0%, 100% { box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.35), 0 0 0 0 color-mix(in srgb, currentColor 0%, transparent); }
-    50% { box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.35), 0 0 18px 2px rgb(255 255 255 / 0.35); }
+@media (prefers-reduced-motion: reduce) {
+    .ui-shimmer::after { animation: none; }
+}
+
+/* Telefon (18.12.2026): rozmycie pod przyklejonym nagłówkiem i dolnym menu przelicza się przy każdej klatce
+   przewijania i na słabszych telefonach przycina. Na ekranach dotykowych pełne, prawie nieprzezroczyste tło bez rozmycia. */
+@media (pointer: coarse) {
+    .ui-glass {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background-color: var(--ui-bg);
+    }
+}
+
+/* Sekcje pod pierwszym ekranem (18.12.2026): przeglądarka rysuje je dopiero, gdy zbliżą się do ekranu. */
+.ui-defer {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 640px;
+}
+
+/* Lekkie wejścia (18.12.2026, resources/js/reveal.js): element z data-reveal dostaje is-in, gdy pierwszy raz
+   pojawi się na ekranie. Tylko transform i opacity, raz, bez pętli. Strzałki zmiany miejsca wjeżdżają z góry albo z dołu. */
+[data-reveal="up"].is-in {
+    display: inline-block;
+    animation: ui-reveal-up 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+    animation-delay: calc(var(--i, 0) * 40ms);
+}
+[data-reveal="down"].is-in {
+    display: inline-block;
+    animation: ui-reveal-down 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+    animation-delay: calc(var(--i, 0) * 40ms);
+}
+@keyframes ui-reveal-up {
+    from { transform: translateY(6px); opacity: 0; }
+}
+@keyframes ui-reveal-down {
+    from { transform: translateY(-6px); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .ui-shimmer, .ui-shimmer::after { animation: none; }
+    [data-reveal].is-in { animation: none; }
 }
