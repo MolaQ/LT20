@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Schema;
  * Barwy rozgrywek: tło (gradient bg1 -> bg2), akcent (obwódki, litery, korona, ramka trofeum) i tekst na tle.
  * Klucz to Competition::trophyKey() (league_1 … league_11, cup, champions, europa, conference, legends),
  * więc barwy są spójne z trofeami. Domyślne wartości poniżej, zmiany z panelu (dashboard/competition-colors)
- * w tabeli competition_colors. Zasada: tła bez żółtego, pomarańczowego i czerwonego, złoto tylko jako akcent.
+ * w tabeli competition_colors. Ligi płyną jak tęcza (18.12.2026): Ekstraklasa niebieska, przez turkus i zieleń do
+ * bursztynu, pomarańczu i czerwieni (V liga, Okręgowa, A klasa), potem brąz (B klasa), czerń (C klasa) i kreda (podwórkowa).
  * Użycie w widokach: style="{{ CompetitionColors::style($key) }}" i klasy comp-banner, comp-badge, comp-chip (app.css).
  */
 class CompetitionColors
@@ -23,12 +24,12 @@ class CompetitionColors
         'league_3' => ['bg1' => '#134e4a', 'bg2' => '#0d9488', 'accent' => '#ccfbf1', 'ink' => '#ffffff'],
         'league_4' => ['bg1' => '#14532d', 'bg2' => '#16a34a', 'accent' => '#dcfce7', 'ink' => '#ffffff'],
         'league_5' => ['bg1' => '#365314', 'bg2' => '#65a30d', 'accent' => '#ecfccb', 'ink' => '#ffffff'],
-        'league_6' => ['bg1' => '#1f3a4d', 'bg2' => '#3d6a85', 'accent' => '#dbeafe', 'ink' => '#ffffff'],
-        'league_7' => ['bg1' => '#3b2a20', 'bg2' => '#6b4f3a', 'accent' => '#ecd9bd', 'ink' => '#ffffff'],
-        'league_8' => ['bg1' => '#1e293b', 'bg2' => '#475569', 'accent' => '#e2e8f0', 'ink' => '#ffffff'],
-        'league_9' => ['bg1' => '#52525b', 'bg2' => '#8b8b94', 'accent' => '#fafafa', 'ink' => '#ffffff'],
-        'league_10' => ['bg1' => '#c9ccd3', 'bg2' => '#eceef2', 'accent' => '#3f4654', 'ink' => '#1f2430'],
-        'league_11' => ['bg1' => '#1c1c1f', 'bg2' => '#3a3a40', 'accent' => '#f5f5f0', 'ink' => '#f5f5f0'],
+        'league_6' => ['bg1' => '#713f12', 'bg2' => '#ca8a04', 'accent' => '#fef3c7', 'ink' => '#ffffff'],
+        'league_7' => ['bg1' => '#7c2d12', 'bg2' => '#ea580c', 'accent' => '#ffedd5', 'ink' => '#ffffff'],
+        'league_8' => ['bg1' => '#7f1d1d', 'bg2' => '#dc2626', 'accent' => '#fee2e2', 'ink' => '#ffffff'],
+        'league_9' => ['bg1' => '#3b2414', 'bg2' => '#8b5a2b', 'accent' => '#f5deb3', 'ink' => '#ffffff'],
+        'league_10' => ['bg1' => '#0a0a0a', 'bg2' => '#27272a', 'accent' => '#f5f5f0', 'ink' => '#f5f5f0'],
+        'league_11' => ['bg1' => '#d6d3d1', 'bg2' => '#fafaf9', 'accent' => '#44403c', 'ink' => '#1c1917'],
         'cup' => ['bg1' => '#0a1733', 'bg2' => '#1e3a8a', 'accent' => '#d7dde6', 'ink' => '#ffffff'],
         'champions' => ['bg1' => '#2e1065', 'bg2' => '#6d28d9', 'accent' => '#e7c35a', 'ink' => '#ffffff'],
         'europa' => ['bg1' => '#0f141c', 'bg2' => '#2b3442', 'accent' => '#f97316', 'ink' => '#ffffff'],
@@ -147,7 +148,7 @@ class CompetitionColors
 
     /**
      * Styl małej kropki rozgrywek (np. w pasku wyboru): gradient tła z obwódką w kolorze akcentu,
-     * żeby jasne barwy (C klasa) też były widoczne na białym tle.
+     * żeby jasne barwy (Liga podwórkowa) też były widoczne na białym tle.
      */
     public static function dotStyle(string $key): string
     {
