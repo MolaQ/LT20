@@ -192,7 +192,7 @@ class Matchday extends Model
         });
 
         PageCache::flush();
-        Audit::log('matchday.inserted', null, [], ['number' => $number, 'moved' => $free->number - $number], $this->season?->title);
+        Audit::log('matchday.inserted', null, [], ['number' => $number, 'moved' => $free->number - $number], Season::find($this->season_id)?->title);
 
         return $free->fresh();
     }
