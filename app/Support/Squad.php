@@ -467,7 +467,9 @@ class Squad
         // Zmęczony (koniec regeneracji blisko): gra normalnie, ale następna regeneracja trwa dłużej.
         $tired = $freeAt !== null && self::isTired($freeAt, $matchday);
         $locked = $freeAt !== null && ! $tired;
-        $factor = $tired ? self::restFactor(self::barsAtKickoff($freeAt, $matchday)) : 1;
+        // Mnożnik ładowania: kreski w chwili gwizdka, a w Lidze Legend (dwa pojedynki) jeszcze battery_legends_factor.
+        $factor = ($tired ? self::restFactor(self::barsAtKickoff($freeAt, $matchday)) : 1)
+            * ($pick->score_set->value === CompetitionType::Legends->value ? max(1, Designation::number('battery_legends_factor')) : 1);
         $r = $report[$pick->lech_player_id] ?? null;
         // W kadrze meczowej (jedenastka albo ławka): doświadczenie za powołanie i kartki; zagrał: reszta dorobku.
         $inSquad = ! $locked && $r !== null;
@@ -558,22 +560,31 @@ class Squad
      * Bateria kondycji teraz (18.12.2026): kreski (4 niebieska, 3 zielona, 2 żółta, 1 pomarańczowa, 0 pusta czerwona,
      * -1 kontuzja), godziny do pełnego naładowania i chwila, od której znów jest do wyboru (1 kreska).
      *
-     * @return array{bars: int, hours: int, selectable_at: int|null}
+     * @return array{bars: int, hours: int, next: int, selectable_at: int|null}
      */
     public static function battery(?int $freeAt): array
     {
         if ($freeAt === null) {
-            return ['bars' => 4, 'hours' => 0, 'selectable_at' => null];
+            return ['bars' => 4, 'hours' => 0, 'next' => 0, 'selectable_at' => null];
         }
 
         $hours = self::hoursLeft($freeAt);
+        $bars = self::bars($hours);
+        // Próg następnej kreski: tyle godzin ładowania zostaje, gdy bateria dostaje kolejną kreskę.
+        $threshold = match ($bars) {
+            4, 3 => 0,
+            2 => Designation::value('battery_bar_3'),
+            1 => Designation::value('battery_bar_2'),
+            0 => Designation::value('battery_bar_1'),
+            default => Designation::value('battery_empty'),
+        };
 
-        return ['bars' => self::bars($hours), 'hours' => $hours, 'selectable_at' => $freeAt - Designation::value('battery_bar_1') * 3600];
+        return ['bars' => $bars, 'hours' => $hours, 'next' => max(0, $hours - $threshold), 'selectable_at' => $freeAt - Designation::value('battery_bar_1') * 3600];
     }
 
     /** Dymek baterii: kreski, godziny do pełnego naładowania i do następnej kreski. */
     /**
-     * @param  array{bars: int, hours: int, selectable_at: int|null}  $battery
+     * @param  array{bars: int, hours: int, next: int, selectable_at: int|null}  $battery
      */
     public static function batteryTitle(array $battery): string
     {
@@ -581,18 +592,14 @@ class Squad
             return __('Fitness :bars/4: fully charged', ['bars' => 4]);
         }
 
-        $threshold = match ($battery['bars']) {
-            3 => 0,
-            2 => Designation::value('battery_bar_3'),
-            1 => Designation::value('battery_bar_2'),
-            0 => Designation::value('battery_bar_1'),
-            default => Designation::value('battery_empty'),
-        };
+        $next = max(1, $battery['next']);
+        $at = fn (int $hours): string => now()->addHours($hours)->timezone(config('app.timezone'))->format('d.m, H:i');
 
-        return __('Fitness :bars/4: fully charged in :hours h, next bar in :next h', [
+        return __('Fitness :bars/4. Next bar: :next_at (in :next h). Full battery: :full_at.', [
             'bars' => max(0, $battery['bars']),
-            'hours' => $battery['hours'],
-            'next' => max(1, $battery['hours'] - $threshold),
+            'next' => $next,
+            'next_at' => $at($next),
+            'full_at' => $at($battery['hours']),
         ]);
     }
 
@@ -623,67 +630,28 @@ class Squad
         return $out;
     }
 
-    /** Kolor odpoczynku według pozostałych godzin: do 36 jasnożółty, do 72 żółty, do 144 pomarańczowy, do 216 czerwony, dalej bordowy. */
+    /** Barwy baterii (18.12.2026): kreski => kolor (niebieska, zielona, żółta, pomarańczowa, czerwona, szara). */
+    public const BATTERY_COLORS = [4 => '#2563eb', 3 => '#16a34a', 2 => '#eab308', 1 => '#f97316', 0 => '#dc2626', -1 => '#71717a'];
+
+    /** Klasy plakietki godzin ładowania w kolorze baterii przy tylu godzinach (klasy w buildzie: @source w app.css). */
     public static function lockColor(int $hours): string
     {
-        return match (true) {
-            $hours < 36 => 'bg-yellow-200 text-zinc-900',
-            $hours < 72 => 'bg-yellow-400 text-zinc-900',
-            $hours < 144 => 'bg-orange-500 text-white',
-            $hours < 216 => 'bg-red-600 text-white',
-            default => 'bg-red-900 text-white',
+        return match (self::bars($hours)) {
+            4 => 'bg-blue-600 text-white',
+            3 => 'bg-green-600 text-white',
+            2 => 'bg-yellow-400 text-zinc-900',
+            1 => 'bg-orange-500 text-white',
+            0 => 'bg-red-600 text-white',
+            default => 'bg-zinc-500 text-white',
         };
     }
 
-    /**
-     * Ciągła skala barw regeneracji (11.12.2026): im później zawodnik wraca, tym ciemniejszy kolor, od jasnożółtego
-     * (za chwilę dostępny) przez pomarańcz i czerwień do bordo (najdłużej). Punkty skali: godziny => RGB.
-     */
-    public const REST_SCALE = [0 => [254, 240, 138], 36 => [250, 204, 21], 72 => [245, 158, 11], 144 => [234, 88, 12], 216 => [220, 38, 38], 288 => [127, 29, 29], 360 => [69, 10, 10]];
-
-    /**
-     * Barwa regeneracji dla liczby godzin do końca: RGB interpolowane między punktami REST_SCALE.
-     *
-     * @return list<int>
-     */
-    public static function restRgb(int $hours): array
-    {
-        $prevH = 0;
-        $prev = self::REST_SCALE[0];
-        foreach (self::REST_SCALE as $h => $rgb) {
-            if ($hours <= $h) {
-                $t = ($hours - $prevH) / max(1, $h - $prevH);
-
-                return array_map(fn ($a, $b) => (int) round($a + ($b - $a) * $t), $prev, $rgb);
-            }
-            [$prevH, $prev] = [$h, $rgb];
-        }
-
-        return $prev;
-    }
-
-    /** Styl plakietki regeneracji: gradient w barwie z REST_SCALE (lekko ciemniejszy na końcu) i czytelny napis. */
+    /** Styl plakietki „dostępny od / pełna bateria”: kolor baterii przy tylu godzinach do pełnego naładowania. */
     public static function lockStyle(int $hours): string
     {
-        [$r, $g, $b] = self::restRgb($hours);
-        $dark = array_map(fn ($c) => (int) round($c * 0.78), [$r, $g, $b]);
-        $ink = (0.299 * $r + 0.587 * $g + 0.114 * $b) > 160 ? '#18181b' : '#ffffff';
+        $color = self::BATTERY_COLORS[self::bars($hours)];
+        $ink = self::bars($hours) === 2 ? '#18181b' : '#ffffff';
 
-        return "background: linear-gradient(135deg, rgb({$r} {$g} {$b}), rgb({$dark[0]} {$dark[1]} {$dark[2]})); color: {$ink};";
+        return "background-color: {$color}; color: {$ink};";
     }
-
-    /** Pasek legendy: cała skala REST_SCALE jako jeden gradient od 0 h do ostatniego punktu. */
-    public static function restLegendGradient(): string
-    {
-        $max = array_key_last(self::REST_SCALE);
-        $stops = [];
-        foreach (self::REST_SCALE as $h => [$r, $g, $b]) {
-            $stops[] = "rgb({$r} {$g} {$b}) ".round($h / max(1, $max) * 100, 1).'%';
-        }
-
-        return 'background: linear-gradient(90deg, '.implode(', ', $stops).');';
-    }
-
-    /** Progi kolorów odpoczynku (legenda): górna granica w godzinach => przykładowa wartość do koloru. */
-    public const REST_LEGEND = [36 => 20, 72 => 50, 144 => 100, 216 => 180, 288 => 250];
 }

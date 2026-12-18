@@ -42,6 +42,8 @@ class Designation
         'battery_factor_3' => 1.1,
         'battery_factor_2' => 1.3,
         'battery_factor_1' => 1.6,
+        // Liga Legend: dwa pojedynki z jednego wyboru, więc ładowanie po niej trwa dłużej.
+        'battery_legends_factor' => 1.25,
         // Doświadczenie, premia za skład: wyjściowa jedenastka, wejście z ławki.
         'exp_start' => 1,
         'exp_sub' => 0.5,

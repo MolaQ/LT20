@@ -1,17 +1,15 @@
 {{--
     Bateria kondycji zawodnika (18.12.2026, zamiast plastra): bars 4 (niebieska, naładowany), 3 (zielona), 2 (żółta),
-    1 (pomarańczowa, ostatnia kreska do wyboru), 0 (pusta, czerwony kontur: nie do wyboru), -1 (kontuzja: czerwony krzyż).
+    1 (pomarańczowa, ostatnia kreska do wyboru), 0 (pusta, czerwony kontur: nie do wyboru), -1 (długie ładowanie:
+    pusta, wyszarzona; bez krzyża i plastra).
     Dane z Support\Squad::battery (stan teraz) albo Squad::barsAtKickoff (stan w chwili gwizdka).
 --}}
 @props(['bars' => 4, 'title' => null])
 @php
     $bars = max(-1, min(4, (int) $bars));
-    $color = match ($bars) { 4 => '#2563eb', 3 => '#16a34a', 2 => '#eab308', 1 => '#f97316', default => '#dc2626' };
+    $color = match ($bars) { 4 => '#2563eb', 3 => '#16a34a', 2 => '#eab308', 1 => '#f97316', 0 => '#dc2626', default => 'currentColor' };
 @endphp
-@if ($bars < 0)
-    <x-injury :title="$title" {{ $attributes }} />
-@else
-<svg viewBox="0 0 22 12" aria-hidden="{{ $title ? 'false' : 'true' }}" @if ($title) role="img" aria-label="{{ $title }}" @endif {{ $attributes->class('h-3 w-[22px] shrink-0') }}>
+<svg viewBox="0 0 22 12" aria-hidden="{{ $title ? 'false' : 'true' }}" @if ($title) role="img" aria-label="{{ $title }}" @endif {{ $attributes->class(['h-3 w-[22px] shrink-0', 'opacity-35' => $bars < 0]) }}>
     @if ($title)<title>{{ $title }}</title>@endif
     <rect x="0.75" y="0.75" width="18" height="10.5" rx="2.5" fill="none" stroke="{{ $bars === 0 ? $color : 'currentColor' }}" stroke-width="1.3" @if ($bars > 0) opacity=".5" @endif />
     <rect x="19.6" y="3.8" width="1.8" height="4.4" rx=".8" fill="{{ $bars === 0 ? $color : 'currentColor' }}" @if ($bars > 0) opacity=".5" @endif />
@@ -19,4 +17,3 @@
         <rect x="{{ 2.4 + $i * 3.85 }}" y="2.4" width="3.15" height="7.2" rx=".8" fill="{{ $color }}" />
     @endfor
 </svg>
-@endif

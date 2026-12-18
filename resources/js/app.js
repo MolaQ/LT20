@@ -165,6 +165,39 @@ document.addEventListener('alpine:init', () => {
     // Strony na żywo (wyniki, „Moja drużyna gra”): zamiast pytać serwer co 20 sekund, czytamy mały plik live/state.json
     // (App\\Support\\LiveFeed, podaje go serwer WWW bez PHP) i prosimy Livewire o nowe dane tylko po zmianie wersji
     // albo etapu meczu, a poza tym raz na 5 minut (szanse płyną z czasem). Brak sieci: spokojnie próbujemy dalej, bez błędów.
+    // Przytrzymanie zawodnika (18.12.2026, baterie): dymek z data-hold pod kafelkiem, bez wyboru zawodnika.
+    // Ten sam gest na telefonie i komputerze; zwykłe kliknięcie działa jak dotąd.
+    Alpine.data('holdTip', () => ({
+        tip: '', x: 0, y: 0, show: false, held: false, timer: null, hide: null,
+        start(event) {
+            const el = event.target.closest('[data-hold]');
+            this.held = false;
+            clearTimeout(this.timer);
+            if (!el) return;
+            this.timer = setTimeout(() => {
+                const r = el.getBoundingClientRect();
+                this.tip = el.dataset.hold;
+                this.x = Math.min(Math.max(r.left + r.width / 2, 132), window.innerWidth - 132);
+                this.y = r.bottom + 6;
+                this.show = true;
+                this.held = true;
+                navigator.vibrate?.(15);
+            }, 450);
+        },
+        cancel() { clearTimeout(this.timer); },
+        end() {
+            clearTimeout(this.timer);
+            clearTimeout(this.hide);
+            if (this.show) this.hide = setTimeout(() => { this.show = false; }, 2500);
+        },
+        click(event) {
+            if (!this.held) return;
+            event.stopPropagation();
+            event.preventDefault();
+            this.held = false;
+        },
+    }));
+
     Alpine.data('liveWatch', (method = 'livePing') => ({
         seen: null,
         last: Date.now(),

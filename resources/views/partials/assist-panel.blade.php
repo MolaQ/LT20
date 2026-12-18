@@ -1,6 +1,6 @@
 {{--
     Asystent typowania (18.12.2026, tryby automatu dla graczy): domyślnie zwinięty (nagłówek, przycisk i podsumowanie).
-    Ustawienia w jednej siatce wierszy (ikona, nazwa, wybór): strategia globalna, strategia dla każdego typu rozgrywek,
+    Ustawienia w jednej siatce wierszy (ikona, nazwa, wybór): strategia dla każdej grupy rozgrywek,
     zmęczeni (bateria), pytania jak poprzednio, strony pytań. Jeden przycisk „Uzupełnij wszystko” (Support\PlayerAssist::fillAll).
     Grupy rozgrywek (ligi, Puchar Polski, puchary europejskie, Liga Legend, sparingi) zawsze wszystkie, w kolejności
     wypełniania ustawianej strzałkami. Parametry: $prefs (PlayerAssist::prefs), $setNames, $seasonId.
@@ -12,7 +12,6 @@
         'least' => ['icon' => 'arrow-trending-up', 'tone' => 'text-sky-500', 'label' => __('Least experienced'), 'hint' => __('A chance for those who play less often in your club.')],
         'random' => ['icon' => 'arrows-right-left', 'tone' => 'text-violet-500', 'label' => __('Random'), 'hint' => __('A draw from the available players.')],
     ];
-    $setOptions = ['global' => ['icon' => 'globe-europe-africa', 'tone' => 'text-ui-muted', 'label' => __('Global'), 'hint' => __('Uses the global strategy above.')]] + $strategyOptions;
     $tiredOptions = [
         'never' => ['battery' => 0, 'label' => __('Never'), 'hint' => __('Tired players are always skipped.')],
         'bots' => ['icon' => 'cpu-chip', 'tone' => 'text-sky-500', 'label' => __('Only against bots'), 'hint' => __('Tired players only where your rival is a bot.')],
@@ -31,7 +30,7 @@
     $alpinePrefs = $prefs;
     $alpinePrefs['sets'] = [];
     foreach ($groups as $group => $info) {
-        $alpinePrefs['sets'][$group] = $prefs['sets'][$group] ?? 'global';
+        $alpinePrefs['sets'][$group] = $prefs['sets'][$group] ?? 'experience';
     }
     $row = 'grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,11rem)] items-center gap-2.5 rounded-xl border border-ui-line bg-ui-surface px-2.5 py-2 shadow-sm';
     $chip = 'inline-flex h-6 items-center gap-1 rounded-full bg-ui-surface px-2 shadow-sm ring-1 ring-ui-line/60';
@@ -57,10 +56,19 @@
     <button type="button" x-on:click="open = !open; menu = null" :aria-expanded="open"
         class="flex w-full items-center gap-2 border-t border-ui-line/70 px-3 py-2 text-left text-[11px] font-semibold transition hover:bg-ui-raised/50" :class="!open && 'rounded-b-2xl'">
         <span class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-            @foreach ($strategyOptions as $value => $option)
-                <span x-show="prefs.strategy === '{{ $value }}'" class="{{ $chip }}"><x-ui.icon :name="$option['icon']" variant="micro" class="size-3.5 {{ $option['tone'] }}" />{{ $option['label'] }}</span>
-            @endforeach
-            <span x-show="Object.values(prefs.sets).some(v => v !== 'global')" class="{{ $chip }}"><x-ui.icon name="squares-2x2" variant="micro" class="size-3.5 text-club" />{{ __('Own per competition') }}</span>
+            {{-- Strategie rozgrywek w ustalonej kolejności: ikona strategii każdej grupy --}}
+            <span class="{{ $chip }}">
+                <span class="flex items-center gap-0.5">
+                    @foreach ($groups as $group => $info)
+                        <span class="flex" :style="'order:' + prefs.order.indexOf('{{ $group }}')">
+                            @foreach ($strategyOptions as $value => $option)
+                                <x-ui.icon :name="$option['icon']" variant="micro" class="size-3.5 {{ $option['tone'] }}" x-show="prefs.sets['{{ $group }}'] === '{{ $value }}'" />
+                            @endforeach
+                        </span>
+                    @endforeach
+                </span>
+                {{ __('Line-up strategies') }}
+            </span>
             @foreach ($tiredOptions as $value => $option)
                 <span x-show="prefs.tired === '{{ $value }}'" class="{{ $chip }}"><x-battery :bars="2" class="!h-2.5 !w-[18px]" />{{ $option['label'] }}</span>
             @endforeach
@@ -71,17 +79,9 @@
     </button>
 
     <div x-show="open" x-cloak class="space-y-3 border-t border-ui-line/70 p-3">
-        {{-- Skład: strategia globalna i osobna dla typów rozgrywek --}}
+        {{-- Skład: strategia dla każdej grupy rozgrywek i kolejność wypełniania --}}
         <div class="space-y-1.5">
             <div class="flex items-center gap-1.5 px-0.5 text-[11px] font-bold uppercase tracking-wide text-ui-muted"><x-ui.icon name="user-group" variant="micro" class="size-3.5" />{{ __('Line-ups') }}</div>
-            <div class="{{ $row }}">
-                <span class="grid place-items-center"><x-ui.icon name="globe-europe-africa" variant="mini" class="size-5 text-club" /></span>
-                <span class="min-w-0">
-                    <span class="block text-[13px] font-semibold leading-tight">{{ __('Global strategy') }}</span>
-                    <span class="hidden text-[11px] leading-snug text-ui-muted sm:block">{{ __('For every competition without its own choice.') }}</span>
-                </span>
-                @include('partials.assist-dropdown', ['model' => 'prefs.strategy', 'menuKey' => 'strategy', 'options' => $strategyOptions])
-            </div>
             <div class="flex items-center gap-1.5 px-0.5 pt-1 text-[11px] text-ui-muted"><x-ui.icon name="arrows-up-down" variant="micro" class="size-3.5" />{{ __('Order: players go first to the competitions at the top.') }}</div>
             <div class="flex flex-col gap-1.5">
                 @foreach ($groups as $group => $info)
@@ -96,7 +96,7 @@
                         </span>
                         <span class="comp-chip grid size-6 place-items-center justify-self-center rounded-md" style="{{ \App\Support\CompetitionColors::style($info['color']) }}"><x-ui.icon :name="$group === 'friendly' ? 'hand-raised' : 'trophy'" variant="micro" class="size-3.5" /></span>
                         <span class="min-w-0 truncate text-[13px] font-semibold">{{ $info['label'] }}</span>
-                        @include('partials.assist-dropdown', ['model' => "prefs.sets['".$group."']", 'menuKey' => 'set-'.$group, 'options' => $setOptions, 'compact' => true])
+                        @include('partials.assist-dropdown', ['model' => "prefs.sets['".$group."']", 'menuKey' => 'set-'.$group, 'options' => $strategyOptions, 'compact' => true])
                     </div>
                 @endforeach
             </div>

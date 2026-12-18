@@ -323,7 +323,13 @@ new class extends Component {
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-1 sm:grid-cols-3">
+                    {{-- Przytrzymanie zawodnika: dymek z kondycją (Alpine holdTip), kliknięcie wybiera jak dotąd --}}
+                    <div class="relative grid grid-cols-2 gap-1 sm:grid-cols-3" x-data="holdTip"
+                        x-on:pointerdown="start($event)" x-on:pointerup="end()" x-on:pointerleave="cancel()" x-on:pointercancel="cancel()"
+                        x-on:click.capture="click($event)" x-on:contextmenu="held && $event.preventDefault()" x-on:scroll.window.passive="cancel(); show = false">
+                        <div x-show="show" x-cloak x-transition.opacity.duration.150ms role="status" x-text="tip" x-on:click.outside="show = false"
+                            class="pointer-events-none fixed z-50 w-60 -translate-x-1/2 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium leading-snug text-white shadow-xl dark:bg-zinc-100 dark:text-zinc-900"
+                            :style="`left: ${x}px; top: ${y}px`"></div>
                         @foreach ($available as $player)
                             @php
                                 $in = $pickedIn[$player->id] ?? null;
@@ -331,10 +337,10 @@ new class extends Component {
                                 $full = $active && $in !== $this->active && count($picks[$this->active] ?? []) >= $max;
                                 $title = ($inSet ? $inSet->scoreSetLabel() . '. ' : '') . (!$open ? '' : ($in === $this->active ? __('Remove') : ($full ? __('You can field at most :count players here.', ['count' => $max]) : ($in ? __('Move to :set', ['set' => $active?->scoreSetLabel()]) : __('Add to :set', ['set' => $active?->scoreSetLabel()])))));
                             @endphp
-                            <button type="button" wire:click="toggle({{ $player->id }})" wire:key="avail-{{ $player->id }}" @disabled(!$open || $full)
+                            <button type="button" wire:click="toggle({{ $player->id }})" wire:key="avail-{{ $player->id }}" @disabled(!$open || $full) data-hold="{{ $player->name }}: {{ $batteryTitle($player) }}"
                                 x-show="pos === '' || pos === '{{ $player->position->value }}'" title="{{ $title }}"
                                 @if ($in) style="{{ \App\Support\CompetitionColors::style($colors[$in] ?? 'league_1') }}" @endif
-                                class="{{ $in ? 'comp-chip shadow-sm' : 'border border-ui-line hover:border-club/40 hover:bg-ui-raised/60' }} {{ $full && !$in ? 'opacity-50' : '' }} flex min-w-0 flex-col gap-0.5 rounded-lg px-2.5 py-1.5 text-left transition disabled:cursor-default">
+                                class="{{ $in ? 'comp-chip shadow-sm' : 'border border-ui-line hover:border-club/40 hover:bg-ui-raised/60' }} {{ $full && !$in ? 'opacity-50' : '' }} flex min-w-0 select-none flex-col gap-0.5 rounded-lg px-2.5 py-1.5 text-left transition [-webkit-touch-callout:none] disabled:cursor-default">
                                 {{-- Dwie linie (19.11.2026): na telefonie w jednej linii nazwisko miało jedną literę. Góra: nazwisko na całą szerokość i znacznik; dół: numer, pozycja, forma, doświadczenie. --}}
                                 <span class="flex w-full min-w-0 items-center gap-1">
                                     <span class="min-w-0 flex-1 truncate text-[13px] font-semibold">
@@ -367,7 +373,7 @@ new class extends Component {
                         <span>{{ __('Not fully charged at the kickoff (1-3 bars): he can play, but after this match he charges longer: ×:f3 with 3 bars, ×:f2 with 2, ×:f1 with 1.', ['f3' => \App\Support\ClubStats::experience(\App\Support\Designation::number('battery_factor_3')), 'f2' => \App\Support\ClubStats::experience(\App\Support\Designation::number('battery_factor_2')), 'f1' => \App\Support\ClubStats::experience(\App\Support\Designation::number('battery_factor_1'))]) }}</span>
                     </div>
                 @endif
-                <x-ui.text class="text-xs">{{ __('Under a player: the flame shows his form in your club (experience from the last :count matchdays), the star his experience in your club and the battery his fitness now. A player can be in only one competition type per matchday: clicking him with another type selected moves him there.', ['count' => \App\Support\Squad::CLUB_FORM_MATCHDAYS]) }}</x-ui.text>
+                <x-ui.text class="text-xs">{{ __('Under a player: the flame shows his form in your club (experience from the last :count matchdays), the star his experience in your club and the battery his fitness now. A click picks a player, holding him shows when his battery gets the next bar. A player can be in only one competition type per matchday: clicking him with another type selected moves him there.', ['count' => \App\Support\Squad::CLUB_FORM_MATCHDAYS]) }}</x-ui.text>
             </div>
         @else
             @php
@@ -497,27 +503,24 @@ new class extends Component {
                                             title="{{ __('This player rests now: the pick does not count.') }}">{{ __('Remove') }}</button>
                                     @endif
                                     <span style="{{ \App\Support\Squad::lockStyle(\App\Support\Squad::hoursLeft($freeAt)) }}" class="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums shadow-sm"
-                                        title="{{ __(':count h left', ['count' => \App\Support\Squad::hoursLeft($freeAt)]) }}">
-                                        @if (isset($tired[$player->id]))
-                                            {{ __('fully charged :date', ['date' => \Illuminate\Support\Carbon::createFromTimestamp($freeAt, config('app.timezone'))->format('d.m, H:i')]) }}
-                                        @else
-                                            {{ __('available from :date', ['date' => \Illuminate\Support\Carbon::createFromTimestamp(max(now()->getTimestamp(), (int) $b['selectable_at']), config('app.timezone'))->format('d.m, H:i')]) }}
-                                        @endif
+                                        title="{{ $batteryTitle($player) }}">
+                                        {{-- Czas do następnego stanu baterii (następnej kreski) --}}
+                                        {{ __('next bar :date', ['date' => now()->addHours(max(1, $b['next']))->timezone(config('app.timezone'))->format('d.m, H:i')]) }}
                                     </span>
                                 </div>
                             @endforeach
                         </div>
-                        {{-- Legenda: jeden pasek gradientu od „zaraz dostępny” do „najdłużej” --}}
-                        <div class="flex max-w-md items-center gap-2 text-[11px] text-ui-muted">
-                            <span class="shrink-0">{{ __('soon') }}</span>
-                            <span class="h-2.5 flex-1 rounded-full" style="{{ \App\Support\Squad::restLegendGradient() }}"></span>
-                            <span class="shrink-0">{{ __(':count h and more', ['count' => array_key_last(\App\Support\Squad::REST_SCALE)]) }}</span>
+                        {{-- Legenda baterii (18.12.2026): kolor plakietki to stan baterii teraz --}}
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ui-muted">
+                            @foreach ([4 => __('full'), 3 => '3/4', 2 => '2/4', 1 => '1/4', 0 => __('battery empty'), -1 => __('long charging')] as $bars => $text)
+                                <span class="flex items-center gap-1"><x-battery :bars="$bars" />{{ $text }}</span>
+                            @endforeach
                         </div>
                     </section>
                 @endif
                 </div>
 
-                <x-ui.text class="text-xs">{{ __('A fielded player who played needs recovery in your club, counted from the kickoff: from :min h for part of a half to :max h for the whole match with extra time.', ['min' => \App\Support\Designation::value('rest_hours_1'), 'max' => \App\Support\Designation::value('rest_hours_8')]) }} <a href="{{ route('howto') }}#recovery" wire:navigate class="font-semibold text-club hover:underline">{{ __('How recovery works') }}</a></x-ui.text>
+                <x-ui.text class="text-xs">{{ __('A fielded player who played charges his battery in your club from the kickoff: from :min h for part of a half to :max h for the whole match with extra time.', ['min' => \App\Support\Designation::value('rest_hours_1'), 'max' => \App\Support\Designation::value('rest_hours_8')]) }} <a href="{{ route('howto') }}#recovery" wire:navigate class="font-semibold text-club hover:underline">{{ __('How fitness works') }}</a></x-ui.text>
             </div>
         @endif
     @endif

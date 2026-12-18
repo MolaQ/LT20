@@ -49,10 +49,11 @@ new class extends Component {
                 'battery_bar_3' => [__('3 bars: up to hours left'), __('Battery bars count the hours left to a full charge. 4 bars: fully charged.'), 1, 500, 1],
                 'battery_bar_2' => [__('2 bars: up to hours left'), null, 1, 500, 1],
                 'battery_bar_1' => [__('1 bar: up to hours left'), __('The last bar a player can be picked with.'), 1, 500, 1],
-                'battery_empty' => [__('Empty battery: up to hours left'), __('More hours left means an injury.'), 1, 1000, 1],
+                'battery_empty' => [__('Empty battery: up to hours left'), __('With more hours left the battery is empty and greyed out.'), 1, 1000, 1],
                 'battery_factor_3' => [__('Next charging with 3 bars: multiplier'), __('Counted from the bars at the kickoff.'), 1, 5, 0.1],
                 'battery_factor_2' => [__('Next charging with 2 bars: multiplier'), null, 1, 5, 0.1],
                 'battery_factor_1' => [__('Next charging with 1 bar: multiplier'), null, 1, 5, 0.1],
+                'battery_legends_factor' => [__('Liga Legend: charging multiplier'), __('Two duels from one pick, so the charging after it is longer.'), 1, 5, 0.05],
             ],
             __('Experience') => [
                 'exp_start' => [__('Starting eleven'), __('Experience decides drawn cup ties before the tip time.'), 0, 10, 0.5],
