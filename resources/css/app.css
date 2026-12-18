@@ -1252,6 +1252,31 @@
 .live-wobble {
     animation: live-wobble 0.35s ease-in-out infinite alternate;
 }
+/* Pytanie rozstrzygnięte na żywo (liveQ w app.js): wiersz miga, plakietka wskakuje jak pieczątka, pudło drży. */
+.live-q-hit {
+    animation: live-q-hit 2s ease-out;
+}
+.live-q-hit [data-q-chip] {
+    animation: live-q-stamp 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.live-q-miss {
+    animation: live-shake 0.5s, live-q-miss 2s ease-out;
+}
+.live-q-miss [data-q-chip] {
+    animation: live-q-stamp 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+@keyframes live-q-hit {
+    0%, 35% { background: rgb(16 185 129 / 0.22); box-shadow: 0 0 0 2px #10b981; }
+    100% { background: transparent; box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes live-q-miss {
+    0%, 35% { background: rgb(220 38 38 / 0.18); box-shadow: 0 0 0 2px #dc2626; }
+    100% { background: transparent; box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes live-q-stamp {
+    0% { transform: scale(2.2) rotate(-10deg); opacity: 0; }
+    100% { transform: none; opacity: 1; }
+}
 @keyframes live-flash-goal {
     15% { box-shadow: 0 0 0 3px #fbbf24, 0 0 36px 6px rgb(251 191 36 / 0.45); }
     100% { box-shadow: 0 0 0 0 transparent; }
@@ -1283,7 +1308,8 @@
     to { transform: rotate(0.5deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-    .live-flash-goal, .live-flash-goal::after, .live-flash-hit, .live-flash-miss, .live-roll, .live-wobble {
+    .live-flash-goal, .live-flash-goal::after, .live-flash-hit, .live-flash-miss, .live-roll, .live-wobble,
+    .live-q-hit, .live-q-miss, .live-q-hit [data-q-chip], .live-q-miss [data-q-chip] {
         animation: none;
     }
 }

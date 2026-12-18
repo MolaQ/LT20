@@ -164,6 +164,13 @@
         ];
     @endphp
     @if ($qItems !== [])
+        {{-- Rozstrzygnięcie na żywo (18.12.2026): więcej trafionych albo pudeł niż przed odświeżeniem = mignięcie (liveQSet w app.js) --}}
+        @php
+            $qHits = collect($qItems)->where('result', 'hit')->count();
+            $qMisses = collect($qItems)->where('result', 'miss')->count();
+        @endphp
+        <div x-data="liveQSet" data-key="{{ $side['team_id'] ?? '' }}" data-state="{{ $qHits }}|{{ $qMisses }}" class="rounded-lg"
+            @if (($side['user_id'] ?? null) !== null && $side['user_id'] === auth()->id()) data-own="1" @endif>
         <details wire:ignore.self class="group/q border-t border-lech-200/70 pt-2 text-xs dark:border-lech-800">
             <summary class="{{ $mirror }} flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
                 <span class="{{ $label }} inline-flex items-center gap-1">
@@ -174,6 +181,7 @@
             </summary>
             <x-question-results :info="$qInfo" class="mt-2" />
         </details>
+        </div>
     @else
         <div class="{{ $mirror }} flex items-center justify-between gap-2 border-t border-lech-200/70 pt-2 text-xs dark:border-lech-800">
             <span class="{{ $label }}">{{ __('Questions') }}</span>
