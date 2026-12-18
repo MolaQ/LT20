@@ -2,7 +2,7 @@
 @props(['items'])
 
 {{-- Szkło (16.12.2026): półprzezroczyste tło z mocnym rozmyciem, aktywna zakładka w pigułce, która przesuwa się przy zmianie strony --}}
-<nav class="fixed inset-x-0 bottom-0 z-30 border-t border-ui-line bg-[var(--ui-nav)] shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.18)] backdrop-blur-xl backdrop-saturate-150" aria-label="{{ __('Main menu') }}">
+<nav class="fixed inset-x-0 bottom-0 z-30 border-t border-ui-line bg-[var(--ui-nav)] shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.18)] backdrop-blur-xl backdrop-saturate-150 ui-glass" aria-label="{{ __('Main menu') }}">
     <div class="mx-auto flex max-w-xl items-end justify-around px-1.5 pb-[calc(.75rem+env(safe-area-inset-bottom))] pt-2">
         @foreach ($items as $item)
             @php($tag = $item['href'] ? 'a' : 'button')

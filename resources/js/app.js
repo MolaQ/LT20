@@ -8,6 +8,7 @@ import './x-queue';
 import './carousel-video';
 import './count-up';
 import './celebrate';
+import './reveal';
 import { registerImageCropper } from './image-cropper';
 import { registerBannerRotator } from './banner-rotator';
 import { registerLiveStudio } from './live-studio';
@@ -169,13 +170,28 @@ document.addEventListener('alpine:init', () => {
         last: Date.now(),
         timer: null,
         delay: 15000,
+        onVisible: null,
         init() {
+            // Przy oszczędzaniu danych albo słabym zasięgu (2G) sprawdzamy dwa razy rzadziej (18.12.2026).
+            const net = navigator.connection;
+            this.base = net && (net.saveData || /2g/.test(net.effectiveType || '')) ? 30000 : 15000;
+            this.delay = this.base;
+            // Powrót do karty: od razu sprawdzenie, zamiast czekać do końca odliczania.
+            this.onVisible = () => {
+                if (!document.hidden) {
+                    clearTimeout(this.timer);
+                    this.check();
+                }
+            };
+            document.addEventListener('visibilitychange', this.onVisible);
             this.schedule();
         },
         destroy() {
             clearTimeout(this.timer);
+            document.removeEventListener('visibilitychange', this.onVisible);
         },
         schedule() {
+            clearTimeout(this.timer);
             this.timer = setTimeout(() => this.check(), this.delay);
         },
         async check() {
@@ -189,7 +205,7 @@ document.addEventListener('alpine:init', () => {
                 const mark = `${state.v}|${state.matchday?.phase ?? ''}`;
                 const changed = this.seen !== null && mark !== this.seen;
                 this.seen = mark;
-                this.delay = 15000;
+                this.delay = this.base;
                 if (changed || Date.now() - this.last > 300000) {
                     this.last = Date.now();
                     await this.$wire[method]();

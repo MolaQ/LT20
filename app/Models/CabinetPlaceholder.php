@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\HallOfFame;
+use App\Support\ResponsiveImage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -49,7 +51,7 @@ class CabinetPlaceholder extends Model
 
     public function url(): ?string
     {
-        return $this->path ? Storage::disk('public')->url($this->path) : null;
+        return $this->path ? ResponsiveImage::webp(Storage::disk('public')->url($this->path), HallOfFame::ICON_WIDTH) : null;
     }
 
     /**
