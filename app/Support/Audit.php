@@ -65,7 +65,8 @@ class Audit
             'matchday.created' => __('Matchdays created'),
             'matchday.updated' => __('Matchday updated'),
             'matchday.published' => __('Matchday published'),
-            'matchday.inserted' => __('Matchday inserted before'),
+            'matchday.reordered' => __('Matchdays reordered by date'),
+            'matchday.dropped' => __('Match left the season'),
             'matchday.scored' => __('Matchday result saved'),
             'matchday.result' => __('Matchday result saved'),
 

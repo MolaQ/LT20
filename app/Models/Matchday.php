@@ -5,8 +5,7 @@ namespace App\Models;
 use App\Enums\MatchCompetition;
 use App\Enums\MatchdayStatus;
 use App\Support\Audit;
-use App\Support\PageCache;
-use App\Support\Questions;
+use App\Support\ScheduleChange;
 use App\Support\ScoreLine;
 use App\Support\Squad;
 use App\Support\SystemFeed;
@@ -14,7 +13,6 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Kolejka sezonu z jednym rzeczywistym meczem Lecha.
@@ -75,6 +73,11 @@ class Matchday extends Model
         static::saved(function (Matchday $matchday) {
             if ($matchday->wasChanged('kickoff_at') && $matchday->status === MatchdayStatus::Planned) {
                 Squad::dropResting();
+
+                // Nowa data lub godzina opublikowanego meczu: gracze dostają push i mail (App\Support\ScheduleChange).
+                if ($matchday->getOriginal('kickoff_at') !== null) {
+                    ScheduleChange::touched($matchday);
+                }
             }
         });
     }
@@ -160,100 +163,6 @@ class Matchday extends Model
         }
 
         return null;
-    }
-
-    /**
-     * Wstawia pustą kolejkę przed tę kolejkę, np. sparing Lecha dopisany przed otwartymi już meczami Ligi Europy.
-     * Ta kolejka i kolejne przesuwają się o jeden numer dalej, a ich typy, pytania, składy, sparingi graczy
-     * i publikacja jadą razem z meczem (są przypięte do matchday_id). Terminarze rozgrywek (rundy) zostają przy numerach.
-     *
-     * Miejsce: najbliższa pusta kolejka za tą (bez rywala, terminu i typów) dostaje numer tej kolejki.
-     * Gdy pustej nie ma, ostatnia kolejka sezonu wypada z sezonu (insertDrops): jej mecz wraca do kalendarza Lecha
-     * bez przydziału (np. na 1. kolejkę następnego sezonu), a typy, składy i odpowiedzi graczy do niej przepadają.
-     * Numer tej kolejki dostaje wtedy nowa pusta kolejka z „meczem bez nazwy” i wylosowanymi pytaniami.
-     *
-     * @return array{slot: self, dropped: ?string, lost_tips: int} pusta kolejka do uzupełnienia i mecz, który wypadł z sezonu
-     *
-     * @throws \DomainException gdy po drodze jest kolejka rozegrana
-     */
-    public function insertBefore(): array
-    {
-        $number = $this->number;
-
-        $result = DB::transaction(function () use ($number): array {
-            $later = self::where('season_id', $this->season_id)->where('number', '>=', $number)->orderBy('number')->lockForUpdate()->get();
-
-            if ($later->contains(fn (self $m) => $m->status === MatchdayStatus::Played)) {
-                throw new \DomainException(__('A played matchday cannot be moved.'));
-            }
-
-            $free = $later->first(fn (self $m) => $m->number > $number && $m->isEmptySlot());
-            $dropped = null;
-            $lostTips = 0;
-
-            if ($free === null) {
-                // Brak pustej kolejki: ostatnia wypada z sezonu (usunięcie kolejki kasuje jej typy, składy i odpowiedzi).
-                $last = $later->last() ?? $this;
-                $dropped = $last->isFilled() || filled($last->opponent) ? $last->fixture : null;
-                $lostTips = Tip::where('matchday_id', $last->id)->count();
-                $lastNumber = $last->number;
-                $last->delete();
-                $moving = $later->filter(fn (self $m) => $m->number < $lastNumber);
-            } else {
-                $moving = $later->filter(fn (self $m) => $m->number < $free->number);
-            }
-
-            // Unikalny klucz (season_id, number): najpierw numery tymczasowe, potem docelowe.
-            foreach ($moving as $m) {
-                self::whereKey($m->id)->update(['number' => $m->number + 100]);
-            }
-
-            if ($free !== null) {
-                self::whereKey($free->id)->update(['number' => $number]);
-            } else {
-                $free = self::create(['season_id' => $this->season_id, 'number' => $number]);
-            }
-
-            foreach ($moving as $m) {
-                self::whereKey($m->id)->update(['number' => $m->number + 1]);
-            }
-
-            return ['slot' => $free, 'dropped' => $dropped, 'lost_tips' => $lostTips, 'moved' => $moving->count()];
-        });
-
-        $slot = self::findOrFail($result['slot']->id);
-
-        if ($slot->lech_match_id === null) {
-            // Nowa kolejka w miejsce tej, która wypadła: „mecz bez nazwy” i pytania jak przy tworzeniu sezonu.
-            Season::findOrFail($slot->season_id)->createPlaceholderMatches();
-
-            foreach (Questions::sets() as $set) {
-                Questions::autoFill($slot, $set);
-            }
-
-            $slot->refresh();
-        }
-
-        PageCache::flush();
-        Audit::log(
-            'matchday.inserted',
-            null,
-            $result['dropped'] !== null ? ['dropped' => $result['dropped'], 'lost_tips' => $result['lost_tips']] : [],
-            ['number' => $number, 'moved' => $result['moved']],
-            Season::find($this->season_id)?->title,
-        );
-
-        return ['slot' => $slot, 'dropped' => $result['dropped'], 'lost_tips' => $result['lost_tips']];
-    }
-
-    /**
-     * Która kolejka wypadnie z sezonu przy „Wstaw mecz przed” tej kolejki (null, gdy za nią jest pusta kolejka).
-     */
-    public function insertDrops(): ?self
-    {
-        $later = self::where('season_id', $this->season_id)->where('number', '>', $this->number)->orderBy('number')->get();
-
-        return $later->contains(fn (self $m) => $m->isEmptySlot()) ? null : ($later->last() ?? $this);
     }
 
     /** Pusta kolejka: bez rywala i terminu (co najwyżej „mecz bez nazwy”), nierozegrana i bez typów. */
