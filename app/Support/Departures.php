@@ -10,6 +10,7 @@ use App\Models\LechPlayerDeparture;
 use App\Models\Season;
 use App\Models\User;
 use App\Notifications\PushMessage;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -32,10 +33,10 @@ final class Departures
     /** Rodzaj wpisu Hall of Fame (hall_of_fame_awards.kind) i klucz kolumny w rankingu. */
     public const KIND = 'veterans';
 
-    /** @var array<int, list<Carbon>>|null lech_player_id => chwile odejść rosnąco */
+    /** @var array<int, list<CarbonInterface>>|null lech_player_id => chwile odejść rosnąco */
     private static ?array $dates = null;
 
-    /** @return array<int, list<Carbon>> */
+    /** @return array<int, list<CarbonInterface>> */
     public static function dates(): array
     {
         if (self::$dates === null) {
@@ -65,7 +66,7 @@ final class Departures
      * @param  T  $query
      * @return T
      */
-    public static function currentStint(Builder $query, ?Carbon $at = null): Builder
+    public static function currentStint(Builder $query, ?CarbonInterface $at = null): Builder
     {
         $at ??= now();
 

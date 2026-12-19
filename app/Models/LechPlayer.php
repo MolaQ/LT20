@@ -57,10 +57,8 @@ class LechPlayer extends Model
     /** Opis statusu do podpowiedzi: „Niedostępny: wypożyczony do Wisły, wraca 30.06.2027”. */
     public function statusDescription(): string
     {
-        $parts = array_filter([
-            $this->status_note,
-            $this->status === PlayerStatus::Unavailable && $this->returns_on ? __('back on :date', ['date' => $this->returns_on->format('d.m.Y')]) : null,
-        ]);
+        $back = $this->status === PlayerStatus::Unavailable && $this->returns_on ? __('back on :date', ['date' => $this->returns_on->format('d.m.Y')]) : null;
+        $parts = array_filter([$this->status_note, is_string($back) ? $back : null]);
 
         return $this->status->label().($parts !== [] ? ': '.implode(', ', $parts) : '');
     }

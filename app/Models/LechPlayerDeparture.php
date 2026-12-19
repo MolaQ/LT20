@@ -15,6 +15,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $season_id
  * @property Carbon $departed_at
  * @property string|null $note
+ * @property-read LechPlayer|null $player
+ * @property-read Season|null $season
  */
 class LechPlayerDeparture extends Model
 {
@@ -27,11 +29,13 @@ class LechPlayerDeparture extends Model
         ];
     }
 
+    /** @return BelongsTo<LechPlayer, $this> */
     public function player(): BelongsTo
     {
         return $this->belongsTo(LechPlayer::class, 'lech_player_id');
     }
 
+    /** @return BelongsTo<Season, $this> */
     public function season(): BelongsTo
     {
         return $this->belongsTo(Season::class);
