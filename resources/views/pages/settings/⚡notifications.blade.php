@@ -121,6 +121,7 @@ new class extends Component {
             'reminder' => [__('Last call'), __(':minutes minutes before kick-off, only if you have not tipped yet.', ['minutes' => Push::REMINDER_MINUTES])],
             'lineup' => [__('Squad and questions'), __('With the last call, if you have tipped but left a squad empty or questions unanswered.')],
             'results' => [__('Results and points'), __('The score and your points after the matchday is settled.')],
+            'schedule' => [__('Match schedule changes'), __('A match gets a new date, time or matchday number (e.g. a friendly added before it).')],
             'rival' => [__('Your rival has tipped'), __('Your league rival has tipped and you have not yet.')],
             'live' => [__('Live: my duels'), __('Goals and lost bonuses in your duels while Lech is playing. Off until you switch it on.')],
             'friendly' => [__('Friendlies'), __('Someone challenges you to a friendly or accepts your challenge.')],
