@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\MatchCompetition;
 use App\Enums\MatchdayStatus;
 use App\Support\Audit;
+use App\Support\ScheduleChange;
 use App\Support\ScoreLine;
 use App\Support\Squad;
 use App\Support\SystemFeed;
@@ -16,7 +17,7 @@ use Illuminate\Support\Carbon;
 /**
  * Kolejka sezonu z jednym rzeczywistym meczem Lecha.
  *
- * @property int $season_id
+ * @property int $season_id null: mecz odłożony z typami na następny sezon (Season::placeMatch, adoptParkedMatchdays)
  * @property int|null $lech_match_id mecz z kalendarza Lecha (dane są kopiowane do kolejki)
  * @property int $number
  * @property string|null $opponent
@@ -72,6 +73,11 @@ class Matchday extends Model
         static::saved(function (Matchday $matchday) {
             if ($matchday->wasChanged('kickoff_at') && $matchday->status === MatchdayStatus::Planned) {
                 Squad::dropResting();
+
+                // Nowa data lub godzina opublikowanego meczu: gracze dostają push i mail (App\Support\ScheduleChange).
+                if ($matchday->getOriginal('kickoff_at') !== null) {
+                    ScheduleChange::touched($matchday);
+                }
             }
         });
     }
@@ -157,6 +163,15 @@ class Matchday extends Model
         }
 
         return null;
+    }
+
+    /** Pusta kolejka: bez rywala i terminu (co najwyżej „mecz bez nazwy”), nierozegrana i bez typów. */
+    public function isEmptySlot(): bool
+    {
+        return blank($this->opponent)
+            && $this->kickoff_at === null
+            && $this->status !== MatchdayStatus::Played
+            && ! $this->hasTips();
     }
 
     public function season(): BelongsTo

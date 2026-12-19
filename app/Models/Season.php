@@ -5,12 +5,18 @@ namespace App\Models;
 use App\Enums\MatchCompetition;
 use App\Enums\MatchdayStatus;
 use App\Enums\SeasonStatus;
+use App\Support\Audit;
+use App\Support\PageCache;
+use App\Support\Questions;
 use App\Support\Roman;
+use App\Support\ScheduleChange;
+use App\Support\Squad;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Sezon rozgrywek. Do sezonu należą kolejki (mecze Lecha), a w kolejnych
@@ -89,6 +95,7 @@ class Season extends Model
      */
     public function createMissingMatchdays(): int
     {
+        $this->adoptParkedMatchdays();
         $existing = $this->matchdays()->pluck('number')->all();
         $created = 0;
 
@@ -100,6 +107,32 @@ class Season extends Model
         }
 
         return $created;
+    }
+
+    /**
+     * Mecze odłożone z poprzedniego sezonu (season_id = null, Season::placeMatch) zostają pierwszymi kolejkami tego sezonu,
+     * według daty, razem z typami, składami i odpowiedziami. Działa tylko w sezonie bez kolejek.
+     *
+     * @return int ile kolejek przejęto
+     */
+    public function adoptParkedMatchdays(): int
+    {
+        if ($this->matchdays()->exists()) {
+            return 0;
+        }
+
+        $parked = Matchday::whereNull('season_id')->orderByRaw('kickoff_at is null')->orderBy('kickoff_at')->orderBy('id')
+            ->limit(Matchday::PER_SEASON)->get();
+
+        foreach ($parked->values() as $i => $matchday) {
+            Matchday::whereKey($matchday->id)->update(['season_id' => $this->id, 'number' => $i + 1]);
+        }
+
+        if ($parked->isNotEmpty()) {
+            Audit::log('matchday.adopted', null, [], ['matchdays' => $parked->count()], $this->title);
+        }
+
+        return $parked->count();
     }
 
     /**
@@ -124,6 +157,119 @@ class Season extends Model
         }
 
         return $created;
+    }
+
+    /* ------------------------------------------------------------------
+     | Kolejka meczów (19.12.2026)
+     * ----------------------------------------------------------------*/
+
+    /**
+     * Nierozegrane kolejki układają się według daty meczu: najpierw mecze z terminem (od najwcześniejszego),
+     * potem bez terminu, na końcu puste kolejki. Przesuwamy całe kolejki, więc typy, składy, odpowiedzi,
+     * pytania i publikacja zostają przy swoim meczu. Terminarze rozgrywek (rundy) zostają przy numerach.
+     * Po zmianie: sprawdzenie kondycji (zawodnicy bez kreski w chwili gwizdka wypadają ze składów) i powiadomienie graczy.
+     *
+     * @return array<int, array{0: int, 1: int}> id kolejki => [stary numer, nowy numer]
+     */
+    public function reorderMatchdays(): array
+    {
+        $moved = DB::transaction(function (): array {
+            $rows = Matchday::where('season_id', $this->id)->where('status', '!=', MatchdayStatus::Played->value)
+                ->orderBy('number')->lockForUpdate()->get();
+            $slots = $rows->pluck('number')->map(fn ($n) => (int) $n)->values()->all();
+            $key = fn (Matchday $m) => [$m->isEmptySlot() ? 1 : 0, $m->kickoff_at?->getTimestamp() ?? PHP_INT_MAX, $m->number];
+            $sorted = $rows->sort(fn (Matchday $a, Matchday $b) => $key($a) <=> $key($b))->values();
+
+            $moved = [];
+            foreach ($sorted as $i => $matchday) {
+                if ($matchday->number !== $slots[$i]) {
+                    $moved[$matchday->id] = [$matchday->number, $slots[$i]];
+                }
+            }
+
+            // Unikalny klucz (season_id, number): najpierw numery tymczasowe, potem docelowe.
+            foreach ($moved as $id => [$old]) {
+                Matchday::whereKey($id)->update(['number' => $old + 100]);
+            }
+            foreach ($moved as $id => [, $new]) {
+                Matchday::whereKey($id)->update(['number' => $new]);
+            }
+
+            return $moved;
+        });
+
+        if ($moved !== []) {
+            PageCache::flush();
+            Squad::dropResting();
+            Audit::log('matchday.reordered', null, [], ['moved' => array_values(array_map(fn ($pair) => $pair[0].' → '.$pair[1], $moved))], $this->title);
+
+            foreach (Matchday::whereKey(array_keys($moved))->get() as $matchday) {
+                ScheduleChange::touched($matchday);
+            }
+        }
+
+        return $moved;
+    }
+
+    /**
+     * Dodaje mecz z kalendarza do kolejki meczów sezonu we właściwe miejsce według daty (np. sparing ogłoszony później).
+     * Trafia do pustej kolejki, a potem kolejki układają się według dat. Gdy pustej kolejki nie ma:
+     *  - mecz późniejszy niż wszystkie w sezonie to „10. mecz”: zostaje w kalendarzu jako 1. kolejka następnego sezonu,
+     *  - inaczej z sezonu wypada mecz ostatni według daty. Czeka razem z typami, składami i odpowiedziami
+     *    jako 1. kolejka następnego sezonu (season_id = null, Season::adoptParkedMatchdays).
+     *
+     * @return array{matchday: ?Matchday, dropped: ?string}
+     */
+    public function placeMatch(LechMatch $match): array
+    {
+        $rows = Matchday::where('season_id', $this->id)->where('status', '!=', MatchdayStatus::Played->value)->orderBy('number')->get();
+        $free = $rows->first(fn (Matchday $m) => $m->isEmptySlot());
+        $dropped = null;
+
+        if ($free === null) {
+            $last = $rows->last();
+
+            if ($last === null || $match->kickoff_at === null || ($last->kickoff_at !== null && $match->kickoff_at->gte($last->kickoff_at))) {
+                return ['matchday' => null, 'dropped' => null];
+            }
+
+            $free = DB::transaction(function () use ($last, &$dropped): Matchday {
+                $dropped = $last->fixture;
+                $number = $last->number;
+                // Odłożenie: kolejka wychodzi z sezonu razem z typami, składami i odpowiedziami
+                // i czeka na następny sezon (Season::adoptParkedMatchdays).
+                Matchday::whereKey($last->id)->update(['season_id' => null]);
+
+                return Matchday::create(['season_id' => $this->id, 'number' => $number]);
+            });
+
+            foreach (Questions::sets() as $set) {
+                Questions::autoFill($free, $set);
+            }
+
+            Audit::log('matchday.parked', null, ['fixture' => $dropped], [], $this->title);
+        }
+
+        $free->assignMatch($match);
+        $this->reorderMatchdays();
+
+        return ['matchday' => $free->fresh(), 'dropped' => $dropped];
+    }
+
+    /**
+     * Który mecz wypadnie z sezonu, gdy dodamy mecz z tym terminem (null: jest pusta kolejka albo mecz będzie 10.).
+     */
+    public function placeDrops(?\DateTimeInterface $kickoff): ?Matchday
+    {
+        $rows = Matchday::where('season_id', $this->id)->where('status', '!=', MatchdayStatus::Played->value)->orderBy('number')->get();
+
+        if ($kickoff === null || $rows->contains(fn (Matchday $m) => $m->isEmptySlot())) {
+            return null;
+        }
+
+        $last = $rows->last();
+
+        return $last !== null && $last->kickoff_at !== null && $kickoff < $last->kickoff_at ? $last : null;
     }
 
     /* ------------------------------------------------------------------

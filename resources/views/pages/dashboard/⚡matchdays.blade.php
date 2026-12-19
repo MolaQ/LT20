@@ -156,6 +156,8 @@ new class extends Component {
         }
 
         $created = DB::transaction(function () use ($season): int {
+            // Mecze odłożone z poprzedniego sezonu (z typami) zostają pierwszymi kolejkami.
+            $season->adoptParkedMatchdays();
             $existing = $season->matchdays()->pluck('number')->all();
             $created = 0;
 
@@ -226,6 +228,27 @@ new class extends Component {
     }
 
     /**
+     * Mecze z kalendarza po ostatnim meczu sezonu (bez kolejki): 1., 2., … kolejka następnego sezonu.
+     * Pierwszy z nich wyznacza start następnego sezonu (19.12.2026).
+     */
+    #[Computed]
+    public function nextSeasonMatches()
+    {
+        // Odłożone kolejki (z typami, season_id = null) i wolne mecze z kalendarza po ostatnim meczu sezonu, według daty.
+        $parked = LechMatch::whereHas('matchday', fn ($q) => $q->whereNull('season_id'))->whereNotNull('kickoff_at')->get();
+        $last = $this->matchdays->whereNotNull('kickoff_at')->max('kickoff_at');
+
+        if ($last === null || $this->matchdays->contains(fn (Matchday $m) => $m->status !== MatchdayStatus::Played && $m->isEmptySlot())) {
+            return $parked->sortBy('kickoff_at')->values();
+        }
+
+        $free = LechMatch::whereDoesntHave('matchday')->where('opponent', '!=', '')->where('postponed', false)
+            ->where('kickoff_at', '>', $last)->orderBy('kickoff_at')->limit(Matchday::PER_SEASON)->get();
+
+        return $parked->concat($free)->sortBy('kickoff_at')->take(Matchday::PER_SEASON)->values();
+    }
+
+    /**
      * Szybkie dodanie rywala z formularza kolejki: nazwa z pola „Rywal” i barwy (1–3 kolory hex),
      * bez przechodzenia do panelu Rywale. Istniejący rywal o tej nazwie dostaje nowe barwy.
      *
@@ -260,13 +283,19 @@ new class extends Component {
     {
         $this->authorizeAbility(Permission::SeasonEdit);
 
+        if ($this->matchdayId === null) {
+            $this->saveToQueue();
+
+            return;
+        }
+
         $matchday = $this->findMatchday((int) $this->matchdayId);
 
         if (!$this->canChange($matchday)) {
             return;
         }
 
-        $match = $this->mode === 'pick' ? $this->pickedMatch($matchday) : $this->editedMatch($matchday);
+        $match = $this->mode === 'pick' ? $this->pickedMatch() : $this->editedMatch($matchday);
 
         if ($match === null) {
             return;
@@ -283,6 +312,10 @@ new class extends Component {
 
             $matchday->assignMatch($match);
         });
+
+        // Kolejka meczów: nowa data może zmienić kolejność, kolejki układają się według dat (typy jadą z meczem).
+        $moved = $this->season->reorderMatchdays();
+        $matchday->refresh();
 
         $after = $this->snapshot($matchday);
 
@@ -306,7 +339,94 @@ new class extends Component {
         $this->resetForm();
         unset($this->matchdays, $this->stats, $this->progress);
 
-        $this->dispatch('ui-toast', text: __('Matchday saved.'), variant: 'success');
+        $this->dispatch('ui-toast', text: isset($moved[$matchday->id])
+            ? __('Matchday saved. The match moved to matchday :number (matchdays follow the match dates).', ['number' => $matchday->number])
+            : __('Matchday saved.'), variant: 'success');
+    }
+
+    /**
+     * „Dodaj mecz do kolejki”: formularz bez wybranej kolejki. Mecz trafia na miejsce według daty (Season::placeMatch),
+     * dalsze kolejki przesuwają się razem z typami. Mecz późniejszy niż wszystkie przy pełnym sezonie czeka na następny sezon.
+     */
+    public function addToQueue(): void
+    {
+        $this->authorizeAbility(Permission::SeasonEdit);
+
+        if ($this->isLocked) {
+            $this->dispatch('ui-toast', text: __('This season is finished, its matchdays cannot be changed.'), variant: 'warning');
+
+            return;
+        }
+
+        $this->resetForm();
+        $this->competition = \App\Enums\MatchCompetition::Friendly->value;
+        unset($this->availableMatches);
+        $this->dispatch('ui-sheet', name: 'matchday-form');
+    }
+
+    private function saveToQueue(): void
+    {
+        $season = Season::findOrFail($this->seasonId);
+
+        if ($this->isLocked) {
+            return;
+        }
+
+        $match = $this->mode === 'pick' ? $this->pickedMatch() : $this->editedMatch(null);
+
+        if ($match === null) {
+            return;
+        }
+
+        if ($match->kickoff_at === null) {
+            $this->addError($this->mode === 'pick' ? 'lechMatchId' : 'kickoffAt', __('A match added to the schedule needs a kickoff.'));
+
+            return;
+        }
+
+        if (!$match->exists || $match->isDirty()) {
+            $match->save();
+            Audit::log('lech_match.created', null, [], $this->matchSnapshot($match), $match->fixture());
+        }
+
+        $result = $season->placeMatch($match);
+
+        $this->dispatch('ui-sheet', name: 'matchday-form', open: false);
+        $this->resetForm();
+        unset($this->matchdays, $this->stats, $this->progress, $this->accuracy);
+
+        if ($result['matchday'] === null) {
+            $this->dispatch('ui-toast', variant: 'success', text: __(':fixture is later than every match of this season: it waits in the calendar as matchday 1 of the next season.', ['fixture' => $match->fixture()]));
+
+            return;
+        }
+
+        $text = __(':fixture is matchday :number. Later matchdays moved by one, tips stay with their matches.', ['fixture' => $match->fixture(), 'number' => $result['matchday']->number]);
+        if ($result['dropped'] !== null) {
+            $text .= ' ' . __(':fixture left the season and waits with its tips and squads as matchday 1 of the next season.', ['fixture' => $result['dropped']]);
+        }
+        $this->dispatch('ui-toast', variant: 'success', text: $text);
+    }
+
+    /**
+     * Ostrzeżenie w formularzu „Dodaj mecz do kolejki”: który mecz wypadnie z sezonu przy tej dacie (gdy nie ma pustej kolejki).
+     */
+    #[Computed]
+    public function queueWarning(): ?string
+    {
+        if ($this->matchdayId !== null || !$this->season) {
+            return null;
+        }
+
+        $kickoff = $this->mode === 'pick'
+            ? LechMatch::find((int) $this->lechMatchId)?->kickoff_at
+            : (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $this->kickoffAt) ? \Carbon\Carbon::createFromFormat('Y-m-d\TH:i', $this->kickoffAt) : null);
+        $drops = $this->season->placeDrops($kickoff);
+
+        return $drops ? __('There is no empty matchday left, so :fixture (matchday :number) leaves the season. It waits with its tips and squads and becomes matchday 1 of the next season.', [
+            'fixture' => $drops->fixture,
+            'number' => $drops->number,
+        ]) : null;
     }
 
     /** Wywoływana także przez @close modala, więc jest publiczna. */
@@ -316,8 +436,8 @@ new class extends Component {
         $this->resetValidation();
     }
 
-    /** Tryb „pick”: mecz z kalendarza musi mieć termin, nie być przełożony i pasować do kolejności kolejek. */
-    private function pickedMatch(Matchday $matchday): ?LechMatch
+    /** Tryb „pick”: mecz z kalendarza musi mieć termin i nie być przełożony. Kolejność kolejek ułoży się według dat. */
+    private function pickedMatch(): ?LechMatch
     {
         $this->validate(['lechMatchId' => ['required', 'integer', Rule::in($this->availableMatches->pluck('id')->all())]], [], ['lechMatchId' => __('Match')]);
 
@@ -329,17 +449,11 @@ new class extends Component {
             return null;
         }
 
-        if ($error = $matchday->kickoffOrderError($match->kickoff_at)) {
-            $this->addError('lechMatchId', $error);
-
-            return null;
-        }
-
         return $match;
     }
 
     /** Tryb „edit”: mecz kolejki (albo nowy, gdy kolejka nie ma meczu) z danymi z formularza, jeszcze niezapisany. */
-    private function editedMatch(Matchday $matchday): ?LechMatch
+    private function editedMatch(?Matchday $matchday): ?LechMatch
     {
         $this->opponent = \Illuminate\Support\Str::squish($this->opponent);
 
@@ -356,13 +470,7 @@ new class extends Component {
 
         $kickoff = $this->kickoffAt !== '' ? \Carbon\Carbon::createFromFormat('Y-m-d\TH:i', $this->kickoffAt) : null;
 
-        if ($kickoff && ($error = $matchday->kickoffOrderError($kickoff))) {
-            $this->addError('kickoffAt', $error);
-
-            return null;
-        }
-
-        return ($matchday->lechMatch ?? new LechMatch(['postponed' => false]))->fill([
+        return ($matchday?->lechMatch ?? new LechMatch(['postponed' => false]))->fill([
             'opponent' => $this->opponent,
             'is_home' => $this->isHome,
             'competition' => $this->competition,
@@ -511,6 +619,13 @@ new class extends Component {
                 $progress = $this->progress;
                 $canEdit = auth()->user()->can(\App\Enums\Permission::SeasonEdit->value) && !$this->isLocked;
             @endphp
+            {{-- Kolejka meczów: kolejki układają się według dat, nowy mecz (np. sparing) trafia na swoje miejsce --}}
+            @if ($canEdit)
+                <div class="flex flex-wrap items-center gap-3">
+                    <x-ui.btn variant="primary" icon="plus" wire:click="addToQueue">{{ __('Add a match to the schedule') }}</x-ui.btn>
+                    <x-ui.text class="text-sm">{{ __('Matchdays follow the match dates. Tips, squads and answers move with their match.') }}</x-ui.text>
+                </div>
+            @endif
             <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 @foreach ($this->matchdays as $matchday)
                     @php
@@ -643,6 +758,21 @@ new class extends Component {
                 @endforeach
             </div>
 
+            {{-- 10. mecz i dalsze: czekają w kalendarzu na następny sezon, pierwszy z nich wyznacza start sezonu --}}
+            @if ($this->nextSeasonMatches->isNotEmpty())
+                <x-ui.card class="space-y-3">
+                    <div>
+                        <x-ui.heading>{{ __('Next season') }}</x-ui.heading>
+                        <x-ui.text class="mt-1 text-sm">{{ __('The next season starts with its first match: :date.', ['date' => $this->nextSeasonMatches->first()->kickoff_at->translatedFormat('l j F, H:i')]) }}</x-ui.text>
+                    </div>
+                    <ol class="space-y-1 text-sm">
+                        @foreach ($this->nextSeasonMatches as $i => $option)
+                            <li class="flex gap-2"><span class="w-24 shrink-0 font-semibold">{{ __('Matchday :number', ['number' => $i + 1]) }}</span><span class="truncate">{{ $option->kickoff_at->format('d.m.Y H:i') }} · {{ $option->fixture() }} ({{ $option->competitionLabel() }})</span></li>
+                        @endforeach
+                    </ol>
+                </x-ui.card>
+            @endif
+
             {{-- Dobranie brakujących kolejek, gdyby któraś została usunięta z bazy --}}
             @if ($this->matchdays->count() < \App\Models\Matchday::PER_SEASON && !$this->isLocked)
                 @can(\App\Enums\Permission::SeasonEdit->value)
@@ -659,12 +789,16 @@ new class extends Component {
     <x-ui.modal name="matchday-form" class="w-full md:w-[30rem]" @close="$wire.resetForm()">
         <form wire:submit="save" class="space-y-6">
             <div>
-                <x-ui.heading size="lg">{{ __('Edit matchday') }}</x-ui.heading>
+                <x-ui.heading size="lg">{{ $matchdayId === null ? __('Add a match to the schedule') : __('Edit matchday') }}</x-ui.heading>
                 <x-ui.text class="mt-1">{{ $this->season?->title }}</x-ui.text>
             </div>
 
+            @if ($this->queueWarning)
+                <x-ui.callout variant="warning" icon="exclamation-triangle">{{ $this->queueWarning }}</x-ui.callout>
+            @endif
+
             <x-ui.radio.group wire:model.live="mode" variant="segmented">
-                <x-ui.radio value="edit" :label="__('This match')" />
+                <x-ui.radio value="edit" :label="$matchdayId === null ? __('New match') : __('This match')" />
                 <x-ui.radio value="pick" :label="__('Another match from the calendar')" />
             </x-ui.radio.group>
 
@@ -715,11 +849,11 @@ new class extends Component {
                         <x-ui.select.option :value="$value">{{ $label }}</x-ui.select.option>
                     @endforeach
                 </x-ui.select>
-                <x-ui.input wire:model="kickoffAt" type="datetime-local" :label="__('Kickoff')"
+                <x-ui.input wire:model.live="kickoffAt" type="datetime-local" :label="__('Kickoff')"
                     :description="__('Polish time. Can be empty when the date is not known yet.')" />
             @else
                 {{-- Mecz z kalendarza Lecha: dane meczu trafiają do kolejki, typy graczy zostają --}}
-                <x-ui.select wire:model="lechMatchId" :label="__('Match')" :placeholder="__('Choose a match...')">
+                <x-ui.select wire:model.live="lechMatchId" :label="__('Match')" :placeholder="__('Choose a match...')">
                     @foreach ($this->availableMatches as $option)
                         <x-ui.select.option :value="$option->id">
                             {{ $option->kickoff_at?->format('d.m.Y H:i') ?? __('No date') }} · {{ $option->fixture() }}

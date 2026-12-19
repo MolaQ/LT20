@@ -127,7 +127,8 @@ class LechMatch extends Model
     /**
      * Po zmianie meczu w kalendarzu: kolejka z tym meczem (jeszcze nierozegrana) dostaje nowe dane.
      * Przełożony mecz albo mecz bez terminu ustawia kolejkę jako przełożoną, typy zostają do nowego wyboru meczu.
-     * Gdy nowy termin łamie kolejność kolejek, kolejka też czeka jako przełożona (zwracamy opis problemu).
+     * Kolejka meczów (19.12.2026): nowy termin może zmienić kolejność, więc kolejki sezonu układają się według dat
+     * (Season::reorderMatchdays), a typy, składy i odpowiedzi jadą razem z meczem. Zwraca opis zmiany numeru albo null.
      */
     public function syncMatchday(): ?string
     {
@@ -137,13 +138,11 @@ class LechMatch extends Model
             return null;
         }
 
-        $error = ! $this->postponed && $this->kickoff_at !== null ? $matchday->kickoffOrderError($this->kickoff_at) : null;
         $matchday->assignMatch($this);
+        $moved = Season::find($matchday->season_id)?->reorderMatchdays() ?? [];
 
-        if ($error !== null) {
-            $matchday->update(['status' => MatchdayStatus::Postponed]);
-
-            return $error;
+        if (isset($moved[$matchday->id])) {
+            return __('The match moved from matchday :from to matchday :to (matchdays follow the match dates).', ['from' => $moved[$matchday->id][0], 'to' => $moved[$matchday->id][1]]);
         }
 
         return null;
