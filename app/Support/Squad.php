@@ -178,9 +178,9 @@ class Squad
     }
 
     /** Ile pełnych godzin (w górę) zostało do chwili, od której zawodnik jest znów do wyboru. */
-    public static function hoursLeft(int $freeAt): int
+    public static function hoursLeft(int $freeAt, ?int $at = null): int
     {
-        return max(0, (int) ceil(($freeAt - now()->getTimestamp()) / 3600));
+        return max(0, (int) ceil(($freeAt - ($at ?? now()->getTimestamp())) / 3600));
     }
 
     /**
@@ -561,15 +561,18 @@ class Squad
      * Bateria kondycji teraz (18.12.2026): kreski (4 niebieska, 3 zielona, 2 żółta, 1 pomarańczowa, 0 pusta czerwona,
      * -1 kontuzja), godziny do pełnego naładowania i chwila, od której znów jest do wyboru (1 kreska).
      *
-     * @return array{bars: int, hours: int, next: int, selectable_at: int|null}
+     * @return array{bars: int, hours: int, next: int, selectable_at: int|null, at: int}
      */
-    public static function battery(?int $freeAt): array
+    public static function battery(?int $freeAt, ?int $at = null): array
     {
+        // Chwila odniesienia (19.12.2026): teraz, a dla kolejki, której gwizdek już był, stan z chwili gwizdka.
+        $at ??= now()->getTimestamp();
+
         if ($freeAt === null) {
-            return ['bars' => 4, 'hours' => 0, 'next' => 0, 'selectable_at' => null];
+            return ['bars' => 4, 'hours' => 0, 'next' => 0, 'selectable_at' => null, 'at' => $at];
         }
 
-        $hours = self::hoursLeft($freeAt);
+        $hours = self::hoursLeft($freeAt, $at);
         $bars = self::bars($hours);
         // Próg następnej kreski: tyle godzin ładowania zostaje, gdy bateria dostaje kolejną kreskę.
         $threshold = match ($bars) {
@@ -580,14 +583,14 @@ class Squad
             default => Designation::value('battery_empty'),
         };
 
-        return ['bars' => $bars, 'hours' => $hours, 'next' => max(0, $hours - $threshold), 'selectable_at' => $freeAt - Designation::value('battery_bar_1') * 3600];
+        return ['bars' => $bars, 'hours' => $hours, 'next' => max(0, $hours - $threshold), 'selectable_at' => $freeAt - Designation::value('battery_bar_1') * 3600, 'at' => $at];
     }
 
     /** Dymek baterii: kreski, godziny do pełnego naładowania i do następnej kreski. */
     /**
      * Kolejne stany baterii aż do pełnej (dymek po przytrzymaniu zawodnika): kreski => chwila osiągnięcia (timestamp).
      *
-     * @param  array{bars: int, hours: int, next: int, selectable_at: int|null}  $battery
+     * @param  array{bars: int, hours: int, next: int, selectable_at: int|null, at: int}  $battery
      * @return array<int, int>
      */
     public static function batterySchedule(array $battery): array
@@ -596,7 +599,7 @@ class Squad
         $schedule = [];
         foreach ($thresholds as $bars => $hours) {
             if ($bars > $battery['bars']) {
-                $schedule[$bars] = now()->addHours(max(1, $battery['hours'] - $hours))->getTimestamp();
+                $schedule[$bars] = $battery['at'] + max(1, $battery['hours'] - $hours) * 3600;
             }
         }
 
@@ -604,7 +607,7 @@ class Squad
     }
 
     /**
-     * @param  array{bars: int, hours: int, next: int, selectable_at: int|null}  $battery
+     * @param  array{bars: int, hours: int, next: int, selectable_at: int|null, at: int}  $battery
      */
     public static function batteryTitle(array $battery): string
     {
@@ -613,7 +616,7 @@ class Squad
         }
 
         $next = max(1, $battery['next']);
-        $at = fn (int $hours): string => now()->addHours($hours)->timezone(config('app.timezone'))->format('d.m, H:i');
+        $at = fn (int $hours): string => Carbon::createFromTimestamp($battery['at'] + $hours * 3600, config('app.timezone'))->format('d.m, H:i');
 
         return __('Fitness :bars/4. Next bar: :next_at (in :next h). Full battery: :full_at.', [
             'bars' => max(0, $battery['bars']),
