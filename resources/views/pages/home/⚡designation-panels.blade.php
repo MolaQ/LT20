@@ -241,7 +241,9 @@ new class extends Component {
             $squad = $this->squad;
             // Bateria kondycji każdego zawodnika: stan teraz, barwa według stanu w chwili gwizdka.
             $charging = \App\Support\Squad::charging(auth()->id(), null, $this->matchday);
-            $battery = fn ($p) => \App\Support\Squad::battery($charging[$p->id] ?? null);
+            // Kolejka po gwizdku (19.12.2026): baterie i daty ze stanu w chwili gwizdka, nie z dzisiaj.
+            $batteryAt = min(now()->getTimestamp(), ($this->matchday->kickoff_at ?? now())->getTimestamp());
+            $battery = fn ($p) => \App\Support\Squad::battery($charging[$p->id] ?? null, $batteryAt);
             $batteryTitle = fn ($p) => \App\Support\Squad::batteryTitle($battery($p));
             $colors = $this->setColors;
             $sets = collect($this->sets)->keyBy(fn ($set) => $set->value);
@@ -514,10 +516,10 @@ new class extends Component {
                                         <button type="button" data-share-hide wire:click="toggle({{ $player->id }}, '{{ $in }}')" class="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white"
                                             title="{{ __('This player rests now: the pick does not count.') }}">{{ __('Remove') }}</button>
                                     @endif
-                                    <span style="{{ \App\Support\Squad::lockStyle(\App\Support\Squad::hoursLeft($freeAt)) }}" class="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums shadow-sm"
+                                    <span style="{{ \App\Support\Squad::lockStyle(\App\Support\Squad::hoursLeft($freeAt, $batteryAt)) }}" class="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums shadow-sm"
                                         title="{{ $batteryTitle($player) }}">
                                         {{-- Czas do następnego stanu baterii (następnej kreski) --}}
-                                        {{ __('next bar :date', ['date' => now()->addHours(max(1, $b['next']))->timezone(config('app.timezone'))->format('d.m, H:i')]) }}
+                                        {{ __('next bar :date', ['date' => \Illuminate\Support\Carbon::createFromTimestamp($batteryAt + max(1, $b['next']) * 3600, config('app.timezone'))->format('d.m, H:i')]) }}
                                     </span>
                                 </div>
                             @endforeach
