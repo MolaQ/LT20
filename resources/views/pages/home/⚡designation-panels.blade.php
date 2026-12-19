@@ -242,6 +242,7 @@ new class extends Component {
             // Bateria kondycji każdego zawodnika: stan teraz, barwa według stanu w chwili gwizdka.
             $charging = \App\Support\Squad::charging(auth()->id(), null, $this->matchday);
             // Kolejka po gwizdku (19.12.2026): baterie i daty ze stanu w chwili gwizdka, nie z dzisiaj.
+            $fitnessNames = collect([4, 3, 2, 1, 0, -1])->mapWithKeys(fn ($bars) => [$bars => \App\Support\Squad::fitnessName($bars)])->all();
             $batteryAt = min(now()->getTimestamp(), ($this->matchday->kickoff_at ?? now())->getTimestamp());
             $battery = fn ($p) => \App\Support\Squad::battery($charging[$p->id] ?? null, $batteryAt);
             $batteryTitle = fn ($p) => \App\Support\Squad::batteryTitle($battery($p));
@@ -262,7 +263,10 @@ new class extends Component {
         @if ($part === 'select')
             @php
                 // Zmęczeni (koniec regeneracji blisko) też są do wyboru, z żółtą baterią.
-                $available = $squad->filter(fn ($p) => !isset($locks[$p->id]) || isset($tired[$p->id]));
+                // Domyślna kolejność (19.12.2026): forma Lecha (doświadczenie z ostatnich meczów Lecha), sortowanie w Alpine (playerSort).
+                $lechForm = \App\Support\MatchReport::formTotals();
+                $available = $squad->filter(fn ($p) => !isset($locks[$p->id]) || isset($tired[$p->id]))->sortByDesc(fn ($p) => $lechForm[$p->id] ?? 0)->values();
+                $sortData = fn ($p) => 'data-sort-id="' . $p->id . '" data-sort-lech="' . ($lechForm[$p->id] ?? 0) . '" data-sort-form="' . $p->club_form . '" data-sort-experience="' . $p->club_experience . '" data-sort-fitness="' . -$battery($p)['hours'] . '" x-bind:style="{ order: orderOf(' . $p->id . ') }"';
                 // Bez kreski w chwili gwizdka: kafelek wyszarzony i nie do wybrania, na końcu siatki (18.12.2026)
                 $blocked = $squad->filter(fn ($p) => isset($locks[$p->id]) && !isset($tired[$p->id]));
             @endphp
@@ -312,10 +316,10 @@ new class extends Component {
 
                 {{-- Dostępni zawodnicy według doświadczenia w klubie: barwa = typ rozgrywek, w którym są wystawieni --}}
                 {{-- Udostępnianie całej siatki z barwami składów (16.12.2026) --}}
-                <section data-share-target class="space-y-2 rounded-2xl border border-ui-line bg-ui-surface p-4" x-data="{ pos: '' }">
+                <section data-share-target class="space-y-2 rounded-2xl border border-ui-line bg-ui-surface p-4" x-data="playerSort">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <x-ui.heading>{{ __('Available players') }} <span class="font-normal text-ui-muted">({{ $available->count() }})</span></x-ui.heading>
-                        <div class="flex items-center gap-1">
+                        <div class="flex flex-wrap items-center gap-1">
                             <x-share-image :title="__('Your line-ups')" class="me-1 !size-7 text-ui-muted" />
                             <button type="button" x-on:click="pos = ''" x-bind:class="pos === '' ? 'bg-club text-club-ink' : 'bg-ui-raised text-ui-muted '"
                                 class="rounded-full px-2.5 py-0.5 text-xs font-medium">{{ __('All') }}</button>
@@ -325,6 +329,24 @@ new class extends Component {
                                     class="rounded-full px-2.5 py-0.5 text-xs font-medium">{{ $position->short() }}</button>
                             @endforeach
                         </div>
+                    </div>
+
+                    {{-- Sortowanie (19.12.2026): forma w klubie, doświadczenie w klubie, kondycja. Bez wyboru: forma Lecha. --}}
+                    <div class="flex flex-wrap items-center gap-1 text-xs" role="group" aria-label="{{ __('Sort players') }}">
+                        <span class="me-1 text-ui-muted">{{ __('Sort:') }}</span>
+                        @foreach (['form' => ['fire', __('Form in your club')], 'experience' => ['star', __('Experience in your club')], 'fitness' => [null, __('Fitness')]] as $key => [$icon, $label])
+                            <button type="button" x-on:click="cycle('{{ $key }}')" title="{{ $label }}" aria-label="{{ $label }}"
+                                x-bind:aria-pressed="sort === '{{ $key }}'"
+                                x-bind:class="sort === '{{ $key }}' ? 'bg-club text-club-ink' : 'bg-ui-raised text-ui-muted'"
+                                class="flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium">
+                                @if ($icon)
+                                    <x-ui.icon :name="$icon" variant="micro" class="size-3.5" />
+                                @else
+                                    <x-battery :bars="4" />
+                                @endif
+                                <span x-show="sort === '{{ $key }}'" x-text="dir === 'desc' ? '↓' : '↑'" class="font-bold"></span>
+                            </button>
+                        @endforeach
                     </div>
 
                     {{-- Przytrzymanie zawodnika: dymek z kondycją (Alpine holdTip), kliknięcie wybiera jak dotąd --}}
@@ -341,7 +363,7 @@ new class extends Component {
                                 $full = $active && $in !== $this->active && count($picks[$this->active] ?? []) >= $max;
                                 $title = ($inSet ? $inSet->scoreSetLabel() . '. ' : '') . (!$open ? '' : ($in === $this->active ? __('Remove') : ($full ? __('You can field at most :count players here.', ['count' => $max]) : ($in ? __('Move to :set', ['set' => $active?->scoreSetLabel()]) : __('Add to :set', ['set' => $active?->scoreSetLabel()])))));
                             @endphp
-                            <button type="button" wire:click="toggle({{ $player->id }})" wire:key="avail-{{ $player->id }}" @disabled(!$open || $full) data-hold="{{ view('partials.battery-hold', ['name' => $player->name, 'battery' => $battery($player)])->render() }}"
+                            <button type="button" wire:click="toggle({{ $player->id }})" wire:key="avail-{{ $player->id }}" {!! $sortData($player) !!} @disabled(!$open || $full) data-hold="{{ view('partials.battery-hold', ['name' => $player->name, 'battery' => $battery($player)])->render() }}"
                                 x-show="pos === '' || pos === '{{ $player->position->value }}'" title="{{ $title }}"
                                 @if ($in) style="{{ \App\Support\CompetitionColors::style($colors[$in] ?? 'league_1') }}" @endif
                                 class="{{ $in ? 'comp-chip shadow-sm' : 'border border-ui-line hover:border-club/40 hover:bg-ui-raised/60' }} {{ $full && !$in ? 'opacity-50' : '' }} flex min-w-0 select-none flex-col gap-0.5 rounded-lg px-2.5 py-1.5 text-left transition [-webkit-touch-callout:none] disabled:cursor-default">
@@ -370,7 +392,7 @@ new class extends Component {
                         @endforeach
                         @foreach ($blocked as $player)
                             @php $b = $battery($player); @endphp
-                            <div role="button" aria-disabled="true" tabindex="-1" wire:key="blocked-{{ $player->id }}" data-hold="{{ view('partials.battery-hold', ['name' => $player->name, 'battery' => $b])->render() }}"
+                            <div role="button" aria-disabled="true" tabindex="-1" wire:key="blocked-{{ $player->id }}" {!! $sortData($player) !!} data-sort-blocked="1" data-hold="{{ view('partials.battery-hold', ['name' => $player->name, 'battery' => $b])->render() }}"
                                 x-show="pos === '' || pos === '{{ $player->position->value }}'" title="{{ __('Without a bar at the kickoff: can not play this matchday.') }}"
                                 class="flex min-w-0 cursor-not-allowed select-none flex-col gap-0.5 rounded-lg border border-dashed border-ui-line bg-ui-raised/40 px-2.5 py-1.5 text-left text-ui-muted opacity-60 [-webkit-touch-callout:none]">
                                 <span class="flex w-full min-w-0 items-center gap-1">
@@ -516,17 +538,20 @@ new class extends Component {
                                         <button type="button" data-share-hide wire:click="toggle({{ $player->id }}, '{{ $in }}')" class="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white"
                                             title="{{ __('This player rests now: the pick does not count.') }}">{{ __('Remove') }}</button>
                                     @endif
-                                    <span style="{{ \App\Support\Squad::lockStyle(\App\Support\Squad::hoursLeft($freeAt, $batteryAt)) }}" class="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums shadow-sm"
+                                    @php $next = \App\Support\Squad::nextState($b); @endphp
+                                    {{-- Stała szerokość (19.12.2026): nazwa stanu z lewej, data z prawej, w każdym wierszu w tych samych miejscach --}}
+                                    <span style="{{ \App\Support\Squad::barsStyle($next['bars']) }}" class="flex w-[9.75rem] shrink-0 items-center justify-between gap-1 rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums shadow-sm"
                                         title="{{ $batteryTitle($player) }}">
-                                        {{-- Czas do następnego stanu baterii (następnej kreski) --}}
-                                        {{ __('next bar :date', ['date' => \Illuminate\Support\Carbon::createFromTimestamp($batteryAt + max(1, $b['next']) * 3600, config('app.timezone'))->format('d.m, H:i')]) }}
+                                        <span>{{ __('Fitness state from', ['state' => \App\Support\Squad::fitnessName($next['bars'])]) }}</span>
+                                        <span>{{ \Illuminate\Support\Carbon::createFromTimestamp($next['at'], config('app.timezone'))->format('d.m, H:i') }}</span>
                                     </span>
                                 </div>
                             @endforeach
                         </div>
-                        {{-- Legenda baterii (18.12.2026): kolor plakietki to stan baterii teraz --}}
+                        {{-- Legenda kondycji (19.12.2026): nagłówek „Kondycja”, ikona to stan teraz, plakietka to następny stan --}}
                         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ui-muted">
-                            @foreach ([4 => __('full'), 3 => '3/4', 2 => '2/4', 1 => '1/4', 0 => __('battery empty'), -1 => __('long charging')] as $bars => $text)
+                            <span class="font-bold uppercase tracking-wide">{{ __('Fitness') }}</span>
+                            @foreach ($fitnessNames as $bars => $text)
                                 <span class="flex items-center gap-1"><x-battery :bars="$bars" />{{ $text }}</span>
                             @endforeach
                         </div>

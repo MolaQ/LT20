@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
 final class PlayerAssist
 {
     /** Strategie przycisku „Wypełnij skład” (podzbiór strategii automatów). */
-    public const STRATEGIES = ['experience', 'form', 'least', 'random'];
+    public const STRATEGIES = ['experience', 'form', 'fitness', 'least', 'random'];
 
     /** Zasady dla zmęczonych (plaster): nigdy, tylko na mecze z botem, gdy brakuje innych, jak pozostali. */
     public const TIRED_RULES = ['never', 'bots', 'last', 'always'];
@@ -143,13 +143,19 @@ final class PlayerAssist
         $picks = Squad::picks($user->id, null, $matchday);
         $used = array_merge(...array_values(array_map(fn ($ids) => array_map('intval', $ids), $picks ?: [[]])));
         $pool = array_values(array_diff(Automats::squadOrder($user, $matchday), $used));
-        $tiredIds = array_keys(array_filter(Squad::locks($user->id, null, $matchday), fn (int $freeAt) => Squad::isTired($freeAt, $matchday)));
+        $locks = Squad::locks($user->id, null, $matchday);
+        $tiredIds = array_keys(array_filter($locks, fn (int $freeAt) => Squad::isTired($freeAt, $matchday)));
         $tiredPool = $tired === 'never' ? [] : array_values(array_diff(
             Squad::available()->pluck('id')->map(fn ($id) => (int) $id)->intersect($tiredIds)->values()->all(),
             $used,
         ));
         $opponents = $tired === 'bots' ? Automats::opponents($user, $matchday) : [];
         $club = ['experience' => Squad::clubExperience($user->id, null), 'form' => Squad::clubForm($user->id, null)];
+        // Najlepsza kondycja (19.12.2026): kreski w chwili gwizdka (bez ładowania: 4), przy remisie forma w klubie.
+        $club['fitness'] = [];
+        foreach (Squad::available() as $player) {
+            $club['fitness'][$player->id] = (isset($locks[$player->id]) ? Squad::barsAtKickoff($locks[$player->id], $matchday) : 4) * 1000 + ($club['form'][$player->id] ?? 0.0);
+        }
         $taken = [];
         $added = 0;
 
@@ -196,7 +202,7 @@ final class PlayerAssist
      * wyborze składu), przy remisie zostaje kolejność z $pool (doświadczenie w Lechu). Losowo: stałe ziarno kolejki i gracza.
      *
      * @param  array<int, int>  $pool
-     * @param  array{experience: array<int, float>, form: array<int, float>}  $club
+     * @param  array{experience: array<int, float>, form: array<int, float>, fitness: array<int, float>}  $club
      * @return array<int, int>
      */
     private static function order(string $strategy, array $pool, array $club, User $user, Matchday $matchday): array
@@ -210,6 +216,7 @@ final class PlayerAssist
 
         [$values, $sign] = match ($strategy) {
             'form' => [$club['form'], -1],
+            'fitness' => [$club['fitness'], -1],
             'least' => [$club['experience'], 1],
             default => [$club['experience'], -1],
         };

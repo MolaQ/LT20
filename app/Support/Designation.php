@@ -45,7 +45,7 @@ class Designation
         // Liga Legend: dwa pojedynki z jednego wyboru, więc ładowanie po niej trwa dłużej.
         'battery_legends_factor' => 1.25,
         // Sparing: ładowanie lżejsze niż w innych rozgrywkach.
-        'battery_friendly_factor' => 0.75,
+        'battery_friendly_factor' => 0.5,
         // Doświadczenie, premia za skład: wyjściowa jedenastka, wejście z ławki.
         'exp_start' => 1,
         'exp_sub' => 0.5,
