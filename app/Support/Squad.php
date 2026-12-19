@@ -670,6 +670,42 @@ class Squad
     }
 
     /** Styl plakietki „dostępny od / pełna bateria”: kolor baterii przy tylu godzinach do pełnego naładowania. */
+    /** Nazwa stanu kondycji (19.12.2026): optymalna, dobra, średnia, słaba, bez sił, długa regeneracja. */
+    public static function fitnessName(int $bars): string
+    {
+        return match (max(-1, min(4, $bars))) {
+            4 => __('Fitness: optimal'),
+            3 => __('Fitness: good'),
+            2 => __('Fitness: average'),
+            1 => __('Fitness: weak'),
+            0 => __('Fitness: exhausted'),
+            default => __('Fitness: long recovery'),
+        };
+    }
+
+    /**
+     * Następny stan kondycji zawodnika w regeneracji (19.12.2026): kreski i chwila ich osiągnięcia. Bez sił i długa
+     * regeneracja: od kiedy znów może zagrać (1 kreska).
+     *
+     * @param  array{bars: int, hours: int, next: int, selectable_at: int|null, at: int}  $battery
+     * @return array{bars: int, at: int}
+     */
+    public static function nextState(array $battery): array
+    {
+        $bars = $battery['bars'] <= 0 ? 1 : min(4, $battery['bars'] + 1);
+
+        return ['bars' => $bars, 'at' => self::batterySchedule($battery)[$bars] ?? $battery['at'] + 3600];
+    }
+
+    /** Plakietka w kolorze stanu baterii (kreski), np. następnego stanu zawodnika w regeneracji (19.12.2026). */
+    public static function barsStyle(int $bars): string
+    {
+        $bars = max(-1, min(4, $bars));
+        $ink = $bars === 2 ? '#18181b' : '#ffffff';
+
+        return 'background-color: '.self::BATTERY_COLORS[$bars]."; color: {$ink};";
+    }
+
     public static function lockStyle(int $hours): string
     {
         $color = self::BATTERY_COLORS[self::bars($hours)];

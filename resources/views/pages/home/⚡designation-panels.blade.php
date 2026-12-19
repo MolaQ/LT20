@@ -242,6 +242,7 @@ new class extends Component {
             // Bateria kondycji każdego zawodnika: stan teraz, barwa według stanu w chwili gwizdka.
             $charging = \App\Support\Squad::charging(auth()->id(), null, $this->matchday);
             // Kolejka po gwizdku (19.12.2026): baterie i daty ze stanu w chwili gwizdka, nie z dzisiaj.
+            $fitnessNames = collect([4, 3, 2, 1, 0, -1])->mapWithKeys(fn ($bars) => [$bars => \App\Support\Squad::fitnessName($bars)])->all();
             $batteryAt = min(now()->getTimestamp(), ($this->matchday->kickoff_at ?? now())->getTimestamp());
             $battery = fn ($p) => \App\Support\Squad::battery($charging[$p->id] ?? null, $batteryAt);
             $batteryTitle = fn ($p) => \App\Support\Squad::batteryTitle($battery($p));
@@ -346,7 +347,6 @@ new class extends Component {
                                 <span x-show="sort === '{{ $key }}'" x-text="dir === 'desc' ? '↓' : '↑'" class="font-bold"></span>
                             </button>
                         @endforeach
-                        <span x-show="sort === ''" class="ms-1 text-ui-muted">{{ __('Lech form') }}</span>
                     </div>
 
                     {{-- Przytrzymanie zawodnika: dymek z kondycją (Alpine holdTip), kliknięcie wybiera jak dotąd --}}
@@ -538,17 +538,20 @@ new class extends Component {
                                         <button type="button" data-share-hide wire:click="toggle({{ $player->id }}, '{{ $in }}')" class="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white"
                                             title="{{ __('This player rests now: the pick does not count.') }}">{{ __('Remove') }}</button>
                                     @endif
-                                    <span style="{{ \App\Support\Squad::lockStyle(\App\Support\Squad::hoursLeft($freeAt, $batteryAt)) }}" class="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums shadow-sm"
+                                    @php $next = \App\Support\Squad::nextState($b); @endphp
+                                    {{-- Stała szerokość (19.12.2026): nazwa stanu z lewej, data z prawej, w każdym wierszu w tych samych miejscach --}}
+                                    <span style="{{ \App\Support\Squad::barsStyle($next['bars']) }}" class="flex w-[9.75rem] shrink-0 items-center justify-between gap-1 rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums shadow-sm"
                                         title="{{ $batteryTitle($player) }}">
-                                        {{-- Czas do następnego stanu baterii (następnej kreski) --}}
-                                        {{ __('next bar :date', ['date' => \Illuminate\Support\Carbon::createFromTimestamp($batteryAt + max(1, $b['next']) * 3600, config('app.timezone'))->format('d.m, H:i')]) }}
+                                        <span>{{ __('Fitness state from', ['state' => \App\Support\Squad::fitnessName($next['bars'])]) }}</span>
+                                        <span>{{ \Illuminate\Support\Carbon::createFromTimestamp($next['at'], config('app.timezone'))->format('d.m, H:i') }}</span>
                                     </span>
                                 </div>
                             @endforeach
                         </div>
-                        {{-- Legenda baterii (18.12.2026): kolor plakietki to stan baterii teraz --}}
+                        {{-- Legenda kondycji (19.12.2026): nagłówek „Kondycja”, ikona to stan teraz, plakietka to następny stan --}}
                         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ui-muted">
-                            @foreach ([4 => __('Fitness: optimal'), 3 => __('Fitness: good'), 2 => __('Fitness: average'), 1 => __('Fitness: weak'), 0 => __('Fitness: exhausted'), -1 => __('Fitness: long recovery')] as $bars => $text)
+                            <span class="font-bold uppercase tracking-wide">{{ __('Fitness') }}</span>
+                            @foreach ($fitnessNames as $bars => $text)
                                 <span class="flex items-center gap-1"><x-battery :bars="$bars" />{{ $text }}</span>
                             @endforeach
                         </div>
