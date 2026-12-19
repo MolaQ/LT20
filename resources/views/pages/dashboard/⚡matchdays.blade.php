@@ -156,6 +156,8 @@ new class extends Component {
         }
 
         $created = DB::transaction(function () use ($season): int {
+            // Mecze odłożone z poprzedniego sezonu (z typami) zostają pierwszymi kolejkami.
+            $season->adoptParkedMatchdays();
             $existing = $season->matchdays()->pluck('number')->all();
             $created = 0;
 
@@ -232,14 +234,18 @@ new class extends Component {
     #[Computed]
     public function nextSeasonMatches()
     {
+        // Odłożone kolejki (z typami, season_id = null) i wolne mecze z kalendarza po ostatnim meczu sezonu, według daty.
+        $parked = LechMatch::whereHas('matchday', fn ($q) => $q->whereNull('season_id'))->whereNotNull('kickoff_at')->get();
         $last = $this->matchdays->whereNotNull('kickoff_at')->max('kickoff_at');
 
         if ($last === null || $this->matchdays->contains(fn (Matchday $m) => $m->status !== MatchdayStatus::Played && $m->isEmptySlot())) {
-            return collect();
+            return $parked->sortBy('kickoff_at')->values();
         }
 
-        return LechMatch::whereDoesntHave('matchday')->where('opponent', '!=', '')->where('postponed', false)
+        $free = LechMatch::whereDoesntHave('matchday')->where('opponent', '!=', '')->where('postponed', false)
             ->where('kickoff_at', '>', $last)->orderBy('kickoff_at')->limit(Matchday::PER_SEASON)->get();
+
+        return $parked->concat($free)->sortBy('kickoff_at')->take(Matchday::PER_SEASON)->values();
     }
 
     /**
@@ -397,7 +403,7 @@ new class extends Component {
 
         $text = __(':fixture is matchday :number. Later matchdays moved by one, tips stay with their matches.', ['fixture' => $match->fixture(), 'number' => $result['matchday']->number]);
         if ($result['dropped'] !== null) {
-            $text .= ' ' . __(':fixture left the season and waits in the Lech calendar without a matchday.', ['fixture' => $result['dropped']]);
+            $text .= ' ' . __(':fixture left the season and waits with its tips and squads as matchday 1 of the next season.', ['fixture' => $result['dropped']]);
         }
         $this->dispatch('ui-toast', variant: 'success', text: $text);
     }
@@ -417,10 +423,9 @@ new class extends Component {
             : (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $this->kickoffAt) ? \Carbon\Carbon::createFromFormat('Y-m-d\TH:i', $this->kickoffAt) : null);
         $drops = $this->season->placeDrops($kickoff);
 
-        return $drops ? __('There is no empty matchday left, so :fixture (matchday :number) leaves the season and returns to the Lech calendar without a matchday. Its :tips tips and squads are deleted.', [
+        return $drops ? __('There is no empty matchday left, so :fixture (matchday :number) leaves the season. It waits with its tips and squads and becomes matchday 1 of the next season.', [
             'fixture' => $drops->fixture,
             'number' => $drops->number,
-            'tips' => \App\Models\Tip::where('matchday_id', $drops->id)->count(),
         ]) : null;
     }
 

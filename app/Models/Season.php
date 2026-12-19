@@ -95,6 +95,7 @@ class Season extends Model
      */
     public function createMissingMatchdays(): int
     {
+        $this->adoptParkedMatchdays();
         $existing = $this->matchdays()->pluck('number')->all();
         $created = 0;
 
@@ -106,6 +107,32 @@ class Season extends Model
         }
 
         return $created;
+    }
+
+    /**
+     * Mecze odłożone z poprzedniego sezonu (season_id = null, Season::placeMatch) zostają pierwszymi kolejkami tego sezonu,
+     * według daty, razem z typami, składami i odpowiedziami. Działa tylko w sezonie bez kolejek.
+     *
+     * @return int ile kolejek przejęto
+     */
+    public function adoptParkedMatchdays(): int
+    {
+        if ($this->matchdays()->exists()) {
+            return 0;
+        }
+
+        $parked = Matchday::whereNull('season_id')->orderByRaw('kickoff_at is null')->orderBy('kickoff_at')->orderBy('id')
+            ->limit(Matchday::PER_SEASON)->get();
+
+        foreach ($parked->values() as $i => $matchday) {
+            Matchday::whereKey($matchday->id)->update(['season_id' => $this->id, 'number' => $i + 1]);
+        }
+
+        if ($parked->isNotEmpty()) {
+            Audit::log('matchday.adopted', null, [], ['matchdays' => $parked->count()], $this->title);
+        }
+
+        return $parked->count();
     }
 
     /**
@@ -188,31 +215,30 @@ class Season extends Model
      * Dodaje mecz z kalendarza do kolejki meczów sezonu we właściwe miejsce według daty (np. sparing ogłoszony później).
      * Trafia do pustej kolejki, a potem kolejki układają się według dat. Gdy pustej kolejki nie ma:
      *  - mecz późniejszy niż wszystkie w sezonie to „10. mecz”: zostaje w kalendarzu jako 1. kolejka następnego sezonu,
-     *  - inaczej z sezonu wypada mecz ostatni według daty. Wraca do kalendarza bez przydziału, a typy, składy
-     *    i odpowiedzi do niego przepadają (okno potwierdzenia w panelu mówi o tym wcześniej).
+     *  - inaczej z sezonu wypada mecz ostatni według daty. Czeka razem z typami, składami i odpowiedziami
+     *    jako 1. kolejka następnego sezonu (season_id = null, Season::adoptParkedMatchdays).
      *
-     * @return array{matchday: ?Matchday, dropped: ?string, lost_tips: int}
+     * @return array{matchday: ?Matchday, dropped: ?string}
      */
     public function placeMatch(LechMatch $match): array
     {
         $rows = Matchday::where('season_id', $this->id)->where('status', '!=', MatchdayStatus::Played->value)->orderBy('number')->get();
         $free = $rows->first(fn (Matchday $m) => $m->isEmptySlot());
         $dropped = null;
-        $lostTips = 0;
 
         if ($free === null) {
             $last = $rows->last();
 
             if ($last === null || $match->kickoff_at === null || ($last->kickoff_at !== null && $match->kickoff_at->gte($last->kickoff_at))) {
-                return ['matchday' => null, 'dropped' => null, 'lost_tips' => 0];
+                return ['matchday' => null, 'dropped' => null];
             }
 
-            $free = DB::transaction(function () use ($last, &$dropped, &$lostTips): Matchday {
+            $free = DB::transaction(function () use ($last, &$dropped): Matchday {
                 $dropped = $last->fixture;
-                $lostTips = Tip::where('matchday_id', $last->id)->count();
                 $number = $last->number;
-                // Usunięcie kolejki kasuje jej typy, składy i odpowiedzi; mecz zostaje w kalendarzu bez przydziału.
-                $last->delete();
+                // Odłożenie: kolejka wychodzi z sezonu razem z typami, składami i odpowiedziami
+                // i czeka na następny sezon (Season::adoptParkedMatchdays).
+                Matchday::whereKey($last->id)->update(['season_id' => null]);
 
                 return Matchday::create(['season_id' => $this->id, 'number' => $number]);
             });
@@ -221,13 +247,13 @@ class Season extends Model
                 Questions::autoFill($free, $set);
             }
 
-            Audit::log('matchday.dropped', null, ['fixture' => $dropped, 'tips' => $lostTips], [], $this->title);
+            Audit::log('matchday.parked', null, ['fixture' => $dropped], [], $this->title);
         }
 
         $free->assignMatch($match);
         $this->reorderMatchdays();
 
-        return ['matchday' => $free->fresh(), 'dropped' => $dropped, 'lost_tips' => $lostTips];
+        return ['matchday' => $free->fresh(), 'dropped' => $dropped];
     }
 
     /**

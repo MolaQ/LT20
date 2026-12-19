@@ -17,7 +17,7 @@ use Illuminate\Support\Carbon;
 /**
  * Kolejka sezonu z jednym rzeczywistym meczem Lecha.
  *
- * @property int $season_id
+ * @property int $season_id null: mecz odłożony z typami na następny sezon (Season::placeMatch, adoptParkedMatchdays)
  * @property int|null $lech_match_id mecz z kalendarza Lecha (dane są kopiowane do kolejki)
  * @property int $number
  * @property string|null $opponent
