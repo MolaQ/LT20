@@ -156,7 +156,7 @@
                             <td x-bind:class="sort === 'name' && 'bg-club/[0.07]'" class="px-2 py-2">
                                 {{-- Pozycja zwykłym tekstem pod nazwiskiem (16.12.2026) --}}
                                 <span class="block whitespace-nowrap font-semibold {{ $idle ? '' : 'text-ui-ink' }}">{{ $p->name }}</span>
-                                <span class="block text-xs text-ui-muted">{{ $p->position->label() }}</span>
+                                <span class="block text-xs text-ui-muted">{{ $p->position->label() }}@if ($p->status !== \App\Enums\PlayerStatus::Available)<span class="font-semibold" title="{{ $p->statusDescription() }}"> · {{ $p->status->label() }}</span>@endif</span>
                             </td>
                             <td x-bind:class="sort === 'total' && 'bg-club/[0.07]'" class="px-2 py-2">
                                 <div class="font-semibold tabular-nums text-club">{{ $exp($careerExp) }}</div>

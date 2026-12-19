@@ -32,26 +32,46 @@ class Squad
     private static array $reports = [];
 
     /**
-     * Zawodnicy do wyboru: kadra bez niedostępnych, według pozycji i numeru.
+     * Zawodnicy do wyboru: kadra ze statusem „dostępny”, według pozycji i numeru.
      *
      * @return Collection<int, LechPlayer>
      */
     public static function available(): Collection
     {
+        return self::sorted(LechPlayer::where('status', PlayerStatus::Available->value)->get());
+    }
+
+    /**
+     * Zawodnicy Lecha chwilowo niedostępni (kontuzja, wypożyczenie), według pozycji i numeru: przy wyborze składu
+     * widać ich wyszarzonych z powodem i datą powrotu.
+     *
+     * @return Collection<int, LechPlayer>
+     */
+    public static function unavailable(): Collection
+    {
+        return self::sorted(LechPlayer::where('status', PlayerStatus::Unavailable->value)->get());
+    }
+
+    /**
+     * @param  Collection<int, LechPlayer>  $players
+     * @return Collection<int, LechPlayer>
+     */
+    private static function sorted(Collection $players): Collection
+    {
         $order = array_flip(PlayerPosition::values());
 
-        return LechPlayer::where('status', '!=', PlayerStatus::Excluded->value)->get()
+        return $players
             ->sortBy(fn (LechPlayer $p) => [$order[$p->position->value], $p->number ?? 999, $p->name])
             ->values();
     }
 
     /**
-     * Zdejmuje ze składów zawodników niedostępnych (status „Niedostępny”) w kolejkach przed gwizdkiem: na pewno nie zagrają,
+     * Zdejmuje ze składów zawodników niedostępnych i tych, którzy odeszli (status inny niż „dostępny”), w kolejkach przed gwizdkiem: na pewno nie zagrają,
      * więc zwalniają miejsce w składzie. Rozegranych kolejek nie rusza. Zwraca liczbę zdjętych wyborów.
      */
     public static function dropUnavailable(?int $playerId = null): int
     {
-        $players = LechPlayer::where('status', PlayerStatus::Excluded->value)
+        $players = LechPlayer::where('status', '!=', PlayerStatus::Available->value)
             ->when($playerId !== null, fn ($q) => $q->whereKey($playerId))
             ->pluck('id');
 
@@ -508,7 +528,7 @@ class Squad
     }
 
     /**
-     * Doświadczenie zawodników w klubie (cała kariera, rozliczone kolejki): do kolejności i podglądu w wyborze składu.
+     * Doświadczenie zawodników w klubie (bieżący pobyt w Lechu, rozliczone kolejki): do kolejności i podglądu w wyborze składu.
      *
      * @return array<int, float> lech_player_id => doświadczenie
      */
@@ -519,10 +539,13 @@ class Squad
         }
 
         return DesignatedPlayer::query()
+            ->join('matchdays', 'matchdays.id', '=', 'designated_players.matchday_id')
             ->where('designated_players.counted', true)
-            ->where($userId !== null ? 'user_id' : 'bot_id', $userId ?? $botId)
-            ->groupBy('lech_player_id')
-            ->selectRaw('lech_player_id, '.self::EXPERIENCE_SQL.' as total')
+            ->where($userId !== null ? 'designated_players.user_id' : 'designated_players.bot_id', $userId ?? $botId)
+            // Po odejściu z Lecha i powrocie zawodnik zbiera doświadczenie od zera (Departures).
+            ->tap(fn ($q) => Departures::currentStint($q))
+            ->groupBy('designated_players.lech_player_id')
+            ->selectRaw('designated_players.lech_player_id, '.self::EXPERIENCE_SQL.' as total')
             ->get()
             ->mapWithKeys(fn ($row) => [(int) $row->lech_player_id => round((float) $row->getAttribute('total'), 1)])
             ->all();
@@ -627,7 +650,8 @@ class Squad
     }
 
     /**
-     * Doświadczenie zawodników zebrane w klubach przed tą kolejką (wszystkie sezony, mecze z wcześniejszym gwizdkiem).
+     * Doświadczenie zawodników zebrane w klubach przed tą kolejką (wszystkie sezony, mecze z wcześniejszym gwizdkiem,
+     * od ostatniego powrotu do Lecha, Departures::currentStint).
      *
      * @param  array<int, int>  $userIds
      * @param  array<int, int>  $botIds
@@ -641,6 +665,8 @@ class Squad
             ->where('designated_players.matchday_id', '!=', $matchday->id)
             ->where('matchdays.kickoff_at', '<', $matchday->kickoff_at ?? now())
             ->where(fn ($q) => $q->whereIn('designated_players.user_id', $userIds)->orWhereIn('designated_players.bot_id', $botIds))
+            // Odejście z Lecha zeruje doświadczenie w klubach: liczy się tylko pobyt trwający w chwili gwizdka (Departures).
+            ->tap(fn ($q) => Departures::currentStint($q, $matchday->kickoff_at ?? now()))
             ->groupBy('designated_players.user_id', 'designated_players.bot_id', 'designated_players.lech_player_id')
             ->selectRaw('designated_players.user_id, designated_players.bot_id, designated_players.lech_player_id, '.self::EXPERIENCE_SQL.' as total')
             ->get();

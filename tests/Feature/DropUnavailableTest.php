@@ -25,7 +25,7 @@ test('marking a player unavailable removes him from line-ups before kickoff only
         DesignatedPlayer::create(['matchday_id' => $matchday->id, 'user_id' => $user->id, 'score_set' => 'league', 'lech_player_id' => $player->id]);
     }
 
-    $hurt->update(['status' => 'excluded']);
+    $hurt->update(['status' => 'unavailable']);
 
     expect(DesignatedPlayer::where('matchday_id', $next->id)->pluck('lech_player_id')->all())->toBe([$fit->id])
         ->and(DesignatedPlayer::where('matchday_id', $played->id)->count())->toBe(1);

@@ -35,7 +35,7 @@ new #[Layout('layouts::public')] class extends Component {
     /** '' = wszyscy, 'any' = z dowolnym trofeum, inaczej klucz trofeum. */
     public string $trophy = '';
 
-    /** 'points', 'trophies' albo 'seasons'. */
+    /** 'points', 'trophies', 'seasons' albo 'veterans'. */
     public string $sort = 'points';
 
     public int $perPage = 25;
@@ -106,7 +106,8 @@ new #[Layout('layouts::public')] class extends Component {
         $sums = HallOfFameAward::query()
             ->whereNotNull($column)
             ->groupBy($column)
-            ->selectRaw("$column as owner, sum(points) as total, count(distinct season_id) as seasons")
+            // Weterani (19.12.2026): punkty za doświadczenie zawodników, którzy odeszli z Lecha (Support\Departures).
+            ->selectRaw("$column as owner, sum(points) as total, count(distinct season_id) as seasons, sum(case when kind = ? then points else 0 end) as veterans", [\App\Support\Departures::KIND])
             ->toBase()
             ->get();
 
@@ -138,6 +139,7 @@ new #[Layout('layouts::public')] class extends Component {
                     'trophies' => $list,
                     'trophy_count' => (int) array_sum($list),
                     'seasons' => (int) $sum->seasons,
+                    'veterans' => round((float) $sum->veterans, 1),
                 ];
             })
             // Ranking: suma punktów, przy remisie więcej trofeów, potem kolejność kont.
@@ -160,6 +162,7 @@ new #[Layout('layouts::public')] class extends Component {
         return match ($this->sort) {
             'trophies' => $rows->sort(fn ($a, $b) => [$b['trophy_count'], $a['rank']] <=> [$a['trophy_count'], $b['rank']])->values(),
             'seasons' => $rows->sort(fn ($a, $b) => [$b['seasons'], $a['rank']] <=> [$a['seasons'], $b['rank']])->values(),
+            'veterans' => $rows->sort(fn ($a, $b) => [$b['veterans'], $a['rank']] <=> [$a['veterans'], $b['rank']])->values(),
             default => $rows->values(),
         };
     }
@@ -198,6 +201,9 @@ new #[Layout('layouts::public')] class extends Component {
     $trophyNames = \App\Support\HallOfFame::trophies();
     $leader = (float) ($this->ranking->first()['total'] ?? 0);
     $me = auth()->id();
+    // Kolumna „Weterani” dopiero wtedy, gdy ktoś z wybranej grupy ma w niej punkty (decyzja MolaQ, 19.12.2026).
+    $veterans = $this->ranking->contains(fn ($row) => $row['veterans'] > 0);
+    $grid = $veterans ? 'sm:grid-cols-[3rem_minmax(0,1.5fr)_minmax(0,1fr)_4rem_5rem_7rem]' : 'sm:grid-cols-[3rem_minmax(0,1.5fr)_minmax(0,1fr)_4rem_7rem]';
     $podium = $this->ranking->take(3)->values();
     $medal = [
         1 => ['ring' => 'ring-amber-400', 'badge' => 'bg-gradient-to-br from-amber-300 to-amber-500 text-zinc-900 shadow-md shadow-amber-500/30', 'order' => 'sm:order-2 sm:-translate-y-3'],
@@ -302,7 +308,7 @@ new #[Layout('layouts::public')] class extends Component {
                 @endforeach
             </x-ui.select>
             <x-ui.filter-pills model="sort" :value="$sort" :label="__('Sort')"
-                :options="['points' => __('Points'), 'trophies' => __('Trophies'), 'seasons' => __('Seasons')]" />
+                :options="['points' => __('Points'), 'trophies' => __('Trophies'), 'seasons' => __('Seasons')] + ($veterans ? ['veterans' => __('Veterans')] : [])" />
             <x-ui.filter-pills model="perPage" :value="$perPage" :label="__('Per page')" class="sm:justify-self-end" :options="[25 => 25, 50 => 50, 100 => 100]" />
             @if ($this->isFiltered())
                 <div class="flex items-center justify-between gap-2 text-sm sm:col-span-2">
@@ -314,8 +320,8 @@ new #[Layout('layouts::public')] class extends Component {
 
         {{-- Ranking --}}
         <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm">
-            <div class="lech-bar hidden grid-cols-[3rem_minmax(0,1.5fr)_minmax(0,1fr)_4rem_7rem] gap-3 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-white sm:grid">
-                <span>#</span><span>{{ __('Team') }}</span><span>{{ __('Trophies') }}</span><span class="text-right">{{ __('Seasons') }}</span><span class="text-right">{{ __('Points') }}</span>
+            <div class="lech-bar hidden {{ $veterans ? 'grid-cols-[3rem_minmax(0,1.5fr)_minmax(0,1fr)_4rem_5rem_7rem]' : 'grid-cols-[3rem_minmax(0,1.5fr)_minmax(0,1fr)_4rem_7rem]' }} gap-3 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-white sm:grid">
+                <span>#</span><span>{{ __('Team') }}</span><span>{{ __('Trophies') }}</span><span class="text-right">{{ __('Seasons') }}</span>@if ($veterans)<span class="text-right" title="{{ __('Experience of the players who left Lech, collected in this club') }}">{{ __('Veterans') }}</span>@endif<span class="text-right">{{ __('Points') }}</span>
             </div>
             <ol class="divide-y divide-ui-line/70">
                 @forelse ($this->pageItems as $row)
@@ -325,7 +331,7 @@ new #[Layout('layouts::public')] class extends Component {
                     @endphp
                     <li wire:key="hof-{{ $kind }}-{{ $row['id'] }}"
                         @class([
-                            'grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors sm:grid-cols-[3rem_minmax(0,1.5fr)_minmax(0,1fr)_4rem_7rem]',
+                            'grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors ' . $grid,
                             'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' => $mine,
                             'bg-amber-500/[0.04]' => !$mine && $row['rank'] <= 3,
                             'hover:bg-ui-raised/60' => !$mine,
@@ -357,8 +363,14 @@ new #[Layout('layouts::public')] class extends Component {
                                 <span class="hidden text-xs text-ui-muted sm:inline">—</span>
                             @endforelse
                             <span class="text-xs text-ui-muted sm:hidden">· {{ trans_choice(':count season|:count seasons', $row['seasons'], ['count' => $row['seasons']]) }}</span>
+                            @if ($veterans && $row['veterans'] > 0)
+                                <span class="text-xs text-ui-muted sm:hidden">· {{ __('Veterans') }} {{ \App\Support\HallOfFame::format($row['veterans']) }}</span>
+                            @endif
                         </div>
                         <span class="hidden text-right tabular-nums text-ui-muted sm:block">{{ $row['seasons'] }}</span>
+                        @if ($veterans)
+                            <span class="hidden text-right tabular-nums sm:block {{ $row['veterans'] > 0 ? '' : 'text-ui-muted' }}">{{ $row['veterans'] > 0 ? \App\Support\HallOfFame::format($row['veterans']) : '–' }}</span>
+                        @endif
                     </li>
                 @empty
                     <li class="px-4 py-8 text-center text-sm text-ui-muted">{{ __('No teams match the filters.') }}</li>

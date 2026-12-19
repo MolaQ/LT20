@@ -77,6 +77,13 @@ new class extends Component {
             ->each(fn ($p) => $p->setAttribute('club_experience', $experience[$p->id] ?? 0.0)->setAttribute('club_form', $form[$p->id] ?? 0.0));
     }
 
+    /** Zawodnicy Lecha chwilowo niedostępni (wyszarzeni pod wyborem, z powodem i datą powrotu). */
+    #[Computed]
+    public function away()
+    {
+        return Squad::unavailable();
+    }
+
     /** Protokoły meczów rozliczonej kolejki: typ rozgrywek => mecze. */
     #[Computed]
     public function sheets(): array
@@ -408,6 +415,26 @@ new class extends Component {
                             </div>
                         @endforeach
                     </div>
+
+                    {{-- Niedostępni (19.12.2026): dalej zawodnicy Lecha, ale chwilowo nie do wyboru (kontuzja, wypożyczenie) --}}
+                    @if ($this->away->isNotEmpty())
+                        <div class="space-y-1 pt-2">
+                            <div class="text-xs font-semibold uppercase tracking-wider text-ui-muted">{{ __('Unavailable') }} ({{ $this->away->count() }})</div>
+                            <div class="grid grid-cols-2 gap-1 sm:grid-cols-3">
+                                @foreach ($this->away as $player)
+                                    <div wire:key="away-{{ $player->id }}" x-show="pos === '' || pos === '{{ $player->position->value }}'" title="{{ $player->statusDescription() }}"
+                                        class="flex min-w-0 cursor-not-allowed select-none flex-col gap-0.5 rounded-lg border border-dashed border-ui-line bg-ui-raised/40 px-2.5 py-1.5 text-left text-ui-muted opacity-60">
+                                        <span class="min-w-0 truncate text-[13px] font-semibold">{{ $player->name }}</span>
+                                        <span class="flex w-full min-w-0 items-center gap-1 overflow-hidden text-[11px]">
+                                            <span class="w-4 shrink-0 text-right font-semibold tabular-nums">{{ $player->number }}</span>
+                                            <span class="w-3 shrink-0 font-semibold uppercase" title="{{ $player->position->label() }}">{{ $player->position->short() }}</span>
+                                            <span class="min-w-0 truncate">{{ collect([$player->status_note, $player->returns_on ? __('back on :date', ['date' => $player->returns_on->format('d.m')]) : null])->filter()->implode(', ') ?: __('Unavailable') }}</span>
+                                        </span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
                 </section>
                 <x-ui.text class="text-xs">{{ __('Under a player: the flame shows his form in your club (experience from the last :count matchdays), the star his experience in your club and the battery his fitness now. A click picks a player, holding him shows when his battery gets the next bar. A player can be in only one competition type per matchday: clicking him with another type selected moves him there.', ['count' => \App\Support\Squad::CLUB_FORM_MATCHDAYS]) }}</x-ui.text>
             </div>
