@@ -12,7 +12,6 @@ use App\Models\User;
 use App\Notifications\PushMessage;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Database\Query\Builder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
@@ -159,7 +158,7 @@ final class Departures
      * Odejście zawodnika: wpis odejścia (sezon bieżący, a bez trwającego ostatni), status „odszedł”, przeliczenie
      * Hall of Fame sezonu i powiadomienie push dla graczy, którym doświadczenie trafiło do HoF.
      */
-    public static function depart(LechPlayer $player, ?string $note = null, ?Carbon $at = null): LechPlayerDeparture
+    public static function depart(LechPlayer $player, ?string $note = null, ?CarbonInterface $at = null): LechPlayerDeparture
     {
         $season = Season::current() ?? Season::orderByDesc('number')->first();
 
