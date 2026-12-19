@@ -7,6 +7,7 @@ use App\Enums\PlayerStatus;
 use App\Support\Squad;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Zawodnik z kadry Lecha, do desygnowania przez graczy. Panel `dashboard/lech-squad`, start z `LechSquadSeeder`.
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $is_academy
  * @property PlayerStatus $status
  * @property string|null $status_note powód niedostępności albo odejścia
- * @property \Illuminate\Support\Carbon|null $returns_on niedostępny: dzień, od którego sam wraca na „dostępny”
+ * @property Carbon|null $returns_on niedostępny: dzień, od którego sam wraca na „dostępny”
  */
 class LechPlayer extends Model
 {
