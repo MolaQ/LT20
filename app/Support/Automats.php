@@ -206,6 +206,9 @@ final class Automats
         }
 
         $free = self::squadOrder($user, $matchday);
+        // Najlepsza kondycja (19.12.2026): ta strategia bierze też zawodników z 1-3 kreskami w chwili gwizdka, po wypoczętych.
+        $tired = array_keys(array_filter(Squad::locks($user->id, null, $matchday), fn (int $freeAt) => Squad::isTired($freeAt, $matchday)));
+        $tired = Squad::available()->pluck('id')->map(fn ($id) => (int) $id)->intersect($tired)->values()->all();
         $max = max(0, Designation::value('max_players'));
         $override = ($automat->squad_override['matchday_id'] ?? null) === $matchday->id ? ($automat->squad_override['sets'] ?? []) : null;
         $opponents = self::opponents($user, $matchday);
@@ -218,8 +221,8 @@ final class Automats
 
         // Wybór jednego typu rozgrywek: skład poprawiony ręcznie albo strategia, najwyżej $count zawodników z wolnych.
         /** @param array{label: string, opponents: array<int, string>, bot: bool} $row */
-        $pick = function (string $value, string $strategy, int $count, array $row) use (&$used, &$plan, $free, $override, $max, $automat, $matchday): void {
-            $pool = array_values(array_diff($free, $used));
+        $pick = function (string $value, string $strategy, int $count, array $row) use (&$used, &$plan, $free, $tired, $override, $max, $automat, $matchday): void {
+            $pool = array_values(array_diff($strategy === 'fitness' ? array_merge($free, $tired) : $free, $used));
             $manual = $override !== null && array_key_exists($value, $override);
             $players = $manual
                 ? array_slice(array_values(array_intersect(array_map('intval', (array) $override[$value]), $pool)), 0, $max)
@@ -317,10 +320,28 @@ final class Automats
             // Forma (ostatnie 10 meczów Lecha): przy równej formie zostaje kolejność według doświadczenia.
             'form' => self::byForm($pool, true),
             'form_low' => self::byForm($pool, false),
+            // Najlepsza kondycja: kreski w chwili gwizdka, przy remisie forma Lecha.
+            'fitness' => self::byFitness($pool, $automat, $matchday),
             'random' => $pool === [] ? [] : (new Randomizer(new Mt19937(crc32($matchday->id.'-a'.$automat->id))))->shuffleArray($pool),
             'none' => [],
             default => $pool,
         };
+    }
+
+    /**
+     * Zawodnicy od najlepszej kondycji w chwili gwizdka (19.12.2026), przy remisie od najlepszej formy Lecha.
+     *
+     * @param  array<int, int>  $pool
+     * @return array<int, int>
+     */
+    private static function byFitness(array $pool, Automat $automat, Matchday $matchday): array
+    {
+        $locks = Squad::locks($automat->user_id, null, $matchday);
+        $form = MatchReport::formTotals();
+        $rows = array_map(fn (int $id, int $index) => ['id' => $id, 'key' => [-Squad::barsAtKickoff($locks[$id] ?? null, $matchday), -($form[$id] ?? 0.0), $index]], $pool, array_keys($pool));
+        usort($rows, fn (array $a, array $b) => $a['key'] <=> $b['key']);
+
+        return array_column($rows, 'id');
     }
 
     /**

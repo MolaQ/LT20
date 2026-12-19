@@ -165,6 +165,50 @@ document.addEventListener('alpine:init', () => {
     // Strony na żywo (wyniki, „Moja drużyna gra”): zamiast pytać serwer co 20 sekund, czytamy mały plik live/state.json
     // (App\\Support\\LiveFeed, podaje go serwer WWW bez PHP) i prosimy Livewire o nowe dane tylko po zmianie wersji
     // albo etapu meczu, a poza tym raz na 5 minut (szanse płyną z czasem). Brak sieci: spokojnie próbujemy dalej, bez błędów.
+    // Sortowanie zawodników przy wyborze (19.12.2026): domyślnie forma Lecha; forma w klubie, doświadczenie w klubie
+    // i kondycja: pierwszy klik malejąco, drugi rosnąco, trzeci wraca do formy Lecha. Wybór zostaje na urządzeniu.
+    // Kafelki mają data-sort-* z wartościami; kolejność ustawia CSS order, wyszarzeni zawsze na końcu.
+    Alpine.data('playerSort', () => ({
+        pos: '', sort: '', dir: 'desc', orders: {}, off: null,
+        init() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('player-sort') || '{}');
+                if (['form', 'experience', 'fitness'].includes(saved.sort)) { this.sort = saved.sort; this.dir = saved.dir === 'asc' ? 'asc' : 'desc'; }
+            } catch (e) { /* zły zapis: zostaje forma Lecha */ }
+            this.$nextTick(() => this.apply());
+            this.$watch('sort', () => this.apply());
+            this.$watch('dir', () => this.apply());
+            // Po odświeżeniu przez Livewire wartości (np. kondycja innej kolejki) mogą być inne.
+            this.off = Livewire.hook('morphed', () => this.$nextTick(() => this.apply()));
+        },
+        destroy() {
+            if (typeof this.off === 'function') this.off();
+        },
+        orderOf(id) {
+            return this.orders[id] ?? 0;
+        },
+        cycle(key) {
+            if (this.sort !== key) { this.sort = key; this.dir = 'desc'; }
+            else if (this.dir === 'desc') { this.dir = 'asc'; }
+            else { this.sort = ''; this.dir = 'desc'; }
+            localStorage.setItem('player-sort', JSON.stringify({ sort: this.sort, dir: this.dir }));
+        },
+        apply() {
+            const tiles = [...this.$el.querySelectorAll('[data-sort-lech]')];
+            const orders = {};
+            const num = (el, key) => parseFloat(el.dataset['sort' + key] || '0');
+            const field = { form: 'Form', experience: 'Experience', fitness: 'Fitness' }[this.sort];
+            const sign = this.dir === 'asc' ? 1 : -1;
+            tiles.map((el, index) => ({ el, index }))
+                .sort((a, b) => (a.el.dataset.sortBlocked ? 1 : 0) - (b.el.dataset.sortBlocked ? 1 : 0)
+                    || (field ? sign * (num(a.el, field) - num(b.el, field)) : 0)
+                    || num(b.el, 'Lech') - num(a.el, 'Lech')
+                    || a.index - b.index)
+                .forEach((row, i) => { orders[row.el.dataset.sortId] = i; });
+            this.orders = orders;
+        },
+    }));
+
     // Przytrzymanie zawodnika (18.12.2026, baterie): dymek z data-hold pod kafelkiem, bez wyboru zawodnika.
     // Ten sam gest na telefonie i komputerze; zwykłe kliknięcie działa jak dotąd.
     Alpine.data('holdTip', () => ({

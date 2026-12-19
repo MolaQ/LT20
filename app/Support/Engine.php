@@ -33,7 +33,7 @@ final class Engine
      * 2.3.1: automaty w puli sparingów, nowy panel sparingów, pasek meczów.
      * 2.4.00 (14.12.2026): oznaczanie graczy w postach na X (konta weryfikowane w panelu, zgoda w profilu).
      */
-    public const VERSION = '2.4.97';
+    public const VERSION = '2.4.99';
 
     /** Strona silnika z ofertą dla klubów; pusta = nazwa bez linku. */
     public const URL = '';
