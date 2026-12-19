@@ -72,6 +72,22 @@ final class NewsCover
         }
     }
 
+    /** Okładka z gotowego PNG narysowanego na serwerze (np. OgImage::updateCover); $name to początek nazwy pliku. */
+    public static function fromPng(string $png, string $name): ?string
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'cover');
+        if ($tmp === false) {
+            return null;
+        }
+        try {
+            file_put_contents($tmp, $png);
+
+            return self::fromFile($tmp, $name.'-'.Str::lower(Str::random(6)), 'png');
+        } finally {
+            @unlink($tmp);
+        }
+    }
+
     public static function url(?string $path): ?string
     {
         return $path ? asset('storage/'.$path) : null;
