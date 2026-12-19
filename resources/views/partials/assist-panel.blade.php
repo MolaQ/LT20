@@ -9,6 +9,7 @@
     $strategyOptions = [
         'experience' => ['icon' => 'star', 'tone' => 'text-amber-500', 'label' => __('Most experienced'), 'hint' => __('Star: experience in your club.')],
         'form' => ['icon' => 'fire', 'tone' => 'text-orange-500', 'label' => __('Best form'), 'hint' => __('Flame: experience in your club from the last :count matchdays.', ['count' => \App\Support\Squad::CLUB_FORM_MATCHDAYS])],
+        'fitness' => ['battery' => 4, 'label' => __('Best fitness'), 'hint' => __('Fitness at the kickoff first, then form in your club.')],
         'least' => ['icon' => 'arrow-trending-up', 'tone' => 'text-sky-500', 'label' => __('Least experienced'), 'hint' => __('A chance for those who play less often in your club.')],
         'random' => ['icon' => 'arrows-right-left', 'tone' => 'text-violet-500', 'label' => __('Random'), 'hint' => __('A draw from the available players.')],
     ];
@@ -62,7 +63,11 @@
                     @foreach ($groups as $group => $info)
                         <span class="flex" :style="'order:' + prefs.order.indexOf('{{ $group }}')">
                             @foreach ($strategyOptions as $value => $option)
-                                <x-ui.icon :name="$option['icon']" variant="micro" class="size-3.5 {{ $option['tone'] }}" x-show="prefs.sets['{{ $group }}'] === '{{ $value }}'" />
+                                @if (isset($option['battery']))
+                                    <span x-show="prefs.sets['{{ $group }}'] === '{{ $value }}'" class="inline-flex"><x-battery :bars="$option['battery']" class="!h-2.5 !w-[18px]" /></span>
+                                @else
+                                    <x-ui.icon :name="$option['icon']" variant="micro" class="size-3.5 {{ $option['tone'] }}" x-show="prefs.sets['{{ $group }}'] === '{{ $value }}'" />
+                                @endif
                             @endforeach
                         </span>
                     @endforeach

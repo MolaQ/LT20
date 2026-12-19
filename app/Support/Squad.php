@@ -468,8 +468,8 @@ class Squad
         $tired = $freeAt !== null && self::isTired($freeAt, $matchday);
         $locked = $freeAt !== null && ! $tired;
         // Mnożnik ładowania: kreski w chwili gwizdka, w Lidze Legend (dwa pojedynki) battery_legends_factor,
-        // w sparingu battery_friendly_factor (lżejsze ładowanie niż w innych rozgrywkach).
-        $factor = round(($tired ? self::restFactor(self::barsAtKickoff($freeAt, $matchday)) : 1)
+        // w sparingu battery_friendly_factor (lżejsze ładowanie niż w innych rozgrywkach) i bez mnożnika za kreski (19.12.2026).
+        $factor = round(($tired && ! $friendly ? self::restFactor(self::barsAtKickoff($freeAt, $matchday)) : 1)
             * ($friendly ? min(1, max(0.1, Designation::number('battery_friendly_factor'))) : ($pick->score_set->value === CompetitionType::Legends->value ? max(1, Designation::number('battery_legends_factor')) : 1)), 2);
         $r = $report[$pick->lech_player_id] ?? null;
         // W kadrze meczowej (jedenastka albo ławka): doświadczenie za powołanie i kartki; zagrał: reszta dorobku.
