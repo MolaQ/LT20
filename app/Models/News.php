@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  * News na stronie głównej, pisany w panelu (uprawnienie news-create). Bez daty publikacji to szkic.
  *
  * @property int|null $matchday_id kolejka, której dotyczy news pisany automatycznie
- * @property string|null $kind rodzaj newsa pisanego automatycznie (self::PREVIEW, self::RECAP) albo null
+ * @property string|null $kind rodzaj newsa pisanego automatycznie (self::PREVIEW, self::RECAP, self::UPDATES) albo null
  * @property string $title
  * @property string|null $lead krótki wstęp (do NewsHtml::LEAD_MAX znaków): karta, góra artykułu, udostępnienia
  * @property string|null $cover okładka na dysku public (App\Support\NewsCover), obok miniatura z -thumb
@@ -33,6 +33,9 @@ class News extends Model
 
     /** Rodzaj newsa pisanego automatycznie: podsumowanie kolejki (App\Support\MatchRecap). */
     public const RECAP = 'recap';
+
+    /** Rodzaj newsa pisanego automatycznie: szkic „Nowości w grze” (App\Support\GameUpdates). */
+    public const UPDATES = 'updates';
 
     protected function casts(): array
     {

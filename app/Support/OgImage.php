@@ -231,6 +231,142 @@ final class OgImage
         return $g->png();
     }
 
+    /**
+     * Okładka artykułu „Nowości w grze” (19.12.2026, App\Support\GameUpdates): po lewej nadtytuł z numerem części,
+     * tytuł w dwóch wierszach i podtytuł, po prawej ilustracja tematu ($theme: battery, assist, friendly, awards, misc).
+     */
+    public static function updateCover(string $title, string $subtitle, string $theme, int $part, int $parts): string
+    {
+        [$w, $h] = [self::WIDTH, self::HEIGHT];
+        $g = self::canvas($w, $h, 760);
+
+        self::brand($g, 56, 44, '#ffffff', 64);
+        $eyebrow = mb_strtoupper(__('What is new in the game'));
+        $g->text(56, 196, $eyebrow, 26, self::GOLD, 'Black');
+        if ($parts > 1) {
+            $chipX = 56 + $g->measure($eyebrow, 26, 'Black') + 18;
+            $chip = $part.'/'.$parts;
+            $g->rect($chipX, 170, $g->measure($chip, 20, 'Black') + 24, 34, 17, self::GOLD, 0.18);
+            $g->text($chipX + 12, 194, $chip, 20, self::GOLD, 'Black');
+        }
+
+        $lines = self::wrap($g, $title, 60, 'Black', 640, 2);
+        $size = $g->fitSize($lines[0], 60, 'Black', 640, 40);
+        foreach ($lines as $line) {
+            $size = min($size, $g->fitSize($line, 60, 'Black', 640, 40));
+        }
+        $y = 268;
+        foreach ($lines as $line) {
+            $g->text(56, $y, $line, $size, '#ffffff', 'Black', maxWidth: 640);
+            $y += (int) round($size * 1.12);
+        }
+        foreach (self::wrap($g, $subtitle, 26, 'SemiBold', 620, 2) as $line) {
+            $g->text(56, $y + 8, $line, 26, '#bfdbfe', 'SemiBold', maxWidth: 620);
+            $y += 36;
+        }
+
+        // Ilustracja w szklanej karcie po prawej.
+        [$cx, $cy] = [950, 300];
+        $g->rect($cx - 190, $cy - 190, 380, 380, 48, '#ffffff', 0.08);
+        match ($theme) {
+            'battery' => self::themeBattery($g, $cx, $cy),
+            'assist' => self::themeAssist($g, $cx, $cy),
+            'friendly' => self::themeFriendly($g, $cx, $cy),
+            'awards' => self::themeAwards($g, $cx, $cy),
+            default => self::themeMisc($g, $cx, $cy),
+        };
+
+        self::cta($g, 56, $h - 140, 0.8);
+        $g->text($w - 56, $h - 70, '#LECHTYPER', 30, self::GOLD, 'Black', 'right');
+
+        return $g->png();
+    }
+
+    /**
+     * Napis łamany na wiersze do $maxWidth (najwyżej $max wierszy, reszta trafia do ostatniego i skraca się wielokropkiem).
+     *
+     * @return list<string>
+     */
+    private static function wrap(Graphic $g, string $text, int $size, string $weight, int $maxWidth, int $max): array
+    {
+        // Jednoliterowe słowa (i, w, z…) nie zostają na końcu wiersza: sklejone twardą spacją z następnym.
+        $text = (string) preg_replace('/(?<=^| )(\p{L}) +/u', "$1\u{00A0}", trim($text));
+        $lines = [''];
+        foreach (preg_split('/ +/u', $text) ?: [] as $word) {
+            $last = count($lines) - 1;
+            $try = trim($lines[$last].' '.$word);
+            if ($lines[$last] === '' || $g->measure($try, $size, $weight) <= $maxWidth || count($lines) >= $max) {
+                $lines[$last] = $try;
+            } else {
+                $lines[] = $word;
+            }
+        }
+
+        return $lines;
+    }
+
+    /** Bateria z czterema kreskami w kolorach kondycji (niebieska, zielona, żółta, pomarańczowa) i piorunem. */
+    private static function themeBattery(Graphic $g, int $cx, int $cy): void
+    {
+        $g->rect($cx - 120, $cy - 64, 230, 128, 26, '#ffffff');
+        $g->rect($cx + 114, $cy - 24, 22, 48, 8, '#ffffff');
+        $g->rect($cx - 108, $cy - 52, 206, 104, 18, self::NAVY);
+        foreach (['#f97316', '#facc15', '#22c55e', '#3b82f6'] as $i => $color) {
+            $g->rect($cx - 98 + $i * 50, $cy - 42, 42, 84, 10, $color);
+        }
+        $g->text($cx, $cy + 150, '4/4', 40, '#ffffff', 'Black', 'center');
+    }
+
+    /** Asystent: trzy uzupełnione miejsca składu i przycisk „jednym kliknięciem”. */
+    private static function themeAssist(Graphic $g, int $cx, int $cy): void
+    {
+        foreach ([-110, -30, 50] as $i => $dy) {
+            $g->rect($cx - 140, $cy + $dy, 280, 62, 16, '#ffffff', 0.92);
+            $g->ellipse($cx - 104, $cy + $dy + 31, 18, 18, '#22c55e');
+            $g->text($cx - 104, $cy + $dy + 40, '✓', 24, '#ffffff', 'Black', 'center');
+            $g->rect($cx - 70, $cy + $dy + 22, [150, 120, 170][$i], 18, 9, '#cbd5e1');
+        }
+        $g->rect($cx - 140, $cy + 130, 280, 54, 27, self::GOLD);
+        $g->text($cx, $cy + 166, mb_strtoupper(__('Fill in everything')), 20, self::NAVY, 'Black', 'center', 250);
+    }
+
+    /** Sparing: dwie tarcze w fiolecie sparingów i VS. */
+    private static function themeFriendly(Graphic $g, int $cx, int $cy): void
+    {
+        foreach ([[-90, '#a855f7'], [90, '#ffffff']] as [$dx, $color]) {
+            $g->rect($cx + $dx - 62, $cy - 90, 124, 120, 18, $color);
+            $g->ellipse($cx + $dx, $cy + 30, 62, 62, $color);
+        }
+        $g->ellipse($cx, $cy - 10, 48, 48, self::NAVY, 0.9);
+        $g->text($cx, $cy + 6, 'VS', 38, '#d8b4fe', 'Black', 'center');
+        $g->text($cx, $cy + 160, mb_strtoupper(__('Friendlies')), 30, '#d8b4fe', 'Black', 'center');
+    }
+
+    /** Puchar: czasza, uszy, nóżka i podstawa w złocie. */
+    private static function themeAwards(Graphic $g, int $cx, int $cy): void
+    {
+        $g->ellipse($cx - 96, $cy - 70, 40, 46, '#f59e0b');
+        $g->ellipse($cx + 96, $cy - 70, 40, 46, '#f59e0b');
+        $g->rect($cx - 100, $cy - 130, 200, 90, 0, self::GOLD);
+        $g->ellipse($cx, $cy - 40, 100, 96, self::GOLD);
+        $g->rect($cx - 18, $cy + 40, 36, 60, 0, '#f59e0b');
+        $g->rect($cx - 80, $cy + 96, 160, 34, 10, '#f59e0b');
+        $g->rect($cx - 100, $cy + 126, 200, 30, 10, self::GOLD);
+        $g->text($cx, $cy - 30, '★', 64, '#ffffff', 'Black', 'center', null, 0.9);
+    }
+
+    /** Drobne zmiany: siatka kafelków z jednym wyróżnionym. */
+    private static function themeMisc(Graphic $g, int $cx, int $cy): void
+    {
+        $colors = ['#ffffff', '#93c5fd', '#ffffff', self::GOLD, '#ffffff', '#93c5fd', '#ffffff', '#93c5fd', '#ffffff'];
+        foreach ($colors as $i => $color) {
+            $x = $cx - 140 + ($i % 3) * 100;
+            $y = $cy - 140 + intdiv($i, 3) * 100;
+            $g->rect($x, $y, 80, 80, 18, $color, $color === '#ffffff' ? 0.85 : 1);
+        }
+        $g->text($cx, $cy + 6, '+', 64, self::NAVY, 'Black', 'center');
+    }
+
     /** Tło kampanii: gradient, pasy od $stripesFrom i poświaty. */
     public static function canvas(int $w, int $h, int $stripesFrom): Graphic
     {
