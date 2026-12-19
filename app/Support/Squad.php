@@ -122,19 +122,21 @@ class Squad
      * odpoczywa w tym klubie przez godziny z raportu meczu (`rest_hours`), liczone od gwizdka tej kolejki (koniec typowania),
      * we wszystkich typach rozgrywek i bez względu na sezon. Wybór, który przepadł przez odpoczynek, nie przedłuża go.
      *
+     * $from: od kiedy liczyć ładowanie (domyślnie gwizdek tej kolejki; bateria „teraz” podaje bieżącą chwilę).
+     *
      * @param  array<int, int>  $userIds
      * @param  array<int, int>  $botIds
      * @return array<string, array<int, int>> klucz klubu => [lech_player_id => wolny od (timestamp)]
      */
-    public static function locksForClubs(Matchday $matchday, array $userIds, array $botIds): array
+    public static function locksForClubs(Matchday $matchday, array $userIds, array $botIds, ?int $from = null): array
     {
         if ($userIds === [] && $botIds === []) {
             return [];
         }
 
         $kickoff = $matchday->kickoff_at ?? now();
-        // Najdłuższy odpoczynek z ustawień (stopnie nie muszą rosnąć), razy mnożnik zmęczonego zawodnika.
-        $longest = (int) ceil(max(array_map(fn (int $step) => Designation::value('rest_hours_'.$step), range(1, 8))) * max(1, Designation::number('tired_rest_factor')));
+        // Najdłuższe ładowanie z ustawień (stopnie nie muszą rosnąć), razy największy mnożnik zmęczonego zawodnika.
+        $longest = (int) ceil(max(array_map(fn (int $step) => Designation::value('rest_hours_'.$step), range(1, 8))) * max(1, ...array_map(fn (int $bars) => self::restFactor($bars), [1, 2, 3])));
 
         $previous = Matchday::where('id', '!=', $matchday->id)
             ->whereNotNull('kickoff_at')
@@ -157,10 +159,10 @@ class Squad
         foreach ($picks as $pick) {
             $played = $previous[$pick->matchday_id];
             // Zmęczony zawodnik w tamtym meczu: regeneracja razy mnożnik zapisany przy wyborze.
-            $hours = (int) round((self::report($played)[$pick->lech_player_id]['rest_hours'] ?? 0) * max(1, (float) $pick->rest_factor));
+            $hours = (int) round((self::report($played)[$pick->lech_player_id]['rest_hours'] ?? 0) * max(0.1, (float) $pick->rest_factor));
             $freeAt = $played->kickoff_at->getTimestamp() + $hours * 3600;
 
-            if ($hours > 0 && $freeAt > $kickoff->getTimestamp()) {
+            if ($hours > 0 && $freeAt > ($from ?? $kickoff->getTimestamp())) {
                 $club = self::clubKey($pick->user_id, $pick->bot_id);
                 $locks[$club][$pick->lech_player_id] = max($locks[$club][$pick->lech_player_id] ?? 0, $freeAt);
             }
@@ -176,21 +178,67 @@ class Squad
     }
 
     /** Ile pełnych godzin (w górę) zostało do chwili, od której zawodnik jest znów do wyboru. */
-    public static function hoursLeft(int $freeAt): int
+    public static function hoursLeft(int $freeAt, ?int $at = null): int
     {
-        return max(0, (int) ceil(($freeAt - now()->getTimestamp()) / 3600));
+        return max(0, (int) ceil(($freeAt - ($at ?? now()->getTimestamp())) / 3600));
     }
 
     /**
-     * Zmęczony zawodnik: w chwili gwizdka kolejki do końca regeneracji zostało najwyżej tired_threshold_hours.
-     * Można go wystawić i gra normalnie, ale regeneracja po tym meczu trwa tired_rest_factor razy dłużej.
+     * Ładowanie teraz (bateria na ekranie, 18.12.2026): też zawodnicy, którzy naładują się przed gwizdkiem kolejki.
+     * O wyborze decyduje stan w chwili gwizdka (locks).
+     *
+     * @return array<int, int> lech_player_id => pełne naładowanie (timestamp)
+     */
+    public static function charging(?int $userId, ?int $botId, Matchday $matchday): array
+    {
+        $from = min(now()->getTimestamp(), ($matchday->kickoff_at ?? now())->getTimestamp());
+
+        return self::locksForClubs($matchday, $userId !== null ? [$userId] : [], $botId !== null ? [$botId] : [], $from)[self::clubKey($userId, $botId)] ?? [];
+    }
+
+    /**
+     * Kreski baterii przy tylu godzinach do pełnego naładowania (18.12.2026): 4 (naładowany), 3, 2, 1, 0 (pusta,
+     * nie do wyboru) albo -1 (kontuzja, nie do wyboru). Progi w ustawieniach desygnowania (battery_*).
+     */
+    public static function bars(int $hoursLeft): int
+    {
+        return match (true) {
+            $hoursLeft <= 0 => 4,
+            $hoursLeft <= Designation::value('battery_bar_3') => 3,
+            $hoursLeft <= Designation::value('battery_bar_2') => 2,
+            $hoursLeft <= Designation::value('battery_bar_1') => 1,
+            $hoursLeft <= Designation::value('battery_empty') => 0,
+            default => -1,
+        };
+    }
+
+    /** Godziny do pełnego naładowania w chwili gwizdka kolejki (w górę). */
+    public static function hoursLeftAtKickoff(int $freeAt, Matchday $matchday): int
+    {
+        return max(0, (int) ceil(($freeAt - ($matchday->kickoff_at ?? now())->getTimestamp()) / 3600));
+    }
+
+    /** Kreski baterii w chwili gwizdka kolejki (to one decydują, czy zawodnik zagra, i o mnożniku regeneracji). */
+    public static function barsAtKickoff(?int $freeAt, Matchday $matchday): int
+    {
+        return $freeAt === null ? 4 : self::bars(self::hoursLeftAtKickoff($freeAt, $matchday));
+    }
+
+    /** Mnożnik regeneracji po meczu według kresek w chwili gwizdka (4 kreski: 1). */
+    public static function restFactor(int $bars): float
+    {
+        return $bars >= 1 && $bars <= 3 ? max(1.0, Designation::number('battery_factor_'.$bars)) : 1.0;
+    }
+
+    /**
+     * Zmęczony zawodnik: w chwili gwizdka ma 1-3 kreski. Można go wystawić i gra normalnie, ale regeneracja po tym meczu
+     * trwa dłużej (restFactor). Pusta bateria i kontuzja: nie do wyboru.
      */
     public static function isTired(int $freeAt, Matchday $matchday): bool
     {
-        $threshold = Designation::value('tired_threshold_hours');
-        $kickoff = ($matchday->kickoff_at ?? now())->getTimestamp();
+        $bars = self::barsAtKickoff($freeAt, $matchday);
 
-        return $threshold > 0 && $freeAt - $kickoff <= $threshold * 3600;
+        return $bars >= 1 && $bars <= 3;
     }
 
     /**
@@ -380,8 +428,8 @@ class Squad
             $club = self::clubKey($pick->user_id, $pick->bot_id);
             $freeAt = $locks[$club][$pick->lech_player_id] ?? null;
             $locked = $freeAt !== null && ! self::isTired($freeAt, $matchday);
-            $values = self::pickValues($pick, $report, $freeAt, $matchday, $cleanGk, $cleanDf);
             $set = $pick->score_set->value;
+            $values = self::pickValues($pick, $report, $freeAt, $matchday, $cleanGk, $cleanDf, isset($friendlies[$club][$set]));
             $values['matches'] = $matches[$club][$set] ?? 0;
             $stored = isset($friendlies[$club][$set])
                 ? ['goals' => 0, 'assists' => 0, 'own_goals' => 0, 'clean_sheet' => null, 'yellow' => 0, 'red' => false, 'attack' => 0, 'defense' => 0] + $values
@@ -412,13 +460,17 @@ class Squad
      * @param  array<int, array<string, mixed>>  $report  raport meczu (self::report)
      * @return array{counted: bool, play_time: float|int, goals: int, assists: int, own_goals: int, clean_sheet: mixed, yellow: int, red: bool, attack: int, defense: int, experience: float, rest_hours: int, rest_factor: float|int}
      */
-    public static function pickValues(DesignatedPlayer $pick, array $report, ?int $freeAt, Matchday $matchday, ?int $cleanGk = null, ?int $cleanDf = null): array
+    public static function pickValues(DesignatedPlayer $pick, array $report, ?int $freeAt, Matchday $matchday, ?int $cleanGk = null, ?int $cleanDf = null, bool $friendly = false): array
     {
         $cleanGk ??= Designation::value('clean_sheet_goalkeeper');
         $cleanDf ??= Designation::value('clean_sheet_defender');
         // Zmęczony (koniec regeneracji blisko): gra normalnie, ale następna regeneracja trwa dłużej.
         $tired = $freeAt !== null && self::isTired($freeAt, $matchday);
         $locked = $freeAt !== null && ! $tired;
+        // Mnożnik ładowania: kreski w chwili gwizdka, w Lidze Legend (dwa pojedynki) battery_legends_factor,
+        // w sparingu battery_friendly_factor (lżejsze ładowanie niż w innych rozgrywkach).
+        $factor = round(($tired ? self::restFactor(self::barsAtKickoff($freeAt, $matchday)) : 1)
+            * ($friendly ? min(1, max(0.1, Designation::number('battery_friendly_factor'))) : ($pick->score_set->value === CompetitionType::Legends->value ? max(1, Designation::number('battery_legends_factor')) : 1)), 2);
         $r = $report[$pick->lech_player_id] ?? null;
         // W kadrze meczowej (jedenastka albo ławka): doświadczenie za powołanie i kartki; zagrał: reszta dorobku.
         $inSquad = ! $locked && $r !== null;
@@ -439,8 +491,8 @@ class Squad
             // Wystawiony przez klub, a nieobecny w kadrze meczowej Lecha: samo wystawienie daje premię jak ławka (0,5).
             // Wychowanek: doświadczenie z protokołu jest już podwojone, tu podwajamy samą premię za wystawienie.
             'experience' => (float) ($inSquad ? $r['experience'] : ($locked ? 0 : Designation::number('exp_sub') * ($pick->player?->is_academy ? MatchReport::ACADEMY_EXPERIENCE : 1))),
-            'rest_hours' => $played ? (int) round($r['rest_hours'] * ($tired ? max(1, Designation::number('tired_rest_factor')) : 1)) : 0,
-            'rest_factor' => $tired ? max(1, Designation::number('tired_rest_factor')) : 1,
+            'rest_hours' => $played ? (int) round($r['rest_hours'] * $factor) : 0,
+            'rest_factor' => $factor,
         ];
     }
 
@@ -476,6 +528,104 @@ class Squad
             ->all();
     }
 
+    /** Ile ostatnich kolejek liczy się do formy w klubie gracza (płomień przy wyborze składu). */
+    public const CLUB_FORM_MATCHDAYS = 10;
+
+    /**
+     * Forma w klubie (18.12.2026): doświadczenie zawodników zebrane w klubie z ostatnich CLUB_FORM_MATCHDAYS kolejek
+     * (po gwizdku, rozliczone). Automaty dalej używają formy w Lechu (MatchReport::formTotals).
+     *
+     * @return array<int, float> lech_player_id => forma
+     */
+    public static function clubForm(?int $userId, ?int $botId): array
+    {
+        if ($userId === null && $botId === null) {
+            return [];
+        }
+
+        $recent = Matchday::whereNotNull('kickoff_at')->where('kickoff_at', '<=', now())
+            ->orderByDesc('kickoff_at')->limit(self::CLUB_FORM_MATCHDAYS)->pluck('id');
+
+        return DesignatedPlayer::query()
+            ->where('designated_players.counted', true)
+            ->whereIn('designated_players.matchday_id', $recent)
+            ->where($userId !== null ? 'user_id' : 'bot_id', $userId ?? $botId)
+            ->groupBy('lech_player_id')
+            ->selectRaw('lech_player_id, '.self::EXPERIENCE_SQL.' as total')
+            ->get()
+            ->mapWithKeys(fn ($row) => [(int) $row->lech_player_id => round((float) $row->getAttribute('total'), 1)])
+            ->all();
+    }
+
+    /**
+     * Bateria kondycji teraz (18.12.2026): kreski (4 niebieska, 3 zielona, 2 żółta, 1 pomarańczowa, 0 pusta czerwona,
+     * -1 kontuzja), godziny do pełnego naładowania i chwila, od której znów jest do wyboru (1 kreska).
+     *
+     * @return array{bars: int, hours: int, next: int, selectable_at: int|null, at: int}
+     */
+    public static function battery(?int $freeAt, ?int $at = null): array
+    {
+        // Chwila odniesienia (19.12.2026): teraz, a dla kolejki, której gwizdek już był, stan z chwili gwizdka.
+        $at ??= now()->getTimestamp();
+
+        if ($freeAt === null) {
+            return ['bars' => 4, 'hours' => 0, 'next' => 0, 'selectable_at' => null, 'at' => $at];
+        }
+
+        $hours = self::hoursLeft($freeAt, $at);
+        $bars = self::bars($hours);
+        // Próg następnej kreski: tyle godzin ładowania zostaje, gdy bateria dostaje kolejną kreskę.
+        $threshold = match ($bars) {
+            4, 3 => 0,
+            2 => Designation::value('battery_bar_3'),
+            1 => Designation::value('battery_bar_2'),
+            0 => Designation::value('battery_bar_1'),
+            default => Designation::value('battery_empty'),
+        };
+
+        return ['bars' => $bars, 'hours' => $hours, 'next' => max(0, $hours - $threshold), 'selectable_at' => $freeAt - Designation::value('battery_bar_1') * 3600, 'at' => $at];
+    }
+
+    /** Dymek baterii: kreski, godziny do pełnego naładowania i do następnej kreski. */
+    /**
+     * Kolejne stany baterii aż do pełnej (dymek po przytrzymaniu zawodnika): kreski => chwila osiągnięcia (timestamp).
+     *
+     * @param  array{bars: int, hours: int, next: int, selectable_at: int|null, at: int}  $battery
+     * @return array<int, int>
+     */
+    public static function batterySchedule(array $battery): array
+    {
+        $thresholds = [0 => Designation::value('battery_empty'), 1 => Designation::value('battery_bar_1'), 2 => Designation::value('battery_bar_2'), 3 => Designation::value('battery_bar_3'), 4 => 0];
+        $schedule = [];
+        foreach ($thresholds as $bars => $hours) {
+            if ($bars > $battery['bars']) {
+                $schedule[$bars] = $battery['at'] + max(1, $battery['hours'] - $hours) * 3600;
+            }
+        }
+
+        return $schedule;
+    }
+
+    /**
+     * @param  array{bars: int, hours: int, next: int, selectable_at: int|null, at: int}  $battery
+     */
+    public static function batteryTitle(array $battery): string
+    {
+        if ($battery['bars'] >= 4) {
+            return __('Fitness :bars/4: fully charged', ['bars' => 4]);
+        }
+
+        $next = max(1, $battery['next']);
+        $at = fn (int $hours): string => Carbon::createFromTimestamp($battery['at'] + $hours * 3600, config('app.timezone'))->format('d.m, H:i');
+
+        return __('Fitness :bars/4. Next bar: :next_at (in :next h). Full battery: :full_at.', [
+            'bars' => max(0, $battery['bars']),
+            'next' => $next,
+            'next_at' => $at($next),
+            'full_at' => $at($battery['hours']),
+        ]);
+    }
+
     /**
      * Doświadczenie zawodników zebrane w klubach przed tą kolejką (wszystkie sezony, mecze z wcześniejszym gwizdkiem).
      *
@@ -503,67 +653,28 @@ class Squad
         return $out;
     }
 
-    /** Kolor odpoczynku według pozostałych godzin: do 36 jasnożółty, do 72 żółty, do 144 pomarańczowy, do 216 czerwony, dalej bordowy. */
+    /** Barwy baterii (18.12.2026): kreski => kolor (niebieska, zielona, żółta, pomarańczowa, czerwona, szara). */
+    public const BATTERY_COLORS = [4 => '#2563eb', 3 => '#16a34a', 2 => '#eab308', 1 => '#f97316', 0 => '#dc2626', -1 => '#71717a'];
+
+    /** Klasy plakietki godzin ładowania w kolorze baterii przy tylu godzinach (klasy w buildzie: @source w app.css). */
     public static function lockColor(int $hours): string
     {
-        return match (true) {
-            $hours < 36 => 'bg-yellow-200 text-zinc-900',
-            $hours < 72 => 'bg-yellow-400 text-zinc-900',
-            $hours < 144 => 'bg-orange-500 text-white',
-            $hours < 216 => 'bg-red-600 text-white',
-            default => 'bg-red-900 text-white',
+        return match (self::bars($hours)) {
+            4 => 'bg-blue-600 text-white',
+            3 => 'bg-green-600 text-white',
+            2 => 'bg-yellow-400 text-zinc-900',
+            1 => 'bg-orange-500 text-white',
+            0 => 'bg-red-600 text-white',
+            default => 'bg-zinc-500 text-white',
         };
     }
 
-    /**
-     * Ciągła skala barw regeneracji (11.12.2026): im później zawodnik wraca, tym ciemniejszy kolor, od jasnożółtego
-     * (za chwilę dostępny) przez pomarańcz i czerwień do bordo (najdłużej). Punkty skali: godziny => RGB.
-     */
-    public const REST_SCALE = [0 => [254, 240, 138], 36 => [250, 204, 21], 72 => [245, 158, 11], 144 => [234, 88, 12], 216 => [220, 38, 38], 288 => [127, 29, 29], 360 => [69, 10, 10]];
-
-    /**
-     * Barwa regeneracji dla liczby godzin do końca: RGB interpolowane między punktami REST_SCALE.
-     *
-     * @return list<int>
-     */
-    public static function restRgb(int $hours): array
-    {
-        $prevH = 0;
-        $prev = self::REST_SCALE[0];
-        foreach (self::REST_SCALE as $h => $rgb) {
-            if ($hours <= $h) {
-                $t = ($hours - $prevH) / max(1, $h - $prevH);
-
-                return array_map(fn ($a, $b) => (int) round($a + ($b - $a) * $t), $prev, $rgb);
-            }
-            [$prevH, $prev] = [$h, $rgb];
-        }
-
-        return $prev;
-    }
-
-    /** Styl plakietki regeneracji: gradient w barwie z REST_SCALE (lekko ciemniejszy na końcu) i czytelny napis. */
+    /** Styl plakietki „dostępny od / pełna bateria”: kolor baterii przy tylu godzinach do pełnego naładowania. */
     public static function lockStyle(int $hours): string
     {
-        [$r, $g, $b] = self::restRgb($hours);
-        $dark = array_map(fn ($c) => (int) round($c * 0.78), [$r, $g, $b]);
-        $ink = (0.299 * $r + 0.587 * $g + 0.114 * $b) > 160 ? '#18181b' : '#ffffff';
+        $color = self::BATTERY_COLORS[self::bars($hours)];
+        $ink = self::bars($hours) === 2 ? '#18181b' : '#ffffff';
 
-        return "background: linear-gradient(135deg, rgb({$r} {$g} {$b}), rgb({$dark[0]} {$dark[1]} {$dark[2]})); color: {$ink};";
+        return "background-color: {$color}; color: {$ink};";
     }
-
-    /** Pasek legendy: cała skala REST_SCALE jako jeden gradient od 0 h do ostatniego punktu. */
-    public static function restLegendGradient(): string
-    {
-        $max = array_key_last(self::REST_SCALE);
-        $stops = [];
-        foreach (self::REST_SCALE as $h => [$r, $g, $b]) {
-            $stops[] = "rgb({$r} {$g} {$b}) ".round($h / max(1, $max) * 100, 1).'%';
-        }
-
-        return 'background: linear-gradient(90deg, '.implode(', ', $stops).');';
-    }
-
-    /** Progi kolorów odpoczynku (legenda): górna granica w godzinach => przykładowa wartość do koloru. */
-    public const REST_LEGEND = [36 => 20, 72 => 50, 144 => 100, 216 => 180, 288 => 250];
 }
