@@ -6,6 +6,7 @@ use App\Enums\MatchCompetition;
 use App\Enums\MatchdayStatus;
 use App\Support\Audit;
 use App\Support\PageCache;
+use App\Support\Questions;
 use App\Support\ScoreLine;
 use App\Support\Squad;
 use App\Support\SystemFeed;
@@ -226,8 +227,8 @@ class Matchday extends Model
             // Nowa kolejka w miejsce tej, która wypadła: „mecz bez nazwy” i pytania jak przy tworzeniu sezonu.
             Season::findOrFail($slot->season_id)->createPlaceholderMatches();
 
-            foreach (\App\Support\Questions::sets() as $set) {
-                \App\Support\Questions::autoFill($slot, $set);
+            foreach (Questions::sets() as $set) {
+                Questions::autoFill($slot, $set);
             }
 
             $slot->refresh();
