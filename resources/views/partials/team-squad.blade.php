@@ -241,7 +241,7 @@
                             <td x-bind:class="sort === 'name' && 'bg-club/[0.07]'" class="px-2.5 py-2.5">
                                 {{-- Pozycja zwykłym tekstem pod nazwiskiem (16.12.2026) --}}
                                 <span class="block whitespace-nowrap text-[15px] font-semibold" x-text="p.name"></span>
-                                <span class="block text-xs text-ui-muted" x-text="p.posLabel"></span>
+                                <span class="block text-xs text-ui-muted"><span x-text="p.posLabel"></span><template x-if="p.status"><span class="font-semibold" x-text="' · ' + p.status"></span></template></span>
                             </td>
                             <td x-bind:class="sort === 'form' && 'bg-club/[0.07]'" class="px-2.5 py-2.5">
                                 <span class="inline-flex items-center gap-2">

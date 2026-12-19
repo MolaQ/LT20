@@ -4854,5 +4854,22 @@
     "Best fitness": "Najlepsza kondycja",
     "Fitness at the kickoff first, then form in your club.": "Najpierw kondycja w chwili gwizdka, potem forma w Twoim klubie.",
     "Fitness state from :date": ":state od :date",
-    "Fitness state from": ":state od"
+    "Fitness state from": ":state od",
+    "Left the club": "Odszedł z klubu",
+    "back on :date": "wraca :date",
+    ":player left Lech": ":player odszedł z :club_gen",
+    ":points experience points of :player went to your Hall of Fame (Veterans).": ":points pkt doświadczenia, które :player zebrał w Twoim klubie, trafiło do Twojej Hall of Fame (Weterani).",
+    "Back on": "Wraca",
+    "e.g. on loan to Wisła, injury": "np. wypożyczony do Wisły, kontuzja",
+    "e.g. sold to Celtic, end of career": "np. sprzedany do Celticu, koniec kariery",
+    "On the return date the player becomes available again by himself.": "W dniu powrotu zawodnik sam wróci na „Dostępny”.",
+    "The experience he collected in each club goes to its Hall of Fame (Veterans) and his experience in the clubs starts from zero. If he comes back, he collects it again.": "Doświadczenie zebrane w każdym klubie trafi do jego Hall of Fame (Weterani), a doświadczenie zawodnika w klubach zacznie się od zera. Jeśli wróci, zbiera je od nowa.",
+    "Undo departure": "Cofnij odejście",
+    "Undo departure (a mistake)": "Cofnij odejście (pomyłka)",
+    "Use it only for a mistake: the Veterans points from this departure disappear from the Hall of Fame and the player is available again with the experience he had. A player who really comes back should get the status Available instead: his points stay and he collects experience from zero.": "Tylko przy pomyłce: punkty Weteranów z tego odejścia znikną z Hall of Fame, a zawodnik wróci jako dostępny z dotychczasowym doświadczeniem. Zawodnikowi, który naprawdę wraca do klubu, ustaw po prostu status „Dostępny”: punkty zostaną, a doświadczenie zbiera od zera.",
+    "Departure of :name undone.": "Cofnięto odejście: :name.",
+    "Veterans": "Weterani",
+    "Experience of the players who left Lech, collected in this club": "Doświadczenie zawodników, którzy odeszli z :club_gen, zebrane w tym klubie",
+    "When a player leaves Lech (a transfer, the end of his career), the experience he collected in your club goes to your Hall of Fame as Veterans points (1 experience point = 1 point) and his experience in the club starts from zero. If he comes back, he collects it again and the next departure adds the next portion.": "Gdy zawodnik odchodzi z :club_gen (transfer, koniec kariery), doświadczenie zebrane w Twoim klubie trafia do Twojej Hall of Fame jako punkty Weteranów (1 pkt doświadczenia = 1 pkt), a jego doświadczenie w klubie zaczyna się od zera. Jeśli wróci, zbiera je od nowa, a kolejne odejście dopisze następną porcję.",
+    "Available for the line-up": "Dostępny"
 }

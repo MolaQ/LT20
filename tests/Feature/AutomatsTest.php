@@ -85,7 +85,7 @@ test('an automat plays once in its window: tip, squad by experience and four ans
 
     // Kadra: 8 zawodników, jeden niedostępny; doświadczenie z meczu Lecha ustala kolejność.
     $players = collect(range(1, 8))->map(fn ($n) => LechPlayer::create(['name' => 'Zawodnik '.$n, 'number' => $n, 'position' => 'midfielder']));
-    $players[7]->update(['status' => 'excluded']);
+    $players[7]->update(['status' => 'unavailable']);
     $match = LechMatch::create(['opponent' => 'Radomiak', 'kickoff_at' => now()->subWeek()]);
     foreach ([5 => 3.0, 6 => 2.0, 2 => 1.0] as $index => $experience) {
         MatchAppearance::create(['lech_match_id' => $match->id, 'lech_player_id' => $players[$index]->id, 'experience' => $experience]);

@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Actions\Tips\SaveTip;
 use App\Enums\CompetitionType;
 use App\Enums\MatchdayStatus;
-use App\Enums\PlayerStatus;
 use App\Models\Automat;
 use App\Models\CompetitionEntry;
 use App\Models\DesignatedPlayer;
@@ -427,14 +426,13 @@ final class Automats
     {
         $locks = Squad::locks($user->id, null, $matchday);
         $totals = MatchReport::playerTotals();
-        $statusRank = array_flip(array_column(PlayerStatus::cases(), 'value'));
 
         return Squad::available()
             ->reject(fn (LechPlayer $player) => isset($locks[$player->id]))
             ->values()
             ->map(fn (LechPlayer $player, int $index) => [
                 'id' => $player->id,
-                'key' => [-($totals[$player->id]['experience'] ?? 0.0), $statusRank[$player->status->value], $index],
+                'key' => [-($totals[$player->id]['experience'] ?? 0.0), $index],
             ])
             ->sort(fn (array $a, array $b) => $a['key'] <=> $b['key'])
             ->pluck('id')

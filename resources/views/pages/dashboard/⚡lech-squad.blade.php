@@ -5,6 +5,7 @@ use App\Enums\PlayerPosition;
 use App\Enums\PlayerStatus;
 use App\Models\LechPlayer;
 use App\Support\Audit;
+use App\Support\Departures;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -13,6 +14,9 @@ use Livewire\Component;
 
 /**
  * Kadra Lecha: zawodnicy z pozycją, numerem, wychowankiem i statusem (zmiana statusu od razu z listy).
+ * Statusy (19.12.2026): dostępny / niedostępny (powód i data powrotu w formularzu) / odszedł z klubu. Odejście przenosi
+ * doświadczenie z klubów graczy do Hall of Fame („Weterani”, Support\Departures), pomyłkę cofa przycisk przy zawodniku.
+ * Filtr statusu domyślnie pokazuje dostępnych.
  * Z tej kadry gracze desygnują zawodników do gry. Obok sumy dokonań z raportów meczów (mecze, skład, czas gry, gole,
  * asysty, samobóje, czyste konta, kartki, doświadczenie). Podgląd: season-list, zmiany: season-edit.
  */
@@ -25,8 +29,9 @@ new class extends Component {
     #[Url(as: 'position', except: '')]
     public string $positionFilter = '';
 
-    #[Url(as: 'status', except: '')]
-    public string $statusFilter = '';
+    /** Filtr statusu: domyślnie dostępni, '' = wszyscy. */
+    #[Url(as: 'status', except: 'available')]
+    public string $statusFilter = 'available';
 
     /** id zawodnika => status (lista wyboru w tabeli zapisuje się od razu) */
     public array $statuses = [];
@@ -37,9 +42,13 @@ new class extends Component {
     public string $number = '';
     public string $position = 'midfielder';
     public bool $isAcademy = false;
-    public string $status = 'regular';
+    public string $status = 'available';
+    public string $statusNote = '';
+    public string $returnsOn = '';
 
     public ?int $deleteId = null;
+
+    public ?int $undoId = null;
 
     public function mount(): void
     {
@@ -85,11 +94,40 @@ new class extends Component {
         return \App\Support\MatchReport::form();
     }
 
-    /** Liczba zawodników w każdym statusie (kafelki nad tabelą). */
+    /** Liczba zawodników w każdym statusie (kafelki nad tabelą), '' = wszyscy. */
     #[Computed]
     public function statusCounts(): array
     {
-        return LechPlayer::selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status')->all();
+        $counts = LechPlayer::selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status')->all();
+
+        return ['' => array_sum($counts)] + $counts;
+    }
+
+    /**
+     * Zmiana statusu z listy albo z formularza. Odejście idzie przez Departures (punkty „Weteranów”), powrót
+     * po odejściu to zwykła zmiana statusu: punkty w Hall of Fame zostają, zawodnik zbiera doświadczenie od zera.
+     */
+    private function applyStatus(LechPlayer $player, PlayerStatus $status, ?string $note = null, ?string $returnsOn = null): void
+    {
+        $old = $player->status;
+        $note = filled($note) ? trim($note) : null;
+
+        if ($status === PlayerStatus::Departed && $old !== PlayerStatus::Departed) {
+            $departure = Departures::depart($player, $note);
+            Audit::log('lech_player.status', null, ['status' => $old->label()], ['status' => $status->label(), 'veterans' => Departures::total($departure)], $player->name);
+
+            return;
+        }
+
+        $player->update([
+            'status' => $status,
+            'status_note' => $status === PlayerStatus::Available ? null : $note,
+            'returns_on' => $status === PlayerStatus::Unavailable && filled($returnsOn) ? $returnsOn : null,
+        ]);
+
+        if ($old !== $status) {
+            Audit::log('lech_player.status', null, ['status' => $old->label()], ['status' => $status->label()], $player->name);
+        }
     }
 
     /* ==================================================================
@@ -102,10 +140,8 @@ new class extends Component {
 
         $player = LechPlayer::findOrFail((int) $key);
         $status = PlayerStatus::from((string) $value);
-        $old = $player->status->label();
-        $player->update(['status' => $status]);
-
-        Audit::log('lech_player.status', null, ['status' => $old], ['status' => $status->label()], $player->name);
+        // Z listy bez powodu: niedostępny zachowuje dotychczasowy opis, powód i datę powrotu ustawia formularz.
+        $this->applyStatus($player, $status, $player->status_note, $player->returns_on?->toDateString());
 
         unset($this->players, $this->statusCounts);
         $this->dispatch('ui-toast', variant: 'success', text: __('Status of :name: :status.', ['name' => $player->name, 'status' => $status->label()]));
@@ -134,6 +170,8 @@ new class extends Component {
         $this->position = $player->position->value;
         $this->isAcademy = $player->is_academy;
         $this->status = $player->status->value;
+        $this->statusNote = (string) $player->status_note;
+        $this->returnsOn = (string) $player->returns_on?->toDateString();
 
         $this->dispatch('ui-sheet', name: 'player-form');
     }
@@ -148,11 +186,15 @@ new class extends Component {
             'number' => ['nullable', 'integer', 'min:1', 'max:99'],
             'position' => ['required', Rule::enum(PlayerPosition::class)],
             'status' => ['required', Rule::enum(PlayerStatus::class)],
+            'statusNote' => ['nullable', 'string', 'max:120'],
+            'returnsOn' => ['nullable', 'date'],
         ], [], [
             'name' => __('Name'),
             'number' => __('Number'),
             'position' => __('Position'),
             'status' => __('Status'),
+            'statusNote' => __('Reason'),
+            'returnsOn' => __('Back on'),
         ]);
 
         $player = $this->playerId ? LechPlayer::findOrFail($this->playerId) : new LechPlayer();
@@ -163,8 +205,13 @@ new class extends Component {
             'number' => $this->number !== '' ? (int) $this->number : null,
             'position' => $this->position,
             'is_academy' => $this->isAcademy,
-            'status' => $this->status,
-        ])->save();
+        ]);
+        // Nowy zawodnik startuje jako dostępny, status ustawia applyStatus (odejście z punktami „Weteranów”).
+        if (! $player->exists) {
+            $player->status = PlayerStatus::Available;
+        }
+        $player->save();
+        $this->applyStatus($player, PlayerStatus::from($this->status), $this->statusNote, $this->returnsOn);
 
         Audit::log($before === [] ? 'lech_player.created' : 'lech_player.updated', null, $before, $player->only(['name', 'number']), $player->name);
 
@@ -177,8 +224,35 @@ new class extends Component {
 
     public function resetForm(): void
     {
-        $this->reset('playerId', 'name', 'number', 'position', 'isAcademy', 'status');
+        $this->reset('playerId', 'name', 'number', 'position', 'isAcademy', 'status', 'statusNote', 'returnsOn');
         $this->resetValidation();
+    }
+
+    /* ==================================================================
+     | COFNIĘCIE ODEJŚCIA (pomyłka)
+     * ================================================================*/
+
+    public function confirmUndo(int $id): void
+    {
+        $this->authorizeEdit();
+        $this->undoId = LechPlayer::findOrFail($id)->id;
+        $this->dispatch('ui-sheet', name: 'undo-departure');
+    }
+
+    public function undoDeparture(): void
+    {
+        $this->authorizeEdit();
+        $player = LechPlayer::findOrFail((int) $this->undoId);
+
+        if (Departures::undo($player)) {
+            Audit::log('lech_player.departure_undone', null, ['status' => PlayerStatus::Departed->label()], ['status' => PlayerStatus::Available->label()], $player->name);
+            $this->dispatch('ui-toast', variant: 'success', text: __('Departure of :name undone.', ['name' => $player->name]));
+        }
+
+        $this->dispatch('ui-sheet', name: 'undo-departure', open: false);
+        $this->reset('undoId');
+        $this->loadStatuses();
+        unset($this->players, $this->statusCounts);
     }
 
     /* ==================================================================
@@ -227,11 +301,12 @@ new class extends Component {
 <div class="flex h-full w-full flex-1 flex-col gap-6">
     {{-- Baner (2.12.2026): zawodnicy w statusach (kliknięcie ustawia filtr) i przycisk nowego zawodnika --}}
     <x-admin-hero :title="__('Lech squad')" icon="users" :subtitle="__('Lech players that players will designate for the matchday.')">
+        {{-- Filtr statusu (19.12.2026): domyślnie dostępni, „Wszyscy” pokazuje całą kadrę razem z tymi, którzy odeszli --}}
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            @foreach (\App\Enums\PlayerStatus::cases() as $case)
-                <button type="button" wire:click="$set('statusFilter', '{{ $statusFilter === $case->value ? '' : $case->value }}')" class="text-start">
-                    <x-admin-hero-stat :label="$case->label()" :value="$this->statusCounts[$case->value] ?? 0"
-                        :class="'h-full transition hover:bg-white/[0.12]' . ($statusFilter === $case->value ? ' ring-2! ring-(--club-accent)!' : '')" />
+            @foreach (['' => __('All')] + collect(\App\Enums\PlayerStatus::cases())->mapWithKeys(fn ($c) => [$c->value => $c->label()])->all() as $value => $label)
+                <button type="button" wire:click="$set('statusFilter', '{{ $value }}')" class="text-start">
+                    <x-admin-hero-stat :label="$label" :value="$this->statusCounts[$value] ?? 0"
+                        :class="'h-full transition hover:bg-white/[0.12]' . ($statusFilter === $value ? ' ring-2! ring-(--club-accent)!' : '')" />
                 </button>
             @endforeach
         </div>
@@ -311,10 +386,18 @@ new class extends Component {
                                 <x-ui.select.option :value="$case->value">{{ $case->label() }}</x-ui.select.option>
                             @endforeach
                         </x-ui.select>
+                        @if ($player->status !== \App\Enums\PlayerStatus::Available && ($player->status_note || $player->returns_on))
+                            <div class="mt-1 max-w-56 truncate text-xs text-ui-muted" title="{{ $player->statusDescription() }}">
+                                {{ collect([$player->status_note, $player->status === \App\Enums\PlayerStatus::Unavailable && $player->returns_on ? __('back on :date', ['date' => $player->returns_on->format('d.m.Y')]) : null])->filter()->implode(', ') }}
+                            </div>
+                        @endif
                     </x-ui.table.cell>
                     <x-ui.table.cell class="text-right">
                         @can(\App\Enums\Permission::SeasonEdit->value)
                             <div class="flex justify-end gap-1">
+                                @if ($player->status === \App\Enums\PlayerStatus::Departed)
+                                    <x-ui.btn size="xs" variant="ghost" icon="arrow-uturn-left" wire:click="confirmUndo({{ $player->id }})" :aria-label="__('Undo departure')" :title="__('Undo departure (a mistake)')" />
+                                @endif
                                 <x-ui.btn size="xs" variant="ghost" icon="pencil" wire:click="edit({{ $player->id }})" :aria-label="__('Edit')" />
                                 <x-ui.btn size="xs" variant="ghost" icon="trash" wire:click="confirmDelete({{ $player->id }})" :aria-label="__('Delete')" />
                             </div>
@@ -348,12 +431,27 @@ new class extends Component {
                     @endforeach
                 </x-ui.select>
 
-                <x-ui.select wire:model="status" :label="__('Status')">
+                <x-ui.select wire:model.live="status" :label="__('Status')">
                     @foreach (\App\Enums\PlayerStatus::cases() as $case)
                         <x-ui.select.option :value="$case->value">{{ $case->label() }}</x-ui.select.option>
                     @endforeach
                 </x-ui.select>
             </div>
+
+            @if ($status !== 'available')
+                <div class="grid gap-4 {{ $status === 'unavailable' ? 'sm:grid-cols-[1fr_10rem]' : '' }}">
+                    <x-ui.input wire:model="statusNote" :label="__('Reason')" maxlength="120"
+                        :placeholder="$status === 'unavailable' ? __('e.g. on loan to Wisła, injury') : __('e.g. sold to Celtic, end of career')" />
+                    @if ($status === 'unavailable')
+                        <x-ui.input wire:model="returnsOn" type="date" :label="__('Back on')" />
+                    @endif
+                </div>
+                @if ($status === 'unavailable')
+                    <x-ui.text class="text-xs">{{ __('On the return date the player becomes available again by himself.') }}</x-ui.text>
+                @elseif ($status === 'departed' && ($statuses[$playerId] ?? null) !== 'departed')
+                    <x-ui.text class="text-xs">{{ __('The experience he collected in each club goes to its Hall of Fame (Veterans) and his experience in the clubs starts from zero. If he comes back, he collects it again.') }}</x-ui.text>
+                @endif
+            @endif
 
             <x-ui.switch wire:model="isAcademy" :label="__('Lech Academy graduate')" />
 
@@ -364,6 +462,19 @@ new class extends Component {
                 <x-ui.btn variant="primary" type="submit">{{ __('Save') }}</x-ui.btn>
             </div>
         </form>
+    </x-ui.modal>
+
+    <x-ui.modal name="undo-departure" class="w-full md:w-[28rem]">
+        <div class="space-y-4">
+            <x-ui.heading size="lg">{{ __('Undo departure') }}</x-ui.heading>
+            <x-ui.text>{{ __('Use it only for a mistake: the Veterans points from this departure disappear from the Hall of Fame and the player is available again with the experience he had. A player who really comes back should get the status Available instead: his points stay and he collects experience from zero.') }}</x-ui.text>
+            <div class="flex justify-end gap-2">
+                <x-ui.modal.close>
+                    <x-ui.btn variant="ghost">{{ __('Cancel') }}</x-ui.btn>
+                </x-ui.modal.close>
+                <x-ui.btn variant="danger" wire:click="undoDeparture">{{ __('Undo departure') }}</x-ui.btn>
+            </div>
+        </div>
     </x-ui.modal>
 
     <x-ui.modal name="delete-player" class="w-full md:w-[28rem]">

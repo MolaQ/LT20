@@ -13,6 +13,7 @@ use App\Models\SeasonTeam;
 use App\Models\TeamScore;
 use App\Support\AwardRace;
 use App\Support\CupBracket;
+use App\Support\Departures;
 use App\Support\EuropeanCup;
 use App\Support\Friendlies;
 use App\Support\HallOfFame;
@@ -43,6 +44,8 @@ use Illuminate\Support\Facades\DB;
  *    Złote Rękawice (punkty obrony zawodników, czyste konta, w zestawie lig);
  *    przy remisie więcej trofeów zespołowych w sezonie (tytuły, puchary, królowie strzelców), potem wyższe miejsce
  *    w lidze (poziom, potem miejsce w tabeli końcowej).
+ *  - Weterani (19.12.2026, na bieżąco): doświadczenie z pobytu zawodnika, który odszedł z Lecha, zebrane w klubie
+ *    (1 punkt doświadczenia = 1 punkt, bez mnożnika), w sezonie odejścia (Support\Departures).
  * Punkty za mecze i etapy dostaje ten, kto w danej kolejce naprawdę grał miejscem (Ownership): gracz, który wskoczył
  * za bota, nie przejmuje punktów bota. Miejsca, tytuły i trofea z tabel końcowych idą do właściciela na koniec sezonu.
  */
@@ -86,6 +89,8 @@ class AwardHallOfFame
             $this->individual($standings->all());
             $this->friendlies();
             $this->oracle();
+            // Weterani (19.12.2026): doświadczenie zawodników, którzy w tym sezonie odeszli z Lecha (Support\Departures).
+            array_push($this->rows, ...Departures::awards($this->season));
 
             foreach (array_chunk($this->rows, 500) as $chunk) {
                 HallOfFameAward::insert($chunk);

@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\CompetitionType;
 use App\Enums\MatchdayStatus;
 use App\Enums\PlayerPosition;
+use App\Enums\PlayerStatus;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\DesignatedPlayer;
@@ -119,6 +120,8 @@ class TeamSquad
             'posLabel' => $p->position->label(),
             'posRank' => $posOrder[$p->position->value] ?? 9,
             'academy' => (bool) $p->is_academy,
+            // Byli zawodnicy (19.12.2026): niedostępny albo taki, który odszedł z Lecha, ma opis statusu przy pozycji.
+            'status' => $p->status === PlayerStatus::Available ? null : $p->status->label(),
             'form' => $form['players'][$p->id]['total'] ?? 0.0,
             'series' => array_map(fn ($g) => $g === null ? null : [$g['experience'], $g['goals'], $g['assists']], $form['players'][$p->id]['series'] ?? array_fill(0, count($form['matches']), null)),
         ])->values()->all();

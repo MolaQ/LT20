@@ -3,32 +3,39 @@
 namespace App\Enums;
 
 /**
- * Status zawodnika z kadry Lecha. Wyłączony (kontuzja, odejście) nie będzie do wyboru przy desygnowaniu.
+ * Status zawodnika z kadry Lecha (19.12.2026):
+ *  - dostępny: do wyboru przy ustalaniu składu,
+ *  - niedostępny: dalej zawodnik Lecha, ale chwilowo nie do wyboru (kontuzja, wypożyczenie), z powodem i datą powrotu,
+ *  - odszedł: sprzedany, koniec kariery itd. Doświadczenie zebrane w klubach graczy trafia do Hall of Fame
+ *    („Weterani”, Support\Departures), a po ewentualnym powrocie zawodnik zbiera je od zera.
  */
 enum PlayerStatus: string
 {
-    case Regular = 'regular';
-    case Rotation = 'rotation';
-    case Reserve = 'reserve';
-    case Excluded = 'excluded';
+    case Available = 'available';
+    case Unavailable = 'unavailable';
+    case Departed = 'departed';
 
     public function label(): string
     {
         return match ($this) {
-            self::Regular => __('Plays regularly'),
-            self::Rotation => __('Rotation player'),
-            self::Reserve => __('Reserve'),
-            self::Excluded => __('Unavailable'),
+            self::Available => __('Available for the line-up'),
+            self::Unavailable => __('Unavailable'),
+            self::Departed => __('Left the club'),
         };
     }
 
     public function color(): string
     {
         return match ($this) {
-            self::Regular => 'green',
-            self::Rotation => 'sky',
-            self::Reserve => 'zinc',
-            self::Excluded => 'red',
+            self::Available => 'green',
+            self::Unavailable => 'amber',
+            self::Departed => 'zinc',
         };
+    }
+
+    /** Czy zawodnik jest w kadrze Lecha (dostępny albo chwilowo niedostępny)? */
+    public function inClub(): bool
+    {
+        return $this !== self::Departed;
     }
 }

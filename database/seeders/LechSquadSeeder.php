@@ -9,7 +9,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Kadra Lecha na start (do desygnowania zawodników): pierwsza drużyna ze strony lechpoznan.pl (październik 2026),
- * z numerami i pozycjami. Statusy i wychowankowie są wstępne, do poprawy w panelu `dashboard/lech-squad`.
+ * z numerami i pozycjami. Wychowankowie są wstępni, statusy (wszyscy dostępni), do poprawy w panelu `dashboard/lech-squad`.
  * Można uruchamiać wielokrotnie: istniejący zawodnicy (po nazwisku) nie są zmieniani.
  *
  *   php artisan db:seed --class=LechSquadSeeder
@@ -35,9 +35,9 @@ class LechSquadSeeder extends Seeder
         $df = PlayerPosition::Defender;
         $mf = PlayerPosition::Midfielder;
         $fw = PlayerPosition::Forward;
-        $regular = PlayerStatus::Regular;
-        $rotation = PlayerStatus::Rotation;
-        $reserve = PlayerStatus::Reserve;
+        // Statusy (19.12.2026): na start wszyscy dostępni; wcześniejszy podział na podstawowych, zmienników i rezerwowych
+        // zostaje tylko jako opis składu z października.
+        $regular = $rotation = $reserve = PlayerStatus::Available;
 
         return [
             [1, 'Mateusz Lis', $gk, false, $regular],

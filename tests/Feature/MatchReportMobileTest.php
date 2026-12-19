@@ -35,7 +35,7 @@ test('an empty line-up can be copied from the previous match without excluded pl
     MatchAppearance::create(['lech_match_id' => $previous->id, 'lech_player_id' => $keeper->id, 'started' => true, 'on_slot' => 0, 'off_slot' => 4]);
     MatchAppearance::create(['lech_match_id' => $previous->id, 'lech_player_id' => $striker->id, 'started' => false, 'on_slot' => 3, 'off_slot' => 4]);
     MatchAppearance::create(['lech_match_id' => $previous->id, 'lech_player_id' => $gone->id, 'started' => true, 'on_slot' => 0, 'off_slot' => 4]);
-    $gone->update(['status' => PlayerStatus::Excluded->value]);
+    $gone->update(['status' => PlayerStatus::Unavailable->value]);
 
     Livewire::actingAs(reportAdmin())->test('pages::dashboard.match-report', ['lechMatchId' => $match->id])
         ->assertSee('Wisła')

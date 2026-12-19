@@ -3,6 +3,7 @@
 use App\Support\Automats;
 use App\Support\Comeback;
 use App\Support\Crests;
+use App\Support\Departures;
 use App\Support\EveMail;
 use App\Support\LiveFeed;
 use App\Support\MatchPreview;
@@ -38,6 +39,13 @@ Artisan::command('squad:drop-resting', function () {
 })->purpose('Remove picked players who will have no battery bar at the kickoff');
 
 Schedule::command('squad:drop-resting')->hourly()->withoutOverlapping();
+
+// Statusy zawodników (19.12.2026): niedostępny z datą powrotu (np. koniec wypożyczenia) sam wraca na „dostępny”.
+Artisan::command('squad:return-due', function () {
+    $this->info('Players back: '.Departures::returnDue());
+})->purpose('Make unavailable Lech players available again on their return date');
+
+Schedule::command('squad:return-due')->hourly()->withoutOverlapping();
 
 // Kolejka zadań (etap F: przeliczenie kolejki w tle z paskiem postępu). Na hostingu współdzielonym bez procesów w tle
 // zadania wykonuje ten sam cron co harmonogram: co minutę worker kończy pracę, gdy kolejka jest pusta.

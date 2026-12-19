@@ -135,7 +135,7 @@ new class extends Component {
         $inReport = $this->appearances->keys()->all();
         $totals = $this->totals;
         $players = LechPlayer::query()
-            ->where(fn($q) => $q->where('status', '!=', PlayerStatus::Excluded->value)->orWhereIn('id', $inReport))
+            ->where(fn($q) => $q->where('status', PlayerStatus::Available->value)->orWhereIn('id', $inReport))
             ->get()
             ->sortBy(fn(LechPlayer $p) => [-($totals[$p->id] ?? 0), $p->number ?? 999, $p->name]);
 
@@ -404,7 +404,7 @@ new class extends Component {
             return;
         }
 
-        $excluded = LechPlayer::where('status', PlayerStatus::Excluded->value)->pluck('id')->all();
+        $excluded = LechPlayer::where('status', '!=', PlayerStatus::Available->value)->pluck('id')->all();
         $copied = 0;
         foreach (MatchAppearance::where('lech_match_id', $previous->id)->orderBy('id')->get() as $old) {
             if (in_array($old->lech_player_id, $excluded, true)) {
