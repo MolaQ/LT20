@@ -418,15 +418,20 @@ new class extends Component {
         }
 
         try {
-            $free = $matchday->insertBefore();
+            $result = $matchday->insertBefore();
         } catch (\DomainException $e) {
             $this->dispatch('ui-toast', text: $e->getMessage(), variant: 'warning');
 
             return;
         }
 
+        $free = $result['slot'];
         unset($this->matchdays, $this->stats, $this->progress, $this->accuracy);
-        $this->dispatch('ui-toast', variant: 'success', text: __('Matchday :number is empty now, the next matchdays moved by one. Fill in the new match.', ['number' => $free->number]));
+        $text = __('Matchday :number is empty now, the next matchdays moved by one. Fill in the new match.', ['number' => $free->number]);
+        if ($result['dropped'] !== null) {
+            $text .= ' ' . __(':fixture left the season and waits in the Lech calendar without a matchday.', ['fixture' => $result['dropped']]);
+        }
+        $this->dispatch('ui-toast', variant: 'success', text: $text);
         $this->edit($free->id);
     }
 
@@ -649,9 +654,20 @@ new class extends Component {
                                 </x-ui.btn>
                             @endif
                             @if ($canEdit && !$played && $matchday->isFilled())
+                                @php
+                                    $drops = $matchday->insertDrops();
+                                    $insertConfirm = __('Insert a match before matchday :number? This matchday and the next ones move by one number, tips stay with their matches.', ['number' => $matchday->number]);
+                                    if ($drops && filled($drops->opponent)) {
+                                        $insertConfirm .= ' ' . __('There is no empty matchday left, so :fixture (matchday :number) leaves the season and returns to the Lech calendar without a matchday. Its :tips tips and squads are deleted.', [
+                                            'fixture' => $drops->fixture,
+                                            'number' => $drops->number,
+                                            'tips' => \App\Models\Tip::where('matchday_id', $drops->id)->count(),
+                                        ]);
+                                    }
+                                @endphp
                                 <x-ui.btn size="sm" variant="ghost" icon="arrows-up-down" wire:click="insertBefore({{ $matchday->id }})"
                                     :title="__('Adds an empty matchday before this one, e.g. for a friendly announced later. This and the next matchdays move by one, tips stay with their matches.')"
-                                    wire:confirm="{{ __('Insert a match before matchday :number? This matchday and the next ones move by one number, tips stay with their matches.', ['number' => $matchday->number]) }}">
+                                    wire:confirm="{{ $insertConfirm }}">
                                     {{ __('Insert match before') }}
                                 </x-ui.btn>
                             @endif
