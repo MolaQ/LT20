@@ -4871,5 +4871,12 @@
     "Veterans": "Weterani",
     "Experience of the players who left Lech, collected in this club": "Doświadczenie zawodników, którzy odeszli z :club_gen, zebrane w tym klubie",
     "When a player leaves Lech (a transfer, the end of his career), the experience he collected in your club goes to your Hall of Fame as Veterans points (1 experience point = 1 point) and his experience in the club starts from zero. If he comes back, he collects it again and the next departure adds the next portion.": "Gdy zawodnik odchodzi z :club_gen (transfer, koniec kariery), doświadczenie zebrane w Twoim klubie trafia do Twojej Hall of Fame jako punkty Weteranów (1 pkt doświadczenia = 1 pkt), a jego doświadczenie w klubie zaczyna się od zera. Jeśli wróci, zbiera je od nowa, a kolejne odejście dopisze następną porcję.",
-    "Available for the line-up": "Dostępny"
+    "Available for the line-up": "Dostępny",
+    "Hold to confirm": "Przytrzymaj, aby potwierdzić",
+    "All fixtures of this competition will be deleted.": "Wszystkie mecze terminarza tych rozgrywek zostaną usunięte.",
+    "Remove this team from the competition?": "Usunąć tę drużynę z rozgrywek?",
+    "Restore the default values? Your changes will be lost.": "Przywrócić wartości domyślne? Twoje zmiany przepadną.",
+    "Restore the default sizes? Your changes will be lost.": "Przywrócić domyślne rozmiary? Twoje zmiany przepadną.",
+    "Cancel this scheduled post?": "Anulować ten zaplanowany wpis?",
+    "Restore the default name of this bot?": "Przywrócić domyślną nazwę tego bota?"
 }

@@ -745,7 +745,7 @@ new class extends Component {
                                 <button type="button" wire:click="publishSchedule({{ $schedule->id }})" wire:confirm="{{ __('Publish this post on Facebook now?') }}" class="text-ui-muted hover:text-club" title="{{ $pending ? __('Publish now') : __('Try again') }}" aria-label="{{ $pending ? __('Publish now') : __('Try again') }}"><x-ui.icon name="paper-airplane" variant="micro" class="size-3.5" /></button>
                                 @if ($pending)
                                     <button type="button" wire:click="editSchedule({{ $schedule->id }})" class="text-ui-muted hover:text-club" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><x-ui.icon name="pencil-square" variant="micro" class="size-3.5" /></button>
-                                    <button type="button" wire:click="cancelSchedule({{ $schedule->id }})" class="text-ui-muted hover:text-bad" title="{{ __('Cancel') }}" aria-label="{{ __('Cancel') }}"><x-ui.icon name="x-mark" variant="micro" class="size-3.5" /></button>
+                                    <button type="button" wire:click="cancelSchedule({{ $schedule->id }})" wire:confirm="{{ __('Cancel this scheduled post?') }}" class="-m-1 ms-1 p-1 text-ui-muted hover:text-bad" title="{{ __('Cancel') }}" aria-label="{{ __('Cancel') }}"><x-ui.icon name="x-mark" variant="micro" class="size-3.5" /></button>
                                 @endif
                             </span>
                         </li>

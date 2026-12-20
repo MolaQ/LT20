@@ -1339,7 +1339,7 @@ new class extends Component {
                 <x-ui.modal.close>
                     <x-ui.btn variant="ghost">{{ __('Cancel') }}</x-ui.btn>
                 </x-ui.modal.close>
-                <x-ui.btn variant="danger" wire:click="resetList">{{ __('Clear the list') }}</x-ui.btn>
+                <x-ui.hold-btn x-on:held="$wire.resetList()">{{ __('Clear the list') }}</x-ui.hold-btn>
             </div>
         </div>
     </x-ui.modal>

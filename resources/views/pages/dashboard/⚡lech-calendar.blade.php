@@ -325,7 +325,7 @@ new class extends Component {
                             @if (!$played)
                                 <x-ui.btn variant="ghost" size="sm" icon="pencil-square" wire:click="openForm({{ $match->id }})" :aria-label="__('Edit')" />
                                 @if (!$matchday)
-                                    <x-ui.btn variant="ghost" size="sm" icon="trash" wire:click="confirmDelete({{ $match->id }})" :aria-label="__('Delete')" />
+                                    <x-ui.btn variant="ghost" size="sm" icon="trash" class="ms-2 text-bad" wire:click="confirmDelete({{ $match->id }})" :aria-label="__('Delete')" />
                                 @endif
                             @endif
                         @endcan
@@ -340,8 +340,7 @@ new class extends Component {
         <form wire:submit="save" class="space-y-6">
             <x-ui.heading size="lg">{{ $editId ? __('Edit match') : __('New match') }}</x-ui.heading>
 
-            <x-ui.input wire:model="opponent" :label="__('Opponent')" placeholder="Legia Warszawa" list="rival-names" />
-            @include('partials.rival-names')
+            <x-rival-picker model="opponent" />
             <x-ui.switch wire:model="isHome" :label="__('Home match')" />
             <x-ui.select wire:model="competition" :label="__('Competition')">
                 @foreach (\App\Enums\MatchCompetition::options() as $value => $label)
@@ -369,7 +368,7 @@ new class extends Component {
                 <x-ui.modal.close>
                     <x-ui.btn variant="ghost" type="button">{{ __('Cancel') }}</x-ui.btn>
                 </x-ui.modal.close>
-                <x-ui.btn variant="danger" wire:click="delete">{{ __('Delete') }}</x-ui.btn>
+                <x-ui.hold-btn x-on:held="$wire.delete()">{{ __('Delete') }}</x-ui.hold-btn>
             </div>
         </div>
     </x-ui.modal>
