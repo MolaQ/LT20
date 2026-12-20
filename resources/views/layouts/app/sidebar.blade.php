@@ -48,8 +48,9 @@
             $item('identification', 'dashboard.team-requests', __('Team requests'), badge: $requests, show: $canRequests),
             $item('envelope', 'dashboard.messages', __('Messages'), badge: $messages, show: $canRoles),
             $item('banknotes', 'dashboard.payments', __('Payments'), show: $canRoles),
-            // Konta graczy na X (14.12.2026): weryfikacja loginów do oznaczeń w postach (20.12.2026: przy graczach, nie w treściach).
-            $item('link', 'dashboard.x-accounts', __('X accounts'), show: $canX),
+            // Konta graczy na X (14.12.2026): Admin wpisuje login w Użytkownikach (kolumna X, 20.12.2026), osobna strona
+            // tylko dla osób z samym uprawnieniem x-verify, które Użytkowników nie widzą.
+            $item('link', 'dashboard.x-accounts', __('X accounts'), show: $canX && ! $canRoles),
         ]],
         ['content', __('Content and marketing'), $canNews || $canSeasons || $canRoles, [
             $item('newspaper', 'dashboard.news', __('News'), show: $canNews),

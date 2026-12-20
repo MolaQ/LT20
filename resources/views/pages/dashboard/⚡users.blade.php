@@ -36,6 +36,11 @@ new class extends Component {
     /** @var array<int, string> id zaznaczonych kont do akcji zbiorczych (zdjęcie bana, zdjęcie Inactive) */
     public array $checked = [];
 
+    // Konto na X (20.12.2026): login wpisywany od razu z listy użytkowników, bez osobnej strony „Konta X”.
+    public ?int $xUserId = null;
+    public string $xName = '';
+    public string $xHandle = '';
+
     public function render(): View
     {
         return $this->view()->title(__('Users'));
@@ -72,8 +77,12 @@ new class extends Component {
         return User::query()
             ->when($this->search !== '', function ($q) {
                 $term = '%' . $this->search . '%';
-                $q->where(fn($q) => $q->where('name', 'like', $term)->orWhere('email', 'like', $term)->orWhere('team_name', 'like', $term));
+                $q->where(fn($q) => $q->where('name', 'like', $term)->orWhere('email', 'like', $term)->orWhere('team_name', 'like', $term)
+                    ->orWhere('x_handle', 'like', '%' . ltrim($this->search, '@') . '%'));
             })
+            // Konta na X (20.12.2026): ze zweryfikowanym loginem albo z wyłączoną zgodą na oznaczanie.
+            ->when($this->roleFilter === '__x', fn($q) => $q->whereNotNull('x_handle'))
+            ->when($this->roleFilter === '__xoff', fn($q) => $q->where('x_mentions', false))
             ->when($this->roleFilter === '__none', fn($q) => $q->doesntHave('roles'))
             ->when($this->roleFilter === '__unverified', fn($q) => $q->whereNull('email_verified_at'))
             // Porzucili grę (App\Support\Comeback): do ręcznego maila „wróć do gry”.
@@ -344,6 +353,48 @@ new class extends Component {
         $this->dispatch('ui-toast', text: __('Email of :name confirmed.', ['name' => $user->name]), variant: 'success');
     }
 
+    /* ------------------------------------------------------------------
+     | Konto na X (dawniej osobna strona „Konta X”, która zostaje dla osób z samym uprawnieniem x-verify).
+     * ----------------------------------------------------------------*/
+
+    public function editX(int $id): void
+    {
+        $this->authorizeAdmin();
+
+        $user = User::findOrFail($id);
+        $this->xUserId = $user->id;
+        $this->xName = (string) ($user->team_name ?: $user->name);
+        $this->xHandle = (string) $user->x_handle;
+        $this->resetValidation();
+
+        $this->dispatch('ui-sheet', name: 'user-x');
+    }
+
+    public function saveX(): void
+    {
+        $this->authorizeAdmin();
+
+        $user = User::findOrFail($this->xUserId);
+        $handle = \App\Support\XAccounts::normalize($this->xHandle);
+        if ($handle !== '' && ! \App\Support\XAccounts::valid($handle)) {
+            $this->addError('xHandle', __('An X login has up to 15 letters, digits or underscores.'));
+
+            return;
+        }
+        $taken = $handle !== '' ? User::whereKeyNot($user->id)->whereRaw('lower(x_handle) = ?', [mb_strtolower($handle)])->first() : null;
+        if ($taken) {
+            $this->addError('xHandle', __('This X account is already assigned to :team.', ['team' => $taken->team_name ?: $taken->name]));
+
+            return;
+        }
+
+        \App\Support\XAccounts::verify($user, $handle, auth()->user());
+        unset($this->users);
+        $this->dispatch('ui-sheet', name: 'user-x', open: false);
+        $this->dispatch('ui-toast', variant: 'success', text: $handle !== '' ? __('X account @:handle verified.', ['handle' => $handle]) : __('X account removed.'));
+        $this->reset('xUserId', 'xName', 'xHandle');
+    }
+
     public function resetForm(): void
     {
         $this->reset('userId', 'userName', 'selected');
@@ -391,7 +442,7 @@ new class extends Component {
         </div>
 
         <x-ui.filter-pills model="roleFilter" :value="$roleFilter" :label="__('Role')" class="w-full"
-            :options="['' => __('All roles'), '__none' => __('Without a role'), '__unverified' => __('Email not confirmed'), '__away' => __('Left the game')] + $this->roles->pluck('name', 'name')->all()" />
+            :options="['' => __('All roles'), '__none' => __('Without a role'), '__unverified' => __('Email not confirmed'), '__away' => __('Left the game'), '__x' => __('With an X account'), '__xoff' => __('Tagging turned off')] + $this->roles->pluck('name', 'name')->all()" />
     </div>
 
     {{-- Akcje zbiorcze: zdjęcie bana i statusu Inactive z zaznaczonych kont --}}
@@ -431,6 +482,7 @@ new class extends Component {
                 wire:click="sort('roles_count')">
                 {{ __('Roles') }}
             </x-ui.table.column>
+            <x-ui.table.column>X</x-ui.table.column>
             <x-ui.table.column sortable :sorted="$sortBy === 'created_at'" :direction="$sortDirection"
                 wire:click="sort('created_at')">
                 {{ __('Joined') }}
@@ -510,6 +562,20 @@ new class extends Component {
                             @endforelse
                         </div>
                     </x-ui.table.cell>
+                    {{-- Konto na X: login (stuknięcie = edycja), czerwony znak, gdy gracz wyłączył oznaczanie --}}
+                    <x-ui.table.cell class="whitespace-nowrap">
+                        <button type="button" wire:click="editX({{ $user->id }})" class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-sm hover:bg-ui-raised"
+                            title="{{ $user->x_mentions ? __('Edit') : __('Tagging turned off') }}">
+                            @if ($user->x_handle)
+                                <span class="font-semibold">{{ '@'.$user->x_handle }}</span>
+                            @else
+                                <span class="text-ui-muted">{{ __('Add') }}</span>
+                            @endif
+                            @unless ($user->x_mentions)
+                                <x-ui.icon name="no-symbol" variant="micro" class="size-4 text-bad" />
+                            @endunless
+                        </button>
+                    </x-ui.table.cell>
                     <x-ui.table.cell class="text-ui-muted">{{ $user->created_at?->format('Y-m-d') }}</x-ui.table.cell>
                     {{-- Ostatnia aktywność: „5 minut temu”, pełna data w podpowiedzi; puste przed pierwszą wizytą po wdrożeniu --}}
                     <x-ui.table.cell class="whitespace-nowrap text-ui-muted">
@@ -528,7 +594,7 @@ new class extends Component {
                 </x-ui.table.row>
             @empty
                 <x-ui.table.row>
-                    <x-ui.table.cell colspan="8" class="py-10 text-center text-ui-muted">
+                    <x-ui.table.cell colspan="9" class="py-10 text-center text-ui-muted">
                         {{ __('No users match your filters.') }}
                     </x-ui.table.cell>
                 </x-ui.table.row>
@@ -538,6 +604,24 @@ new class extends Component {
 
     {{-- Ręczna edycja konta: nazwa, drużyna, e-mail, hasło (osobny komponent) --}}
     <livewire:pages::dashboard.user-account />
+
+    {{-- Modal: konto na X --}}
+    <x-ui.modal name="user-x" class="w-full md:w-[26rem]">
+        <form wire:submit="saveX" class="space-y-5">
+            <div>
+                <x-ui.heading size="lg">{{ __('X account') }}</x-ui.heading>
+                <x-ui.text class="mt-1">{{ $xName }}</x-ui.text>
+            </div>
+            <x-ui.input wire:model="xHandle" :label="__('X login')" placeholder="@login" autocomplete="off" autocapitalize="none" spellcheck="false" />
+            <x-ui.text class="text-sm">{{ __('Enter the login of a verified account (also x.com/login). Empty field removes the account.') }}</x-ui.text>
+            <div class="flex justify-end gap-2">
+                <x-ui.modal.close>
+                    <x-ui.btn variant="ghost" type="button">{{ __('Cancel') }}</x-ui.btn>
+                </x-ui.modal.close>
+                <x-ui.btn variant="primary" type="submit">{{ __('Save') }}</x-ui.btn>
+            </div>
+        </form>
+    </x-ui.modal>
 
     {{-- Modal: role użytkownika --}}
     <x-ui.modal name="user-roles" class="w-full md:w-[30rem]" @close="$wire.resetForm()">

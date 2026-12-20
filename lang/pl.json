@@ -4878,5 +4878,7 @@
     "Restore the default values? Your changes will be lost.": "Przywrócić wartości domyślne? Twoje zmiany przepadną.",
     "Restore the default sizes? Your changes will be lost.": "Przywrócić domyślne rozmiary? Twoje zmiany przepadną.",
     "Cancel this scheduled post?": "Anulować ten zaplanowany wpis?",
-    "Restore the default name of this bot?": "Przywrócić domyślną nazwę tego bota?"
+    "Restore the default name of this bot?": "Przywrócić domyślną nazwę tego bota?",
+    "X login": "Login na X",
+    "Enter the login of a verified account (also x.com/login). Empty field removes the account.": "Wpisz login zweryfikowanego konta (może być też adres x.com/login). Puste pole usuwa konto."
 }
