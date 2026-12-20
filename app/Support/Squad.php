@@ -161,7 +161,9 @@ class Squad
         $previous = Matchday::where('id', '!=', $matchday->id)
             ->whereNotNull('kickoff_at')
             ->where('kickoff_at', '<', $kickoff)
-            ->where('kickoff_at', '>=', $kickoff->copy()->subHours($longest))
+            // Okno od chwili odniesienia (20.12.2026): bateria „teraz” przed długą przerwą (np. zimową) musi widzieć
+            // ostatni mecz, choć od niego do gwizdka następnej kolejki minie więcej niż najdłuższe ładowanie.
+            ->where('kickoff_at', '>=', $kickoff->copy()->setTimestamp(min($from ?? PHP_INT_MAX, $kickoff->getTimestamp()))->subHours($longest))
             ->get(['id', 'season_id', 'number', 'kickoff_at', 'lech_match_id'])
             ->keyBy('id');
 
