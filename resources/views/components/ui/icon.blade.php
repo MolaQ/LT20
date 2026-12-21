@@ -12,7 +12,19 @@
     $default = $sized ? '' : match ($variant) { 'micro' => 'size-4', 'mini' => 'size-5', default => 'size-6' };
 @endphp
 
-@if ($custom)
+@if ($name === 'nosacz')
+{{-- Nosacz z memów (odznaka „Nosacz”): jednobarwny w odcieniach currentColor, ciemne oczy i kontur nosa --}}
+<svg viewBox="0 0 24 24" aria-hidden="true" {{ $attributes->class(['shrink-0', $default]) }}>
+    <path d="M2.4 12.4c0 5.6 4.3 9.8 9.6 9.8s9.6-4.2 9.6-9.8c-1.3-1.6-2.8-2.3-4-2.3H6.4c-1.2 0-2.7.7-4 2.3z" fill="currentColor" fill-opacity=".35"/>
+    <path d="M4.8 11.8C4 5.6 7.6 1.8 12 1.8s8 3.8 7.2 10c-1.2-1.9-2.8-3-4.4-3.3L12 9.6 9.2 8.5c-1.6.3-3.2 1.4-4.4 3.3z" fill="currentColor" fill-opacity=".9"/>
+    <path d="M7 11.4c0-1.6 1-2.6 2.4-2.9L12 9.6l2.6-1.1c1.4.3 2.4 1.3 2.4 2.9v2.8c0 3.3-2.2 5.9-5 5.9s-5-2.6-5-5.9z" fill="currentColor" fill-opacity=".6"/>
+    <circle cx="9.7" cy="11.5" r="1" fill="#000" fill-opacity=".6"/><circle cx="14.3" cy="11.5" r="1" fill="#000" fill-opacity=".6"/>
+    <path d="M8.5 11.6a1.2 1.25 0 0 1 2.4 0zM13.1 11.6a1.2 1.25 0 0 1 2.4 0z" fill="currentColor"/>
+    <path d="M8.4 11.6h2.6M13 11.6h2.6" stroke="#000" stroke-opacity=".5" stroke-width=".5" stroke-linecap="round"/>
+    <path d="M11.3 12.2c-.4 2.2-3.2 3.6-3.2 6.7 0 2.1 1.7 3.4 3.9 3.4s3.9-1.3 3.9-3.4c0-3.1-2.8-4.5-3.2-6.7z" fill="currentColor" stroke="#000" stroke-opacity=".35" stroke-width=".5"/>
+    <path d="M10.9 21.3c.4.2.7.3 1.1.3s.7-.1 1.1-.3" stroke="#000" stroke-opacity=".35" stroke-width=".45" stroke-linecap="round" fill="none"/>
+</svg>
+@elseif ($custom)
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {{ $attributes->class(['shrink-0', $default]) }}>
     @switch($name)
         @case('swords')

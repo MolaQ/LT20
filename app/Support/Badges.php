@@ -58,7 +58,7 @@ final class Badges
             'perfect' => ['group' => 'matches', 'icon' => 'star', 'label' => __('Perfect season'), 'rule' => __('Every league game of a season won'), 'tiers' => [1]],
             'fair_play' => ['group' => 'matches', 'icon' => 'hand-raised', 'label' => __('Fair play'), 'rule' => __('A season without a red card of your players'), 'tiers' => [1, 3, 5]],
             'sparring' => ['group' => 'matches', 'icon' => 'arrows-right-left', 'label' => __('Sparring partner'), 'rule' => __('Friendlies won'), 'tiers' => [1, 5, 15]],
-            'scout' => ['group' => 'matches', 'icon' => 'users', 'label' => __('Talent scout'), 'rule' => __('Goals of the Lech players you fielded'), 'tiers' => [3, 10, 25]],
+            'scout' => ['group' => 'matches', 'icon' => 'nosacz', 'label' => __('Talent scout'), 'rule' => __('Goals of the Lech players you fielded'), 'tiers' => [3, 10, 25]],
 
             'first_trophy' => ['group' => 'seasons', 'icon' => 'trophy', 'label' => __('First trophy'), 'rule' => __('The first trophy in your cabinet'), 'tiers' => [1]],
             'collector' => ['group' => 'seasons', 'icon' => 'archive-box', 'label' => __('Collector'), 'rule' => __('Different kinds of trophies'), 'tiers' => [3, 6, 10]],
