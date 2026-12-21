@@ -612,212 +612,209 @@ new #[Layout('layouts::public')] class extends Component {
                 @endif
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead class="border-b border-ui-line bg-ui-raised/60 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
-                        <tr>
-                            @php
-                                // Nagłówki do sortowania: klucz => [etykieta, podpowiedź, klasy komórki, wyrównanie].
-                                $right = 'hidden px-2 text-right sm:table-cell';
-                                $heads = ['rank' => ['#', '', 'w-14 py-2.5 ps-4 text-left', 'start']];
-                                if ($award !== 'scorers') {
-                                    $heads['move'] = ['±', __('Change after the last matchday'), 'w-10 text-center', 'center'];
-                                }
-                                $heads['name'] = [__('Team'), '', 'px-2 text-left', 'start'];
-                                $heads += match ($award) {
-                                    'mvp' => [
-                                        'outcomes' => [__('Outc.'), __('Correct outcomes in all competitions'), $right, 'end'],
-                                        'attack' => [__('Att.'), __('Attack points'), $right, 'end'],
-                                        'defense' => [__('Def.'), __('Defence points'), $right, 'end'],
-                                    ],
-                                    'golden_ball' => [
-                                        'tip' => [__('Tip'), __('Points for the tip'), $right, 'end'],
-                                        'players_att' => [__('Squad pts'), __('Attack points of your players (goals and assists)'), $right, 'end'],
-                                        'q_att' => [__('Quest.'), __('Correct attack questions'), $right, 'end'],
-                                    ],
-                                    'golden_boot' => [
-                                        'players_att' => [__('Squad pts'), __('Attack points of your players (goals and assists)'), $right, 'end'],
-                                        'q_att' => [__('Quest.'), __('Correct attack questions'), $right, 'end'],
-                                    ],
-                                    'golden_gloves' => [
-                                        'players_def' => [__('Squad pts'), __('Defence points of your players (clean sheets)'), $right, 'end'],
-                                        'q_def' => [__('Quest.'), __('Correct defence questions'), $right, 'end'],
-                                    ],
-                                    'hooligans' => [
-                                        'singles' => [__('YC'), __('Yellow cards'), $right, 'end'],
-                                        'doubles' => [__('2×YC'), __('Two yellow cards in one match'), $right, 'end'],
-                                        'red' => [__('RC'), __('Red cards'), $right, 'end'],
-                                    ],
-                                    'fair_play' => [
-                                        'minutes' => [__('Minutes'), __('Minutes played by the designated players'), $right, 'end'],
-                                        'cards' => [__('Card points'), '', $right, 'end'],
-                                    ],
-                                    'scorers' => [
-                                        'place' => [__('Place'), __('Place in the league table'), $right, 'end'],
-                                        'played' => [__('Matches'), '', $right, 'end'],
-                                    ],
-                                    \App\Support\Oracle::KEY => [
-                                        'answered' => [__('Answers'), __('Answers to settled questions'), $right, 'end'],
-                                        'hits' => [__('Hits'), __('Correct answers'), $right, 'end'],
-                                    ],
-                                    'friendlies' => [
-                                        'played' => [__('Matches'), __('Matches played'), $right, 'end'],
-                                        'won' => [__('W'), __('Won'), $right, 'end'],
-                                        'drawn' => [__('D'), __('Drawn'), $right, 'end'],
-                                        'lost' => [__('L'), __('Lost'), $right, 'end'],
-                                        'diff' => [__('Goals'), '', $right, 'end'],
-                                    ],
-                                    default => [],
-                                };
-                                // Bez kolumny „Strata” (21.12.2026): ostatnia kolumna to wynik, z prawym marginesem tabeli.
-                                $heads['value'] = [$current['unit'] ?? __('Goals'), '', 'pe-4 ps-2 text-right', 'end'];
-                                // Składniki wyniku (kolumny szczegółów) także na telefonie: linijka pod nazwą drużyny.
-                                $parts = array_diff_key($heads, array_flip(['rank', 'move', 'name', 'value']));
-                                $partValue = fn (array $row, string $key) => match ($key) {
-                                    'place' => $row['place'] . '.',
-                                    'minutes' => number_format($row['minutes'], 0, ',', ' '),
-                                    'diff' => $row['for'] . ':' . $row['against'],
-                                    default => $row[$key] ?? 0,
-                                };
-                            @endphp
-                            @foreach ($heads as $key => [$label, $hint, $cell, $align])
-                                <th class="{{ $cell }} {{ $sort === $key ? 'bg-club/[0.07]' : '' }}" @if ($hint) title="{{ $hint }}" @endif>
-                                    <button type="button" wire:click="sortBy('{{ $key }}')"
-                                        class="{{ $sort === $key || ($key === 'value' && $sort === '') ? 'text-club' : '' }} {{ $align === 'end' ? 'flex-row-reverse' : '' }} inline-flex items-center gap-1 uppercase tracking-wider hover:text-club">
-                                        <span>{{ $label }}</span>
-                                        @if ($sort === $key)
-                                            <span class="text-[11px]">{{ $dir > 0 ? '▲' : '▼' }}</span>
-                                        @endif
-                                    </button>
-                                </th>
-                            @endforeach
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-ui-line/70">
-                        @forelse ($this->pageItems as $row)
-                            @php
-                                $mine = $myTeam && $row['team_id'] === $myTeam;
-                                $outside = $row['rank'] === null;
-                                $medal = $outside ? null : match ($row['rank']) {
-                                    1 => 'bg-gradient-to-br from-amber-300 to-amber-500 text-zinc-900 shadow-md shadow-amber-500/30',
-                                    2 => 'bg-gradient-to-br from-zinc-200 to-zinc-400 text-zinc-900 shadow-md shadow-zinc-500/20',
-                                    3 => 'bg-gradient-to-br from-orange-300 to-orange-500 text-orange-950 shadow-md shadow-orange-500/25',
-                                    default => null,
-                                };
-                                // Pasek: ile wyniku lidera ma drużyna (Fair Play: mniej = lepiej, więc bez paska).
-                                $share = ($outside || $award === 'fair_play' || $leader <= 0) ? null : max(0, min(1, $row['value'] / $leader));
-                            @endphp
-                            {{-- Fair Play: drużyny z za małą liczbą minut pod kreską --}}
-                            @if ($sort === '' && $outside && ($loop->first || $this->pageItems[$loop->index - 1]['rank'] !== null))
-                                <tr wire:key="race-outside-{{ $loop->index }}">
-                                    <td colspan="12" class="bg-zinc-50 px-4 py-2.5 text-xs font-bold text-ui-muted dark:bg-white/5">{{ $award === \App\Support\Oracle::KEY ? __('Outside the ranking: too few answers to the questions') : __('Outside the ranking: too few minutes played by the designated players') }}</td>
-                                </tr>
-                            @endif
-                            {{-- Cały wiersz w barwach ligi drużyny (16.12.2026): pasek z lewej i gradient gasnący w prawo; własny wiersz zostaje złoty --}}
-                            @php $lc = \App\Support\CompetitionColors::for('league_' . (int) $row['tier']); @endphp
-                            <tr wire:key="race-{{ $award }}-{{ $row['team_id'] }}"
-                                @unless ($mine) style="background: linear-gradient(90deg, color-mix(in srgb, {{ $lc['bg2'] }} 22%, transparent), color-mix(in srgb, {{ $lc['bg2'] }} 6%, transparent) 55%, transparent); box-shadow: inset 4px 0 0 {{ $lc['bg2'] }};" @endunless
-                                @class([
-                                'transition-colors',
-                                'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' => $mine,
-                                'bg-amber-500/[0.04]' => !$mine && $medal,
-                                'hover:bg-ui-raised/60' => !$mine,
-                            ]) @if ($mine) id="moje-miejsce" @endif>
-                                <td class="py-2.5 ps-4">
-                                    <span @class([
-                                        'grid size-8 place-items-center rounded-full text-xs font-black tabular-nums',
-                                        $medal => $medal,
-                                        'bg-ui-raised text-ui-muted ring-1 ring-ui-line' => !$medal,
-                                        'ring-2 ring-amber-400' => $mine,
-                                    ])>{{ $row['rank'] ?? '–' }}</span>
-                                </td>
-                                @if ($award !== 'scorers')
-                                    <td class="text-center">@include('partials.award-move', ['move' => $row['move'], 'class' => ''])</td>
-                                @endif
-                                <td class="px-2 py-2.5">
-                                    <div class="flex items-center gap-2.5">
-                                    <x-crest :user-id="$row['user_id'] ?? null" :bot="$row['bot'] ?? false" :size="30" class="shrink-0" />
-                                    <div class="min-w-0">
-                                    <div class="flex flex-wrap items-center gap-1.5">
-                                        @if ($row['url'])
-                                            <a href="{{ $row['url'] }}" wire:navigate class="{{ $row['bot'] ? 'italic' : '' }} font-semibold text-ui-ink hover:text-club hover:underline">{{ $row['name'] }}</a>
-                                        @else
-                                            <span class="{{ $row['bot'] ? 'italic' : '' }} font-semibold">{{ $row['name'] }}</span>
-                                        @endif
-                                        @if ($mine)
-                                            <span class="rounded bg-amber-400 px-1.5 py-0.5 text-[11px] font-black uppercase text-zinc-900">{{ __('You') }}</span>
-                                        @endif
-                                        @if ($row['bot'])
-                                            <span class="rounded bg-ui-raised px-1.5 py-0.5 text-[11px] font-bold uppercase text-ui-muted">{{ __('Bot') }}</span>
-                                        @endif
-                                    </div>
-                                    {{-- Jedna liga w tabeli (królowie strzelców, filtr „Moja liga”): bez plakietki ligi, wynika z filtra --}}
-                                    @if ($award !== 'scorers' && $filter !== 'league')
-                                        <span class="mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-bold shadow-sm" style="background: linear-gradient(120deg, {{ $lc['bg1'] }}, {{ $lc['bg2'] }}); color: {{ $lc['ink'] }};">{{ $leagueName($row['tier']) }}</span>
-                                    @endif
-                                    {{-- Telefon (21.12.2026): szczegóły wyniku pod nazwą, bo kolumny szczegółów widać dopiero na szerszym ekranie --}}
-                                    @if ($parts)
-                                        <div class="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] text-ui-muted sm:hidden">
-                                            @foreach ($parts as $key => [$label, $hint])
-                                                <span @if ($hint) title="{{ $hint }}" @endif>{{ $label }} <b class="font-bold tabular-nums text-ui-ink">{{ $partValue($row, $key) }}</b></span>
-                                            @endforeach
-                                        </div>
-                                    @endif
-                                    @if ($outside && $award === \App\Support\Oracle::KEY)
-                                        <span class="mt-0.5 block text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                                            {{ __(':answered of :need answers needed', ['answered' => $row['answered'], 'need' => $row['need']]) }}
-                                        </span>
-                                    @elseif ($outside)
-                                        <span class="mt-0.5 block text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                                            {{ __(':minutes of :need min needed', ['minutes' => number_format($row['minutes'], 0, ',', ' '), 'need' => number_format((int) ceil(\App\Support\HallOfFame::FAIR_PLAY_SHARE * $fairMax), 0, ',', ' ')]) }}
-                                        </span>
-                                    @endif
-                                    </div>
-                                    </div>
-                                </td>
-                                @if ($award === 'mvp')
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['outcomes'] }}</td>
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['attack'] }}</td>
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['defense'] }}</td>
-                                @elseif (in_array($award, ['golden_ball', 'golden_boot', 'golden_gloves'], true))
-                                    @foreach ($award === 'golden_ball' ? ['tip', 'players_att', 'q_att'] : ($award === 'golden_boot' ? ['players_att', 'q_att'] : ['players_def', 'q_def']) as $part)
-                                        <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row[$part] ?? 0 }}</td>
-                                    @endforeach
-                                @elseif ($award === 'hooligans')
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['singles'] ?? 0 }}</td>
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['doubles'] ?? 0 }}</td>
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['red'] ?? 0 }}</td>
-                                @elseif ($award === 'scorers')
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['place'] }}.</td>
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['played'] }}</td>
-                                @elseif ($award === 'friendlies')
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['played'] }}</td>
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['won'] }}</td>
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['drawn'] }}</td>
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['lost'] }}</td>
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['for'] }}:{{ $row['against'] }}</td>
-                                @elseif ($award === \App\Support\Oracle::KEY)
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['answered'] }}</td>
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['hits'] }}</td>
-                                @elseif ($award === 'fair_play')
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ number_format($row['minutes'], 0, ',', ' ') }}</td>
-                                    <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['cards'] }}</td>
-                                @endif
-                                <td class="pe-4 ps-2 text-right">
-                                    <span class="{{ $outside ? '' : 'text-club' }} font-display text-lg font-black tabular-nums leading-none">{{ \App\Support\AwardRace::show($award, $row['value']) }}</span>
-                                    @if ($share !== null)
-                                        <span class="ms-auto mt-1 block h-1 w-14 overflow-hidden rounded-full bg-ui-raised"><span class="block h-full rounded-full {{ $medal ? 'bg-amber-400' : 'bg-club' }}" style="width: {{ round($share * 100) }}%"></span></span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @empty
+            @php
+                // Tabela 2.0 (21.12.2026): kolumna drużyny przyklejona z lewej, za nią wynik, potem składniki (przewijane
+                // w bok na telefonie). Składniki mają krótkie etykiety, a pod tabelą legendę. Strzałka zmiany pod miejscem.
+                // [etykieta, opis do legendy i podpowiedzi]
+                $parts = match ($award) {
+                    'mvp' => [
+                        'outcomes' => [__('Outcomes, one letter'), __('Correct outcomes in all competitions')],
+                        'attack' => [__('Attack, one letter'), __('Attack points')],
+                        'defense' => [__('Defence, one letter'), __('Defence points')],
+                    ],
+                    'golden_ball' => [
+                        'tip' => [__('Tip'), __('Points for the tip')],
+                        'players_att' => [__('Squad pts'), __('Attack points of your players (goals and assists)')],
+                        'q_att' => [__('Quest.'), __('Correct attack questions')],
+                    ],
+                    'golden_boot' => [
+                        'players_att' => [__('Squad pts'), __('Attack points of your players (goals and assists)')],
+                        'q_att' => [__('Quest.'), __('Correct attack questions')],
+                    ],
+                    'golden_gloves' => [
+                        'players_def' => [__('Squad pts'), __('Defence points of your players (clean sheets)')],
+                        'q_def' => [__('Quest.'), __('Correct defence questions')],
+                    ],
+                    'hooligans' => [
+                        'singles' => [__('YC'), __('Yellow cards')],
+                        'doubles' => [__('2×YC'), __('Two yellow cards in one match')],
+                        'red' => [__('RC'), __('Red cards')],
+                    ],
+                    'fair_play' => [
+                        'minutes' => [__('Minutes'), __('Minutes played by the designated players')],
+                        'cards' => [__('Card points'), ''],
+                    ],
+                    'scorers' => [
+                        'place' => [__('Place'), __('Place in the league table')],
+                        'played' => [__('Matches'), __('Matches played')],
+                    ],
+                    \App\Support\Oracle::KEY => [
+                        'answered' => [__('Answers'), __('Answers to settled questions')],
+                        'hits' => [__('Hits'), __('Correct answers')],
+                    ],
+                    'friendlies' => [
+                        'played' => [__('Matches'), __('Matches played')],
+                        'won' => [__('W'), __('Won')],
+                        'drawn' => [__('D'), __('Drawn')],
+                        'lost' => [__('L'), __('Lost')],
+                        'diff' => [__('Goals'), __('Goals scored and conceded')],
+                    ],
+                    default => [],
+                };
+                $partValue = fn (array $row, string $key) => match ($key) {
+                    'place' => $row['place'] . '.',
+                    'minutes' => number_format($row['minutes'], 0, ',', ' '),
+                    'diff' => $row['for'] . ':' . $row['against'],
+                    default => $row[$key] ?? 0,
+                };
+                $unit = $current['unit'] ?? __('Goals');
+                // Przycisk sortowania w nagłówku: aktywny w kolorze klubu ze strzałką kierunku.
+                $sortBtn = fn (string $key, string $label, bool $end = true) => [$key, $label, $end];
+            @endphp
+            {{--
+                Przewijanie w bok (telefon): kolumna drużyny stoi, liczby jadą. Poświata przy prawej krawędzi (najmocniejsza
+                w połowie wysokości; w ciemnym motywie w kolorze klubu) i strzałka w nagłówku, dopóki coś jest dalej.
+                Po przewinięciu kolumna drużyny rzuca cień na liczby.
+            --}}
+            <div class="relative" x-data="{ more: false, moved: false, check() { const s = this.$refs.scroller; this.more = s.scrollLeft + s.clientWidth < s.scrollWidth - 2; this.moved = s.scrollLeft > 2 } }"
+                x-init="$nextTick(() => check())" @resize.window.debounce.150ms="check()">
+                <div class="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" x-ref="scroller" @scroll.passive="check()">
+                    <table class="w-full border-separate border-spacing-0 text-sm">
+                        <thead class="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                             <tr>
-                                <td colspan="12" class="px-4 py-8 text-center text-sm text-ui-muted">{{ __('No teams match the filters.') }}</td>
+                                <th class="award-head sticky start-0 z-20 border-b border-ui-line py-2.5 ps-3 pe-2 text-start award-sticky transition-shadow" :class="moved && 'award-moved'">
+                                    <span class="inline-flex items-center gap-2">
+                                        @foreach ([['rank', '#'], ['name', __('Team')]] as [$key, $label])
+                                            <button type="button" wire:click="sortBy('{{ $key }}')" class="{{ $sort === $key ? 'text-club' : '' }} inline-flex items-center gap-1 uppercase tracking-wider hover:text-club">
+                                                {{ $label }}@if ($sort === $key)<span class="text-[11px]">{{ $dir > 0 ? '▲' : '▼' }}</span>@endif
+                                            </button>
+                                            @if ($loop->first)<span aria-hidden="true">·</span>@endif
+                                        @endforeach
+                                    </span>
+                                </th>
+                                @foreach (['value' => [$unit, '']] + $parts as $key => [$label, $hint])
+                                    <th class="award-head border-b border-ui-line {{ $loop->last ? 'pe-4' : '' }} {{ $key === 'value' ? 'px-3' : 'px-2.5' }} text-end {{ $sort === $key ? 'bg-club/[0.07]' : '' }}" @if ($hint) title="{{ $hint }}" @endif>
+                                        <button type="button" wire:click="sortBy('{{ $key }}')"
+                                            class="{{ $sort === $key || ($key === 'value' && $sort === '') ? 'text-club' : '' }} inline-flex flex-row-reverse items-center gap-1 uppercase tracking-wider hover:text-club">
+                                            <span>{{ $label }}</span>
+                                            @if ($sort === $key || ($key === 'value' && $sort === ''))
+                                                <span class="text-[11px]">{{ ($sort === '' ? ($award === 'fair_play' ? 1 : -1) : $dir) > 0 ? '▲' : '▼' }}</span>
+                                            @endif
+                                        </button>
+                                    </th>
+                                @endforeach
                             </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            @forelse ($this->pageItems as $row)
+                                @php
+                                    $mine = $myTeam && $row['team_id'] === $myTeam;
+                                    $outside = $row['rank'] === null;
+                                    $medal = $outside ? null : match ($row['rank']) {
+                                        1 => 'bg-gradient-to-br from-amber-300 to-amber-500 text-zinc-900 shadow-md shadow-amber-500/30',
+                                        2 => 'bg-gradient-to-br from-zinc-200 to-zinc-400 text-zinc-900 shadow-md shadow-zinc-500/20',
+                                        3 => 'bg-gradient-to-br from-orange-300 to-orange-500 text-orange-950 shadow-md shadow-orange-500/25',
+                                        default => null,
+                                    };
+                                    // Pasek: ile wyniku lidera ma drużyna (Fair Play: mniej = lepiej, więc bez paska).
+                                    $share = ($outside || $award === 'fair_play' || $leader <= 0) ? null : max(0, min(1, $row['value'] / $leader));
+                                    $lc = \App\Support\CompetitionColors::for('league_' . (int) $row['tier']);
+                                    // Kolumna drużyny musi mieć pełne tło (przykrywa przewijane liczby): barwy ligi zmieszane z tłem karty.
+                                    $teamBg = $mine
+                                        ? 'background: color-mix(in srgb, #f59e0b 14%, var(--ui-surface));'
+                                        : 'background: linear-gradient(90deg, color-mix(in srgb, ' . $lc['bg2'] . ' 20%, var(--ui-surface)), color-mix(in srgb, ' . $lc['bg2'] . ' 6%, var(--ui-surface)) 75%, var(--ui-surface));';
+                                @endphp
+                                {{-- Fair Play i Wyrocznia: drużyny poza klasyfikacją pod kreską --}}
+                                @if ($sort === '' && $outside && ($loop->first || $this->pageItems[$loop->index - 1]['rank'] !== null))
+                                    <tr wire:key="race-outside-{{ $loop->index }}">
+                                        <td colspan="12" class="bg-zinc-50 px-4 py-2.5 text-xs font-bold text-ui-muted dark:bg-white/5">{{ $award === \App\Support\Oracle::KEY ? __('Outside the ranking: too few answers to the questions') : __('Outside the ranking: too few minutes played by the designated players') }}</td>
+                                    </tr>
+                                @endif
+                                <tr wire:key="race-{{ $award }}-{{ $row['team_id'] }}" @class(['group', 'bg-amber-50/60 dark:bg-amber-500/[0.06]' => $mine]) @if ($mine) id="moje-miejsce" @endif>
+                                    <td class="sticky start-0 z-10 border-b border-ui-line/70 p-0 award-sticky transition-shadow" :class="moved && 'award-moved'" style="{{ $teamBg }}">
+                                        <div class="relative flex w-[13.75rem] items-center gap-2.5 overflow-hidden py-2.5 ps-3 pe-2 sm:w-[18rem]">
+                                            <span class="absolute inset-y-0 start-0 w-1" style="background: {{ $mine ? '#f59e0b' : $lc['bg2'] }}"></span>
+                                            {{-- Herb w tle (jak na kartach meczów): duży, przechylony, półprzezroczysty --}}
+                                            <x-crest :user-id="$row['user_id'] ?? null" :bot="$row['bot'] ?? false" :size="76" class="pointer-events-none absolute -bottom-5 end-1 -rotate-12 opacity-[0.17]" />
+                                            <span class="relative flex w-8 shrink-0 flex-col items-center gap-0.5">
+                                                <span @class([
+                                                    'grid size-8 place-items-center rounded-full text-xs font-black tabular-nums',
+                                                    $medal => $medal,
+                                                    'bg-ui-raised text-ui-muted ring-1 ring-ui-line' => !$medal,
+                                                    'ring-2 ring-amber-400' => $mine,
+                                                ])>{{ $row['rank'] ?? '–' }}</span>
+                                                @if ($award !== 'scorers')
+                                                    @include('partials.award-move', ['move' => $row['move'], 'class' => 'text-[10px] leading-none'])
+                                                @endif
+                                            </span>
+                                            <span class="relative min-w-0 flex-1">
+                                                {{--
+                                                    Nazwa (wariant B, 21.12.2026): miejsce na dwa wiersze w każdym wierszu tabeli, więc wszystkie wiersze
+                                                    mają równą wysokość, a plakietki lig stoją na tej samej linii; krótka nazwa wyśrodkowana w pionie.
+                                                --}}
+                                                <span class="flex h-[2.3em] items-center gap-1.5 text-[13.5px] leading-[1.15]">
+                                                    @if ($row['url'])
+                                                        <a href="{{ $row['url'] }}" wire:navigate title="{{ $row['name'] }}" class="{{ $row['bot'] ? 'italic' : '' }} line-clamp-2 font-semibold text-ui-ink hover:text-club hover:underline">{{ $row['name'] }}</a>
+                                                    @else
+                                                        <span title="{{ $row['name'] }}" class="{{ $row['bot'] ? 'italic' : '' }} line-clamp-2 font-semibold">{{ $row['name'] }}</span>
+                                                    @endif
+                                                    @if ($mine)
+                                                        <span class="shrink-0 rounded bg-amber-400 px-1 py-px text-[10px] font-black uppercase text-zinc-900">{{ __('You') }}</span>
+                                                    @endif
+                                                    @if ($row['bot'])
+                                                        <span class="shrink-0 rounded bg-ui-raised px-1 py-px text-[10px] font-bold uppercase text-ui-muted">{{ __('Bot') }}</span>
+                                                    @endif
+                                                </span>
+                                                {{-- Plakietka ligi o stałej szerokości (I liga i Liga podwórkowa równe), mniejsza od nazwy; w tabeli jednej ligi bez plakietki --}}
+                                                @if ($award !== 'scorers' && $filter !== 'league')
+                                                    <span class="mt-1 block w-[6.25rem] truncate rounded-md px-1.5 py-px text-center text-[10px] font-bold shadow-sm" style="background: linear-gradient(120deg, {{ $lc['bg1'] }}, {{ $lc['bg2'] }}); color: {{ $lc['ink'] }};">{{ $leagueName($row['tier']) }}</span>
+                                                @endif
+                                                @if ($outside && $award === \App\Support\Oracle::KEY)
+                                                    <span class="mt-0.5 block truncate text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                                                        {{ __(':answered of :need answers needed', ['answered' => $row['answered'], 'need' => $row['need']]) }}
+                                                    </span>
+                                                @elseif ($outside)
+                                                    <span class="mt-0.5 block truncate text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                                                        {{ __(':minutes of :need min needed', ['minutes' => number_format($row['minutes'], 0, ',', ' '), 'need' => number_format((int) ceil(\App\Support\HallOfFame::FAIR_PLAY_SHARE * $fairMax), 0, ',', ' ')]) }}
+                                                    </span>
+                                                @endif
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td class="border-b border-ui-line/70 px-3 text-end {{ $parts ? '' : 'pe-4' }} group-hover:bg-ui-raised/40">
+                                        <span class="{{ $outside ? '' : 'text-club' }} font-display text-lg font-black tabular-nums leading-none">{{ \App\Support\AwardRace::show($award, $row['value']) }}</span>
+                                        @if ($share !== null)
+                                            <span class="ms-auto mt-1 block h-1 w-10 overflow-hidden rounded-full bg-ui-raised"><span class="block h-full rounded-full {{ $medal ? 'bg-amber-400' : 'bg-club' }}" style="width: {{ round($share * 100) }}%"></span></span>
+                                        @endif
+                                    </td>
+                                    @foreach ($parts as $key => $part)
+                                        <td class="border-b border-ui-line/70 px-2.5 {{ $loop->last ? 'pe-4' : '' }} whitespace-nowrap text-end tabular-nums text-ui-muted group-hover:bg-ui-raised/40">{{ $partValue($row, $key) }}</td>
+                                    @endforeach
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="12" class="px-4 py-8 text-center text-sm text-ui-muted">{{ __('No teams match the filters.') }}</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+                {{-- Poświata i strzałka przy prawej krawędzi: widać je, dopóki w prawo jest coś do przewinięcia --}}
+                <div x-show="more" x-cloak x-transition.opacity class="award-edge pointer-events-none absolute inset-y-0 end-0 w-12"></div>
+                <div x-show="more" x-cloak x-transition.opacity class="award-head pointer-events-none absolute end-0 top-0 flex h-[2.65rem] w-9 items-center justify-end pe-1 text-club [mask-image:linear-gradient(to_left,#000_60%,transparent)]">
+                    <x-ui.icon name="chevron-right" variant="mini" class="size-5" />
+                </div>
             </div>
+
+            {{-- Legenda skrótów kolumn (21.12.2026) --}}
+            @if ($parts)
+                <div class="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-ui-line bg-ui-raised/50 px-4 py-3 text-xs text-ui-muted">
+                    @foreach ($parts as [$label, $hint])
+                        @if ($hint)<span><b class="text-ui-ink">{{ $label }}</b> {{ $hint }}</span>@endif
+                    @endforeach
+                    <span><b class="text-ui-ink">{{ $unit }}</b> {{ $current['short'] ?? __('total') }}</span>
+                </div>
+            @endif
         </x-lech-panel>
 
         {{ $this->pageItems->links() }}
