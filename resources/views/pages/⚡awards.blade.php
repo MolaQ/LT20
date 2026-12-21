@@ -748,12 +748,15 @@ new #[Layout('layouts::public')] class extends Component {
                                                 @endif
                                             </span>
                                             <span class="relative min-w-0 flex-1">
-                                                {{-- Nazwa w jednym wierszu, za długa kończy się wielokropkiem (pełna w podpowiedzi i na stronie drużyny) --}}
-                                                <span class="flex items-center gap-1.5">
+                                                {{--
+                                                    Nazwa (wariant B, 21.12.2026): miejsce na dwa wiersze w każdym wierszu tabeli, więc wszystkie wiersze
+                                                    mają równą wysokość, a plakietki lig stoją na tej samej linii; krótka nazwa wyśrodkowana w pionie.
+                                                --}}
+                                                <span class="flex h-[2.3em] items-center gap-1.5 text-[13.5px] leading-[1.15]">
                                                     @if ($row['url'])
-                                                        <a href="{{ $row['url'] }}" wire:navigate title="{{ $row['name'] }}" class="{{ $row['bot'] ? 'italic' : '' }} truncate font-semibold leading-tight text-ui-ink hover:text-club hover:underline">{{ $row['name'] }}</a>
+                                                        <a href="{{ $row['url'] }}" wire:navigate title="{{ $row['name'] }}" class="{{ $row['bot'] ? 'italic' : '' }} line-clamp-2 font-semibold text-ui-ink hover:text-club hover:underline">{{ $row['name'] }}</a>
                                                     @else
-                                                        <span title="{{ $row['name'] }}" class="{{ $row['bot'] ? 'italic' : '' }} truncate font-semibold leading-tight">{{ $row['name'] }}</span>
+                                                        <span title="{{ $row['name'] }}" class="{{ $row['bot'] ? 'italic' : '' }} line-clamp-2 font-semibold">{{ $row['name'] }}</span>
                                                     @endif
                                                     @if ($mine)
                                                         <span class="shrink-0 rounded bg-amber-400 px-1 py-px text-[10px] font-black uppercase text-zinc-900">{{ __('You') }}</span>
@@ -762,9 +765,9 @@ new #[Layout('layouts::public')] class extends Component {
                                                         <span class="shrink-0 rounded bg-ui-raised px-1 py-px text-[10px] font-bold uppercase text-ui-muted">{{ __('Bot') }}</span>
                                                     @endif
                                                 </span>
-                                                {{-- Plakietka ligi o stałej szerokości (I liga i Liga podwórkowa równe); w tabeli jednej ligi bez plakietki --}}
+                                                {{-- Plakietka ligi o stałej szerokości (I liga i Liga podwórkowa równe), mniejsza od nazwy; w tabeli jednej ligi bez plakietki --}}
                                                 @if ($award !== 'scorers' && $filter !== 'league')
-                                                    <span class="mt-1 block w-[7.25rem] truncate rounded-md px-2 py-0.5 text-center text-[11px] font-bold shadow-sm" style="background: linear-gradient(120deg, {{ $lc['bg1'] }}, {{ $lc['bg2'] }}); color: {{ $lc['ink'] }};">{{ $leagueName($row['tier']) }}</span>
+                                                    <span class="mt-1 block w-[6.25rem] truncate rounded-md px-1.5 py-px text-center text-[10px] font-bold shadow-sm" style="background: linear-gradient(120deg, {{ $lc['bg1'] }}, {{ $lc['bg2'] }}); color: {{ $lc['ink'] }};">{{ $leagueName($row['tier']) }}</span>
                                                 @endif
                                                 @if ($outside && $award === \App\Support\Oracle::KEY)
                                                     <span class="mt-0.5 block truncate text-[11px] font-semibold text-amber-700 dark:text-amber-300">
