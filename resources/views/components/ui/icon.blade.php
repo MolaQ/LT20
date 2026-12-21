@@ -5,7 +5,7 @@
 @props(['name', 'variant' => 'outline'])
 
 @php
-    $custom = in_array($name, ['start', 'results', 'tip', 'club', 'more', 'chevron', 'swords', 'shield', 'battle'], true);
+    $custom = in_array($name, ['start', 'results', 'tip', 'club', 'more', 'chevron', 'swords', 'shield', 'battle', 'nosacz'], true);
     $solid = in_array($variant, ['solid', 'mini', 'micro'], true);
     $hero = $custom ? null : (once(fn () => require resource_path('icons/heroicons.php'))[$solid ? 'solid' : 'outline'][$name] ?? null);
     $sized = str_contains((string) $attributes->get('class'), 'size-');
@@ -27,6 +27,12 @@
         @case('battle')
             {{-- Skrzyżowane miecze na tarczy: pytanie z odpowiedzią, bez zdradzania strony bonusu --}}
             <path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 9 6 6" /><path d="m15 9-6 6" /><path d="m8.5 13.5 2 2" /><path d="m15.5 13.5-2 2" />
+            @break
+        @case('nosacz')
+            {{-- Głowa nosacza z wielkim nosem: odznaka „Nosacz” (gole wystawionych zawodników) --}}
+            <path d="M7 16.5C5.9 15.3 5.3 13.6 5.3 11.5c0-4.6 3-8 6.7-8s6.7 3.4 6.7 8c0 2.1-.6 3.8-1.7 5" /><path d="M5.4 10.2H4a1.6 1.6 0 0 0 0 3.2h1.6M18.6 10.2H20a1.6 1.6 0 0 1 0 3.2h-1.6" /><path d="M8.3 7.8h2.2M13.5 7.8h2.2" />
+            <circle cx="9.5" cy="9.6" r=".9" fill="currentColor" stroke="none" /><circle cx="14.5" cy="9.6" r=".9" fill="currentColor" stroke="none" />
+            <path d="M12 10.3c-2.2 0-4 3.4-4 6.6 0 2.4 1.8 3.6 4 3.6s4-1.2 4-3.6c0-3.2-1.8-6.6-4-6.6z" fill="currentColor" />
             @break
         @case('start')
             <path d="M3 11 12 4l9 7" /><path d="M5 10v10h14V10" />
