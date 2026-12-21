@@ -502,7 +502,7 @@ new #[Layout('layouts::shell')] class extends Component {
                         <x-ui.chip :variant="$tone">{{ $text }}</x-ui.chip>
                     @endif
                 </div>
-                <x-ui.button size="sm" class="w-auto" :href="route('tips')">{{ __('Set your squad') }}</x-ui.button>
+                <x-ui.button size="sm" class="w-auto!" :href="route('tips')">{{ __('Set your squad') }}</x-ui.button>
             </section>
         @elseif ($friendly->opponent_id === null)
             @php $link = route('friendly.invite', ['token' => $friendly->token, 'z' => $me->id]); @endphp
@@ -523,9 +523,9 @@ new #[Layout('layouts::shell')] class extends Component {
     @if ($this->blocker)
         <x-ui.card class="text-sm text-ui-muted">{{ $this->blocker }}</x-ui.card>
     @else
-        <div class="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
             {{-- Losowanie: bęben zatrzymuje się na wylosowanej drużynie (13.12.2026) --}}
-            <section class="flex flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-4 sm:p-5"
+            <section class="flex min-w-0 flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-4 sm:p-5"
                 x-data="{
                     faces: {{ \Illuminate\Support\Js::from(array_map(fn ($row) => $row['user']->id, $faces)) }},
                     idx: -1, spinning: false, done: false, winner: null,
@@ -589,7 +589,7 @@ new #[Layout('layouts::shell')] class extends Component {
             </section>
 
             {{-- Wskazanie rywala: szukanie po nazwie, bez szukania drużyny z wolnymi miejscami --}}
-            <section class="flex flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-4 sm:p-5" x-data="{ all: false }">
+            <section class="flex min-w-0 flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-4 sm:p-5" x-data="{ all: false }">
                 <div>
                     <x-ui.heading size="lg">{{ __('Point at a rival') }}</x-ui.heading>
                     <p class="text-sm text-ui-muted">{{ __('The friendly is arranged at once and cannot be undone.') }}</p>
@@ -604,13 +604,13 @@ new #[Layout('layouts::shell')] class extends Component {
                 <div class="flex flex-col gap-1.5">
                     @forelse ($list as $i => $row)
                         @php [$tone, $text] = $history($row['user']->id); @endphp
-                        <div @class(['flex items-center gap-2 rounded-xl border border-ui-line px-2.5 py-2', 'border-l-4 border-l-amber-400' => isset($grudges[$row['user']->id])]) wire:key="pick-{{ $row['user']->id }}" @if ($i >= 6) x-show="all" x-cloak @endif>
+                        <div @class(['flex min-w-0 items-center gap-2 rounded-xl border border-ui-line px-2.5 py-2', 'border-l-4 border-l-amber-400' => isset($grudges[$row['user']->id])]) wire:key="pick-{{ $row['user']->id }}" @if ($i >= 6) x-show="all" x-cloak @endif>
                             <x-crest :team="$row['user']" :size="22" />
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-semibold">{{ Friendlies::teamName($row['user']) }}</p>
                                 <div class="mt-0.5 flex flex-wrap gap-1">
                                     @if (isset($grudges[$row['user']->id]))
-                                        <x-ui.chip variant="gold">{{ $grudges[$row['user']->id] }}</x-ui.chip>
+                                        <x-ui.chip variant="gold" class="max-w-full whitespace-normal">{{ $grudges[$row['user']->id] }}</x-ui.chip>
                                     @endif
                                     <x-ui.chip :variant="$tone">{{ $text }}</x-ui.chip>
                                     @if ($row['auto'])
@@ -619,11 +619,11 @@ new #[Layout('layouts::shell')] class extends Component {
                                 </div>
                             </div>
                             @if (in_array($row['user']->id, $rivals, true))
-                                <x-ui.icon name="check-circle" variant="mini" class="size-5 text-emerald-500" />
+                                <x-ui.icon name="check-circle" variant="mini" class="size-5 shrink-0 text-emerald-500" />
                             @elseif ($row['slots'] > 0)
-                                <x-ui.button size="sm" variant="ghost" class="w-auto" wire:click="challenge({{ $row['user']->id }})" wire:confirm="{{ __('Arrange a friendly with :team? It cannot be undone.', ['team' => Friendlies::teamName($row['user'])]) }}">{{ __('Play a friendly') }}</x-ui.button>
+                                <x-ui.button size="sm" variant="ghost" class="w-auto! shrink-0" wire:click="challenge({{ $row['user']->id }})" wire:confirm="{{ __('Arrange a friendly with :team? It cannot be undone.', ['team' => Friendlies::teamName($row['user'])]) }}">{{ __('Play a friendly') }}</x-ui.button>
                             @else
-                                <span class="text-xs text-ui-muted">{{ __('no free slot') }}</span>
+                                <span class="shrink-0 text-xs text-ui-muted">{{ __('no free slot') }}</span>
                             @endif
                         </div>
                     @empty
