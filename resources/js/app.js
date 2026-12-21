@@ -9,6 +9,7 @@ import './carousel-video';
 import './count-up';
 import './celebrate';
 import './reveal';
+import './scroll-edge';
 import { registerImageCropper } from './image-cropper';
 import { registerBannerRotator } from './banner-rotator';
 import { registerLiveStudio } from './live-studio';

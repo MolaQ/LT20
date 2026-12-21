@@ -1984,14 +1984,33 @@
     box-shadow: 10px 0 14px -8px rgb(0 0 0 / 0.7);
 }
 
-.award-edge {
+.award-edge,
+.scroll-edge {
     background:
         radial-gradient(100% 42% at 100% 50%, rgb(15 23 42 / 0.38), transparent 100%),
         linear-gradient(to left, rgb(15 23 42 / 0.16), rgb(15 23 42 / 0.05) 55%, transparent);
 }
 
-.dark .award-edge {
+.dark .award-edge,
+.dark .scroll-edge {
     background:
         radial-gradient(100% 42% at 100% 50%, color-mix(in srgb, var(--club-primary-dark) 55%, transparent), transparent 100%),
         linear-gradient(to left, color-mix(in srgb, var(--club-primary-dark) 18%, transparent), color-mix(in srgb, var(--club-primary-dark) 6%, transparent) 55%, transparent);
+}
+
+/*
+ * Ta sama poświata przy wszystkich obszarach przewijanych w bok na telefonie (22.12.2026, resources/js/scroll-edge.js):
+ * warstwa w body, ustawiana nad prawą krawędzią obszaru, widoczna (is-on), dopóki jest co przewijać.
+ */
+.scroll-edge {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.scroll-edge.is-on {
+    opacity: 1;
 }

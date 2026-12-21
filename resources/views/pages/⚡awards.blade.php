@@ -678,7 +678,7 @@ new #[Layout('layouts::public')] class extends Component {
             --}}
             <div class="relative" x-data="{ more: false, moved: false, check() { const s = this.$refs.scroller; this.more = s.scrollLeft + s.clientWidth < s.scrollWidth - 2; this.moved = s.scrollLeft > 2 } }"
                 x-init="$nextTick(() => check())" @resize.window.debounce.150ms="check()">
-                <div class="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" x-ref="scroller" @scroll.passive="check()">
+                <div data-scroll-edge="own" class="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" x-ref="scroller" @scroll.passive="check()">
                     <table class="w-full border-separate border-spacing-0 text-sm">
                         <thead class="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                             <tr>
