@@ -15,7 +15,7 @@
 const SELECTOR = '.overflow-x-auto, .overflow-x-scroll, .overflow-auto, [data-scroll-edge]';
 const phone = window.matchMedia('(max-width: 767px)');
 
-/** @type {Map<Element, {left: HTMLElement, right: HTMLElement, clips: Element[], z: number, sticky: Element|null}>} */
+/** @type {Map<Element, {left: HTMLElement, right: HTMLElement, clips: Element[], z: number, sticky: Element[]}>} */
 const tracked = new Map();
 
 /** Jasność koloru 0–1 (dowolny zapis CSS, także oklch z Tailwinda) przez płótno 1×1; null = przezroczysty. */
@@ -83,14 +83,15 @@ function makeEdge(el, side) {
     return edge;
 }
 
-/** Nieruchoma kolumna z lewej (sticky): lewa poświata zaczyna się za nią. */
-function stickyColumn(el) {
+/** Nieruchome kolumny z lewej (sticky, z jednego wiersza): lewa poświata zaczyna się za ostatnią z nich. */
+function stickyColumns(el) {
     for (const n of el.querySelectorAll('.sticky')) {
         if (getComputedStyle(n).position === 'sticky') {
-            return n;
+            const row = n.parentElement;
+            return [...row.children].filter((c) => c.classList.contains('sticky'));
         }
     }
-    return null;
+    return [];
 }
 
 function scan() {
@@ -119,7 +120,7 @@ function scan() {
             info = { left: makeEdge(el, 'left'), right: makeEdge(el, 'right') };
             tracked.set(el, info);
         }
-        Object.assign(info, context(el), { sticky: stickyColumn(el) });
+        Object.assign(info, context(el), { sticky: stickyColumns(el) });
         const dark = onDark(el);
         info.left.classList.toggle('scroll-edge--light', dark);
         info.right.classList.toggle('scroll-edge--light', dark);
@@ -150,10 +151,12 @@ function placeSide(el, info, side, show) {
         clipLeft = Math.max(clipLeft, cr.left);
         clipRight = Math.min(clipRight, cr.right);
     }
-    if (side === 'left' && info.sticky && info.sticky.isConnected) {
-        const sr = info.sticky.getBoundingClientRect();
-        if (sr.width > 0 && sr.right < innerRight - WIDTH) {
-            clipLeft = Math.max(clipLeft, sr.right);
+    if (side === 'left') {
+        for (const n of info.sticky) {
+            const sr = n.isConnected ? n.getBoundingClientRect() : null;
+            if (sr && sr.width > 0 && sr.right < innerRight - WIDTH) {
+                clipLeft = Math.max(clipLeft, sr.right);
+            }
         }
     }
     const left = side === 'right' ? Math.max(clipLeft, clipRight - WIDTH) : clipLeft;

@@ -2078,24 +2078,45 @@
 }
 
 /*
- * Numer zawodnika w tabeli „Mój klub” stoi w miejscu przy przewijaniu w bok (22.12.2026): kolumna ma pełne tło
- * i cień jak kolumna drużyny w tabelach nagród. Pasek co drugi wiersz i podświetlenie sortowania leżą na tym tle
- * jako warstwy (club-num-odd z stripe(), club-num-sorted), żeby przewijane liczby pod nim nie prześwitywały.
+ * Kolumny stojące w miejscu przy przewijaniu w bok (22.12.2026): numer w „Mój klub”, miejsce i numer w „Gwiazdach
+ * gry”. Komórka ma pełne tło, a pasek co drugi wiersz, podświetlenie sortowania i barwa wyróżnionego wiersza (mój,
+ * rywal) leżą na nim jako warstwy, żeby przewijane liczby pod spodem nie prześwitywały.
  */
-.club-num {
-    --num-stripe: transparent;
-    --num-sort: transparent;
-    background-image: linear-gradient(var(--num-sort), var(--num-sort)), linear-gradient(var(--num-stripe), var(--num-stripe));
+.pin-cell {
+    --pin-tint: transparent;
+    --pin-sort: transparent;
+    background-color: var(--ui-surface);
+    background-image: linear-gradient(var(--pin-sort), var(--pin-sort)), linear-gradient(var(--pin-tint), var(--pin-tint));
 }
 
-.club-num.club-num-odd {
-    --num-stripe: rgb(250 250 250 / 0.8);
+.pin-cell.pin-odd {
+    --pin-tint: rgb(250 250 250 / 0.8);
 }
 
-.dark .club-num.club-num-odd {
-    --num-stripe: rgb(255 255 255 / 0.03);
+.dark .pin-cell.pin-odd {
+    --pin-tint: rgb(255 255 255 / 0.03);
 }
 
-.club-num.club-num-sorted {
-    --num-sort: color-mix(in srgb, var(--ui-club) 7%, transparent);
+.pin-cell.pin-sorted {
+    --pin-sort: color-mix(in srgb, var(--ui-club) 7%, transparent);
+}
+
+.pin-cell.pin-mine {
+    --pin-tint: #fffbeb;
+}
+
+.dark .pin-cell.pin-mine {
+    --pin-tint: color-mix(in srgb, #f59e0b 10%, transparent);
+}
+
+.pin-cell.pin-rival {
+    --pin-tint: #f0f9ff;
+}
+
+.dark .pin-cell.pin-rival {
+    --pin-tint: color-mix(in srgb, #0ea5e9 10%, transparent);
+}
+
+.pin-cell.award-head {
+    background-color: color-mix(in srgb, var(--ui-raised) 60%, var(--ui-surface));
 }
