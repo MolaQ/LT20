@@ -7,7 +7,8 @@
  * wstawiony do tabeli: Livewire przy odświeżeniu komponentu usuwa obce węzły, a wstawka psułaby flexy i tabele.
  * Warstwa jest przycinana do rodziców z ukrytym przepełnieniem i do ekranu, a jej z-index bierze się z najbliższego
  * przodka z z-indexem (np. okno dialogowe), domyślnie 1, więc nagłówek i dolne menu zostają nad nią.
- * Obszar z własną poświatą oznacza się data-scroll-edge="own" (pomijany).
+ * Obszar z własną poświatą oznacza się data-scroll-edge="own" (pomijany). Tabele nagród używają tej poświaty na
+ * telefonie, a własnej (award-edge) od 768 px.
  */
 const SELECTOR = '.overflow-x-auto, .overflow-x-scroll, .overflow-auto, [data-scroll-edge]';
 const phone = window.matchMedia('(max-width: 767px)');
@@ -93,6 +94,8 @@ function scan() {
         }
         const edge = document.createElement('div');
         edge.className = dark ? 'scroll-edge scroll-edge--light' : 'scroll-edge';
+        // Subtelna strzałka na środku widocznej części poświaty (22.12.2026), żeby było jasne, że dalej coś jest.
+        edge.classList.add('scroll-edge--arrow');
         edge.setAttribute('aria-hidden', 'true');
         document.body.appendChild(edge);
         tracked.set(el, { edge, ...ctx });
@@ -148,8 +151,6 @@ function place(el, info) {
     edge.style.transform = `translate(${left}px, ${top}px)`;
     edge.style.width = `${clipRight - left}px`;
     edge.style.height = `${bottom - top}px`;
-    // Niski pasek (menu, zakładki): do poświaty dochodzi strzałka, żeby było jasne, że dalej są kolejne opcje.
-    edge.classList.toggle('scroll-edge--arrow', r.height <= 80);
     edge.classList.add('is-on');
 }
 

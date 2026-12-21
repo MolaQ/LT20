@@ -678,7 +678,7 @@ new #[Layout('layouts::public')] class extends Component {
             --}}
             <div class="relative" x-data="{ more: false, moved: false, check() { const s = this.$refs.scroller; this.more = s.scrollLeft + s.clientWidth < s.scrollWidth - 2; this.moved = s.scrollLeft > 2 } }"
                 x-init="$nextTick(() => check())" @resize.window.debounce.150ms="check()">
-                <div data-scroll-edge="own" class="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" x-ref="scroller" @scroll.passive="check()">
+                <div class="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" x-ref="scroller" @scroll.passive="check()">
                     <table class="w-full border-separate border-spacing-0 text-sm">
                         <thead class="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                             <tr>
@@ -800,7 +800,7 @@ new #[Layout('layouts::public')] class extends Component {
                     </table>
                 </div>
                 {{-- Poświata i strzałka przy prawej krawędzi: widać je, dopóki w prawo jest coś do przewinięcia --}}
-                <div x-show="more" x-cloak x-transition.opacity class="award-edge pointer-events-none absolute inset-y-0 end-0 w-12"></div>
+                <div x-show="more" x-cloak x-transition.opacity class="award-edge pointer-events-none absolute hidden md:block inset-y-0 end-0 w-12"></div>
                 <div x-show="more" x-cloak x-transition.opacity class="award-head pointer-events-none absolute end-0 top-0 flex h-[2.65rem] w-9 items-center justify-end pe-1 text-club [mask-image:linear-gradient(to_left,#000_60%,transparent)]">
                     <x-ui.icon name="chevron-right" variant="mini" class="size-5" />
                 </div>
