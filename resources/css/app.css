@@ -1992,7 +1992,8 @@
 }
 
 .dark .award-edge,
-.dark .scroll-edge {
+.dark .scroll-edge,
+.scroll-edge.scroll-edge--light {
     background:
         radial-gradient(100% 42% at 100% 50%, color-mix(in srgb, var(--club-primary-dark) 55%, transparent), transparent 100%),
         linear-gradient(to left, color-mix(in srgb, var(--club-primary-dark) 18%, transparent), color-mix(in srgb, var(--club-primary-dark) 6%, transparent) 55%, transparent);
@@ -2013,4 +2014,40 @@
 
 .scroll-edge.is-on {
     opacity: 1;
+}
+
+/* Na ciemnym tle (też w jasnym motywie, np. granatowy pasek rozgrywek) jasna poświata musi być mocniejsza. */
+.scroll-edge.scroll-edge--light {
+    background:
+        radial-gradient(100% 60% at 100% 50%, color-mix(in srgb, var(--club-primary-dark) 70%, transparent), transparent 100%),
+        linear-gradient(to left, color-mix(in srgb, var(--club-primary-dark) 30%, transparent), transparent);
+}
+
+/* Strzałka w niskich paskach (menu, zakładki), lekko pulsuje w prawo; bez ruchu przy „ogranicz ruch”. */
+.scroll-edge--arrow::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 2px;
+    width: 16px;
+    height: 16px;
+    margin-top: -8px;
+    background: rgb(15 23 42 / 0.7);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M7.2 4.2a1 1 0 0 1 1.4 0l5.1 5.1a1 1 0 0 1 0 1.4l-5.1 5.1a1 1 0 1 1-1.4-1.4L11.6 10 7.2 5.6a1 1 0 0 1 0-1.4Z'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M7.2 4.2a1 1 0 0 1 1.4 0l5.1 5.1a1 1 0 0 1 0 1.4l-5.1 5.1a1 1 0 1 1-1.4-1.4L11.6 10 7.2 5.6a1 1 0 0 1 0-1.4Z'/%3E%3C/svg%3E") center / contain no-repeat;
+    animation: scroll-edge-nudge 1.6s ease-in-out infinite;
+}
+
+.dark .scroll-edge--arrow::after,
+.scroll-edge--light.scroll-edge--arrow::after {
+    background: rgb(255 255 255 / 0.9);
+}
+
+@keyframes scroll-edge-nudge {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scroll-edge--arrow::after { animation: none; }
 }

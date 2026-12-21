@@ -15,6 +15,37 @@ const phone = window.matchMedia('(max-width: 767px)');
 /** @type {Map<Element, {edge: HTMLElement, clips: Element[], z: number}>} */
 const tracked = new Map();
 
+/** Jasność koloru 0–1 (dowolny zapis CSS, także oklch z Tailwinda) przez płótno 1×1; null = przezroczysty. */
+const cache = new Map();
+let pen = null;
+function lightness(color) {
+    if (!cache.has(color)) {
+        pen ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        let value = null;
+        if (pen) {
+            pen.clearRect(0, 0, 1, 1);
+            pen.fillStyle = '#000';
+            pen.fillStyle = color;
+            pen.fillRect(0, 0, 1, 1);
+            const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+            value = a < 128 ? null : (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+        }
+        cache.set(color, value);
+    }
+    return cache.get(color);
+}
+
+/** Czy obszar leży na ciemnym tle (np. granatowy pasek rozgrywek w jasnym motywie): wtedy poświata jasna. */
+function onDark(el) {
+    for (let p = el; p && p !== document.documentElement; p = p.parentElement) {
+        const l = lightness(getComputedStyle(p).backgroundColor);
+        if (l !== null) {
+            return l < 0.35;
+        }
+    }
+    return document.documentElement.classList.contains('dark');
+}
+
 function context(el) {
     const clips = [];
     let z = 1;
@@ -53,13 +84,15 @@ function scan() {
     found.forEach((el) => {
         const ctx = context(el);
         const info = tracked.get(el);
+        const dark = onDark(el);
         if (info) {
             info.clips = ctx.clips;
             info.z = ctx.z;
+            info.edge.classList.toggle('scroll-edge--light', dark);
             return;
         }
         const edge = document.createElement('div');
-        edge.className = 'scroll-edge';
+        edge.className = dark ? 'scroll-edge scroll-edge--light' : 'scroll-edge';
         edge.setAttribute('aria-hidden', 'true');
         document.body.appendChild(edge);
         tracked.set(el, { edge, ...ctx });
@@ -95,10 +128,28 @@ function place(el, info) {
         edge.classList.remove('is-on');
         return;
     }
+    // Zaokrąglone rogi obszaru (lub karty, która go przycina) przy prawej krawędzi, żeby warstwa nie wystawała.
+    let tr = 0;
+    let br = 0;
+    for (const n of [el, ...info.clips]) {
+        const nr = n.getBoundingClientRect();
+        if (Math.abs(nr.right - clipRight) < 2) {
+            const cs = getComputedStyle(n);
+            if (Math.abs(nr.top - top) < 2) {
+                tr = Math.max(tr, parseFloat(cs.borderTopRightRadius) || 0);
+            }
+            if (Math.abs(nr.bottom - bottom) < 2) {
+                br = Math.max(br, parseFloat(cs.borderBottomRightRadius) || 0);
+            }
+        }
+    }
+    edge.style.borderRadius = `0 ${tr}px ${br}px 0`;
     edge.style.zIndex = String(info.z);
     edge.style.transform = `translate(${left}px, ${top}px)`;
     edge.style.width = `${clipRight - left}px`;
     edge.style.height = `${bottom - top}px`;
+    // Niski pasek (menu, zakładki): do poświaty dochodzi strzałka, żeby było jasne, że dalej są kolejne opcje.
+    edge.classList.toggle('scroll-edge--arrow', r.height <= 80);
     edge.classList.add('is-on');
 }
 
