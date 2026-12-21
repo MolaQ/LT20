@@ -10,5 +10,6 @@
 
 <span {{ $attributes->class(['grid shrink-0 place-items-center rounded-full ring-2', 'bg-ui-raised text-ui-muted opacity-60 ring-ui-line' => !$color, 'text-white shadow-md ring-white/60' => (bool) $color]) }}
     @if ($color) style="background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.45), transparent 55%), {{ $color }}" @endif>
-    <x-ui.icon :name="$icon" variant="solid" class="size-1/2" />
+    {{-- Kolorowy Nosacz jest większy, a niezdobyty szary jak reszta --}}
+    <x-ui.icon :name="$icon" variant="solid" :class="\Illuminate\Support\Arr::toCssClasses(['size-1/2' => $icon !== 'nosacz', 'size-3/4' => $icon === 'nosacz', 'grayscale' => $icon === 'nosacz' && !$color])" />
 </span>
