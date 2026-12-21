@@ -2076,3 +2076,26 @@
 @media (prefers-reduced-motion: reduce) {
     .scroll-edge__arrow::after { animation: none; }
 }
+
+/*
+ * Numer zawodnika w tabeli „Mój klub” stoi w miejscu przy przewijaniu w bok (22.12.2026): kolumna ma pełne tło
+ * i cień jak kolumna drużyny w tabelach nagród. Pasek co drugi wiersz i podświetlenie sortowania leżą na tym tle
+ * jako warstwy (club-num-odd z stripe(), club-num-sorted), żeby przewijane liczby pod nim nie prześwitywały.
+ */
+.club-num {
+    --num-stripe: transparent;
+    --num-sort: transparent;
+    background-image: linear-gradient(var(--num-sort), var(--num-sort)), linear-gradient(var(--num-stripe), var(--num-stripe));
+}
+
+.club-num.club-num-odd {
+    --num-stripe: rgb(250 250 250 / 0.8);
+}
+
+.dark .club-num.club-num-odd {
+    --num-stripe: rgb(255 255 255 / 0.03);
+}
+
+.club-num.club-num-sorted {
+    --num-sort: color-mix(in srgb, var(--ui-club) 7%, transparent);
+}
