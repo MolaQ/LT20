@@ -2023,8 +2023,33 @@
         linear-gradient(to left, color-mix(in srgb, var(--club-primary-dark) 30%, transparent), transparent);
 }
 
-/* Subtelna strzałka na środku widocznej części każdej poświaty, lekko pulsuje w prawo; bez ruchu przy „ogranicz ruch”. */
-.scroll-edge--arrow::after {
+/* Lewa poświata to lustro prawej (gradient i strzałka). */
+.scroll-edge--left {
+    scale: -1 1;
+}
+
+/* Subtelna strzałka na środku widocznej części każdej poświaty, lekko pulsuje; naciśnięcie przesuwa obszar.
+ * Przycisk ma większe pole dotyku niż sama strzałka. Bez ruchu przy „ogranicz ruch”. */
+.scroll-edge__arrow {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: 32px;
+    height: 44px;
+    margin-top: -22px;
+    padding: 0;
+    border: 0;
+    background: none;
+    pointer-events: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.scroll-edge.is-on .scroll-edge__arrow {
+    pointer-events: auto;
+}
+
+.scroll-edge__arrow::after {
     content: '';
     position: absolute;
     top: 50%;
@@ -2038,8 +2063,8 @@
     animation: scroll-edge-nudge 1.6s ease-in-out infinite;
 }
 
-.dark .scroll-edge--arrow::after,
-.scroll-edge--light.scroll-edge--arrow::after {
+.dark .scroll-edge__arrow::after,
+.scroll-edge--light .scroll-edge__arrow::after {
     background: rgb(255 255 255 / 0.75);
 }
 
@@ -2049,5 +2074,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .scroll-edge--arrow::after { animation: none; }
+    .scroll-edge__arrow::after { animation: none; }
 }
