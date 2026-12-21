@@ -1958,3 +1958,40 @@
 @media (prefers-reduced-motion: reduce) {
     [data-reveal].is-in { animation: none; }
 }
+
+/*
+ * Tabele wyścigu o nagrody (21.12.2026, pages::awards): nagłówek z pełnym tłem (przykrywa przewijane liczby),
+ * cień kolumny drużyny (mocniejszy po przewinięciu) i poświata przy prawej krawędzi, dopóki jest co przewijać:
+ * najmocniejsza w połowie wysokości; w ciemnym motywie jasna, w kolorze klubu (ciemny cień ginął na ciemnym tle).
+ */
+.award-head {
+    background: color-mix(in srgb, var(--ui-raised) 60%, var(--ui-surface));
+}
+
+.award-sticky {
+    box-shadow: 6px 0 8px -6px rgb(0 0 0 / 0.18);
+}
+
+.award-sticky.award-moved {
+    box-shadow: 10px 0 14px -8px rgb(15 23 42 / 0.35);
+}
+
+.dark .award-sticky {
+    box-shadow: 6px 0 10px -6px rgb(0 0 0 / 0.5);
+}
+
+.dark .award-sticky.award-moved {
+    box-shadow: 10px 0 14px -8px rgb(0 0 0 / 0.7);
+}
+
+.award-edge {
+    background:
+        radial-gradient(100% 42% at 100% 50%, rgb(15 23 42 / 0.38), transparent 100%),
+        linear-gradient(to left, rgb(15 23 42 / 0.16), rgb(15 23 42 / 0.05) 55%, transparent);
+}
+
+.dark .award-edge {
+    background:
+        radial-gradient(100% 42% at 100% 50%, color-mix(in srgb, var(--club-primary-dark) 55%, transparent), transparent 100%),
+        linear-gradient(to left, color-mix(in srgb, var(--club-primary-dark) 18%, transparent), color-mix(in srgb, var(--club-primary-dark) 6%, transparent) 55%, transparent);
+}

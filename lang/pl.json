@@ -4880,5 +4880,10 @@
     "Cancel this scheduled post?": "Anulować ten zaplanowany wpis?",
     "Restore the default name of this bot?": "Przywrócić domyślną nazwę tego bota?",
     "X login": "Login na X",
-    "Enter the login of a verified account (also x.com/login). Empty field removes the account.": "Wpisz login zweryfikowanego konta (może być też adres x.com/login). Puste pole usuwa konto."
+    "Enter the login of a verified account (also x.com/login). Empty field removes the account.": "Wpisz login zweryfikowanego konta (może być też adres x.com/login). Puste pole usuwa konto.",
+    "Outcomes, one letter": "R",
+    "Attack, one letter": "A",
+    "Defence, one letter": "O",
+    "Goals scored and conceded": "Bramki zdobyte i stracone",
+    "total": "razem"
 }
