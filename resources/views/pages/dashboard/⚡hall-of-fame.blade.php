@@ -397,7 +397,7 @@ new class extends Component {
         @can(\App\Enums\Permission::SeasonEdit->value)
             <div class="flex flex-wrap gap-2">
                 <x-ui.btn variant="primary" icon="check" wire:click="saveValues">{{ __('Save') }}</x-ui.btn>
-                <x-ui.btn variant="ghost" wire:click="resetValues">{{ __('Restore defaults') }}</x-ui.btn>
+                <x-ui.btn variant="ghost" wire:click="resetValues" wire:confirm="{{ __('Restore the default values? Your changes will be lost.') }}">{{ __('Restore defaults') }}</x-ui.btn>
             </div>
         @endcan
     </x-ui.card>
@@ -472,7 +472,7 @@ new class extends Component {
         @can(\App\Enums\Permission::SeasonEdit->value)
             <div class="flex flex-wrap gap-2">
                 <x-ui.btn variant="primary" icon="check" wire:click="saveScales">{{ __('Save sizes') }}</x-ui.btn>
-                <x-ui.btn variant="ghost" wire:click="resetScales">{{ __('Restore default sizes') }}</x-ui.btn>
+                <x-ui.btn variant="ghost" wire:click="resetScales" wire:confirm="{{ __('Restore the default sizes? Your changes will be lost.') }}">{{ __('Restore default sizes') }}</x-ui.btn>
             </div>
         @endcan
     </x-ui.card>

@@ -669,7 +669,16 @@ new #[Layout('layouts::public')] class extends Component {
                                     ],
                                     default => [],
                                 };
-                                $heads['value'] = [$current['unit'] ?? __('Goals'), '', 'px-2 text-right', 'end'];
+                                // Bez kolumny „Strata” (21.12.2026): ostatnia kolumna to wynik, z prawym marginesem tabeli.
+                                $heads['value'] = [$current['unit'] ?? __('Goals'), '', 'pe-4 ps-2 text-right', 'end'];
+                                // Składniki wyniku (kolumny szczegółów) także na telefonie: linijka pod nazwą drużyny.
+                                $parts = array_diff_key($heads, array_flip(['rank', 'move', 'name', 'value']));
+                                $partValue = fn (array $row, string $key) => match ($key) {
+                                    'place' => $row['place'] . '.',
+                                    'minutes' => number_format($row['minutes'], 0, ',', ' '),
+                                    'diff' => $row['for'] . ':' . $row['against'],
+                                    default => $row[$key] ?? 0,
+                                };
                             @endphp
                             @foreach ($heads as $key => [$label, $hint, $cell, $align])
                                 <th class="{{ $cell }} {{ $sort === $key ? 'bg-club/[0.07]' : '' }}" @if ($hint) title="{{ $hint }}" @endif>
@@ -682,7 +691,6 @@ new #[Layout('layouts::public')] class extends Component {
                                     </button>
                                 </th>
                             @endforeach
-                            <th class="pe-4 ps-2 text-right" title="{{ __('Gap to the leader') }}">{{ __('Gap') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-ui-line/70">
@@ -747,6 +755,14 @@ new #[Layout('layouts::public')] class extends Component {
                                     @if ($award !== 'scorers' && $filter !== 'league')
                                         <span class="mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-bold shadow-sm" style="background: linear-gradient(120deg, {{ $lc['bg1'] }}, {{ $lc['bg2'] }}); color: {{ $lc['ink'] }};">{{ $leagueName($row['tier']) }}</span>
                                     @endif
+                                    {{-- Telefon (21.12.2026): szczegóły wyniku pod nazwą, bo kolumny szczegółów widać dopiero na szerszym ekranie --}}
+                                    @if ($parts)
+                                        <div class="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] text-ui-muted sm:hidden">
+                                            @foreach ($parts as $key => [$label, $hint])
+                                                <span @if ($hint) title="{{ $hint }}" @endif>{{ $label }} <b class="font-bold tabular-nums text-ui-ink">{{ $partValue($row, $key) }}</b></span>
+                                            @endforeach
+                                        </div>
+                                    @endif
                                     @if ($outside && $award === \App\Support\Oracle::KEY)
                                         <span class="mt-0.5 block text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                                             {{ __(':answered of :need answers needed', ['answered' => $row['answered'], 'need' => $row['need']]) }}
@@ -787,17 +803,12 @@ new #[Layout('layouts::public')] class extends Component {
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ number_format($row['minutes'], 0, ',', ' ') }}</td>
                                     <td class="hidden px-2 text-right tabular-nums sm:table-cell">{{ $row['cards'] }}</td>
                                 @endif
-                                @php
-                                    // Strata do lidera; w Fair Play mniej = lepiej, poza klasyfikacją bez straty.
-                                    $gap = $outside ? 0 : ($award === 'fair_play' ? $row['value'] - $leader : $leader - $row['value']);
-                                @endphp
-                                <td class="px-2 text-right">
+                                <td class="pe-4 ps-2 text-right">
                                     <span class="{{ $outside ? '' : 'text-club' }} font-display text-lg font-black tabular-nums leading-none">{{ \App\Support\AwardRace::show($award, $row['value']) }}</span>
                                     @if ($share !== null)
                                         <span class="ms-auto mt-1 block h-1 w-14 overflow-hidden rounded-full bg-ui-raised"><span class="block h-full rounded-full {{ $medal ? 'bg-amber-400' : 'bg-club' }}" style="width: {{ round($share * 100) }}%"></span></span>
                                     @endif
                                 </td>
-                                <td class="pe-4 ps-2 text-right tabular-nums text-ui-muted">{{ $gap > 0 ? '−' . \App\Support\AwardRace::show($award, $gap) : '–' }}</td>
                             </tr>
                         @empty
                             <tr>

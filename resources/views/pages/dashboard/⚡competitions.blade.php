@@ -747,7 +747,7 @@ new class extends Component {
                                 @if ($this->isOpen && !$fixed)
                                     @can(\App\Enums\Permission::SeasonEdit->value)
                                         <x-ui.btn size="xs" variant="ghost" icon="x-mark"
-                                            wire:click="removeTeam({{ $entry->id }})" :aria-label="__('Remove')" />
+                                            wire:click="removeTeam({{ $entry->id }})" wire:confirm="{{ __('Remove this team from the competition?') }}" :aria-label="__('Remove')" />
                                     @endcan
                                 @endif
                             </div>
@@ -827,7 +827,8 @@ new class extends Component {
                         @can(\App\Enums\Permission::SeasonEdit->value)
                             <div class="flex flex-wrap gap-2 border-t border-ui-line pt-4 ">
                                 @if ($fixed)
-                                    <x-ui.btn size="sm" icon="trash" wire:click="clearFixtures">
+                                    <x-ui.btn size="sm" icon="trash"
+                                        x-on:click="$dispatch('confirm-action', { message: @js(__('All fixtures of this competition will be deleted.')), confirm: @js(__('Clear the fixtures')), danger: true, run: () => $wire.clearFixtures() })">
                                         {{ __('Clear the fixtures') }}</x-ui.btn>
                                 @else
                                     <x-ui.btn size="sm" variant="primary" icon="bolt"
@@ -881,7 +882,7 @@ new class extends Component {
                 <x-ui.modal.close>
                     <x-ui.btn variant="ghost">{{ __('Cancel') }}</x-ui.btn>
                 </x-ui.modal.close>
-                <x-ui.btn variant="danger" wire:click="delete">{{ __('Delete') }}</x-ui.btn>
+                <x-ui.hold-btn x-on:held="$wire.delete()">{{ __('Delete') }}</x-ui.hold-btn>
             </div>
         </div>
     </x-ui.modal>
