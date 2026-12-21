@@ -36,6 +36,13 @@ new class extends Component {
     /** Typ rozgrywek, do którego dodajemy kliknięciem (wartość CompetitionType). */
     public string $active = '';
 
+    /**
+     * Ostatnio cofnięte powołania (typ rozgrywek => id zawodników): pasek „Przywróć” do następnej zmiany składu.
+     *
+     * @var array<string, array<int, int>>
+     */
+    public array $recalled = [];
+
     public function mount(): void
     {
         // Rozgrywki podane przez stronę (np. wybrane na /tips) albo pierwsze z rozgrywek gracza.
@@ -196,6 +203,7 @@ new class extends Component {
             return;
         }
 
+        $this->recalled = [];
         $prefs = \App\Support\PlayerAssist::savePrefs($user, $prefs);
         $done = \App\Support\PlayerAssist::fillAll($user, $this->matchday, $prefs);
 
@@ -228,12 +236,63 @@ new class extends Component {
 
         try {
             Squad::toggle($user, $this->matchday, $type, $playerId);
+            $this->recalled = [];
         } catch (DomainException $e) {
             $this->dispatch('ui-toast', variant: 'danger', text: $e->getMessage());
         }
 
         unset($this->picks);
         $this->dispatch('designation-changed');
+    }
+
+    /**
+     * Cofnięcie powołań (21.12.2026): 'active' zdejmuje bieżący skład (rozgrywki, do których dodajemy), 'all' wszystkie składy.
+     * Pytania zostają bez zmian. Zdjętych można przywrócić (restoreRecalled), dopóki skład się nie zmieni.
+     */
+    public function recall(string $scope = 'active'): void
+    {
+        $user = auth()->user();
+        $type = $scope === 'all' ? null : CompetitionType::tryFrom($this->active);
+
+        if (!$user || !$this->matchday || ($scope !== 'all' && !$type)) {
+            return;
+        }
+
+        try {
+            $removed = Squad::recall($user, $this->matchday, $type);
+        } catch (DomainException $e) {
+            $this->dispatch('ui-toast', variant: 'danger', text: $e->getMessage());
+
+            return;
+        }
+
+        $this->recalled = $removed;
+        unset($this->picks, $this->squad);
+        $this->dispatch('designation-changed');
+
+        if ($removed === []) {
+            $this->dispatch('ui-toast', variant: 'warning', text: __('Nobody to recall: the line-up is empty.'));
+        }
+    }
+
+    /** Przywraca ostatnio cofnięte powołania (pasek „Przywróć”). */
+    public function restoreRecalled(): void
+    {
+        $user = auth()->user();
+        if (!$user || !$this->matchday || $this->recalled === []) {
+            return;
+        }
+
+        $all = array_sum(array_map('count', $this->recalled));
+        $back = Squad::restore($user, $this->matchday, $this->recalled);
+        $this->recalled = [];
+
+        unset($this->picks, $this->squad);
+        $this->dispatch('designation-changed');
+
+        $this->dispatch('ui-toast', variant: $back === $all ? 'success' : 'warning', text: $back === $all
+            ? trans_choice('Restored :count player.|Restored :count players.', $back, ['count' => $back])
+            : __('Restored :back of :all players. The rest can not be fielded any more.', ['back' => $back, 'all' => $all]));
     }
 }; ?>
 
@@ -292,18 +351,47 @@ new class extends Component {
 
                 {{-- Szybki skład (18.12.2026): dobór na wolne miejsca we wszystkich rozgrywkach, potem można poprawiać ręcznie --}}
                 @if ($open)
-                    @include('partials.assist-panel', ['prefs' => \App\Support\PlayerAssist::prefs(auth()->user()), 'setNames' => $this->setNames, 'seasonId' => $this->matchday->season_id])
+                    @php
+                        // Cofnięcie powołań (21.12.2026): bieżący skład i wszystkie składy, z liczbą zawodników.
+                        $recallInfo = [
+                            'label' => $active ? ($this->setNames[$this->active] ?? $active->scoreSetLabel()) : null,
+                            'color' => $colors[$this->active] ?? 'league_1',
+                            'active' => count($picks[$this->active] ?? []),
+                            'all' => array_sum(array_map('count', $picks)),
+                            'sets' => count(array_filter($picks)),
+                        ];
+                    @endphp
+                    @include('partials.assist-panel', ['prefs' => \App\Support\PlayerAssist::prefs(auth()->user()), 'setNames' => $this->setNames, 'seasonId' => $this->matchday->season_id, 'recallInfo' => $recallInfo])
+                @endif
+
+                {{-- Po cofnięciu powołań: ilu odwołano i „Przywróć” (do następnej zmiany składu) --}}
+                @if ($open && $this->recalled !== [])
+                    @php $recalledCount = array_sum(array_map('count', $this->recalled)); @endphp
+                    <div class="flex items-center gap-2 rounded-xl bg-ui-ink px-3 py-2 text-[13px] font-medium text-ui-bg shadow-lg" wire:key="recalled-bar">
+                        <x-ui.icon name="check-circle" variant="mini" class="size-5 text-emerald-400 dark:text-emerald-600" />
+                        <span class="min-w-0 flex-1">{{ trans_choice('Recalled :count player.|Recalled :count players.', $recalledCount, ['count' => $recalledCount]) }}</span>
+                        <button type="button" wire:click="restoreRecalled" wire:loading.attr="disabled" wire:target="restoreRecalled"
+                            class="inline-flex shrink-0 items-center gap-1 font-bold text-sky-300 disabled:opacity-60 dark:text-sky-700">
+                            <x-ui.icon name="arrow-uturn-left" variant="micro" class="size-4" />{{ __('Restore') }}
+                        </button>
+                    </div>
                 @endif
 
                 {{-- Wybór typu rozgrywek, do którego trafia kliknięty zawodnik (albo tylko nazwa, gdy wybór jest wyżej na stronie) --}}
                 @if ($open && !$chooser && $active)
-                    <div class="comp-chip inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold" style="{{ \App\Support\CompetitionColors::style($colors[$this->active] ?? 'league_1') }}">
-                        {{ __('Adding to: :set', ['set' => $active->scoreSetLabel()]) }}
-                        <span class="tabular-nums">{{ count($picks[$this->active] ?? []) }}/{{ $max }}</span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="comp-chip inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold" style="{{ \App\Support\CompetitionColors::style($colors[$this->active] ?? 'league_1') }}">
+                            {{ __('Adding to: :set', ['set' => $active->scoreSetLabel()]) }}
+                            <span class="tabular-nums">{{ count($picks[$this->active] ?? []) }}/{{ $max }}</span>
+                        </div>
+                        @include('partials.recall-current-button', ['count' => count($picks[$this->active] ?? [])])
                     </div>
                 @elseif ($open)
                     <div class="space-y-1.5">
-                        <div class="text-xs font-medium text-ui-muted">{{ __('Add players to') }}</div>
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="text-xs font-medium text-ui-muted">{{ __('Add players to') }}</div>
+                            @include('partials.recall-current-button', ['count' => count($picks[$this->active] ?? [])])
+                        </div>
                         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
                             @foreach ($sets as $setValue => $set)
                                 @php

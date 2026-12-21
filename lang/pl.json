@@ -4885,5 +4885,20 @@
     "Attack, one letter": "A",
     "Defence, one letter": "O",
     "Goals scored and conceded": "Bramki zdobyte i stracone",
-    "total": "razem"
+    "total": "razem",
+    "Call-ups": "Powołania",
+    "Undo call-ups": "Cofnij powołania",
+    "Current line-up": "Bieżący skład",
+    "All line-ups": "Wszystkie składy",
+    "Answers to the questions stay. Fitness of the players does not change.": "Odpowiedzi na pytania zostają. Kondycja zawodników się nie zmienia.",
+    "Undo all call-ups?": "Cofnąć wszystkie powołania?",
+    "You recall :count player from all line-ups. You can build new ones right away, e.g. with “Fill in everything”.|You recall :count players from all line-ups. You can build new ones right away, e.g. with “Fill in everything”.": "Odwołasz :count zawodnika ze wszystkich składów. Nowe ułożysz od razu, np. przyciskiem „Uzupełnij wszystko”.|Odwołasz :count zawodników ze wszystkich składów. Nowe ułożysz od razu, np. przyciskiem „Uzupełnij wszystko”.|Odwołasz :count zawodników ze wszystkich składów. Nowe ułożysz od razu, np. przyciskiem „Uzupełnij wszystko”.",
+    "Recall :count": "Odwołaj :count",
+    "Recall": "Odwołaj",
+    "Recall the whole current line-up": "Odwołaj cały bieżący skład",
+    "Tired: :option": "Zmęczeni: :option",
+    "Recalled :count player.|Recalled :count players.": "Odwołano :count zawodnika.|Odwołano :count zawodników.|Odwołano :count zawodników.",
+    "Restored :count player.|Restored :count players.": "Przywrócono :count zawodnika.|Przywrócono :count zawodników.|Przywrócono :count zawodników.",
+    "Restored :back of :all players. The rest can not be fielded any more.": "Przywrócono :back z :all zawodników. Reszty nie można już wystawić.",
+    "Nobody to recall: the line-up is empty.": "Nie ma kogo odwołać: skład jest pusty."
 }

@@ -369,6 +369,68 @@ class Squad
     }
 
     /**
+     * Cofnięcie powołań (21.12.2026): gracz zdejmuje wszystkich wystawionych w kolejce albo tylko w jednym typie rozgrywek.
+     * Zasady jak przy zdejmowaniu klikiem: tylko do gwizdka. Zwraca zdjętych (typ rozgrywek => id zawodników),
+     * żeby można ich było przywrócić (restore).
+     *
+     * @return array<string, array<int, int>>
+     *
+     * @throws DomainException
+     */
+    public static function recall(User $user, Matchday $matchday, ?CompetitionType $set = null): array
+    {
+        if (! $matchday->isOpenForTips() || ! $matchday->isFilled()) {
+            throw new DomainException(__('The line-up can be changed only until kickoff.'));
+        }
+
+        $query = DesignatedPlayer::where('matchday_id', $matchday->id)->where('user_id', $user->id)
+            ->when($set, fn ($q) => $q->where('score_set', $set->value));
+
+        $removed = $query->clone()->orderBy('id')->get(['score_set', 'lech_player_id'])
+            ->groupBy(fn (DesignatedPlayer $p) => $p->score_set->value)
+            ->map(fn ($group) => $group->pluck('lech_player_id')->all())
+            ->all();
+
+        $query->delete();
+
+        return $removed;
+    }
+
+    /**
+     * Przywraca powołania cofnięte przez recall: zawodnik wraca do swoich rozgrywek, jeśli wciąż jest do wystawienia
+     * (nie gra już w innych rozgrywkach, jest miejsce, nie odpoczywa). Zwraca, ilu wróciło.
+     *
+     * @param  array<string, array<int, int>>  $picks  typ rozgrywek => id zawodników
+     */
+    public static function restore(User $user, Matchday $matchday, array $picks): int
+    {
+        $taken = array_merge([], ...array_values(self::picks($user->id, null, $matchday)));
+        $restored = 0;
+
+        foreach ($picks as $setValue => $ids) {
+            $set = CompetitionType::tryFrom((string) $setValue);
+            if (! $set) {
+                continue;
+            }
+
+            foreach ($ids as $playerId) {
+                if (in_array((int) $playerId, $taken, true)) {
+                    continue;
+                }
+
+                try {
+                    self::toggle($user, $matchday, $set, (int) $playerId);
+                    $restored++;
+                } catch (DomainException) {
+                    // Zawodnik już nie do wystawienia (pełny skład, odpoczynek, typowanie zamknięte): zostaje poza składem.
+                }
+            }
+        }
+
+        return $restored;
+    }
+
+    /**
      * Boty wystawiają w każdym swoim typie rozgrywek od bot_players_min do bot_players_max dostępnych zawodników
      * bez blokady (R7). Losowanie jest stałe dla kolejki i bota, więc ponowne przeliczenie daje ten sam skład.
      *

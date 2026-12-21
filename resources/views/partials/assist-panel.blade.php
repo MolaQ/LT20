@@ -2,8 +2,10 @@
     Asystent typowania (18.12.2026, tryby automatu dla graczy): domyślnie zwinięty (nagłówek, przycisk i podsumowanie).
     Ustawienia w jednej siatce wierszy (ikona, nazwa, wybór): strategia dla każdej grupy rozgrywek,
     zmęczeni (bateria), pytania jak poprzednio, strony pytań. Jeden przycisk „Uzupełnij wszystko” (Support\PlayerAssist::fillAll).
+    Pod nim (21.12.2026) przyciski „Strategia” (rozwija ustawienia) i „Powołania” (menu „Cofnij powołania”: bieżący skład
+    albo wszystkie składy po potwierdzeniu; Livewire recall). $recallInfo: label, color, active, all, sets.
     Grupy rozgrywek (ligi, Puchar Polski, puchary europejskie, Liga Legend, sparingi) zawsze wszystkie, w kolejności
-    wypełniania ustawianej strzałkami. Parametry: $prefs (PlayerAssist::prefs), $setNames, $seasonId.
+    wypełniania ustawianej strzałkami. Parametry: $prefs (PlayerAssist::prefs), $setNames, $seasonId, $recallInfo.
 --}}
 @php
     $strategyOptions = [
@@ -34,10 +36,9 @@
         $alpinePrefs['sets'][$group] = $prefs['sets'][$group] ?? 'experience';
     }
     $row = 'grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,11rem)] items-center gap-2.5 rounded-xl border border-ui-line bg-ui-surface px-2.5 py-2 shadow-sm';
-    $chip = 'inline-flex h-6 items-center gap-1 rounded-full bg-ui-surface px-2 shadow-sm ring-1 ring-ui-line/60';
 @endphp
 
-<div x-data="{ prefs: @js($alpinePrefs), open: false, menu: null, move(group, step) { const i = this.prefs.order.indexOf(group); const j = i + step; if (i < 0 || j < 0 || j >= this.prefs.order.length) return; this.prefs.order.splice(i, 1); this.prefs.order.splice(j, 0, group) } }" class="rounded-2xl border border-club/25 bg-gradient-to-br from-club/[0.07] to-transparent">
+<div x-data="{ prefs: @js($alpinePrefs), open: false, menu: null, recall: null, move(group, step) { const i = this.prefs.order.indexOf(group); const j = i + step; if (i < 0 || j < 0 || j >= this.prefs.order.length) return; this.prefs.order.splice(i, 1); this.prefs.order.splice(j, 0, group) } }" class="rounded-2xl border border-club/25 bg-gradient-to-br from-club/[0.07] to-transparent">
     {{-- Nagłówek: ikona, nazwa i opis w jednej kolumnie, przycisk po prawej (na telefonie pod spodem na całą szerokość) --}}
     <div class="grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 p-3 sm:grid-cols-[2.25rem_minmax(0,1fr)_auto]">
         <span class="grid size-9 place-items-center rounded-xl bg-club text-club-ink shadow-sm"><x-ui.icon name="sparkles" variant="mini" class="size-5" /></span>
@@ -51,37 +52,90 @@
             <x-ui.icon name="arrow-path" variant="micro" class="size-4 animate-spin" wire:loading wire:target="assistFill" />
             {{ __('Fill in everything') }}
         </button>
-    </div>
 
-    {{-- Podsumowanie ustawień (zwinięte): te same ikony co w ustawieniach; klik rozwija --}}
-    <button type="button" x-on:click="open = !open; menu = null" :aria-expanded="open"
-        class="flex w-full items-center gap-2 border-t border-ui-line/70 px-3 py-2 text-left text-[11px] font-semibold transition hover:bg-ui-raised/50" :class="!open && 'rounded-b-2xl'">
-        <span class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-            {{-- Strategie rozgrywek w ustalonej kolejności: ikona strategii każdej grupy --}}
-            <span class="{{ $chip }}">
-                <span class="flex items-center gap-0.5">
+        {{-- Strategia i Powołania (21.12.2026): dwa wyraźne przyciski zamiast samego podsumowania z „Ustawieniami” --}}
+        <div class="relative col-span-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:col-span-3">
+            {{-- Strategia: ikony strategii każdej grupy rozgrywek w ustalonej kolejności; klik rozwija ustawienia --}}
+            <button type="button" x-on:click="open = !open; menu = null; recall = null" :aria-expanded="open"
+                class="flex h-10 min-w-0 items-center gap-1.5 rounded-xl border-2 border-club/50 bg-ui-surface px-2.5 text-[13px] font-bold text-club shadow-sm transition hover:border-club"
+                :class="open && 'border-club ring-2 ring-club/30'">
+                <x-ui.icon name="adjustments-horizontal" class="size-[18px]" />
+                <span class="shrink-0">{{ __('Strategy') }}</span>
+                <span class="flex min-w-0 items-center gap-0.5 overflow-hidden">
                     @foreach ($groups as $group => $info)
                         <span class="flex" :style="'order:' + prefs.order.indexOf('{{ $group }}')">
                             @foreach ($strategyOptions as $value => $option)
                                 @if (isset($option['battery']))
                                     <span x-show="prefs.sets['{{ $group }}'] === '{{ $value }}'" class="inline-flex"><x-battery :bars="$option['battery']" class="!h-2.5 !w-[18px]" /></span>
                                 @else
-                                    <x-ui.icon :name="$option['icon']" variant="micro" class="size-3.5 {{ $option['tone'] }}" x-show="prefs.sets['{{ $group }}'] === '{{ $value }}'" />
+                                    <x-ui.icon :name="$option['icon']" variant="micro" class="size-3 {{ $option['tone'] }}" x-show="prefs.sets['{{ $group }}'] === '{{ $value }}'" />
                                 @endif
                             @endforeach
                         </span>
                     @endforeach
                 </span>
-                {{ __('Line-up strategies') }}
-            </span>
+                <x-ui.icon name="chevron-down" variant="micro" class="ms-auto size-4 shrink-0 transition" ::class="open && 'rotate-180'" />
+            </button>
+
+            {{-- Powołania: menu „Cofnij powołania” (bieżący skład od razu, wszystkie składy po potwierdzeniu) --}}
+            <div x-on:click.outside="recall === 'menu' && (recall = null)" x-on:keydown.escape.window="recall === 'menu' && (recall = null)">
+            <button type="button" x-on:click="recall = recall ? null : 'menu'; menu = null" :aria-expanded="recall === 'menu'"
+                class="flex h-10 items-center gap-1.5 rounded-xl border-2 px-3 text-[13px] font-bold shadow-sm transition"
+                :class="recall ? 'border-bad bg-bad/10 text-bad' : 'border-ui-line bg-ui-surface hover:border-club/40'">
+                <x-ui.icon name="user-group" class="size-[18px]" />{{ __('Call-ups') }}
+                <x-ui.icon name="chevron-down" variant="micro" class="size-3.5 opacity-60 transition" ::class="recall === 'menu' && 'rotate-180'" />
+            </button>
+            <div x-show="recall === 'menu'" x-cloak x-transition.opacity.duration.100ms
+                class="absolute end-0 top-[calc(100%+6px)] z-30 w-[min(19rem,100%)] overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-2xl">
+                <div class="px-3 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wide text-ui-muted">{{ __('Undo call-ups') }}</div>
+                <button type="button" x-on:click="recall = null; $wire.recall('active')" @disabled(!$recallInfo['label'] || $recallInfo['active'] === 0)
+                    class="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-ui-raised disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent">
+                    <span class="comp-chip grid size-8 shrink-0 place-items-center rounded-lg" style="{{ \App\Support\CompetitionColors::style($recallInfo['color']) }}"><x-ui.icon name="user-minus" variant="micro" class="size-4" /></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-[13px] font-semibold">{{ __('Current line-up') }}</span>
+                        <span class="block truncate text-[11px] text-ui-muted">{{ $recallInfo['label'] }} · {{ trans_choice(':count footballer|:count footballers', $recallInfo['active'], ['count' => $recallInfo['active']]) }}</span>
+                    </span>
+                </button>
+                <button type="button" x-on:click="recall = 'confirm'" @disabled($recallInfo['all'] === 0)
+                    class="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-ui-raised disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent">
+                    <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-bad/10 text-bad"><x-ui.icon name="user-group" variant="micro" class="size-4" /></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-[13px] font-semibold">{{ __('All line-ups') }}</span>
+                        <span class="block text-[11px] text-ui-muted">{{ trans_choice(':count competition|:count competitions', $recallInfo['sets'], ['count' => $recallInfo['sets']]) }} · {{ trans_choice(':count footballer|:count footballers', $recallInfo['all'], ['count' => $recallInfo['all']]) }}</span>
+                    </span>
+                </button>
+                <div class="border-t border-ui-line px-3 py-2 text-[11px] leading-snug text-ui-muted">{{ __('Answers to the questions stay. Fitness of the players does not change.') }}</div>
+            </div>
+            </div>
+        </div>
+
+        {{-- Podsumowanie pozostałych ustawień: kondycja i pytania --}}
+        <div class="col-span-2 -mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5 text-[11px] text-ui-muted sm:col-span-3">
             @foreach ($tiredOptions as $value => $option)
-                <span x-show="prefs.tired === '{{ $value }}'" class="{{ $chip }}"><x-battery :bars="2" class="!h-2.5 !w-[18px]" />{{ $option['label'] }}</span>
+                <span x-show="prefs.tired === '{{ $value }}'" class="flex items-center gap-1.5"><x-battery :bars="2" class="!h-2.5 !w-[18px]" />{{ __('Tired: :option', ['option' => \Illuminate\Support\Str::lower($option['label'])]) }}</span>
             @endforeach
-            <span x-show="prefs.like_before" class="{{ $chip }}"><x-ui.icon name="arrow-path" variant="micro" class="size-3.5 text-club" />{{ __('Answer like before') }}</span>
-            <span x-show="prefs.sides === 'random'" class="{{ $chip }}"><x-ui.icon name="swords" class="size-3.5 text-orange-500" /><x-ui.icon name="shield" class="-ms-1 size-3.5 text-sky-500" />{{ __('Random sides') }}</span>
-        </span>
-        <span class="inline-flex shrink-0 items-center gap-1 text-club">{{ __('Settings') }}<x-ui.icon name="chevron-down" variant="micro" class="size-3.5 transition" ::class="open && 'rotate-180'" /></span>
-    </button>
+            <span x-show="prefs.like_before" class="flex items-center gap-1"><x-ui.icon name="arrow-path" variant="micro" class="size-3.5 text-club" />{{ __('Answer like before') }}</span>
+            <span x-show="prefs.sides === 'random'" class="flex items-center gap-1"><x-ui.icon name="swords" class="size-3.5 text-orange-500" /><x-ui.icon name="shield" class="-ms-1 size-3.5 text-sky-500" />{{ __('Random sides') }}</span>
+        </div>
+    </div>
+
+    {{-- Potwierdzenie cofnięcia wszystkich powołań --}}
+    <div x-show="recall === 'confirm'" x-cloak class="mx-3 mb-3 rounded-xl border border-bad/40 bg-bad/[0.07] p-3">
+        <div class="flex items-start gap-2">
+            <x-ui.icon name="exclamation-triangle" variant="mini" class="mt-0.5 size-5 text-bad" />
+            <div class="min-w-0">
+                <div class="text-[13px] font-bold">{{ __('Undo all call-ups?') }}</div>
+                <div class="text-[11px] leading-snug text-ui-muted">{{ trans_choice('You recall :count player from all line-ups. You can build new ones right away, e.g. with “Fill in everything”.|You recall :count players from all line-ups. You can build new ones right away, e.g. with “Fill in everything”.', $recallInfo['all'], ['count' => $recallInfo['all']]) }}</div>
+            </div>
+        </div>
+        <div class="mt-2.5 grid grid-cols-2 gap-2">
+            <button type="button" x-on:click="recall = null" class="h-9 rounded-lg border border-ui-line bg-ui-surface text-[13px] font-bold">{{ __('Cancel') }}</button>
+            <button type="button" x-on:click="recall = null; $wire.recall('all')" wire:loading.attr="disabled" wire:target="recall"
+                class="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-bad text-[13px] font-bold text-white disabled:opacity-60">
+                <x-ui.icon name="user-minus" variant="micro" class="size-4" />{{ __('Recall :count', ['count' => $recallInfo['all']]) }}
+            </button>
+        </div>
+    </div>
 
     <div x-show="open" x-cloak class="space-y-3 border-t border-ui-line/70 p-3">
         {{-- Skład: strategia dla każdej grupy rozgrywek i kolejność wypełniania --}}
