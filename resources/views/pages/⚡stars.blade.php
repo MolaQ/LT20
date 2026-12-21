@@ -408,9 +408,10 @@ new #[Layout('layouts::public')] class extends Component {
                 <table class="w-full min-w-[42rem] text-[13px]">
                     <thead class="border-b border-ui-line bg-ui-raised/60 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                         <tr>
-                            <th class="w-12 ps-4 pe-2 py-2 text-left">#</th>
+                            {{-- Miejsce i numer stoją w miejscu przy przewijaniu w bok (22.12.2026), żeby było widać, kogo dotyczą liczby --}}
+                            <th class="pin-cell award-head sticky start-0 z-10 w-12 min-w-12 max-w-12 ps-4 pe-2 py-2 text-left">#</th>
                             @foreach (['number' => ['Nr', __('Number'), 'text-center w-10'], 'name' => [__('Footballer'), __('Player and club'), 'text-left']] as $sortKey => [$short, $long, $align])
-                                <th class="{{ $align }} px-1.5 py-1.5" title="{{ $long }}">
+                                <th class="{{ $align }} {{ $sortKey === 'number' ? 'pin-cell award-head award-sticky sticky start-12 z-10' : '' }} px-1.5 py-1.5" title="{{ $long }}">
                                     <button type="button" wire:click="sortBy('{{ $sortKey }}')" class="{{ $sort === $sortKey ? 'text-club' : '' }} inline-flex items-center gap-1 uppercase hover:text-club">
                                         {{ $short }}@if ($sort === $sortKey)<span class="text-[11px]">{{ $dir === 'asc' ? '▲' : '▼' }}</span>@endif
                                     </button>
@@ -442,11 +443,13 @@ new #[Layout('layouts::public')] class extends Component {
                                     default => 'bg-ui-raised text-ui-muted ring-1 ring-ui-line',
                                 };
                             @endphp
-                            <tr wire:key="star-{{ $row['user_id'] }}-{{ $row['player_id'] }}" style="--i: {{ min($loop->index, 20) }}" class="{{ $mine ? 'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' : ($rival ? 'bg-sky-50 shadow-[inset_4px_0_0_#0ea5e9] dark:bg-sky-500/10' : '') }} transition-colors hover:bg-ui-raised/60">
-                                <td class="ps-3 pe-1.5 py-2">
+                            @php $pinTone = $mine ? 'pin-mine' : ($rival ? 'pin-rival' : ''); @endphp
+                            <tr wire:key="star-{{ $row['user_id'] }}-{{ $row['player_id'] }}" style="--i: {{ min($loop->index, 20) }}" class="{{ $mine ? 'bg-amber-50 dark:bg-amber-500/10' : ($rival ? 'bg-sky-50 dark:bg-sky-500/10' : '') }} transition-colors hover:bg-ui-raised/60">
+                                {{-- Pasek wyróżnienia na samej komórce: przyklejona komórka ma pełne tło i zakryłaby pasek wiersza --}}
+                                <td class="pin-cell {{ $pinTone }} {{ $mine ? 'shadow-[inset_4px_0_0_#f59e0b]' : ($rival ? 'shadow-[inset_4px_0_0_#0ea5e9]' : '') }} sticky start-0 z-10 w-12 min-w-12 max-w-12 ps-3 pe-1.5 py-2">
                                     <span class="{{ $medal }} grid size-7 place-items-center rounded-full text-[11px] font-black tabular-nums">{{ $row['rank'] }}</span>
                                 </td>
-                                <td class="px-1.5 py-1.5 text-center">
+                                <td class="pin-cell {{ $pinTone }} award-sticky sticky start-12 z-10 px-1.5 py-1.5 text-center">
                                     <span class="{{ $posTone[$row['position']->value] }} mx-auto grid size-8 place-items-center rounded-lg text-xs font-black tabular-nums shadow-sm ring-1 ring-black/10" title="{{ $row['position']->label() }}">{{ $row['number'] ?? '–' }}</span>
                                 </td>
                                 <td class="px-1.5 py-1.5">

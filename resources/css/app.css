@@ -1963,6 +1963,7 @@
  * Tabele wyścigu o nagrody (21.12.2026, pages::awards): nagłówek z pełnym tłem (przykrywa przewijane liczby),
  * cień kolumny drużyny (mocniejszy po przewinięciu) i poświata przy prawej krawędzi, dopóki jest co przewijać:
  * najmocniejsza w połowie wysokości; w ciemnym motywie jasna, w kolorze klubu (ciemny cień ginął na ciemnym tle).
+ * 22.12.2026: o około jedną czwartą słabsza (prośba o subtelniejszą).
  */
 .award-head {
     background: color-mix(in srgb, var(--ui-raised) 60%, var(--ui-surface));
@@ -1984,14 +1985,139 @@
     box-shadow: 10px 0 14px -8px rgb(0 0 0 / 0.7);
 }
 
-.award-edge {
+.award-edge,
+.scroll-edge {
     background:
-        radial-gradient(100% 42% at 100% 50%, rgb(15 23 42 / 0.38), transparent 100%),
-        linear-gradient(to left, rgb(15 23 42 / 0.16), rgb(15 23 42 / 0.05) 55%, transparent);
+        radial-gradient(100% 42% at 100% 50%, rgb(15 23 42 / 0.28), transparent 100%),
+        linear-gradient(to left, rgb(15 23 42 / 0.12), rgb(15 23 42 / 0.04) 55%, transparent);
 }
 
-.dark .award-edge {
+.dark .award-edge,
+.dark .scroll-edge,
+.scroll-edge.scroll-edge--light {
     background:
-        radial-gradient(100% 42% at 100% 50%, color-mix(in srgb, var(--club-primary-dark) 55%, transparent), transparent 100%),
-        linear-gradient(to left, color-mix(in srgb, var(--club-primary-dark) 18%, transparent), color-mix(in srgb, var(--club-primary-dark) 6%, transparent) 55%, transparent);
+        radial-gradient(100% 42% at 100% 50%, color-mix(in srgb, var(--club-primary-dark) 42%, transparent), transparent 100%),
+        linear-gradient(to left, color-mix(in srgb, var(--club-primary-dark) 14%, transparent), color-mix(in srgb, var(--club-primary-dark) 5%, transparent) 55%, transparent);
+}
+
+/*
+ * Ta sama poświata przy wszystkich obszarach przewijanych w bok na telefonie (22.12.2026, resources/js/scroll-edge.js):
+ * warstwa w body, ustawiana nad prawą krawędzią obszaru, widoczna (is-on), dopóki jest co przewijać.
+ */
+.scroll-edge {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.scroll-edge.is-on {
+    opacity: 1;
+}
+
+/* Na ciemnym tle (też w jasnym motywie, np. granatowy pasek rozgrywek) jasna poświata musi być mocniejsza. */
+.scroll-edge.scroll-edge--light {
+    background:
+        radial-gradient(100% 60% at 100% 50%, color-mix(in srgb, var(--club-primary-dark) 52%, transparent), transparent 100%),
+        linear-gradient(to left, color-mix(in srgb, var(--club-primary-dark) 22%, transparent), transparent);
+}
+
+/* Lewa poświata to lustro prawej (gradient i strzałka). */
+.scroll-edge--left {
+    scale: -1 1;
+}
+
+/* Subtelna strzałka na środku widocznej części każdej poświaty, lekko pulsuje; naciśnięcie przesuwa obszar.
+ * Przycisk ma większe pole dotyku niż sama strzałka. Bez ruchu przy „ogranicz ruch”. */
+.scroll-edge__arrow {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: 32px;
+    height: 44px;
+    margin-top: -22px;
+    padding: 0;
+    border: 0;
+    background: none;
+    pointer-events: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.scroll-edge.is-on .scroll-edge__arrow {
+    pointer-events: auto;
+}
+
+.scroll-edge__arrow::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 3px;
+    width: 13px;
+    height: 13px;
+    margin-top: -6.5px;
+    background: rgb(15 23 42 / 0.5);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M7.2 4.2a1 1 0 0 1 1.4 0l5.1 5.1a1 1 0 0 1 0 1.4l-5.1 5.1a1 1 0 1 1-1.4-1.4L11.6 10 7.2 5.6a1 1 0 0 1 0-1.4Z'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M7.2 4.2a1 1 0 0 1 1.4 0l5.1 5.1a1 1 0 0 1 0 1.4l-5.1 5.1a1 1 0 1 1-1.4-1.4L11.6 10 7.2 5.6a1 1 0 0 1 0-1.4Z'/%3E%3C/svg%3E") center / contain no-repeat;
+    animation: scroll-edge-nudge 1.6s ease-in-out infinite;
+}
+
+.dark .scroll-edge__arrow::after,
+.scroll-edge--light .scroll-edge__arrow::after {
+    background: rgb(255 255 255 / 0.75);
+}
+
+@keyframes scroll-edge-nudge {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scroll-edge__arrow::after { animation: none; }
+}
+
+/*
+ * Kolumny stojące w miejscu przy przewijaniu w bok (22.12.2026): numer w „Mój klub”, miejsce i numer w „Gwiazdach
+ * gry”. Komórka ma pełne tło, a pasek co drugi wiersz, podświetlenie sortowania i barwa wyróżnionego wiersza (mój,
+ * rywal) leżą na nim jako warstwy, żeby przewijane liczby pod spodem nie prześwitywały.
+ */
+.pin-cell {
+    --pin-tint: transparent;
+    --pin-sort: transparent;
+    background-color: var(--ui-surface);
+    background-image: linear-gradient(var(--pin-sort), var(--pin-sort)), linear-gradient(var(--pin-tint), var(--pin-tint));
+}
+
+.pin-cell.pin-odd {
+    --pin-tint: rgb(250 250 250 / 0.8);
+}
+
+.dark .pin-cell.pin-odd {
+    --pin-tint: rgb(255 255 255 / 0.03);
+}
+
+.pin-cell.pin-sorted {
+    --pin-sort: color-mix(in srgb, var(--ui-club) 7%, transparent);
+}
+
+.pin-cell.pin-mine {
+    --pin-tint: #fffbeb;
+}
+
+.dark .pin-cell.pin-mine {
+    --pin-tint: color-mix(in srgb, #f59e0b 10%, transparent);
+}
+
+.pin-cell.pin-rival {
+    --pin-tint: #f0f9ff;
+}
+
+.dark .pin-cell.pin-rival {
+    --pin-tint: color-mix(in srgb, #0ea5e9 10%, transparent);
+}
+
+.pin-cell.award-head {
+    background-color: color-mix(in srgb, var(--ui-raised) 60%, var(--ui-surface));
 }
