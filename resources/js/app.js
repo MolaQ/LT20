@@ -420,6 +420,118 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    // Przycisk „przytrzymaj, żeby potwierdzić” (20.12.2026, x-ui.hold-btn) dla akcji, których nie da się cofnąć
+    // (usunięcie sezonu, rozgrywek, listy drużyn…). Zwykłe stuknięcie tylko podpowiada, żeby przytrzymać; po pełnym
+    // przytrzymaniu przycisk wysyła zdarzenie held (x-on:held="$wire.delete()"). Działa palcem, myszą i klawiszem Enter/Spacja.
+    Alpine.data('uiHold', (duration = 1000) => ({
+        progress: 0,
+        hint: false,
+        busy: false,
+        frame: null,
+        startedAt: 0,
+        start(event) {
+            if (this.busy || (event.button !== undefined && event.button !== 0)) {
+                return;
+            }
+            this.hint = false;
+            this.startedAt = performance.now();
+            const tick = (now) => {
+                this.progress = Math.min(1, (now - this.startedAt) / duration);
+                if (this.progress >= 1) {
+                    this.frame = null;
+                    this.busy = true;
+                    vibrate(30);
+                    this.$refs.hold.dispatchEvent(new CustomEvent('held', { bubbles: true }));
+                    setTimeout(() => {
+                        this.busy = false;
+                        this.progress = 0;
+                    }, 1500);
+                    return;
+                }
+                this.frame = requestAnimationFrame(tick);
+            };
+            this.frame = requestAnimationFrame(tick);
+        },
+        stop() {
+            if (this.frame) {
+                cancelAnimationFrame(this.frame);
+                this.frame = null;
+                // Puszczone za wcześnie: podpowiedź zamiast akcji.
+                if (this.progress < 1) {
+                    this.hint = true;
+                    this.progress = 0;
+                }
+            }
+        },
+    }));
+
+    // Pole „Rywal” z podpowiedziami (20.12.2026, x-rival-picker) zamiast <datalist>, który na telefonach działa różnie
+    // (iOS pokazuje podpowiedzi tylko nad klawiaturą, Android gubi je po odświeżeniu Livewire). Szukamy po początku
+    // dowolnego słowa nazwy albo skrótu, bez wielkości liter i polskich znaków („leg”, „wars”, „lks”, „gornik”).
+    // Wartość idzie do Livewire przez entangle bez żądania przy każdej literze; dopiero wybór z listy albo wyjście
+    // z pola wysyła ją od razu, gdy live = true (formularz kolejki pokazuje wtedy barwy albo „Nowy rywal”).
+    Alpine.data('rivalPicker', (rivals, value, live = false) => {
+        const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').trim();
+        const list = rivals.map((r) => ({ ...r, key: norm(r.name), words: norm(r.name + ' ' + (r.short || '')).split(/[\s\-.]+/) }));
+
+        return {
+            value,
+            open: false,
+            active: 0,
+            sent: null,
+            get hits() {
+                const q = norm(this.value);
+                if (q === '') {
+                    return list.slice(0, 8);
+                }
+                const hits = list
+                    .filter((r) => r.key.startsWith(q) || r.words.some((w) => w.startsWith(q)) || (q.length > 2 && r.key.includes(q)))
+                    .sort((a, b) => (b.key.startsWith(q) ? 1 : 0) - (a.key.startsWith(q) ? 1 : 0));
+                // Wpisana dokładnie nazwa z bazy: lista nie jest już potrzebna.
+                return hits.length === 1 && hits[0].key === q ? [] : hits.slice(0, 8);
+            },
+            init() {
+                this.sent = this.value;
+            },
+            typed() {
+                this.open = true;
+                this.active = 0;
+            },
+            move(step) {
+                this.open = true;
+                const n = this.hits.length;
+                if (n) {
+                    this.active = (this.active + step + n) % n;
+                }
+            },
+            pick(rival) {
+                this.value = rival.name;
+                this.open = false;
+                this.commit();
+            },
+            clear() {
+                this.value = '';
+                this.open = true;
+                this.$refs.field.focus();
+            },
+            // Wyjście z pola: chwila zwłoki, żeby stuknięcie w podpowiedź zdążyło ją wybrać.
+            blur() {
+                setTimeout(() => {
+                    if (this.$refs.field !== document.activeElement) {
+                        this.open = false;
+                        this.commit();
+                    }
+                }, 180);
+            },
+            commit() {
+                if (live && this.value !== this.sent) {
+                    this.sent = this.value;
+                    this.$wire.$refresh();
+                }
+            },
+        };
+    });
+
     // Arkusz od dołu: otwierany zdarzeniem, zamykany tłem, klawiszem Esc albo przeciągnięciem w dół.
     // Przeciągać można cały arkusz (palcem, gdy jego treść jest przewinięta do góry) albo uchwyt (myszą).
     // Gdy arkusz jest otwarty, strona pod nim się nie przewija.

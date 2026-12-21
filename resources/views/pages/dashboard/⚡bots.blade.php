@@ -343,7 +343,7 @@ new class extends Component {
                             <div class="flex items-center justify-end gap-1">
                                 @if ($bot->isRenamed())
                                     <x-ui.btn variant="ghost" size="sm" icon="arrow-uturn-left" inset="top bottom"
-                                        wire:click="resetName({{ $bot->id }})" :aria-label="__('Restore default name')" />
+                                        wire:click="resetName({{ $bot->id }})" wire:confirm="{{ __('Restore the default name of this bot?') }}" :aria-label="__('Restore default name')" />
                                 @endif
                                 <x-ui.btn variant="ghost" size="sm" icon="pencil-square" inset="top bottom"
                                     wire:click="edit({{ $bot->id }})" :aria-label="__('Edit')" />

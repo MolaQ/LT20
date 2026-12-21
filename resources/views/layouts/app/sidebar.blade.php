@@ -40,25 +40,25 @@
             $item('arrows-up-down', 'dashboard.next-season', __('Next season list')),
             $item('star', 'dashboard.hall-of-fame', __('Hall of Fame')),
         ]],
-        ['players', __('Players'), $canRoles || $canRequests || $canSeasons, [
+        ['players', __('Players'), $canRoles || $canRequests || $canSeasons || $canX, [
             $item('users', 'dashboard.users', __('Users'), show: $canRoles),
             $item('cpu-chip', 'dashboard.automats', __('Automats'), show: $canRoles),
             $item('hand-raised', 'dashboard.friendlies', __('Friendlies'), show: $canRoles),
             $item('user', 'dashboard.bots', __('Bots'), show: $canSeasons),
-            $item('shield-check', 'dashboard.crests', __('Team crests'), show: $canSeasons),
             $item('identification', 'dashboard.team-requests', __('Team requests'), badge: $requests, show: $canRequests),
             $item('envelope', 'dashboard.messages', __('Messages'), badge: $messages, show: $canRoles),
             $item('banknotes', 'dashboard.payments', __('Payments'), show: $canRoles),
+            // Konta graczy na X (14.12.2026): Admin wpisuje login w Użytkownikach (kolumna X, 20.12.2026), osobna strona
+            // tylko dla osób z samym uprawnieniem x-verify, które Użytkowników nie widzą.
+            $item('link', 'dashboard.x-accounts', __('X accounts'), show: $canX && ! $canRoles),
         ]],
-        ['content', __('Content and marketing'), $canNews || $canSeasons || $canRoles || $canX, [
+        ['content', __('Content and marketing'), $canNews || $canSeasons || $canRoles, [
             $item('newspaper', 'dashboard.news', __('News'), show: $canNews),
             // Grafiki i publikacje (06.12.2026): jedno miejsce z galerią i kolejką; osobne strony grafik tylko dla tych,
             // którzy nie widzą mediów (galeria wczytuje je w tle, więc trasy zostają).
             $item('megaphone', 'dashboard.social', __('Graphics and posts'), show: $canRoles),
             // Publikacja na X (11.12.2026): ręczna kolejka grafik po kolejce i promocji (App\Support\XQueue).
             $item('paper-airplane', 'dashboard.x-queue', __('Publishing on X'), show: $canRoles),
-            // Konta graczy na X (14.12.2026): weryfikacja loginów do oznaczeń w postach.
-            $item('link', 'dashboard.x-accounts', __('X accounts'), show: $canX),
             $item('photo', 'dashboard.matchday-graphics', __('Matchday graphics'), show: $canSeasons && ! $canRoles),
             $item('star', 'dashboard.player-graphics', __('Player graphics'), show: $canSeasons && ! $canRoles),
             // Grafiki promocyjne (09.12.2026) dla wszystkich z sezonami: format (4:5, 1:1, 9:16, 1.91:1) wybiera się na stronie.
@@ -73,6 +73,8 @@
             $item('squares-2x2', 'dashboard.modules', __('Modules')),
             $item('users', 'dashboard.lech-squad', __('Lech squad')),
             $item('fire', 'dashboard.rivals', __('Rivals')),
+            // Herby drużyn (20.12.2026): wygląd gry, więc przy rywalach i kolorach rozgrywek.
+            $item('shield-check', 'dashboard.crests', __('Team crests')),
             $item('swatch', 'dashboard.competition-colors', __('Competition colours')),
         ]],
         ['system', __('System'), $canRoles || $canLogs, [
@@ -105,7 +107,7 @@
     @php
         // Menu boczne w granacie „Bułgarska nocą” (te same kolory co belki strony, z panelu „Kolory strony”).
         $link = fn (bool $active) => [
-            'flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium transition',
+            'flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-[15px] font-medium transition lg:py-2 lg:text-sm',
             $active ? 'bg-white/15 font-semibold text-white shadow-sm ring-1 ring-white/10' : 'text-white/70 hover:bg-white/10 hover:text-white',
         ];
         // Nazwa bieżącego działu do górnego paska (pozycja menu z aktywną trasą).
@@ -203,12 +205,20 @@
         </aside>
 
         <div class="min-w-0 flex-1">
-            {{-- Pasek na telefonie: menu i znak --}}
-            <header class="sticky top-0 z-30 flex items-center gap-3 border-b border-ui-line bg-ui-surface/95 px-4 py-2.5 backdrop-blur lg:hidden">
-                <button type="button" class="grid size-9 place-items-center rounded-xl hover:bg-ui-raised" @click="nav = true" aria-label="{{ __('Menu') }}">
+            {{-- Pasek na telefonie (20.12.2026): menu, bieżący dział (jak na komputerze), szukanie w menu i plakietka powiadomień. --}}
+            <header class="sticky top-0 z-30 flex items-center gap-2 border-b border-ui-line bg-ui-surface/95 px-3 py-2 backdrop-blur lg:hidden">
+                <button type="button" class="relative grid size-10 shrink-0 place-items-center rounded-xl hover:bg-ui-raised" @click="nav = true" aria-label="{{ __('Menu') }}">
                     <x-ui.icon name="bars-2" class="size-5" />
+                    @if ($alerts + $messages + $requests)<span class="absolute end-1.5 top-1.5 size-2.5 rounded-full bg-bad ring-2 ring-ui-surface"></span>@endif
                 </button>
-                <x-lechtyper-logo :href="route('dashboard')" />
+                <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-club/10 text-club"><x-ui.icon :name="$currentIcon" variant="mini" class="size-4" /></span>
+                <span class="min-w-0 flex-1 truncate font-semibold">{{ $currentLabel }}</span>
+                <button type="button" class="grid size-10 shrink-0 place-items-center rounded-xl text-ui-muted hover:bg-ui-raised hover:text-ui-ink" @click="nav = true; $nextTick(() => $refs.panelSearch.focus())" aria-label="{{ __('Search the panel') }}">
+                    <x-ui.icon name="magnifying-glass" class="size-5" />
+                </button>
+                <a href="{{ route('home') }}" class="grid size-10 shrink-0 place-items-center rounded-xl text-ui-muted hover:bg-ui-raised hover:text-ui-ink" aria-label="{{ __('Public site') }}" title="{{ __('Public site') }}">
+                    <x-ui.icon name="globe-alt" class="size-5" />
+                </a>
             </header>
 
             {{-- Górny pasek na komputerze: bieżący dział, strona publiczna, konto. --}}

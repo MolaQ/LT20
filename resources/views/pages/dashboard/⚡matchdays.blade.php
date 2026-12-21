@@ -626,6 +626,22 @@ new class extends Component {
                     <x-ui.text class="text-sm">{{ __('Matchdays follow the match dates. Tips, squads and answers move with their match.') }}</x-ui.text>
                 </div>
             @endif
+            {{-- Telefon (20.12.2026): pasek numerów kolejek nad kartami, stuknięcie przewija do karty. Kolor = stan kolejki. --}}
+            <nav class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:hidden" aria-label="{{ __('Matchdays') }}">
+                @foreach ($this->matchdays as $matchday)
+                    @php
+                        $chipPlayed = $matchday->status === \App\Enums\MatchdayStatus::Played;
+                        $chipUrgent = !$chipPlayed && $matchday->kickoff_at && now()->gte($matchday->kickoff_at) && $matchday->status !== \App\Enums\MatchdayStatus::Postponed;
+                    @endphp
+                    <a href="#kolejka-{{ $matchday->number }}" @class([
+                        'grid size-10 shrink-0 place-items-center rounded-xl font-display text-lg font-black ring-1 transition active:scale-95',
+                        'bg-good/15 text-good ring-good/30' => $chipPlayed,
+                        'bg-bad/15 text-bad ring-bad/40' => $chipUrgent,
+                        'bg-club text-club-ink ring-club' => !$chipPlayed && !$chipUrgent && $next && $next->id === $matchday->id,
+                        'bg-ui-surface text-ui-ink ring-ui-line' => !$chipPlayed && !$chipUrgent && !($next && $next->id === $matchday->id),
+                    ]) title="{{ $matchday->opponent ?: __('No match yet.') }}">{{ $matchday->number }}</a>
+                @endforeach
+            </nav>
             <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 @foreach ($this->matchdays as $matchday)
                     @php
@@ -665,8 +681,8 @@ new class extends Component {
                         $stateLabels = ['done' => __('Done'), 'todo' => __('To do'), 'urgent' => __('Needs attention'), 'wait' => __('Waiting')];
                         $stripe = filled($matchday->opponent) ? \App\Models\Rival::stripe(\App\Models\Rival::colorsFor($matchday->opponent)) : '';
                     @endphp
-                    <article wire:key="matchday-card-{{ $matchday->id }}" @class([
-                        'flex flex-col overflow-hidden rounded-2xl border bg-ui-surface transition hover:shadow-lg',
+                    <article wire:key="matchday-card-{{ $matchday->id }}" id="kolejka-{{ $matchday->number }}" @class([
+                        'flex scroll-mt-20 flex-col overflow-hidden rounded-2xl border bg-ui-surface transition hover:shadow-lg',
                         'border-club ring-2 ring-club/30' => $isNext,
                         'border-ui-line' => !$isNext,
                     ])>
@@ -699,7 +715,8 @@ new class extends Component {
                             $doneSteps = count(array_keys($stepStates, 'done', true));
                             $progressTone = $doneSteps === count($steps) ? 'bg-good' : (in_array('urgent', $stepStates, true) ? 'bg-bad' : 'bg-club');
                         @endphp
-                        <div class="mx-4 mt-4 rounded-xl bg-ui-raised/60 px-3 py-2.5 ring-1 ring-ui-line">
+                        {{-- Rozegrana kolejka na telefonie: bez paska postępu i kroków (wynik jest w głowie karty), krótsza lista. --}}
+                        <div @class(['mx-4 mt-4 rounded-xl bg-ui-raised/60 px-3 py-2.5 ring-1 ring-ui-line', 'hidden md:block' => $played])>
                             <div class="mb-1.5 flex items-center justify-between text-xs">
                                 <span class="font-semibold text-ui-muted">{{ __('Matchday progress') }}</span>
                                 <span class="font-bold tabular-nums">{{ $doneSteps }}/{{ count($steps) }}</span>
@@ -709,7 +726,7 @@ new class extends Component {
                             </div>
                         </div>
 
-                        <ol class="space-y-3 px-4 py-4">
+                        <ol @class(['space-y-3 px-4 py-4', 'hidden md:block' => $played])>
                             @foreach ($steps as [$state, $title, $detail])
                                 <li class="flex items-start gap-3">
                                     <span class="{{ $dotColors[$state] }} mt-1.5 size-2.5 shrink-0 rounded-full" title="{{ $stateLabels[$state] }}"></span>
@@ -747,10 +764,10 @@ new class extends Component {
                             {{-- Grafika przed meczem na Facebooka (kampania, 18.11.2026): post i relacja do pobrania --}}
                             @if ($matchday->isFilled() && !$played)
                                 <x-ui.btn size="sm" variant="ghost" icon="photo" :href="route('dashboard.matchday-graphic', [$matchday, 'post'])" :title="__('Graphic for a Facebook post (1080×1350)')">
-                                    {{ __('Post graphic') }}
+                                    <span class="hidden sm:inline">{{ __('Post graphic') }}</span>
                                 </x-ui.btn>
                                 <x-ui.btn size="sm" variant="ghost" icon="device-phone-mobile" :href="route('dashboard.matchday-graphic', [$matchday, 'story'])" :title="__('Graphic for a story (1080×1920)')">
-                                    {{ __('Story') }}
+                                    <span class="hidden sm:inline">{{ __('Story') }}</span>
                                 </x-ui.btn>
                             @endif
                         </div>
@@ -804,8 +821,8 @@ new class extends Component {
 
             @if ($mode === 'edit')
                 {{-- Dane meczu kolejki: zapis zmienia mecz w kalendarzu Lecha i kolejkę, typy graczy zostają --}}
-                <x-ui.input wire:model.live.debounce.400ms="opponent" :label="__('Opponent')" placeholder="Legia Warszawa" list="rival-names" />
-                @include('partials.rival-names')
+                {{-- Rywal z podpowiedziami po pierwszych literach; barwy albo „Nowy rywal” pokazują się po wyborze lub wyjściu z pola. --}}
+                <x-rival-picker model="opponent" live />
                 {{--
                     Rywal z bazy: pasek barw i skrót do edycji. Nowy rywal (brak w bazie): barwy wybiera się od razu tutaj
                     (do trzech kolorów) i zapisuje jednym przyciskiem, bez wychodzenia z formularza kolejki.
