@@ -9,6 +9,7 @@ use App\Support\Comeback;
 use App\Support\Players;
 use App\Support\Premium;
 use App\Support\Referrals;
+use App\Support\RequestMemory;
 use App\Support\Seo;
 use App\Translation\ClubTranslator;
 use Carbon\CarbonImmutable;
@@ -16,6 +17,7 @@ use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Translation\Translator;
@@ -57,6 +59,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Opis i obrazek strony (App\Support\Seo) nie przechodzą na następne żądanie (kolejka, testy).
         $this->app->terminating(fn () => Seo::reset());
+
+        // Każde zadanie z kolejki zaczyna ze świeżymi ustawieniami, także w stale działającym workerze (22.12.2026).
+        Queue::before(fn () => RequestMemory::flush());
 
         // Nowe konto po potwierdzeniu adresu e-mail dostaje rolę User, od razu trafia na listę sezonu i dostaje premium na start,
         // a zapraszający premium za każdą trójkę potwierdzonych zaproszonych. Nowy gracz dostaje też mail powitalny (WelcomeGuide).

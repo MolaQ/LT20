@@ -3,7 +3,6 @@
 namespace App\Actions\Results;
 
 use App\Actions\Competitions\DrawNextSwissRound;
-use App\Actions\Seasons\AwardHallOfFame;
 use App\Enums\MatchdayStatus;
 use App\Enums\SeasonStatus;
 use App\Models\Matchday;
@@ -11,6 +10,7 @@ use App\Support\Audit;
 use App\Support\LegendsLeague;
 use App\Support\MatchReport;
 use App\Support\Push;
+use App\Support\RecalcSteps;
 use App\Support\SystemFeed;
 use App\Support\TipRules;
 use Closure;
@@ -82,12 +82,13 @@ class SaveMatchdayResult
      * Przeliczenie kolejki: status „rozegrana”, punkty i mecze.
      *
      * $progress (opcjonalnie): fn(int $procent, string $etap) do paska postępu przy przeliczeniu w tle (Jobs\RecalculateMatchday).
+     * $finish = false: bez kroków po rozliczeniu (Hall of Fame, statystyki, odznaki, kontrola), robi je Jobs\FinishMatchday.
      *
      * @return array{teams: int, fixtures: int, eliminated: int, swiss: int}
      *
      * @throws DomainException
      */
-    public function recalculate(Matchday $matchday, ?Closure $progress = null): array
+    public function recalculate(Matchday $matchday, ?Closure $progress = null, bool $finish = true): array
     {
         $progress ??= fn (int $percent, string $label) => null;
 
@@ -99,8 +100,12 @@ class SaveMatchdayResult
 
         $wasPlayed = $matchday->status === MatchdayStatus::Played;
 
+        // Do trzech prób: zakleszczenie bazy (np. gracz zapisuje coś w tej samej chwili) cofa całość i liczy od nowa.
+        // Kolejka z bazy w każdej próbie, bo po cofnięciu model w pamięci miałby już status „rozegrana”.
         $stats = DB::transaction(function () use ($matchday, $progress, $wasPlayed): array {
-            $matchday->update(['status' => MatchdayStatus::Played]);
+            Matchday::findOrFail($matchday->id)->update(['status' => MatchdayStatus::Played]);
+            // Lista kroków po rozliczeniu zapisuje się razem z punktami, więc po awarii wiadomo, co dokończyć.
+            RecalcSteps::open($matchday->id);
 
             $progress(15, __('Scoring teams and matches'));
             $stats = $this->score->handle($matchday->fresh());
@@ -135,19 +140,19 @@ class SaveMatchdayResult
             );
 
             return $stats;
-        });
+        }, 3);
+        $matchday->refresh();
 
         // Pierwsze przeliczenie: wynik i punkty na telefony graczy (po zapisie w bazie, w kolejce zadań).
         if (! $wasPlayed) {
-            Push::results($matchday->refresh());
+            Push::results($matchday);
         }
 
-        // Hall of Fame na bieżąco: punkty za mecze sezonu (tytuły i trofea dopiero po jego zakończeniu).
-        // Po zatwierdzeniu punktów, we własnej transakcji (22.12.2026): przeliczenie całego sezonu HoF nie wydłuża
-        // głównej transakcji, więc baza krócej trzyma blokady tabel, a gracze nie czekają przy typowaniu.
-        // Błąd tutaj nie cofa punktów kolejki; ponowne przeliczenie kolejki policzy HoF od nowa.
-        $progress(85, __('Updating Hall of Fame'));
-        app(AwardHallOfFame::class)->handle($matchday->season);
+        // Hall of Fame, Gwiazdy gry, statystyki, odznaki i kontrola poprawności: po zatwierdzeniu punktów, każdy krok osobno
+        // (22.12.2026). Baza krócej trzyma blokady tabel, a błąd kroku nie cofa punktów i jest ponawiany (matchday:resume).
+        if ($finish) {
+            RecalcSteps::run($matchday->id, $progress);
+        }
 
         return $stats;
     }
