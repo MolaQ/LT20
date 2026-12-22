@@ -507,6 +507,8 @@ class Squad
         $cleanGk = Designation::value('clean_sheet_goalkeeper');
         $cleanDf = Designation::value('clean_sheet_defender');
         $totals = [];
+        // Dorobek wyborów do zapisu jednym zapytaniem na paczkę (BulkUpdate, 22.12.2026) zamiast UPDATE dla każdego wyboru.
+        $updates = [];
 
         foreach ($picks as $pick) {
             $club = self::clubKey($pick->user_id, $pick->bot_id);
@@ -518,7 +520,7 @@ class Squad
             $stored = isset($friendlies[$club][$set])
                 ? ['goals' => 0, 'assists' => 0, 'own_goals' => 0, 'clean_sheet' => null, 'yellow' => 0, 'red' => false, 'attack' => 0, 'defense' => 0] + $values
                 : $values;
-            $pick->update($stored);
+            $updates[$pick->id] = $stored;
 
             $total = $totals[$club][$set] ?? ['attack' => 0, 'defense' => 0, 'own_goals' => 0, 'experience' => 0.0, 'yellow' => 0, 'red' => 0, 'card_points' => 0];
 
@@ -533,6 +535,8 @@ class Squad
             }
             $totals[$club][$set] = $total;
         }
+
+        BulkUpdate::byId('designated_players', $updates);
 
         return $totals;
     }
