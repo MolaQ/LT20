@@ -105,6 +105,10 @@ final class AdminAlerts
                 continue;
             }
 
+            if ($played) {
+                array_push($alerts, ...self::recalculation($matchday, $label, $season));
+            }
+
             // Szkic przed pierwszym gwizdkiem: gracze go nie widzą, trzeba ułożyć pytania i opublikować.
             if ($matchday->is_draft && ! $played && ! $started) {
                 $alerts[] = self::alert(self::WARNING, 'megaphone', __(':matchday: publish the draft', ['matchday' => $label]), __('Players do not see the matchday and cannot tip until you publish it.'), 'dashboard.matchday-wizard');
@@ -127,6 +131,43 @@ final class AdminAlerts
 
         if ($matchdays->count() >= Matchday::PER_SEASON && $matchdays->every(fn ($m) => $m->status === MatchdayStatus::Played)) {
             $alerts[] = self::alert(self::WARNING, 'flag', __('All matchdays are played: finish the season'), __('Finishing saves the final tables and Hall of Fame points.'), 'dashboard.seasons');
+        }
+
+        return $alerts;
+    }
+
+    /**
+     * Rozliczona kolejka (RecalcSteps): przerwane kroki (akcja: dokończ) i niezgodności z kontroli poprawności.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function recalculation(Matchday $matchday, string $label, Season $season): array
+    {
+        $state = RecalcSteps::state($matchday->id);
+        $params = ['season' => $season->id, 'matchday' => $matchday->number];
+        $alerts = [];
+
+        if ($state !== null && RecalcSteps::interrupted($state)) {
+            $alerts[] = self::alert(
+                self::WARNING,
+                'arrow-path',
+                __(':matchday: finish the recalculation', ['matchday' => $label]),
+                trim(__('The points are counted. Still to do: :steps.', ['steps' => implode(', ', array_map(RecalcSteps::label(...), $state['pending']))]).' '.$state['error']),
+                'dashboard.results',
+                $params,
+                ['method' => 'resumeRecalculation', 'arg' => $matchday->id, 'label' => __('Finish now')],
+            );
+        }
+
+        if ($state !== null && $state['issues'] !== []) {
+            $alerts[] = self::alert(
+                self::DANGER,
+                'exclamation-triangle',
+                __(':matchday: the check found differences', ['matchday' => $label]),
+                implode(', ', array_map(MatchdayCheck::label(...), array_keys($state['issues']), $state['issues'])).'. '.__('Recalculate the matchday again.'),
+                'dashboard.results',
+                $params,
+            );
         }
 
         return $alerts;

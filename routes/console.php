@@ -10,6 +10,7 @@ use App\Support\MatchPreview;
 use App\Support\MatchRecap;
 use App\Support\Premium;
 use App\Support\Push;
+use App\Support\RecalcSteps;
 use App\Support\RecapMail;
 use App\Support\SocialAutoPost;
 use App\Support\SocialSchedules;
@@ -58,6 +59,13 @@ if (config('queue.via_scheduler') && config('queue.default') !== 'sync') {
         ->withoutOverlapping(15)
         ->runInBackground();
 }
+
+// Przerwane przeliczenie kolejki (App\Support\RecalcSteps, 22.12.2026): dokańcza Hall of Fame, statystyki, odznaki i kontrolę.
+Artisan::command('matchday:resume', function () {
+    $this->info('Matchdays finished: '.RecalcSteps::resumeStale());
+})->purpose('Finish the steps after a matchday recalculation that were interrupted');
+
+Schedule::command('matchday:resume')->everyFiveMinutes()->withoutOverlapping(15);
 
 // Powiadomienia push (App\Support\Push): „typowanie otwarte” i przypomnienie 2 godziny przed pierwszym gwizdkiem.
 Artisan::command('push:matchdays', function () {

@@ -21,6 +21,9 @@ final class RecalcProgress
     /** Po tylu sekundach w kolejce panel proponuje przeliczenie od razu, bez workera (13.12.2026). */
     public const STALL_AFTER = 90;
 
+    /** Przeliczenie bez znaku życia tak długo zostało przerwane (blokada kolejki już wygasła), można zacząć od nowa. */
+    public const DEAD_AFTER = RecalcSteps::LOCK_SECONDS + 30;
+
     /**
      * Magazyn plikowy, a nie domyślny: przeliczenie działa w transakcji bazy, więc wpisy do cache w bazie
      * byłyby widoczne dopiero po jej końcu i pasek stałby w miejscu.
@@ -49,13 +52,20 @@ final class RecalcProgress
 
     /**
      * Zadanie czeka w kolejce dłużej niż STALL_AFTER: worker albo cron na serwerze nie działa (13.12.2026, kolejka 6
-     * stała na „Czeka w kolejce”). Panel pokazuje wtedy przycisk przeliczenia od razu (runNow).
+     * stała na „Czeka w kolejce”) albo przeliczenie zostało przerwane w trakcie (serwer zabił proces, 22.12.2026).
+     * Panel pokazuje wtedy przycisk przeliczenia od razu (runNow).
      */
     public static function stalled(int $matchdayId): bool
     {
         $progress = self::get($matchdayId);
 
-        return ($progress['status'] ?? null) === 'queued' && time() - (int) ($progress['at'] ?? time()) >= self::STALL_AFTER;
+        $silent = time() - (int) ($progress['at'] ?? time());
+
+        return match ($progress['status'] ?? null) {
+            'queued' => $silent >= self::STALL_AFTER,
+            'running' => $silent >= self::DEAD_AFTER,
+            default => false,
+        };
     }
 
     /**
@@ -70,7 +80,9 @@ final class RecalcProgress
         self::set($matchdayId, 3, __('Recalculating without the queue'));
 
         try {
-            app()->call([new RecalculateMatchday($matchdayId), 'handle']);
+            $job = new RecalculateMatchday($matchdayId);
+            $job->inline = true;
+            app()->call([$job, 'handle']);
         } catch (Throwable $e) {
             report($e);
             self::set($matchdayId, 100, __('Stopped'), 'failed', __('Recalculation failed. Details are in the logs.'));

@@ -11,18 +11,17 @@ use App\Models\Matchday;
 use App\Models\SeasonTeam;
 use App\Models\TeamScore;
 use App\Models\Tip;
-use App\Support\Badges;
+use App\Support\BulkUpdate;
 use App\Support\EuropeanCup;
 use App\Support\Friendlies;
-use App\Support\GameStars;
 use App\Support\LegendsLeague;
 use App\Support\PageCache;
-use App\Support\PlayerStats;
 use App\Support\Questions;
 use App\Support\Scoring;
 use App\Support\SeasonArchive;
 use App\Support\Squad;
 use DomainException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -61,12 +60,7 @@ class ScoreMatchday
             PageCache::flush();
             // Gotowe dane sezonu (season_archives) do policzenia od nowa.
             SeasonArchive::forget($matchday->season_id);
-            // Gwiazdy gry: gotowe sumy zawodników sezonu po zatwierdzeniu wyników.
-            DB::afterCommit(fn () => GameStars::rebuild($matchday->season_id));
-            // Statystyki sezonu gracza liczone od razu (zamiast przy pierwszym wejściu na /tips).
-            DB::afterCommit(fn () => PlayerStats::warm($matchday->season_id));
-            // Odznaki graczy (po Gwiazdach gry, bo „Łowca talentów” liczy gole z ich sum).
-            DB::afterCommit(fn () => Badges::rebuild($matchday));
+            // Hall of Fame, Gwiazdy gry, statystyki i odznaki: osobne kroki po zatwierdzeniu punktów (Support\RecalcSteps).
 
             $kickoff = ($matchday->kickoff_at ?? now())->format('Y-m-d H:i:s.u');
 
@@ -125,9 +119,12 @@ class ScoreMatchday
             // zespołach jeden, przy jednym żaden): dorobek wystawionych zawodników liczy się tylko z meczów, które się odbyły.
             $teamsById = $teams->keyBy('id');
             $matchesOf = [];
-            $roundFixtures = Fixture::whereIn('competition_id', $competitions->keys())->where('round', $matchday->number)
-                ->whereNotNull('home_entry_id')->get(['competition_id', 'home_entry_id', 'away_entry_id', 'away_seat']);
-            foreach ($roundFixtures as $roundFixture) {
+            // Mecze kolejki pobrane raz: tu do liczenia meczów klubów, niżej do wyników (22.12.2026).
+            $fixtures = Fixture::whereIn('competition_id', $competitions->keys())
+                ->where('round', $matchday->number)
+                ->whereNotNull('home_entry_id')
+                ->get();
+            foreach ($fixtures as $roundFixture) {
                 if ($roundFixture->away_entry_id === null && ! $roundFixture->isBye()) {
                     continue; // puchar: rywal jeszcze nieznany
                 }
@@ -221,14 +218,16 @@ class ScoreMatchday
             }
 
             // --- Mecze kolejki ---
-            $fixtures = Fixture::whereIn('competition_id', $competitions->keys())
-                ->where('round', $matchday->number)
-                ->whereNotNull('home_entry_id')
-                ->get();
+            // Wyniki, awanse do następnej rundy i odpadnięcia zbieramy w pamięci i zapisujemy hurtem po pętli
+            // (BulkUpdate, 22.12.2026), zamiast kilku zapytań na każdy mecz.
+            $fixtureUpdates = [];
+            $losers = [];
+            $nextSeats = $this->nextRoundSeats($competitions, $matchday->number);
 
             $scored = 0;
 
             foreach ($fixtures as $fixture) {
+                $away = null;
                 $competition = $competitions[$fixture->competition_id];
                 $set = $competition->type->scoreSet()->value;
                 $home = $scores[$entries[$fixture->home_entry_id]->season_team_id][$set] ?? null;
@@ -264,22 +263,32 @@ class ScoreMatchday
                     $winner = $homeWins ? $fixture->home_entry_id : $fixture->away_entry_id;
                 }
 
-                $fixture->update([
+                $fixtureUpdates[$fixture->id] = [
+                    ...($fixtureUpdates[$fixture->id] ?? []),
                     'home_goals' => $homeGoals,
                     'away_goals' => $awayGoals,
                     'winner_entry_id' => $winner,
                     'decided_by_time' => $byTime,
-                ]);
+                ];
 
                 if ($competition->type->decidedByTime($fixture->round) && $winner !== null) {
-                    $this->advance($fixture, $winner);
+                    // Puchar: zwycięzca zajmuje lepsze miejsce pary (mniejszy numer miejsca) w meczu następnej rundy.
+                    $seat = min($fixture->home_seat, $fixture->away_seat);
+                    if ($next = $nextSeats[$fixture->competition_id][$seat] ?? null) {
+                        [$nextId, $column] = $next;
+                        $fixtureUpdates[$nextId] = [...($fixtureUpdates[$nextId] ?? []), $column => $winner];
+                    }
 
                     // Przegrany odpada z pucharu po tej rundzie.
-                    $loser = $winner === $fixture->home_entry_id ? $fixture->away_entry_id : $fixture->home_entry_id;
-                    CompetitionEntry::whereKey($loser)->update(['eliminated_round' => $matchday->number]);
+                    $losers[] = $winner === $fixture->home_entry_id ? $fixture->away_entry_id : $fixture->home_entry_id;
                 }
 
                 $scored++;
+            }
+
+            BulkUpdate::byId('fixtures', $fixtureUpdates);
+            foreach (array_chunk(array_values(array_filter($losers)), 500) as $chunk) {
+                CompetitionEntry::whereKey($chunk)->update(['eliminated_round' => $matchday->number]);
             }
 
             // Sparingi kolejki: wynik jak pojedynek ligowy, bez wpływu na tabele.
@@ -330,20 +339,35 @@ class ScoreMatchday
         return BotTip::where('matchday_id', $matchday->id)->get()->keyBy('season_team_id')->all();
     }
 
-    /** Puchar: zwycięzca zajmuje lepsze miejsce pary (home_seat) w meczu następnej rundy. */
-    private function advance(Fixture $fixture, int $winnerEntryId): void
+    /**
+     * Mecze następnej rundy w rozgrywkach rozstrzyganych do skutku (puchar, faza pucharowa pucharów europejskich),
+     * wczytane raz na całą kolejkę: id rozgrywek => numer miejsca => [id meczu, kolumna zespołu].
+     * Miejsce gospodarza ma pierwszeństwo przed miejscem gościa (tak jak dotąd). Brak wpisu = finał.
+     *
+     * @param  Collection<int, Competition>  $competitions
+     * @return array<int, array<int, array{0: int, 1: string}>>
+     */
+    private function nextRoundSeats(Collection $competitions, int $round): array
     {
-        $seat = min($fixture->home_seat, $fixture->away_seat);
+        $ids = $competitions->filter(fn (Competition $c) => $c->type->decidedByTime($round))->keys();
 
-        $next = Fixture::where('competition_id', $fixture->competition_id)
-            ->where('round', $fixture->round + 1)
-            ->where(fn ($q) => $q->where('home_seat', $seat)->orWhere('away_seat', $seat))
-            ->first();
-
-        if (! $next) {
-            return; // finał
+        if ($ids->isEmpty()) {
+            return [];
         }
 
-        $next->update($next->home_seat === $seat ? ['home_entry_id' => $winnerEntryId] : ['away_entry_id' => $winnerEntryId]);
+        $next = Fixture::whereIn('competition_id', $ids)->where('round', $round + 1)->get(['id', 'competition_id', 'home_seat', 'away_seat']);
+        $seats = [];
+        foreach ($next as $fixture) {
+            if ($fixture->away_seat !== null) {
+                $seats[$fixture->competition_id][$fixture->away_seat] ??= [$fixture->id, 'away_entry_id'];
+            }
+        }
+        foreach ($next as $fixture) {
+            if ($fixture->home_seat !== null) {
+                $seats[$fixture->competition_id][$fixture->home_seat] = [$fixture->id, 'home_entry_id'];
+            }
+        }
+
+        return $seats;
     }
 }
