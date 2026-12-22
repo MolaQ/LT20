@@ -126,10 +126,6 @@ class SaveMatchdayResult
                 );
             }
 
-            // Hall of Fame na bieżąco: punkty za mecze sezonu (tytuły i trofea dopiero po jego zakończeniu).
-            $progress(85, __('Updating Hall of Fame'));
-            app(AwardHallOfFame::class)->handle($matchday->season);
-
             Audit::log(
                 'matchday.scored',
                 null,
@@ -145,6 +141,13 @@ class SaveMatchdayResult
         if (! $wasPlayed) {
             Push::results($matchday->refresh());
         }
+
+        // Hall of Fame na bieżąco: punkty za mecze sezonu (tytuły i trofea dopiero po jego zakończeniu).
+        // Po zatwierdzeniu punktów, we własnej transakcji (22.12.2026): przeliczenie całego sezonu HoF nie wydłuża
+        // głównej transakcji, więc baza krócej trzyma blokady tabel, a gracze nie czekają przy typowaniu.
+        // Błąd tutaj nie cofa punktów kolejki; ponowne przeliczenie kolejki policzy HoF od nowa.
+        $progress(85, __('Updating Hall of Fame'));
+        app(AwardHallOfFame::class)->handle($matchday->season);
 
         return $stats;
     }
