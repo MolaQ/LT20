@@ -454,6 +454,66 @@ final class Questions
     }
 
     /** @throws DomainException */
+    /**
+     * Cofnięcie odpowiedzi (22.12.2026, przycisk „Pytania” w asystencie typowania): gracz kasuje swoje odpowiedzi
+     * na pytania bonusowe kolejki, wszystkie albo tylko w jednym typie rozgrywek. Tylko do gwizdka.
+     * Zwraca skasowane (id pytania => odpowiedź i strona), żeby można je było przywrócić (restoreAnswers).
+     *
+     * @return array<int, array{answer: bool, side: ?string}>
+     *
+     * @throws DomainException
+     */
+    public static function recallAnswers(User $user, Matchday $matchday, ?string $set = null): array
+    {
+        if (! $matchday->isOpenForTips()) {
+            throw new DomainException(__('Tipping for this matchday is closed.'));
+        }
+
+        $query = QuestionAnswer::where('user_id', $user->id)
+            ->whereIn('matchday_question_id', MatchdayQuestion::where('matchday_id', $matchday->id)->select('id'))
+            ->when($set !== null, fn ($q) => $q->where('score_set', $set));
+
+        $removed = [];
+        foreach ($query->clone()->get() as $answer) {
+            $removed[(int) $answer->matchday_question_id] = ['answer' => (bool) $answer->answer, 'side' => $answer->side];
+        }
+
+        $query->delete();
+
+        return $removed;
+    }
+
+    /**
+     * Przywraca odpowiedzi skasowane przez recallAnswers (tylko na pytania wciąż bez odpowiedzi). Zwraca, ile wróciło.
+     *
+     * @param  array<int, array{answer: bool, side: ?string}>  $answers
+     */
+    public static function restoreAnswers(User $user, Matchday $matchday, array $answers): int
+    {
+        $questions = MatchdayQuestion::where('matchday_id', $matchday->id)->whereIn('id', array_keys($answers))->get()->keyBy('id');
+        $mine = QuestionAnswer::where('user_id', $user->id)->whereIn('matchday_question_id', $questions->keys())->pluck('matchday_question_id')->all();
+        $restored = 0;
+
+        foreach ($answers as $questionId => $previous) {
+            $question = $questions->get((int) $questionId);
+            if (! $question || in_array($question->id, $mine)) {
+                continue;
+            }
+
+            try {
+                self::answer($user, $question, (bool) $previous['answer']);
+                if (in_array($previous['side'] ?? null, QuestionAnswer::SIDES, true)) {
+                    self::side($user, $question, $previous['side']);
+                }
+                $restored++;
+            } catch (DomainException) {
+                // Typowanie zamknięte: odpowiedź zostaje skasowana.
+            }
+        }
+
+        return $restored;
+    }
+
     private static function ensureOpen(MatchdayQuestion $question): void
     {
         if (! $question->matchday?->isOpenForTips()) {

@@ -707,6 +707,8 @@ new #[Layout('layouts::public')] class extends Component {
         }
 
         unset($this->myAnswers, $this->setStatus);
+        // Asystent typowania (przycisk „Pytania”) liczy odpowiedzi od nowa.
+        $this->dispatch('answers-changed');
     }
 
     /** Poprzednie odpowiedzi gracza na te same pytania z banku (zestaw wybranych rozgrywek, Support\PlayerAssist). */
@@ -741,6 +743,7 @@ new #[Layout('layouts::public')] class extends Component {
         }
 
         unset($this->myAnswers, $this->setStatus);
+        $this->dispatch('answers-changed');
         if ($done > 0) {
             $this->dispatch('ui-toast', variant: 'success', text: trans_choice('Answered :count question like before.|Answered :count questions like before.', $done, ['count' => $done]));
         }

@@ -43,6 +43,13 @@ new class extends Component {
      */
     public array $recalled = [];
 
+    /**
+     * Ostatnio cofnięte odpowiedzi na pytania (id pytania => odpowiedź i strona): pasek „Przywróć” (22.12.2026).
+     *
+     * @var array<int, array{answer: bool, side: ?string}>
+     */
+    public array $recalledAnswers = [];
+
     public function mount(): void
     {
         // Rozgrywki podane przez stronę (np. wybrane na /tips) albo pierwsze z rozgrywek gracza.
@@ -204,6 +211,7 @@ new class extends Component {
         }
 
         $this->recalled = [];
+        $this->recalledAnswers = [];
         $prefs = \App\Support\PlayerAssist::savePrefs($user, $prefs);
         $done = \App\Support\PlayerAssist::fillAll($user, $this->matchday, $prefs);
 
@@ -273,6 +281,83 @@ new class extends Component {
         if ($removed === []) {
             $this->dispatch('ui-toast', variant: 'warning', text: __('Nobody to recall: the line-up is empty.'));
         }
+    }
+
+    /**
+     * Cofnięcie odpowiedzi (22.12.2026, przycisk „Pytania”): 'active' kasuje odpowiedzi w bieżących rozgrywkach, 'all' wszystkie.
+     * Składy zostają bez zmian. Skasowane można przywrócić (restoreAnswers), dopóki gracz nie użyje asystenta.
+     */
+    public function recallAnswers(string $scope = 'active'): void
+    {
+        $user = auth()->user();
+        $set = $scope === 'all' ? null : (CompetitionType::tryFrom($this->active)?->value);
+
+        if (!$user || !$this->matchday || ($scope !== 'all' && !$set)) {
+            return;
+        }
+
+        try {
+            $removed = \App\Support\Questions::recallAnswers($user, $this->matchday, $set);
+        } catch (DomainException $e) {
+            $this->dispatch('ui-toast', variant: 'danger', text: $e->getMessage());
+
+            return;
+        }
+
+        $this->recalledAnswers = $removed;
+        unset($this->answerCounts);
+        // Strona typowania odświeża odpowiedzi po tym zdarzeniu (tips: refreshSetStatus).
+        $this->dispatch('designation-changed');
+
+        if ($removed === []) {
+            $this->dispatch('ui-toast', variant: 'warning', text: __('No answers to undo.'));
+        }
+    }
+
+    /** Przywraca ostatnio cofnięte odpowiedzi (pasek „Przywróć”). */
+    public function restoreAnswers(): void
+    {
+        $user = auth()->user();
+        if (!$user || !$this->matchday || $this->recalledAnswers === []) {
+            return;
+        }
+
+        $all = count($this->recalledAnswers);
+        $back = \App\Support\Questions::restoreAnswers($user, $this->matchday, $this->recalledAnswers);
+        $this->recalledAnswers = [];
+
+        unset($this->answerCounts);
+        $this->dispatch('designation-changed');
+
+        $this->dispatch('ui-toast', variant: $back === $all ? 'success' : 'warning', text: $back === $all
+            ? trans_choice('Restored :count answer.|Restored :count answers.', $back, ['count' => $back])
+            : __('Restored :back of :all answers.', ['back' => $back, 'all' => $all]));
+    }
+
+    /** Odpowiedzi zmienione na stronie typowania: menu „Pytania” liczy je od nowa (tylko część z asystentem). */
+    #[On('answers-changed')]
+    public function refreshAnswers(): void
+    {
+        if ($this->part !== 'select') {
+            $this->skipRender();
+
+            return;
+        }
+
+        unset($this->answerCounts);
+    }
+
+    /**
+     * Odpowiedzi gracza na pytania kolejki: typ rozgrywek => liczba (menu przycisku „Pytania”).
+     *
+     * @return array<string, int>
+     */
+    #[Computed]
+    public function answerCounts(): array
+    {
+        return $this->matchday && auth()->id()
+            ? \App\Support\Questions::answers(auth()->id(), $this->matchday)->map(fn ($answers) => $answers->count())->all()
+            : [];
     }
 
     /** Przywraca ostatnio cofnięte powołania (pasek „Przywróć”). */
@@ -360,8 +445,29 @@ new class extends Component {
                             'all' => array_sum(array_map('count', $picks)),
                             'sets' => count(array_filter($picks)),
                         ];
+                        // Cofnięcie odpowiedzi (22.12.2026): odpowiedzi w bieżących rozgrywkach i we wszystkich.
+                        $answerCounts = $this->answerCounts;
+                        $answersInfo = [
+                            'label' => $recallInfo['label'],
+                            'color' => $recallInfo['color'],
+                            'active' => $answerCounts[$this->active] ?? 0,
+                            'all' => array_sum($answerCounts),
+                        ];
                     @endphp
-                    @include('partials.assist-panel', ['prefs' => \App\Support\PlayerAssist::prefs(auth()->user()), 'setNames' => $this->setNames, 'seasonId' => $this->matchday->season_id, 'recallInfo' => $recallInfo])
+                    @include('partials.assist-panel', ['prefs' => \App\Support\PlayerAssist::prefs(auth()->user()), 'setNames' => $this->setNames, 'seasonId' => $this->matchday->season_id, 'recallInfo' => $recallInfo, 'answersInfo' => $answersInfo])
+                @endif
+
+                {{-- Po cofnięciu odpowiedzi: ile cofnięto i „Przywróć” --}}
+                @if ($open && $this->recalledAnswers !== [])
+                    @php $recalledAnswersCount = count($this->recalledAnswers); @endphp
+                    <div class="flex items-center gap-2 rounded-xl bg-ui-ink px-3 py-2 text-[13px] font-medium text-ui-bg shadow-lg" wire:key="recalled-answers-bar">
+                        <x-ui.icon name="check-circle" variant="mini" class="size-5 text-emerald-400 dark:text-emerald-600" />
+                        <span class="min-w-0 flex-1">{{ trans_choice('Undone :count answer.|Undone :count answers.', $recalledAnswersCount, ['count' => $recalledAnswersCount]) }}</span>
+                        <button type="button" wire:click="restoreAnswers" wire:loading.attr="disabled" wire:target="restoreAnswers"
+                            class="inline-flex shrink-0 items-center gap-1 font-bold text-sky-300 disabled:opacity-60 dark:text-sky-700">
+                            <x-ui.icon name="arrow-uturn-left" variant="micro" class="size-4" />{{ __('Restore') }}
+                        </button>
+                    </div>
                 @endif
 
                 {{-- Po cofnięciu powołań: ilu odwołano i „Przywróć” (do następnej zmiany składu) --}}
