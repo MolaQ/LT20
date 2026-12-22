@@ -64,7 +64,12 @@ final class BulkUpdate
         return $queries;
     }
 
-    /** Paczka tak duża, żeby parametry zapytania zmieściły się z zapasem także w SQLite (do ok. 30 000). */
+    /**
+     * Paczka tak duża, żeby parametry zapytania zmieściły się z zapasem także w SQLite (do ok. 30 000).
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return int<1, max>
+     */
     private static function chunkSize(array $rows): int
     {
         $columns = count(array_merge(...array_values($rows))) + 1; // + updated_at
