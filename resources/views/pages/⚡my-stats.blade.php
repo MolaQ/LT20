@@ -116,6 +116,19 @@ new #[Layout('layouts::shell')] class extends Component {
         return $this->season && auth()->user() ? PremiumStats::wrap(auth()->user(), $this->season) : null;
     }
 
+    /** Podsumowanie ostatniego zakończonego sezonu (2.4.122), przez pierwsze kolejki nowego sezonu albo w przerwie. */
+    #[Computed]
+    public function summarySeason(): ?Season
+    {
+        return PremiumStats::summarySeason($this->season);
+    }
+
+    #[Computed]
+    public function summaryWrap(): ?array
+    {
+        return $this->summarySeason && auth()->user() ? PremiumStats::wrap(auth()->user(), $this->summarySeason) : null;
+    }
+
     /** Mapa typów dopiero po pierwszym gwizdku (wcześniej zdradzałaby typy). */
     #[Computed]
     public function tipMap(): ?array
@@ -159,6 +172,12 @@ new #[Layout('layouts::shell')] class extends Component {
     --}}
     @if (($wrap = $this->wrap) && $wrap['played'] > 0)
         @include('partials.season-wrap', ['wrap' => $wrap, 'team' => auth()->user(), 'seasonTitle' => $this->season?->title, 'title' => __('Your season in numbers')])
+    @endif
+
+    {{-- Podsumowanie zakończonego sezonu (2.4.122): miejsce, najlepsza kolejka, trofea; gotowe do udostępnienia --}}
+    @if (($summary = $this->summaryWrap) && $summary['played'] > 0)
+        @include('partials.season-wrap', ['wrap' => $summary, 'team' => auth()->user(), 'seasonTitle' => $this->summarySeason?->title, 'title' => __('Your season summary'),
+            'post' => __('My :season in LechTYPER: :points pts', ['season' => $this->summarySeason?->title, 'points' => $summary['points']])])
     @endif
 
     @if (!$this->premium)

@@ -4966,5 +4966,9 @@
     "Tags in a post": "Oznaczeń w poście",
     "My team :team in matchday :number (:fixture): wins :wins, draws :draws, defeats :defeats. Play with me!": "Moja drużyna :team w :number. kolejce (:fixture): wygrane :wins, remisy :draws, porażki :defeats. Zagraj ze mną!",
     "Share on X": "Udostępnij na X",
-    "Share your matchday on X": "Pochwal się kolejką na X"
+    "Share your matchday on X": "Pochwal się kolejką na X",
+    "Your season summary": "Podsumowanie Twojego sezonu",
+    "Season summary": "Podsumowanie sezonu",
+    "trophy of the season|trophies of the season": "{1} trofeum sezonu|[2,*] trofea sezonu",
+    "My :season in LechTYPER: :points pts": "Mój :season w :game_name: :points pkt"
 }
