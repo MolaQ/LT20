@@ -4,10 +4,12 @@ namespace App\Support;
 
 use App\Enums\CompetitionType;
 use App\Enums\MatchdayStatus;
+use App\Enums\SeasonStatus;
 use App\Models\BotTip;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\Fixture;
+use App\Models\HallOfFameAward;
 use App\Models\Matchday;
 use App\Models\Season;
 use App\Models\SeasonTeam;
@@ -27,6 +29,12 @@ final class PremiumStats
 {
     /** Największa liczba goli w siatkach „co jeśli” i mapy typów (wyżej = „4+”). */
     public const GRID = 4;
+
+    /**
+     * Podsumowanie zakończonego sezonu (2.4.122) wisi na profilu i w „Moje statystyki”, dopóki nowy sezon nie ma
+     * tylu rozegranych kolejek. Potem zostaje już tylko karta bieżącego sezonu.
+     */
+    public const SUMMARY_MATCHDAYS = 5;
 
     /**
      * Rozliczone kolejki gracza w sezonie (tylko te, które grał sam, nie bot za niego).
@@ -223,7 +231,10 @@ final class PremiumStats
      * Twój sezon w liczbach (podsumowanie gracza, 09.12.2026): punkty, najlepsza kolejka, celność, ulubiony typ
      * (z perspektywy Lecha: gole Lecha, gole rywala), miejsce w lidze i najwyższe zwycięstwo we wszystkich rozgrywkach.
      *
-     * @return array{played: int, points: int, tip_points: int, bonus: int, best: array{number: int, points: int}|null, exact: int, outcome: int, favourite: array{0: int, 1: int, 2: int}|null, league: array{name: string, place: int, of: int}|null, win: array{rival: string, score: string, competition: string}|null}|null
+     * Od 2.4.122 (podsumowanie sezonu do udostępnienia) także trofea zdobyte w sezonie i wynik w pucharach
+     * (Puchar Polski, puchary europejskie, Liga Legend), a przy zakończonym sezonie flaga finished.
+     *
+     * @return array{played: int, points: int, tip_points: int, bonus: int, best: array{number: int, points: int}|null, exact: int, outcome: int, favourite: array{0: int, 1: int, 2: int}|null, league: array{name: string, place: int, of: int}|null, win: array{rival: string, score: string, competition: string}|null, trophies: list<array{key: string, label: string}>, cups: list<array{name: string, key: string, status: string, won: bool}>, finished: bool}|null
      */
     public static function wrap(User $user, Season $season): ?array
     {
@@ -270,7 +281,75 @@ final class PremiumStats
             'favourite' => $favourite,
             'league' => self::leaguePlace($entries),
             'win' => self::biggestWin($entries),
+            'trophies' => self::seasonTrophies($user, $season),
+            'cups' => self::cupRuns($user, $season),
+            'finished' => $season->status === SeasonStatus::Finished,
         ];
+    }
+
+    /**
+     * Sezon do karty „Podsumowanie sezonu” obok bieżącego: ostatni zakończony, dopóki nowy sezon (aktywny albo
+     * zatwierdzony) nie ma SUMMARY_MATCHDAYS rozegranych kolejek. Null, gdy zakończonego nie ma albo to on jest
+     * bieżącym sezonem strony (wtedy jego podsumowanie pokazuje zwykła karta).
+     */
+    public static function summarySeason(?Season $current): ?Season
+    {
+        $finished = Season::where('status', SeasonStatus::Finished->value)->orderByDesc('number')->first();
+        if (! $finished || ($current && $current->id === $finished->id)) {
+            return null;
+        }
+        if ($current && $current->number > $finished->number
+            && Matchday::where('season_id', $current->id)->where('status', MatchdayStatus::Played->value)->count() >= self::SUMMARY_MATCHDAYS) {
+            return null;
+        }
+
+        return $finished;
+    }
+
+    /**
+     * Trofea gracza zdobyte w sezonie (gablota Hall of Fame), w kolejności z panelu Hall of Fame.
+     *
+     * @return list<array{key: string, label: string}>
+     */
+    private static function seasonTrophies(User $user, Season $season): array
+    {
+        $names = HallOfFame::trophies();
+
+        return HallOfFameAward::where('season_id', $season->id)->where('user_id', $user->id)->whereNotNull('trophy')
+            ->pluck('trophy')
+            ->map(fn ($key) => (string) $key)
+            ->unique()
+            ->sortBy(fn (string $key) => HallOfFame::trophyRank($key))
+            ->map(fn (string $key) => ['key' => $key, 'label' => $names[$key] ?? $key])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Wynik w rozgrywkach poza ligą (Puchar Polski, puchary europejskie, Liga Legend): etap odpadnięcia, miejsce
+     * w grupie albo tabeli, a przy zdobytym trofeum „Zwycięzca”.
+     *
+     * @return list<array{name: string, key: string, status: string, won: bool}>
+     */
+    private static function cupRuns(User $user, Season $season): array
+    {
+        $won = HallOfFameAward::where('season_id', $season->id)->where('user_id', $user->id)->whereNotNull('trophy')
+            ->whereNotNull('competition_id')->pluck('trophy', 'competition_id');
+        $out = [];
+        foreach (PlayerStats::competitions($user, $season) as $row) {
+            if (in_array($row['type'], [CompetitionType::League, CompetitionType::Swiss], true)) {
+                continue;
+            }
+            $winner = ($won[$row['competition_id']] ?? null) === $row['trophy'];
+            $out[] = [
+                'name' => $row['name'],
+                'key' => $row['trophy'],
+                'status' => $winner ? __('Winner') : ($row['status'] !== '' ? $row['status'] : '—'),
+                'won' => $winner,
+            ];
+        }
+
+        return $out;
     }
 
     /**

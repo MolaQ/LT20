@@ -4959,5 +4959,9 @@
     "Shown when another match took the place of the planned one in this matchday.": "Grafika pojawia się, gdy w miejsce planowanego meczu tej kolejki wskoczył inny.",
     "It was going to be": "Miało być",
     "Now we play": "Teraz gramy",
-    "Tags in a post": "Oznaczeń w poście"
+    "Tags in a post": "Oznaczeń w poście",
+    "Your season summary": "Podsumowanie Twojego sezonu",
+    "Season summary": "Podsumowanie sezonu",
+    "trophy of the season|trophies of the season": "{1} trofeum sezonu|[2,*] trofea sezonu",
+    "My :season in LechTYPER: :points pts": "Mój :season w :game_name: :points pkt"
 }
