@@ -4959,5 +4959,8 @@
     "Shown when another match took the place of the planned one in this matchday.": "Grafika pojawia się, gdy w miejsce planowanego meczu tej kolejki wskoczył inny.",
     "It was going to be": "Miało być",
     "Now we play": "Teraz gramy",
-    "Tags in a post": "Oznaczeń w poście"
+    "Tags in a post": "Oznaczeń w poście",
+    "My team :team in matchday :number (:fixture): wins :wins, draws :draws, defeats :defeats. Play with me!": "Moja drużyna :team w :number. kolejce (:fixture): wygrane :wins, remisy :draws, porażki :defeats. Zagraj ze mną!",
+    "Share on X": "Udostępnij na X",
+    "Share your matchday on X": "Pochwal się kolejką na X"
 }

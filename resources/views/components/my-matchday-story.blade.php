@@ -3,6 +3,7 @@
     przeliczonej kolejce (panele z App\Support\LiveTeam::view, zespół gracza po lewej), bilans i nagłówek dobrany do wyniku
     („Komplet zwycięstw!”, „Bot mnie ograł”…). Dla każdego (x-share-image free): każde udostępnienie reklamuje grę.
     Zmienne: $matchday, $team (nazwa zespołu), $panels.
+    Pod grafiką „Udostępnij na X” jednym kliknięciem (x-share-on-x, 23.12.2026) z tekstem posta o wyniku i linkiem zapraszającym.
 --}}
 @props(['matchday', 'team', 'panels'])
 
@@ -38,11 +39,21 @@
         $count['L'] === count($rows) => __('Not my day'),
         default => __('My matchday'),
     };
+    // Tekst posta na X: nagłówek (poza ogólnym „Moja kolejka”), bilans kolejki i zaproszenie; link dokleja x-share-on-x.
+    $lead = $headline === __('My matchday') ? '' : rtrim($headline, '.') . (preg_match('/[!?]$/u', $headline) ? ' ' : '. ');
+    $post = $lead . __('My team :team in matchday :number (:fixture): wins :wins, draws :draws, defeats :defeats. Play with me!', [
+        'team' => $team,
+        'number' => $matchday->number,
+        'fixture' => trim($matchday->fixture . ' ' . $matchday->scoreLine()),
+        'wins' => $count['W'],
+        'draws' => $count['D'],
+        'defeats' => $count['L'],
+    ]);
     $badge = ['W' => 'bg-emerald-500', 'D' => 'bg-slate-400', 'L' => 'bg-red-500'];
     $letter = ['W' => __('W'), 'D' => __('D'), 'L' => __('L')];
 @endphp
 
-<div data-share-target data-share-size="1080" class="relative mx-auto flex aspect-[9/16] w-[300px] flex-col overflow-hidden rounded-3xl bg-linear-to-b from-lech-900 via-lech-800 to-lech-600 p-5 text-white sm:w-[340px]">
+<div id="my-matchday-story" data-share-target data-share-size="1080" class="relative mx-auto flex aspect-[9/16] w-[300px] flex-col overflow-hidden rounded-3xl bg-linear-to-b from-lech-900 via-lech-800 to-lech-600 p-5 text-white sm:w-[340px]">
     <div class="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(-60deg,rgb(255_255_255/0.045)_0_14px,transparent_14px_28px)]"></div>
 
     <div class="relative flex items-center justify-center gap-2">
@@ -84,5 +95,9 @@
         <div class="text-sm font-semibold text-amber-300">{{ $site }}</div>
     </div>
 
-    <x-share-image free :title="__('My matchday')" class="absolute end-3 top-3 text-white" />
+    <x-share-image free invite :title="__('My matchday')" :post="$post" class="absolute end-3 top-3 text-white" />
+</div>
+
+<div class="mt-3 flex justify-center">
+    <x-share-on-x for="#my-matchday-story" :title="__('My matchday')" :post="$post" />
 </div>
