@@ -20,6 +20,7 @@ use App\Support\Questions;
 use App\Support\Scoring;
 use App\Support\SeasonArchive;
 use App\Support\Squad;
+use Closure;
 use DomainException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -45,17 +46,18 @@ use Illuminate\Support\Facades\DB;
 class ScoreMatchday
 {
     /**
+     * @param  (Closure(string): mixed)|null  $progress  etap do paska postępu (RecalcProgress::STAGES)
      * @return array{teams: int, fixtures: int, eliminated: int}
      *
      * @throws DomainException
      */
-    public function handle(Matchday $matchday): array
+    public function handle(Matchday $matchday, ?Closure $progress = null): array
     {
         if ($matchday->lech_goals === null || $matchday->opponent_goals === null) {
             throw new DomainException(__('Enter the result of the Lech match first.'));
         }
 
-        return DB::transaction(function () use ($matchday): array {
+        return DB::transaction(function () use ($matchday, $progress): array {
             // Policzone bloki stron (tabele, mistrzowie) do odświeżenia po zatwierdzeniu zmian.
             PageCache::flush();
             // Gotowe dane sezonu (season_archives) do policzenia od nowa.
@@ -218,6 +220,9 @@ class ScoreMatchday
             }
 
             // --- Mecze kolejki ---
+            if ($progress !== null) {
+                $progress('matches');
+            }
             // Wyniki, awanse do następnej rundy i odpadnięcia zbieramy w pamięci i zapisujemy hurtem po pętli
             // (BulkUpdate, 22.12.2026), zamiast kilku zapytań na każdy mecz.
             $fixtureUpdates = [];
