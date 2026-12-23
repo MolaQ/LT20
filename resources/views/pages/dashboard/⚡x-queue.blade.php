@@ -15,9 +15,22 @@ use Livewire\Component;
  */
 new class extends Component
 {
+    /** Liczba oznaczeń w poście (23.12.2026, App\Support\XAccounts::maxMentions). */
+    public int $maxMentions = 0;
+
     public function mount(): void
     {
         XQueue::seed();
+        $this->maxMentions = \App\Support\XAccounts::maxMentions();
+    }
+
+    public function saveMaxMentions(): void
+    {
+        abort_unless(\App\Support\XAccounts::canVerify(auth()->user()), 403);
+        $this->validate(['maxMentions' => ['required', 'integer', 'min:1', 'max:'.\App\Support\XAccounts::MAX_MENTIONS]], [], ['maxMentions' => __('Tags in a post')]);
+        \App\Support\XAccounts::setMaxMentions($this->maxMentions);
+        $this->dispatch('x-max-mentions', value: $this->maxMentions);
+        $this->dispatch('ui-toast', variant: 'success', text: __('Saved.'));
     }
 
     public function render(): View
@@ -113,7 +126,7 @@ new class extends Component
         'progress' => __('Loading graphics: :page (:current of :total)…'),
         'copied' => __('Image copied and a new post on X opened: paste the image (Ctrl+V) and publish.'),
         'signature' => $signature,
-        'maxMentions' => \App\Support\XAccounts::MAX_MENTIONS,
+        'maxMentions' => \App\Support\XAccounts::maxMentions(),
         'downloaded' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post on X.'),
     ];
     $repeats = XQueue::repeatLabels();
@@ -145,9 +158,15 @@ new class extends Component
     </x-admin-hero>
     {{-- Oznaczenia graczy (14.12.2026, App\Support\XAccounts) --}}
     <x-ui.callout icon="link">
-        {{ __('Posts tag players from the graphic who have a verified X account and did not turn tagging off: in random order, as many as fit in the post.') }}
+        {{ __('Posts tag players from the graphic who have a verified X account and did not turn tagging off: in random order, up to the number set here. The post may be longer than 280 characters: remove the extra tags on X before publishing.') }}
         @if (\App\Support\XAccounts::canVerify(auth()->user()))
             <a href="{{ auth()->user()->hasRole('Admin') ? route('dashboard.users', ['roleFilter' => '__x']) : route('dashboard.x-accounts') }}" wire:navigate class="font-semibold text-club hover:underline">{{ __('X accounts') }} →</a>
+            <span class="mt-2 flex flex-wrap items-center gap-2">
+                <label for="x-max-mentions" class="font-semibold">{{ __('Tags in a post') }}</label>
+                <input id="x-max-mentions" type="number" min="1" max="{{ \App\Support\XAccounts::MAX_MENTIONS }}" wire:model="maxMentions" wire:keydown.enter="saveMaxMentions" class="h-8 w-20 rounded-lg border border-ui-line bg-ui-surface px-2 text-sm text-ui-ink" />
+                <x-ui.btn size="sm" icon="check" wire:click="saveMaxMentions">{{ __('Save') }}</x-ui.btn>
+                @error('maxMentions') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+            </span>
         @endif
     </x-ui.callout>
 

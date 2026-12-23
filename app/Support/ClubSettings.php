@@ -166,7 +166,8 @@ final class ClubSettings
         }
 
         DB::transaction(function () use ($rows) {
-            DB::table('club_settings')->delete();
+            // Tylko pola panelu: inne wiersze tabeli (np. XAccounts::SETTING, 23.12.2026) zostają.
+            DB::table('club_settings')->whereIn('key', array_keys(self::FIELDS))->delete();
             if ($rows !== []) {
                 DB::table('club_settings')->insert($rows);
             }
