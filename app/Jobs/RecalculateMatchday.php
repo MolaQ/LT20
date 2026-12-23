@@ -72,7 +72,7 @@ class RecalculateMatchday implements ShouldBeUnique, ShouldQueue
         RecalcProgress::set($matchday->id, 5, __('Starting'));
 
         try {
-            $stats = $action->recalculate($matchday, fn (int $percent, string $label) => RecalcProgress::set($matchday->id, $percent, $label), $this->inline);
+            $stats = $action->recalculate($matchday, fn (string $stage) => RecalcProgress::stage($matchday->id, $stage), $this->inline);
         } catch (DomainException $e) {
             RecalcProgress::set($matchday->id, 100, __('Stopped'), 'failed', $e->getMessage());
 
@@ -84,11 +84,11 @@ class RecalculateMatchday implements ShouldBeUnique, ShouldQueue
             $message .= ' '.__('Liga podwórkowa: the next round has been drawn (:matches).', ['matches' => trans_choice(':count match|:count matches', (int) $stats['swiss'])]);
         }
 
-        if ($this->inline && (RecalcSteps::state($matchday->id)['pending'] ?? []) !== []) {
-            $message .= ' '.__('Some statistics are not updated yet. The game will try again in a few minutes.');
+        // Punkty są gotowe. Pasek idzie dalej do końca kroków po rozliczeniu (tu albo w FinishMatchday).
+        RecalcProgress::settled($matchday->id, $message);
+        if ($this->inline) {
+            RecalcProgress::finish($matchday->id);
         }
-
-        RecalcProgress::set($matchday->id, 100, __('Done'), 'done', $message);
 
         return true;
     }

@@ -8,6 +8,7 @@ use App\Models\Matchday;
 use App\Models\Season;
 use App\Models\Tip;
 use App\Models\User;
+use App\Support\MatchdayGraphics;
 
 // Kolejka meczów (19.12.2026): kolejki według dat, sparing na swoje miejsce, mecz wypchnięty z sezonu czeka z typami.
 
@@ -127,4 +128,36 @@ test('a new date in the calendar reorders the matchdays and tips stay with their
         ->and($b->fresh()->number)->toBe(1)
         ->and($tip->fresh()->matchday_id)->toBe($a->id)
         ->and($warning)->not->toBeNull();
+});
+
+// Grafika „Zmiana w kolejce” (23.12.2026): kolejka pamięta mecz, który był na jej miejscu, i dokąd on przeszedł.
+test('a friendly that takes the place of a planned match remembers it for the matchday change graphic', function () {
+    [$season, $first, $second] = fullSeasonWithEuropaLeague();
+
+    $result = $season->placeMatch(scheduleMatch('Kotwica Kórnik', now()->addDays(20)->toDateTimeString(), MatchCompetition::Friendly));
+    $change = MatchdayGraphics::change($result['matchday']);
+
+    expect($change)->not->toBeNull()
+        ->and($change['opponent'])->toBe('Rywal LE 1')
+        ->and($change['moved_to'])->toBe(9)
+        ->and($change['next_season'])->toBeFalse();
+
+    // Na 9. miejscu pierwszy mecz LE wypchnął drugi, który czeka na następny sezon.
+    $moved = MatchdayGraphics::change($first->fresh());
+    expect($moved['opponent'])->toBe('Rywal LE 2')
+        ->and($moved['next_season'])->toBeTrue();
+});
+
+test('another match assigned to a filled matchday remembers the previous one', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $matchday = Matchday::create(['season_id' => $season->id, 'number' => 1]);
+    $matchday->assignMatch(scheduleMatch('Torreense', now()->addDays(10)->toDateTimeString(), MatchCompetition::Friendly));
+
+    expect(MatchdayGraphics::change($matchday->fresh()))->toBeNull();
+
+    $matchday->assignMatch(scheduleMatch('Kotwica Kórnik', now()->addDays(9)->toDateTimeString(), MatchCompetition::Friendly));
+    $change = MatchdayGraphics::change($matchday->fresh());
+
+    expect($change['opponent'])->toBe('Torreense')
+        ->and($change['moved_to'])->toBeNull();
 });

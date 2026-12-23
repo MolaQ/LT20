@@ -594,6 +594,8 @@ new class extends Component {
     private function clearCaches(): void
     {
         unset($this->competitions, $this->availableTypes, $this->missingFromHistory, $this->selectedHasHistory, $this->selected, $this->entries, $this->results, $this->suggestions);
+        // Zapamiętane tabele na stronach gry (Standings w PageCache) do policzenia od nowa po zmianie składu rozgrywek.
+        \App\Support\PageCache::flush();
     }
 
     private function authorizeAbility(Permission $permission): void

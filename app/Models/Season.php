@@ -169,13 +169,20 @@ class Season extends Model
      * pytania i publikacja zostają przy swoim meczu. Terminarze rozgrywek (rundy) zostają przy numerach.
      * Po zmianie: sprawdzenie kondycji (zawodnicy bez kreski w chwili gwizdka wypadają ze składów) i powiadomienie graczy.
      *
+     * Zmiana w kolejce (23.12.2026): kolejka, która dostała nowy numer, zapamiętuje mecz, który wcześniej miał ten numer
+     * (pole replaced, grafika „Zmiana w kolejce”). $before nadpisuje poprzedni mecz numeru (null: kolejka była pusta),
+     * gdy przed układaniem numer zajmowała chwilowo nowa kolejka (Season::placeMatch).
+     *
+     * @param  array<int, array<string, mixed>|null>  $before  numer kolejki => poprzedni mecz (Matchday::snapshot) albo null
      * @return array<int, array{0: int, 1: int}> id kolejki => [stary numer, nowy numer]
      */
-    public function reorderMatchdays(): array
+    public function reorderMatchdays(array $before = []): array
     {
-        $moved = DB::transaction(function (): array {
+        $moved = DB::transaction(function () use ($before): array {
             $rows = Matchday::where('season_id', $this->id)->where('status', '!=', MatchdayStatus::Played->value)
                 ->orderBy('number')->lockForUpdate()->get();
+            $occupants = $rows->mapWithKeys(fn (Matchday $m) => [$m->number => $m->isEmptySlot() ? null : $m->snapshot()])->all();
+            $occupants = array_replace($occupants, $before);
             $slots = $rows->pluck('number')->map(fn ($n) => (int) $n)->values()->all();
             $key = fn (Matchday $m) => [$m->isEmptySlot() ? 1 : 0, $m->kickoff_at?->getTimestamp() ?? PHP_INT_MAX, $m->number];
             $sorted = $rows->sort(fn (Matchday $a, Matchday $b) => $key($a) <=> $key($b))->values();
@@ -192,7 +199,12 @@ class Season extends Model
                 Matchday::whereKey($id)->update(['number' => $old + 100]);
             }
             foreach ($moved as $id => [, $new]) {
-                Matchday::whereKey($id)->update(['number' => $new]);
+                $previous = $occupants[$new] ?? null;
+                $update = ['number' => $new];
+                if ($previous !== null && $previous['id'] !== $id) {
+                    $update['replaced'] = json_encode($previous, JSON_UNESCAPED_UNICODE);
+                }
+                Matchday::whereKey($id)->update($update);
             }
 
             return $moved;
@@ -225,6 +237,8 @@ class Season extends Model
         $rows = Matchday::where('season_id', $this->id)->where('status', '!=', MatchdayStatus::Played->value)->orderBy('number')->get();
         $free = $rows->first(fn (Matchday $m) => $m->isEmptySlot());
         $dropped = null;
+        // Poprzedni mecz numeru, który zajmie nowa kolejka (null: pusta kolejka), do grafiki „Zmiana w kolejce”.
+        $before = $free !== null ? [$free->number => null] : [];
 
         if ($free === null) {
             $last = $rows->last();
@@ -233,6 +247,7 @@ class Season extends Model
                 return ['matchday' => null, 'dropped' => null];
             }
 
+            $before = [$last->number => $last->snapshot()];
             $free = DB::transaction(function () use ($last, &$dropped): Matchday {
                 $dropped = $last->fixture;
                 $number = $last->number;
@@ -250,8 +265,9 @@ class Season extends Model
             Audit::log('matchday.parked', null, ['fixture' => $dropped], [], $this->title);
         }
 
+        $free->replaced = reset($before) ?: null;
         $free->assignMatch($match);
-        $this->reorderMatchdays();
+        $this->reorderMatchdays($before);
 
         return ['matchday' => $free->fresh(), 'dropped' => $dropped];
     }

@@ -11,6 +11,7 @@ use App\Models\Matchday;
 use App\Models\SeasonTeam;
 use App\Models\TeamScore;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Tabela rozgrywek ligowych (ligi, podwórkowa, grupy pucharów europejskich) z rozegranych meczów.
@@ -26,11 +27,70 @@ final class Standings
      * Puchary europejskie: $entryIds zawęża tabelę do jednej grupy, a $maxRound do meczów fazy grupowej.
      * $live: wyniki kolejki na żywo (LiveScore::tableFixtures), liczone tylko w pamięci, bez dokładnych typów i bonusów.
      *
+     * Szybkość (23.12.2026): tabela z rozegranych meczów (same liczby, bez modeli) leży w PageCache, który odświeża się
+     * po rozliczeniu kolejki, zmianach listy i nazw, nagrodach HoF i zmianach sezonu. Przy każdym wejściu zostaje
+     * tylko dołożenie wyników na żywo, dociągnięcie zespołów i sortowanie. W transakcji (rozliczenie, losowania,
+     * koniec sezonu) liczymy zawsze od nowa i nic nie zapisujemy, żeby nie zapamiętać niezatwierdzonych danych.
+     *
      * @param  array<int, int>|null  $entryIds
      * @param  list<array{round: int, home_entry_id: int, away_entry_id: int|null, home_goals: int, away_goals: int}>  $live
      * @return Collection<int, array{entry_id: int, team: SeasonTeam, played: int, won: int, drawn: int, lost: int, for: int, against: int, diff: int, points: int, exact: int, diff_hits: int, outcome_hits: int, bonus: int, red: int, yellow: int, hof: int}>
      */
     public static function for(Competition $competition, ?array $entryIds = null, ?int $maxRound = null, array $live = []): Collection
+    {
+        /** @var Collection<int, SeasonTeam>|null $loaded zespoły, gdy tabela liczyła się w tym żądaniu (bez drugiego zapytania) */
+        $loaded = null;
+        $compute = function () use ($competition, $entryIds, $maxRound, &$loaded): array {
+            [$tally, $loaded] = self::tally($competition, $entryIds, $maxRound);
+
+            return $tally;
+        };
+
+        if (DB::transactionLevel() > 0) {
+            $tally = $compute();
+        } else {
+            $ids = $entryIds;
+            if ($ids !== null) {
+                sort($ids);
+            }
+            $key = 'standings:'.$competition->id.':'.($ids === null ? 'all' : md5(implode(',', $ids))).':'.($maxRound ?? 'all');
+            $tally = PageCache::remember($key, $compute);
+        }
+
+        $rows = $tally['rows'];
+
+        foreach ($live as $fixture) {
+            if ($maxRound !== null && $fixture['round'] > $maxRound) {
+                continue;
+            }
+            self::addMatch($rows, (int) $fixture['home_entry_id'], (int) $fixture['home_goals'], (int) $fixture['away_goals']);
+            if ($fixture['away_entry_id'] !== null) {
+                self::addMatch($rows, (int) $fixture['away_entry_id'], (int) $fixture['away_goals'], (int) $fixture['home_goals']);
+            }
+        }
+
+        $loaded ??= SeasonTeam::with(['user:id,name,team_name', 'bot:id,name'])
+            ->whereIn('id', array_values(array_filter($tally['teams'])))
+            ->get()
+            ->keyBy('id');
+
+        foreach ($rows as $entryId => &$row) {
+            $row['team'] = $loaded->get($tally['teams'][$entryId] ?? 0);
+            $row['diff'] = $row['for'] - $row['against'];
+        }
+        unset($row);
+
+        return self::sort($rows);
+    }
+
+    /**
+     * Tabela z rozegranych meczów bez modeli (do zapamiętania): wiersze po id wpisu i id zespołu każdego wpisu,
+     * plus wczytane zespoły (tylko dla bieżącego żądania).
+     *
+     * @param  array<int, int>|null  $entryIds
+     * @return array{0: array{rows: array<int, array<string, int|float>>, teams: array<int, int|null>}, 1: Collection<int, SeasonTeam>}
+     */
+    private static function tally(Competition $competition, ?array $entryIds, ?int $maxRound): array
     {
         $entries = $competition->entries()
             ->when($entryIds !== null, fn ($q) => $q->whereIn('id', $entryIds))
@@ -39,16 +99,18 @@ final class Standings
 
         $season = $competition->season;
         $rows = [];
+        /** @var array<int, int|null> $teams */
+        $teams = $entries->pluck('season_team_id', 'id')->all();
         foreach ($entries as $entry) {
             $rows[$entry->id] = [
                 'entry_id' => $entry->id,
-                'team' => $entry->seasonTeam,
                 'played' => 0, 'won' => 0, 'drawn' => 0, 'lost' => 0,
                 'for' => 0, 'against' => 0, 'diff' => 0, 'points' => 0,
                 'exact' => 0, 'diff_hits' => 0, 'outcome_hits' => 0, 'bonus' => 0, 'offense_bonus' => 0, 'defense_bonus' => 0, 'red' => 0, 'yellow' => 0,
                 'hof' => $season ? HallOfFame::teamPointsBefore($season, $entry->seasonTeam?->user_id, $entry->seasonTeam?->bot_id) : 0,
             ];
         }
+        $loaded = $entries->pluck('seasonTeam')->filter()->keyBy('id');
 
         // Surowe wiersze zamiast modeli (szybkość, 15.10.2026): w Lidze podwórkowej to tysiące meczów i dorobków.
         $fixtures = Fixture::where('competition_id', $competition->id)
@@ -56,14 +118,9 @@ final class Standings
             ->when($maxRound !== null, fn ($q) => $q->where('round', '<=', $maxRound))
             ->toBase()
             ->get(['round', 'home_entry_id', 'away_entry_id', 'home_goals', 'away_goals']);
-        foreach ($live as $row) {
-            if ($maxRound === null || $row['round'] <= $maxRound) {
-                $fixtures->push((object) $row);
-            }
-        }
 
         if ($fixtures->isEmpty()) {
-            return self::sort($rows);
+            return [['rows' => $rows, 'teams' => $teams], $loaded];
         }
 
         $matchdayIds = Matchday::where('season_id', $competition->season_id)->pluck('id', 'number');
@@ -86,19 +143,13 @@ final class Standings
             }
 
             foreach ($sides as [$entryId, $for, $against]) {
-                if (! isset($rows[$entryId])) {
+                if (! self::addMatch($rows, $entryId, $for, $against)) {
                     continue;
                 }
 
-                $row = &$rows[$entryId];
-                $row['played']++;
-                $row['for'] += $for;
-                $row['against'] += $against;
-                $row['points'] += Scoring::matchPoints($for, $against);
-                $row[$for > $against ? 'won' : ($for === $against ? 'drawn' : 'lost')]++;
-
                 $score = $scores->get(($matchdayIds[$fixture->round] ?? 0).'-'.$teamOfEntry[$entryId]);
                 if ($score) {
+                    $row = &$rows[$entryId];
                     $row['exact'] += (int) $score->exact_hit;
                     $row['diff_hits'] += (int) $score->diff_hit;
                     $row['outcome_hits'] += (int) $score->outcome_hit;
@@ -108,17 +159,33 @@ final class Standings
                     $row['defense_bonus'] += (int) $score->defense_bonus;
                     $row['red'] += (int) $score->red_cards;
                     $row['yellow'] += (int) $score->yellow_cards;
+                    unset($row);
                 }
-                unset($row);
             }
         }
 
-        foreach ($rows as &$row) {
-            $row['diff'] = $row['for'] - $row['against'];
-        }
-        unset($row);
+        return [['rows' => $rows, 'teams' => $teams], $loaded];
+    }
 
-        return self::sort($rows);
+    /**
+     * Dopisuje jeden mecz do wiersza wpisu (rozegrane, gole, punkty, wynik). false, gdy wpisu nie ma w tabeli.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     */
+    private static function addMatch(array &$rows, int $entryId, int $for, int $against): bool
+    {
+        if (! isset($rows[$entryId])) {
+            return false;
+        }
+
+        $row = &$rows[$entryId];
+        $row['played']++;
+        $row['for'] += $for;
+        $row['against'] += $against;
+        $row['points'] += Scoring::matchPoints($for, $against);
+        $row[$for > $against ? 'won' : ($for === $against ? 'drawn' : 'lost')]++;
+
+        return true;
     }
 
     /**

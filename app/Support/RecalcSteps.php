@@ -68,7 +68,7 @@ final class RecalcSteps
      * Wykonuje brakujące kroki. Błąd jednego nie zatrzymuje pozostałych (oprócz odznak, które czekają na kroki,
      * z których korzystają). Wywołujący trzyma blokadę kolejki (lockKey).
      *
-     * @param  (Closure(int, string): mixed)|null  $progress
+     * @param  (Closure(string): mixed)|null  $progress  etap do paska postępu (RecalcProgress)
      * @return bool czy wszystko jest policzone
      */
     public static function run(int $matchdayId, ?Closure $progress = null): bool
@@ -92,7 +92,7 @@ final class RecalcSteps
             }
 
             if ($progress !== null) {
-                $progress(80 + 3 * (int) array_search($step, self::STEPS, true), self::label($step));
+                $progress($step);
             }
 
             try {
@@ -114,16 +114,20 @@ final class RecalcSteps
         return $state['pending'] === [];
     }
 
-    /** Dokończenie kroków z blokadą kolejki. False: inne przeliczenie tej kolejki trwa albo coś się nie udało. */
-    public static function resume(int $matchdayId): bool
+    /**
+     * Dokończenie kroków z blokadą kolejki. False: coś się nie udało, null: inne przeliczenie tej kolejki trwa.
+     *
+     * @param  (Closure(string): mixed)|null  $progress
+     */
+    public static function resume(int $matchdayId, ?Closure $progress = null): ?bool
     {
         $lock = Cache::lock(self::lockKey($matchdayId), self::LOCK_SECONDS);
         if (! $lock->get()) {
-            return false;
+            return null;
         }
 
         try {
-            return self::run($matchdayId);
+            return self::run($matchdayId, $progress);
         } finally {
             $lock->release();
         }
@@ -137,7 +141,7 @@ final class RecalcSteps
             self::save($matchdayId, ['attempts' => 0] + $state);
         }
 
-        return self::resume($matchdayId);
+        return self::resume($matchdayId) === true;
     }
 
     /** Harmonogram (matchday:resume): dokańcza przerwane kolejki. Zwraca liczbę dokończonych. */
@@ -146,7 +150,7 @@ final class RecalcSteps
         $done = 0;
         foreach (Matchday::whereNotNull('post_steps')->where('status', MatchdayStatus::Played->value)->pluck('id') as $id) {
             $state = self::state((int) $id);
-            if ($state !== null && self::interrupted($state) && $state['attempts'] < self::MAX_ATTEMPTS && self::resume((int) $id)) {
+            if ($state !== null && self::interrupted($state) && $state['attempts'] < self::MAX_ATTEMPTS && self::resume((int) $id) === true) {
                 $done++;
             }
         }

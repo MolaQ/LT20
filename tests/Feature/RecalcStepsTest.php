@@ -3,12 +3,14 @@
 use App\Actions\Results\SaveMatchdayResult;
 use App\Actions\Seasons\AwardHallOfFame;
 use App\Enums\MatchdayStatus;
+use App\Enums\Permission;
 use App\Enums\RoleName;
 use App\Enums\SeasonStatus;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\Fixture;
 use App\Models\HallOfFameAward;
+use App\Models\LechMatch;
 use App\Models\Matchday;
 use App\Models\Season;
 use App\Models\SeasonTeam;
@@ -21,6 +23,8 @@ use App\Support\MatchdayCheck;
 use App\Support\RecalcProgress;
 use App\Support\RecalcSteps;
 use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission as PermissionModel;
 use Spatie\Permission\Models\Role;
 
 // Przeliczenie kolejki: zapis hurtem, kroki po rozliczeniu, wznowienie po błędzie i kontrola poprawności.
@@ -182,4 +186,69 @@ test('badges of a finished season come from the archive and skip deleted account
     expect(Badges::forUser($ada->id)['streak']['progress'])->toBe(2)
         ->and(Badges::forUser($ada->id)['iron_fan']['progress'])->toBe(1)
         ->and(UserBadge::where('user_id', $bob->id)->count())->toBe(0);
+});
+
+test('the progress shows every stage and goes on after the points are settled', function () {
+    [$matchday] = recalcSetup();
+    app(SaveMatchdayResult::class)->saveScore($matchday, 2, 1);
+    $states = fn () => array_column(RecalcProgress::snapshot($matchday->id)['stages'], 'state', 'key');
+
+    RecalcProgress::set($matchday->id, 2, 'Queue', 'queued');
+    expect(array_unique(array_values($states())))->toBe(['todo'])
+        ->and(RecalcProgress::active($matchday->id))->toBeTrue();
+
+    RecalcProgress::stage($matchday->id, 'matches');
+    expect($states())->toMatchArray(['points' => 'done', 'matches' => 'current', 'draws' => 'todo', 'check' => 'todo']);
+
+    app(SaveMatchdayResult::class)->recalculate($matchday->refresh(), fn (string $stage) => RecalcProgress::stage($matchday->id, $stage), false);
+    RecalcProgress::settled($matchday->id, 'Settled.');
+    RecalcProgress::stage($matchday->id, 'hall_of_fame');
+    expect($states())->toMatchArray(['points' => 'done', 'draws' => 'done', 'hall_of_fame' => 'current', 'stars' => 'todo'])
+        ->and(RecalcProgress::active($matchday->id))->toBeTrue();
+
+    RecalcSteps::resume($matchday->id);
+    RecalcProgress::finish($matchday->id);
+    expect(array_unique(array_values($states())))->toBe(['done'])
+        ->and(RecalcProgress::snapshot($matchday->id))->toMatchArray(['percent' => 100, 'status' => 'done', 'message' => 'Settled.'])
+        ->and(RecalcProgress::active($matchday->id))->toBeFalse();
+    RecalcProgress::forget($matchday->id);
+});
+
+test('a failed step is marked on the finished list', function () {
+    [$matchday] = recalcSetup();
+    app(SaveMatchdayResult::class)->saveScore($matchday, 2, 1);
+    app()->bind(AwardHallOfFame::class, fn () => throw new RuntimeException('no connection'));
+
+    RecalcProgress::start($matchday->id);
+
+    $snapshot = RecalcProgress::snapshot($matchday->id);
+    expect($snapshot['status'])->toBe('done')
+        ->and(array_column($snapshot['stages'], 'state', 'key'))->toMatchArray(['points' => 'done', 'hall_of_fame' => 'failed', 'stars' => 'done', 'badges' => 'failed'])
+        ->and($snapshot['message'])->toContain(__('Some statistics are not updated yet. The game will try again in a few minutes.'));
+    RecalcProgress::forget($matchday->id);
+});
+
+test('the matchday page picks up a running recalculation after a reload and shows the result', function () {
+    [$matchday] = recalcSetup();
+    PermissionModel::findOrCreate(Permission::SeasonEdit->value, 'web');
+    $admin = User::factory()->create();
+    $admin->givePermissionTo(Permission::SeasonEdit->value);
+    $matchday->update(['lech_match_id' => LechMatch::create(['opponent' => 'Legia', 'is_home' => true, 'kickoff_at' => $matchday->kickoff_at])->id]);
+    app(SaveMatchdayResult::class)->saveScore($matchday, 2, 1);
+    RecalcProgress::set($matchday->id, 2, 'Queue', 'queued');
+
+    $report = Livewire::actingAs($admin)->test('pages::dashboard.match-report', ['lechMatchId' => $matchday->lech_match_id, 'matchdayId' => $matchday->id])
+        ->assertSet('recalcRunning', true)
+        ->assertSeeHtml('data-recalc="queued"');
+    Livewire::actingAs($admin)->test('pages::dashboard.matchday-wizard')
+        ->assertSet('recalcRunning', true)
+        ->assertSeeHtml('data-recalc="queued"');
+
+    RecalcProgress::start($matchday->id);
+
+    $report->call('checkRecalc')
+        ->assertSet('recalcRunning', false)
+        ->assertSeeHtml('data-recalc="done"')
+        ->assertDispatched('recalc-finished');
+    RecalcProgress::forget($matchday->id);
 });
