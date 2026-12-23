@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Support\RecalcProgress;
 use App\Support\RecalcSteps;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -22,6 +23,11 @@ class FinishMatchday implements ShouldQueue
 
     public function handle(): void
     {
-        RecalcSteps::resume($this->matchdayId);
+        $done = RecalcSteps::resume($this->matchdayId, fn (string $stage) => RecalcProgress::stage($this->matchdayId, $stage));
+
+        // null: trwa już następne przeliczenie tej kolejki i ono prowadzi pasek postępu.
+        if ($done !== null) {
+            RecalcProgress::finish($this->matchdayId);
+        }
     }
 }

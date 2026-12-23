@@ -19,10 +19,10 @@ use Livewire\Component;
  * Kroki prowadzą do istniejących stron, a przeliczenie można uruchomić od razu tutaj. Stan kroków: MatchdayWizard.
  */
 new class extends Component {
+    use \App\Livewire\Concerns\WatchesRecalc;
+
     #[Url(as: 'kolejka', except: 0)]
     public int $number = 0;
-
-    public bool $recalcRunning = false;
 
     public function mount(): void
     {
@@ -71,17 +71,22 @@ new class extends Component {
         return $this->matchday ? Tip::where('matchday_id', $this->matchday->id)->count() : 0;
     }
 
-    #[Computed]
-    public function recalcProgress(): ?array
+    protected function recalcMatchdayId(): int
     {
-        return $this->matchday ? RecalcProgress::get($this->matchday->id) : null;
+        return (int) $this->matchday?->id;
+    }
+
+    /** Po przeliczeniu (WatchesRecalc::checkRecalc). */
+    protected function afterRecalc(): void
+    {
+        unset($this->matchdays, $this->matchday, $this->steps);
     }
 
     public function choose(int $number): void
     {
         $this->number = $number;
-        $this->recalcRunning = false;
-        unset($this->matchday, $this->steps, $this->recalcProgress);
+        unset($this->matchday, $this->steps);
+        $this->watchRecalc();
     }
 
     public function recalculate(): void
@@ -101,6 +106,7 @@ new class extends Component {
         }
 
         $this->recalcRunning = true;
+        $this->recalcLast = null;
         RecalcProgress::start($this->matchday->id);
         $this->checkRecalc();
     }
@@ -115,24 +121,9 @@ new class extends Component {
         }
 
         $this->recalcRunning = true;
+        $this->recalcLast = null;
         RecalcProgress::runNow($this->matchday->id);
         $this->checkRecalc();
-    }
-
-    /** Odpytywane (wire:poll), dopóki przeliczenie trwa. */
-    public function checkRecalc(): void
-    {
-        unset($this->recalcProgress);
-        $progress = $this->recalcProgress;
-
-        if (!$this->recalcRunning || !$progress || !in_array($progress['status'], ['done', 'failed'], true)) {
-            return;
-        }
-
-        $this->recalcRunning = false;
-        RecalcProgress::forget($this->matchday->id);
-        unset($this->matchdays, $this->matchday, $this->steps, $this->recalcProgress);
-        $this->dispatch('ui-toast', variant: $progress['status'] === 'done' ? 'success' : 'danger', text: $progress['message']);
     }
 
     /** Publikacja szkicu kolejki: gracze ją widzą i mogą typować. */
@@ -229,20 +220,12 @@ new class extends Component {
                         <p class="text-sm text-ui-muted">{{ $help }}</p>
 
                         @if ($step['key'] === 'recalc')
-                            @if ($recalcRunning && $this->recalcProgress)
-                                <div wire:poll.750ms="checkRecalc" class="space-y-1">
-                                    <div class="h-3 overflow-hidden rounded-full bg-ui-line">
-                                        <div class="h-full rounded-full bg-lech-600 transition-all duration-500" style="width: {{ $this->recalcProgress['percent'] }}%"></div>
-                                    </div>
-                                    <p class="text-xs text-ui-muted">{{ $this->recalcProgress['label'] }} · {{ $this->recalcProgress['percent'] }}%</p>
-                                    @if (\App\Support\RecalcProgress::stalled($this->matchday->id))
-                                        <p class="text-xs text-ui-muted">{{ __('The queue is not responding. You can recalculate right away, it may take a minute.') }}</p>
-                                        <x-ui.btn size="sm" variant="primary" icon="bolt" wire:click="recalculateNow" wire:loading.attr="disabled" wire:target="recalculateNow">
-                                            {{ __('Recalculate now (without the queue)') }}
-                                        </x-ui.btn>
-                                    @endif
-                                </div>
+                            @if ($recalcRunning)
+                                @include('partials.recalc-progress', ['progress' => $this->recalcProgress ?? \App\Support\RecalcProgress::waiting(), 'running' => true])
                             @elseif ($this->matchday?->lech_goals !== null)
+                                @if ($recalcLast)
+                                    @include('partials.recalc-progress', ['progress' => $recalcLast, 'running' => false])
+                                @endif
                                 @can(\App\Enums\Permission::SeasonEdit->value)
                                     <x-ui.btn wire:click="recalculate" variant="{{ $step['state'] === 'current' ? 'primary' : 'filled' }}" icon="arrow-path">
                                         {{ $step['state'] === 'done' ? __('Recalculate again') : __('Recalculate now') }}
