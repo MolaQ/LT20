@@ -137,6 +137,8 @@ class Audit
             'premium.manual' => __('Premium granted manually'),
             'premium.expired' => __('Premium expired'),
             'premium.welcome' => __('Premium on the start'),
+            'premium.bulk' => __('Premium extended for many players'),
+            'premium.settings' => __('Premium settings changed'),
             'payment.paid' => __('Payment received'),
 
             // Treści
