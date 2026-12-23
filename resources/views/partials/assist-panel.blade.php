@@ -4,8 +4,9 @@
     zmęczeni (bateria), pytania jak poprzednio, strony pytań. Jeden przycisk „Uzupełnij wszystko” (Support\PlayerAssist::fillAll).
     Pod nim (21.12.2026) przyciski „Strategia” (rozwija ustawienia) i „Powołania” (menu „Cofnij powołania”: bieżący skład
     albo wszystkie składy po potwierdzeniu; Livewire recall). $recallInfo: label, color, active, all, sets.
+    Obok (22.12.2026) „Pytania”: menu „Cofnij odpowiedzi” na tej samej zasadzie (Livewire recallAnswers). $answersInfo: label, color, active, all.
     Grupy rozgrywek (ligi, Puchar Polski, puchary europejskie, Liga Legend, sparingi) zawsze wszystkie, w kolejności
-    wypełniania ustawianej strzałkami. Parametry: $prefs (PlayerAssist::prefs), $setNames, $seasonId, $recallInfo.
+    wypełniania ustawianej strzałkami. Parametry: $prefs (PlayerAssist::prefs), $setNames, $seasonId, $recallInfo, $answersInfo.
 --}}
 @php
     $strategyOptions = [
@@ -54,10 +55,10 @@
         </button>
 
         {{-- Strategia i Powołania (21.12.2026): dwa wyraźne przyciski zamiast samego podsumowania z „Ustawieniami” --}}
-        <div class="relative col-span-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:col-span-3">
+        <div class="relative col-span-2 grid grid-cols-2 gap-2 sm:col-span-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
             {{-- Strategia: ikony strategii każdej grupy rozgrywek w ustalonej kolejności; klik rozwija ustawienia --}}
             <button type="button" x-on:click="open = !open; menu = null; recall = null" :aria-expanded="open"
-                class="flex h-10 min-w-0 items-center gap-1.5 rounded-xl border-2 border-club/50 bg-ui-surface px-2.5 text-[13px] font-bold text-club shadow-sm transition hover:border-club"
+                class="col-span-2 flex h-10 min-w-0 items-center gap-1.5 rounded-xl border-2 border-club/50 bg-ui-surface px-2.5 text-[13px] font-bold text-club shadow-sm transition hover:border-club sm:col-span-1"
                 :class="open && 'border-club ring-2 ring-club/30'">
                 <x-ui.icon name="adjustments-horizontal" class="size-[18px]" />
                 <span class="shrink-0">{{ __('Strategy') }}</span>
@@ -79,9 +80,9 @@
 
             {{-- Powołania: menu „Cofnij powołania” (bieżący skład od razu, wszystkie składy po potwierdzeniu) --}}
             <div x-on:click.outside="recall === 'menu' && (recall = null)" x-on:keydown.escape.window="recall === 'menu' && (recall = null)">
-            <button type="button" x-on:click="recall = recall ? null : 'menu'; menu = null" :aria-expanded="recall === 'menu'"
-                class="flex h-10 items-center gap-1.5 rounded-xl border-2 px-3 text-[13px] font-bold shadow-sm transition"
-                :class="recall ? 'border-bad bg-bad/10 text-bad' : 'border-ui-line bg-ui-surface hover:border-club/40'">
+            <button type="button" x-on:click="recall = recall === 'menu' ? null : 'menu'; menu = null" :aria-expanded="recall === 'menu'"
+                class="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border-2 px-3 text-[13px] font-bold shadow-sm transition"
+                :class="recall === 'menu' || recall === 'confirm' ? 'border-bad bg-bad/10 text-bad' : 'border-ui-line bg-ui-surface hover:border-club/40'">
                 <x-ui.icon name="user-group" class="size-[18px]" />{{ __('Call-ups') }}
                 <x-ui.icon name="chevron-down" variant="micro" class="size-3.5 opacity-60 transition" ::class="recall === 'menu' && 'rotate-180'" />
             </button>
@@ -105,6 +106,37 @@
                     </span>
                 </button>
                 <div class="border-t border-ui-line px-3 py-2 text-[11px] leading-snug text-ui-muted">{{ __('Answers to the questions stay. Fitness of the players does not change.') }}</div>
+            </div>
+            </div>
+
+            {{-- Pytania (22.12.2026): menu „Cofnij odpowiedzi” na wzór „Powołań” (bieżące rozgrywki od razu, wszystkie po potwierdzeniu) --}}
+            <div x-on:click.outside="recall === 'qmenu' && (recall = null)" x-on:keydown.escape.window="recall === 'qmenu' && (recall = null)">
+            <button type="button" x-on:click="recall = recall === 'qmenu' ? null : 'qmenu'; menu = null" :aria-expanded="recall === 'qmenu'"
+                class="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border-2 px-3 text-[13px] font-bold shadow-sm transition"
+                :class="recall === 'qmenu' || recall === 'qconfirm' ? 'border-bad bg-bad/10 text-bad' : 'border-ui-line bg-ui-surface hover:border-club/40'">
+                <x-ui.icon name="question-mark-circle" class="size-[18px]" />{{ __('Questions') }}
+                <x-ui.icon name="chevron-down" variant="micro" class="size-3.5 opacity-60 transition" ::class="recall === 'qmenu' && 'rotate-180'" />
+            </button>
+            <div x-show="recall === 'qmenu'" x-cloak x-transition.opacity.duration.100ms
+                class="absolute end-0 top-[calc(100%+6px)] z-30 w-[min(19rem,100%)] overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-2xl">
+                <div class="px-3 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wide text-ui-muted">{{ __('Undo answers') }}</div>
+                <button type="button" x-on:click="recall = null; $wire.recallAnswers('active')" @disabled(!$answersInfo['label'] || $answersInfo['active'] === 0)
+                    class="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-ui-raised disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent">
+                    <span class="comp-chip grid size-8 shrink-0 place-items-center rounded-lg" style="{{ \App\Support\CompetitionColors::style($answersInfo['color']) }}"><x-ui.icon name="question-mark-circle" variant="micro" class="size-4" /></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-[13px] font-semibold">{{ __('Current competition') }}</span>
+                        <span class="block truncate text-[11px] text-ui-muted">{{ $answersInfo['label'] }} · {{ trans_choice(':count answer|:count answers', $answersInfo['active'], ['count' => $answersInfo['active']]) }}</span>
+                    </span>
+                </button>
+                <button type="button" x-on:click="recall = 'qconfirm'" @disabled($answersInfo['all'] === 0)
+                    class="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-ui-raised disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent">
+                    <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-bad/10 text-bad"><x-ui.icon name="question-mark-circle" variant="micro" class="size-4" /></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-[13px] font-semibold">{{ __('All questions') }}</span>
+                        <span class="block text-[11px] text-ui-muted">{{ trans_choice(':count answer|:count answers', $answersInfo['all'], ['count' => $answersInfo['all']]) }}</span>
+                    </span>
+                </button>
+                <div class="border-t border-ui-line px-3 py-2 text-[11px] leading-snug text-ui-muted">{{ __('Answers and bonus sides are removed. Line-ups stay.') }}</div>
             </div>
             </div>
         </div>
@@ -133,6 +165,24 @@
             <button type="button" x-on:click="recall = null; $wire.recall('all')" wire:loading.attr="disabled" wire:target="recall"
                 class="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-bad text-[13px] font-bold text-white disabled:opacity-60">
                 <x-ui.icon name="user-minus" variant="micro" class="size-4" />{{ __('Recall :count', ['count' => $recallInfo['all']]) }}
+            </button>
+        </div>
+    </div>
+
+    {{-- Potwierdzenie cofnięcia wszystkich odpowiedzi --}}
+    <div x-show="recall === 'qconfirm'" x-cloak class="mx-3 mb-3 rounded-xl border border-bad/40 bg-bad/[0.07] p-3">
+        <div class="flex items-start gap-2">
+            <x-ui.icon name="exclamation-triangle" variant="mini" class="mt-0.5 size-5 text-bad" />
+            <div class="min-w-0">
+                <div class="text-[13px] font-bold">{{ __('Undo all answers?') }}</div>
+                <div class="text-[11px] leading-snug text-ui-muted">{{ trans_choice('You remove :count answer from all questions of this matchday. You can answer again right away, e.g. with “Fill in everything”.|You remove :count answers from all questions of this matchday. You can answer again right away, e.g. with “Fill in everything”.', $answersInfo['all'], ['count' => $answersInfo['all']]) }}</div>
+            </div>
+        </div>
+        <div class="mt-2.5 grid grid-cols-2 gap-2">
+            <button type="button" x-on:click="recall = null" class="h-9 rounded-lg border border-ui-line bg-ui-surface text-[13px] font-bold">{{ __('Cancel') }}</button>
+            <button type="button" x-on:click="recall = null; $wire.recallAnswers('all')" wire:loading.attr="disabled" wire:target="recallAnswers"
+                class="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-bad text-[13px] font-bold text-white disabled:opacity-60">
+                <x-ui.icon name="question-mark-circle" variant="micro" class="size-4" />{{ __('Undo :count', ['count' => $answersInfo['all']]) }}
             </button>
         </div>
     </div>
