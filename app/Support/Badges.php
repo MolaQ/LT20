@@ -9,13 +9,14 @@ use App\Enums\SeasonStatus;
 use App\Models\Matchday;
 use App\Models\User;
 use App\Models\UserBadge;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
  * Odznaki za osiągnięcia (20.11.2026): czysty prestiż, bez punktów do Hall of Fame i tabel. Tylko gracze (bez botów).
- * Liczymy je od zera z danych gry (typy, pytania, mecze w grze, kartki, zawodnicy, trofea, zaproszenia, polubienia)
- * po każdej rozliczonej kolejce i po zakończeniu sezonu. Odznaki z licznikiem mają trzy stopnie (brąz, srebro, złoto),
+ * Liczymy je z danych gry (typy, pytania, mecze w grze, kartki, zawodnicy, trofea, zaproszenia, polubienia; zakończone
+ * sezony raz, potem z season_archives) po każdej rozliczonej kolejce i po zakończeniu sezonu. Odznaki z licznikiem mają trzy stopnie (brąz, srebro, złoto),
  * jednorazowe jeden. Lista do akceptacji: notes/odznaki (propozycja z 20.11.2026). Bywalec i Sparingowicz od 28.11.2026.
  */
 final class Badges
@@ -148,7 +149,7 @@ final class Badges
     }
 
     /**
-     * Przelicza odznaki wszystkich graczy od zera. Wzrost stopnia zapisuje z kolejką $matchday (null przy liczeniu wstecz).
+     * Przelicza odznaki wszystkich graczy. Wzrost stopnia zapisuje z kolejką $matchday (null przy liczeniu wstecz).
      *
      * @return int liczba zapisanych wierszy
      */
@@ -160,10 +161,16 @@ final class Badges
 
         $progress = self::compute();
         $existing = UserBadge::all()->keyBy(fn (UserBadge $row) => $row->user_id.':'.$row->badge);
+        // Dane zakończonych sezonów mogą pamiętać usunięte konta.
+        $users = DB::table('users')->pluck('id', 'id');
         $now = now();
-        $saved = 0;
+        $inserts = [];
+        $updates = [];
 
         foreach ($progress as $userId => $badges) {
+            if (! isset($users[$userId])) {
+                continue;
+            }
             foreach ($badges as $badge => $value) {
                 $tier = self::tierFor($badge, $value);
                 $row = $existing->get($userId.':'.$badge);
@@ -171,18 +178,23 @@ final class Badges
                     if ($row->progress === $value && $row->tier === $tier) {
                         continue;
                     }
-                    $raised = $tier > $row->tier;
-                    $row->fill(['progress' => $value, 'tier' => $tier]
-                        + ($raised ? ['earned_at' => $now, 'matchday_id' => $matchday?->id] : []))->save();
+                    $updates[$row->id] = ['progress' => $value, 'tier' => $tier]
+                        + ($tier > $row->tier ? ['earned_at' => $now, 'matchday_id' => $matchday?->id] : []);
                 } else {
-                    UserBadge::create(['user_id' => $userId, 'badge' => $badge, 'progress' => $value, 'tier' => $tier,
-                        'earned_at' => $tier > 0 ? $now : null, 'matchday_id' => $tier > 0 ? $matchday?->id : null]);
+                    $inserts[] = ['user_id' => $userId, 'badge' => $badge, 'progress' => $value, 'tier' => $tier,
+                        'earned_at' => $tier > 0 ? $now : null, 'matchday_id' => $tier > 0 ? $matchday?->id : null,
+                        'created_at' => $now, 'updated_at' => $now];
                 }
-                $saved++;
             }
         }
 
-        return $saved;
+        // Zapis hurtem (22.12.2026) zamiast osobnego zapytania na każdą odznakę każdego gracza.
+        foreach (array_chunk($inserts, 500) as $chunk) {
+            UserBadge::insert($chunk);
+        }
+        BulkUpdate::byId('user_badges', $updates);
+
+        return count($inserts) + count($updates);
     }
 
     /**
@@ -258,11 +270,71 @@ final class Badges
     /** Typy i pytania: prorok, pod prąd, snajper, seria, komplet, wszystkowiedzący, żelazny kibic, ranny ptaszek. */
     private static function tips(callable $put): void
     {
-        $played = self::playedMatchdays();
-        if ($played === []) {
-            return;
+        $seasons = [];
+        foreach (self::playedMatchdays() as $id => $matchday) {
+            $seasons[$matchday['season']][$id] = $matchday;
         }
 
+        $finished = self::finishedSeasons();
+        $parts = [];
+        $users = [];
+        foreach ($seasons as $seasonId => $played) {
+            $parts[$seasonId] = self::seasonPart($seasonId, 'badges-tips', $finished, fn (): array => self::seasonTips($played, in_array($seasonId, $finished, true)));
+            $users += $parts[$seasonId];
+        }
+
+        foreach (array_keys($users) as $userId) {
+            $sum = ['prophet' => 0, 'against' => 0, 'early_bird' => 0, 'no_visor' => 0, 'double_guard' => 0, 'full_house' => 0, 'iron_fan' => 0];
+            $sniper = 0;
+            $know = 0;
+            // Przebieg kolejek gracza od początku gry: 0 = bez typu, 1 = typ, 2 = typ z trafionym rozstrzygnięciem.
+            $run = '';
+            foreach ($seasons as $seasonId => $played) {
+                $part = $parts[$seasonId][$userId] ?? [];
+                foreach ($sum as $badge => $value) {
+                    $sum[$badge] = $value + (int) ($part[$badge] ?? 0);
+                }
+                $sniper = max($sniper, (int) ($part['exact'] ?? 0));
+                $know = max($know, (int) ($part['know'] ?? 0));
+                $run .= $part['run'] ?? str_repeat('0', count($played));
+            }
+
+            foreach ($sum as $badge => $value) {
+                $put($userId, $badge, $value);
+            }
+            // Snajper: najlepszy sezon pod względem dokładnych wyników.
+            $put($userId, 'sniper', $sniper);
+            // Wszystkowiedzący: tylko gracz z choć jednym typem.
+            $put($userId, 'know_it_all', trim($run, '0') === '' ? 0 : $know);
+            // Seria: kolejne rozegrane kolejki z trafionym rozstrzygnięciem (brak typu przerywa serię).
+            $put($userId, 'streak', max(array_map('strlen', explode('0', strtr($run, '1', '0')))));
+            // Bywalec: kolejne rozegrane kolejki z typem (także przez granicę sezonów).
+            $put($userId, 'regular', max(array_map('strlen', explode('0', $run))));
+        }
+    }
+
+    /**
+     * Część odznak policzona z jednego sezonu (22.12.2026). Zakończony sezon już się nie zmienia, więc liczy się raz
+     * i leży w season_archives; trwający liczy się od nowa po każdej kolejce.
+     *
+     * @param  list<int>  $finished
+     * @param  Closure(): array<int, array<string, int|string>>  $compute
+     * @return array<int, array<string, int|string>>
+     */
+    private static function seasonPart(int $seasonId, string $key, array $finished, Closure $compute): array
+    {
+        /** @var array<int, array<string, int|string>> */
+        return in_array($seasonId, $finished, true) ? SeasonArchive::remember($seasonId, $key, $compute) : $compute();
+    }
+
+    /**
+     * Typy i pytania jednego sezonu: gracz => liczniki i przebieg kolejek („run”, znak na kolejkę).
+     *
+     * @param  array<int, array{season: int, lech: int, opponent: int}>  $played  rozegrane kolejki sezonu po kolei
+     * @return array<int, array<string, int|string>>
+     */
+    private static function seasonTips(array $played, bool $finished): array
+    {
         $tips = DB::table('tips')->whereIn('matchday_id', array_keys($played))
             ->get(['matchday_id', 'user_id', 'lech_goals', 'opponent_goals', 'save_order']);
 
@@ -272,8 +344,14 @@ final class Badges
             $byMatchday[(int) $tip->matchday_id][] = $tip;
         }
 
+        $out = [];
+        $add = function (int $userId, string $key, int $value) use (&$out): void {
+            if ($value > 0) {
+                $out[$userId][$key] = ($out[$userId][$key] ?? 0) + $value;
+            }
+        };
+
         $hits = [];
-        $counts = ['prophet' => [], 'against' => [], 'early_bird' => []];
         foreach ($byMatchday as $matchdayId => $list) {
             $real = $played[$matchdayId];
             $total = count($list);
@@ -292,91 +370,46 @@ final class Badges
                 $hits[$userId][$matchdayId] = $result;
 
                 if ($result['exact'] && self::PROPHET_PERCENT * $total > $scores[$tip->lech_goals.':'.$tip->opponent_goals] * 100) {
-                    $counts['prophet'][$userId] = ($counts['prophet'][$userId] ?? 0) + 1;
+                    $add($userId, 'prophet', 1);
                 }
                 if ($result['outcome'] && self::AGAINST_PERCENT * $total >= ($outcomes[$tip->lech_goals <=> $tip->opponent_goals] ?? 0) * 100) {
-                    $counts['against'][$userId] = ($counts['against'][$userId] ?? 0) + 1;
+                    $add($userId, 'against', 1);
                 }
                 if ($tip->save_order !== null && ($first === null || (int) $tip->save_order < (int) $first->save_order)) {
                     $first = $tip;
                 }
             }
             if ($first !== null) {
-                $counts['early_bird'][(int) $first->user_id] = ($counts['early_bird'][(int) $first->user_id] ?? 0) + 1;
-            }
-        }
-
-        foreach ($counts as $badge => $users) {
-            foreach ($users as $userId => $value) {
-                $put($userId, $badge, $value);
+                $add((int) $first->user_id, 'early_bird', 1);
             }
         }
 
         foreach (self::oneSidedSets(array_keys($played)) as $userId => $sides) {
-            $put($userId, 'no_visor', $sides['attack'] ?? 0);
-            $put($userId, 'double_guard', $sides['defense'] ?? 0);
+            $add($userId, 'no_visor', $sides['attack'] ?? 0);
+            $add($userId, 'double_guard', $sides['defense'] ?? 0);
         }
 
-        $perfectSets = self::perfectQuestionSets(array_keys($played));
-        $finished = self::finishedSeasons();
-        $matchdaysPerSeason = [];
-        foreach ($played as $id => $matchday) {
-            $matchdaysPerSeason[$matchday['season']][] = $id;
+        // Komplet i wszystkowiedzący (pytania z zestawu bez błędu).
+        foreach (self::perfectQuestionSets(array_keys($played)) as $userId => $matchdays) {
+            foreach ($matchdays as $matchdayId) {
+                $add($userId, 'know', 1);
+                $add($userId, 'full_house', (int) ($hits[$userId][$matchdayId]['exact'] ?? false));
+            }
         }
 
         foreach ($hits as $userId => $matchdays) {
-            // Snajper: najlepszy sezon pod względem dokładnych wyników.
-            $exactBySeason = [];
-            foreach ($matchdays as $matchdayId => $result) {
-                if ($result['exact']) {
-                    $season = $played[$matchdayId]['season'];
-                    $exactBySeason[$season] = ($exactBySeason[$season] ?? 0) + 1;
-                }
-            }
-            $put($userId, 'sniper', $exactBySeason === [] ? 0 : max($exactBySeason));
-
-            // Seria: kolejne rozegrane kolejki z trafionym rozstrzygnięciem (brak typu przerywa serię).
-            $streak = 0;
-            $best = 0;
+            $run = '';
             foreach (array_keys($played) as $matchdayId) {
-                $streak = ($matchdays[$matchdayId]['outcome'] ?? false) ? $streak + 1 : 0;
-                $best = max($best, $streak);
+                $result = $matchdays[$matchdayId] ?? null;
+                $run .= $result === null ? '0' : ($result['outcome'] ? '2' : '1');
+                $add($userId, 'exact', (int) ($result['exact'] ?? false));
             }
-            $put($userId, 'streak', $best);
-
-            // Bywalec: kolejne rozegrane kolejki z typem (także przez granicę sezonów).
-            $run = 0;
-            $longest = 0;
-            foreach (array_keys($played) as $matchdayId) {
-                $run = isset($matchdays[$matchdayId]) ? $run + 1 : 0;
-                $longest = max($longest, $run);
-            }
-            $put($userId, 'regular', $longest);
-
-            // Komplet i wszystkowiedzący (pytania z zestawu bez błędu).
-            $perfect = $perfectSets[$userId] ?? [];
-            $full = 0;
-            $knowBySeason = [];
-            foreach ($perfect as $matchdayId) {
-                $season = $played[$matchdayId]['season'];
-                $knowBySeason[$season] = ($knowBySeason[$season] ?? 0) + 1;
-                if ($matchdays[$matchdayId]['exact'] ?? false) {
-                    $full++;
-                }
-            }
-            $put($userId, 'full_house', $full);
-            $put($userId, 'know_it_all', $knowBySeason === [] ? 0 : max($knowBySeason));
-
+            $out[$userId]['run'] = $run;
             // Żelazny kibic: typ w każdej rozegranej kolejce zakończonego sezonu.
-            $iron = 0;
-            foreach ($finished as $seasonId) {
-                $ids = $matchdaysPerSeason[$seasonId] ?? [];
-                if ($ids !== [] && count(array_intersect_key($matchdays, array_flip($ids))) === count($ids)) {
-                    $iron++;
-                }
-            }
-            $put($userId, 'iron_fan', $iron);
+            $add($userId, 'iron_fan', (int) ($finished && ! str_contains($run, '0')));
         }
+
+        return $out;
     }
 
     /**
@@ -481,26 +514,66 @@ final class Badges
     private static function matches(callable $put): void
     {
         $finished = self::finishedSeasons();
+        $sum = [];
+        foreach (DB::table('competitions')->distinct()->pluck('season_id') as $seasonId) {
+            $seasonId = (int) $seasonId;
+            foreach (self::seasonPart($seasonId, 'badges-matches', $finished, fn (): array => self::seasonMatches($seasonId, in_array($seasonId, $finished, true))) as $userId => $part) {
+                foreach ($part as $badge => $value) {
+                    // Najlepszy sezon (mur) albo suma sezonów; niepokonany i komplet zwycięstw są jednorazowe.
+                    if (in_array($badge, ['wall', 'unbeaten', 'perfect'], true)) {
+                        $put($userId, $badge, (int) $value);
+                    } else {
+                        $sum[$badge][$userId] = ($sum[$badge][$userId] ?? 0) + (int) $value;
+                    }
+                }
+            }
+        }
+        foreach ($sum as $badge => $users) {
+            foreach ($users as $userId => $value) {
+                $put($userId, $badge, $value);
+            }
+        }
 
+        // Łowca talentów: gole wystawionych zawodników (Gwiazdy gry, wiersze wszystkich sezonów).
+        if (Schema::hasTable('star_stats')) {
+            $goals = DB::table('star_stats')->where('season_id', 0)
+                ->selectRaw('user_id, SUM(goals) as goals')->groupBy('user_id')->get();
+            foreach ($goals as $row) {
+                $put((int) $row->user_id, 'scout', (int) $row->goals);
+            }
+        }
+    }
+
+    /**
+     * Mecze jednego sezonu: gracz => odznaka => wartość.
+     *
+     * @return array<int, array<string, int>>
+     */
+    private static function seasonMatches(int $seasonId, bool $finished): array
+    {
         $fixtures = DB::table('fixtures')
             ->join('competitions', 'competitions.id', '=', 'fixtures.competition_id')
+            ->where('competitions.season_id', $seasonId)
             ->whereNotNull('fixtures.home_goals')->whereNotNull('fixtures.away_goals')
             ->get(['fixtures.home_entry_id', 'fixtures.away_entry_id', 'fixtures.home_goals', 'fixtures.away_goals',
-                'fixtures.winner_entry_id', 'competitions.id as competition_id', 'competitions.type', 'competitions.season_id']);
+                'fixtures.winner_entry_id', 'competitions.id as competition_id', 'competitions.type']);
 
         $entries = DB::table('competition_entries')
             ->join('season_teams', 'season_teams.id', '=', 'competition_entries.season_team_id')
+            ->where('season_teams.season_id', $seasonId)
             ->whereNotNull('season_teams.user_id')
             ->get(['competition_entries.id', 'competition_entries.eliminated_round', 'season_teams.user_id', 'season_teams.position'])
             ->keyBy('id');
         $positions = DB::table('competition_entries')
             ->join('season_teams', 'season_teams.id', '=', 'competition_entries.season_team_id')
+            ->where('season_teams.season_id', $seasonId)
             ->pluck('season_teams.position', 'competition_entries.id');
 
-        $feast = [];
-        $wallBySeason = [];
+        $out = [];
+        $add = function (int $userId, string $key) use (&$out): void {
+            $out[$userId][$key] = ($out[$userId][$key] ?? 0) + 1;
+        };
         $league = [];
-        $giant = [];
         $cups = [CompetitionType::Cup->value, CompetitionType::Champions->value, CompetitionType::Europa->value, CompetitionType::Conference->value];
         foreach ($fixtures as $f) {
             foreach ([[$f->home_entry_id, (int) $f->home_goals, (int) $f->away_goals, $f->away_entry_id], [$f->away_entry_id, (int) $f->away_goals, (int) $f->home_goals, $f->home_entry_id]] as [$entryId, $for, $against, $opponentId]) {
@@ -510,12 +583,12 @@ final class Badges
                 }
                 $userId = (int) $entry->user_id;
                 if ($for >= self::GOALS_FEAST) {
-                    $feast[$userId] = ($feast[$userId] ?? 0) + 1;
+                    $add($userId, 'goal_feast');
                 }
                 if ($against === 0) {
-                    $wallBySeason[$userId][(int) $f->season_id] = ($wallBySeason[$userId][(int) $f->season_id] ?? 0) + 1;
+                    $add($userId, 'wall');
                 }
-                if (in_array($f->type, [CompetitionType::League->value, CompetitionType::Swiss->value], true) && in_array((int) $f->season_id, $finished, true)) {
+                if ($finished && in_array($f->type, [CompetitionType::League->value, CompetitionType::Swiss->value], true)) {
                     $row = $league[$userId][(int) $f->competition_id] ?? ['played' => 0, 'won' => 0, 'lost' => 0];
                     $league[$userId][(int) $f->competition_id] = [
                         'played' => $row['played'] + 1,
@@ -528,26 +601,25 @@ final class Badges
                     $mine = League::forPosition((int) $entry->position)->value;
                     $theirs = League::forPosition((int) $positions[$opponentId])->value;
                     if ($theirs < $mine) {
-                        $giant[$userId] = ($giant[$userId] ?? 0) + 1;
+                        $add($userId, 'giant_killer');
                     }
                 }
             }
         }
 
-        foreach ($feast as $userId => $value) {
-            $put($userId, 'goal_feast', $value);
+        if (! $finished) {
+            return $out;
         }
-        foreach ($wallBySeason as $userId => $seasons) {
-            $put($userId, 'wall', max($seasons));
-        }
-        foreach ($giant as $userId => $value) {
-            $put($userId, 'giant_killer', $value);
-        }
+
         foreach ($league as $userId => $competitions) {
             foreach ($competitions as $row) {
                 if ($row['played'] >= Matchday::PER_SEASON) {
-                    $put($userId, 'unbeaten', (int) ($row['lost'] === 0));
-                    $put($userId, 'perfect', (int) ($row['won'] === $row['played']));
+                    if ($row['lost'] === 0) {
+                        $out[$userId]['unbeaten'] = 1;
+                    }
+                    if ($row['won'] === $row['played']) {
+                        $out[$userId]['perfect'] = 1;
+                    }
                 }
             }
         }
@@ -557,42 +629,29 @@ final class Badges
             ->join('competitions', 'competitions.id', '=', 'competition_entries.competition_id')
             ->join('season_teams', 'season_teams.id', '=', 'competition_entries.season_team_id')
             ->where('competitions.type', CompetitionType::Legends->value)
-            ->whereIn('competitions.season_id', $finished)
+            ->where('competitions.season_id', $seasonId)
             ->whereNull('competition_entries.eliminated_round')
             ->whereNotNull('season_teams.user_id')
-            ->selectRaw('season_teams.user_id, COUNT(*) as seasons')
-            ->groupBy('season_teams.user_id')
-            ->get();
-        foreach ($legends as $row) {
-            $put((int) $row->user_id, 'legend', (int) $row->seasons);
+            ->pluck('season_teams.user_id');
+        foreach ($legends as $userId) {
+            $add((int) $userId, 'legend');
         }
 
-        // Fair play: zakończone sezony z dorobkiem i bez czerwonej kartki.
+        // Fair play: zakończony sezon z dorobkiem i bez czerwonej kartki.
         $cards = DB::table('team_scores')
             ->join('matchdays', 'matchdays.id', '=', 'team_scores.matchday_id')
-            ->whereIn('matchdays.season_id', $finished)
+            ->where('matchdays.season_id', $seasonId)
             ->whereNotNull('team_scores.user_id')
-            ->selectRaw('team_scores.user_id, matchdays.season_id, SUM(team_scores.red_cards) as red')
-            ->groupBy('team_scores.user_id', 'matchdays.season_id')
+            ->selectRaw('team_scores.user_id, SUM(team_scores.red_cards) as red')
+            ->groupBy('team_scores.user_id')
             ->get();
-        $fair = [];
         foreach ($cards as $row) {
             if ((int) $row->red === 0) {
-                $fair[(int) $row->user_id] = ($fair[(int) $row->user_id] ?? 0) + 1;
+                $add((int) $row->user_id, 'fair_play');
             }
-        }
-        foreach ($fair as $userId => $value) {
-            $put($userId, 'fair_play', $value);
         }
 
-        // Łowca talentów: gole wystawionych zawodników (Gwiazdy gry, wiersze wszystkich sezonów).
-        if (Schema::hasTable('star_stats')) {
-            $goals = DB::table('star_stats')->where('season_id', 0)
-                ->selectRaw('user_id, SUM(goals) as goals')->groupBy('user_id')->get();
-            foreach ($goals as $row) {
-                $put((int) $row->user_id, 'scout', (int) $row->goals);
-            }
-        }
+        return $out;
     }
 
     /** Sezony: pierwsze trofeum, kolekcjoner, wspinacz, weteran. */

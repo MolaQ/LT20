@@ -846,14 +846,14 @@ new class extends Component {
                                     </div>
                                     @if (($progress['status'] ?? '') === 'queued')
                                         <x-ui.text class="text-xs">{{ __('The recalculation starts within a minute (queue worker or cron).') }}</x-ui.text>
-                                        @if (\App\Support\RecalcProgress::stalled($md->id))
-                                            {{-- Worker albo cron nie działa: przeliczenie od razu, w tym żądaniu (RecalcProgress::runNow) --}}
-                                            <x-ui.text class="text-xs">{{ __('The queue is not responding. You can recalculate right away, it may take a minute.') }}</x-ui.text>
-                                            <x-ui.btn class="w-full" size="sm" variant="primary" icon="bolt" wire:click="recalculateNow" wire:loading.attr="disabled" wire:target="recalculateNow">
-                                                <span wire:loading.remove wire:target="recalculateNow">{{ __('Recalculate now (without the queue)') }}</span>
-                                                <span wire:loading wire:target="recalculateNow">{{ __('Recalculating without the queue') }}…</span>
-                                            </x-ui.btn>
-                                        @endif
+                                    @endif
+                                    @if (\App\Support\RecalcProgress::stalled($md->id))
+                                        {{-- Worker albo cron nie działa: przeliczenie od razu, w tym żądaniu (RecalcProgress::runNow) --}}
+                                        <x-ui.text class="text-xs">{{ __('The queue is not responding. You can recalculate right away, it may take a minute.') }}</x-ui.text>
+                                        <x-ui.btn class="w-full" size="sm" variant="primary" icon="bolt" wire:click="recalculateNow" wire:loading.attr="disabled" wire:target="recalculateNow">
+                                            <span wire:loading.remove wire:target="recalculateNow">{{ __('Recalculate now (without the queue)') }}</span>
+                                            <span wire:loading wire:target="recalculateNow">{{ __('Recalculating without the queue') }}…</span>
+                                        </x-ui.btn>
                                     @endif
                                 </div>
                             @else

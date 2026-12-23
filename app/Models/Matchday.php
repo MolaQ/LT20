@@ -33,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $push_reminder_at przypomnienie przed końcem typowania wysłane
  * @property Carbon|null $push_results_at powiadomienie z wynikiem i punktami wysłane
  * @property Carbon|null $recap_email_at mail z podsumowaniem kolejki wysłany
+ * @property array<string, mixed>|null $post_steps kroki po rozliczeniu (App\Support\RecalcSteps)
  * @property int|null $recap_sent do ilu graczy poszedł mail z podsumowaniem
  * @property-read string $fixture "Lech Poznań – rywal" albo "rywal – Lech Poznań" (akcesor fixture)
  */
@@ -89,6 +90,7 @@ class Matchday extends Model
             'is_home' => 'boolean',
             'kickoff_at' => 'datetime',
             'live_phase_times' => 'array',
+            'post_steps' => 'array',
             'push_open_at' => 'datetime',
             'push_eve_at' => 'datetime',
             'push_reminder_at' => 'datetime',

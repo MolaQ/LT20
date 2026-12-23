@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Actions\Results\SaveMatchdayResult;
 use App\Models\Matchday;
 use App\Support\RecalcProgress;
+use App\Support\RecalcSteps;
 use DomainException;
 use Illuminate\Bus\Batchable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -27,6 +28,12 @@ class RecalculateMatchday implements ShouldBeUnique, ShouldQueue
 
     public int $timeout = 600;
 
+    /**
+     * Kroki po rozliczeniu (Support\RecalcSteps) w tym samym zadaniu zamiast w FinishMatchday: przycisk „Przelicz teraz
+     * (bez kolejki)”, gdy worker nie działa.
+     */
+    public bool $inline = false;
+
     public function __construct(public int $matchdayId) {}
 
     public function uniqueId(): string
@@ -41,29 +48,35 @@ class RecalculateMatchday implements ShouldBeUnique, ShouldQueue
         }
 
         // Jedno przeliczenie kolejki naraz: z workera albo z przycisku „Przelicz teraz (bez kolejki)” (RecalcProgress::runNow).
-        $lock = Cache::lock('recalculate-matchday:'.$this->matchdayId, $this->timeout + 60);
+        $lock = Cache::lock(RecalcSteps::lockKey($this->matchdayId), RecalcSteps::LOCK_SECONDS);
         if (! $lock->get()) {
             return;
         }
 
         try {
-            $this->recalculate($action);
+            $settled = $this->recalculate($action);
         } finally {
             $lock->release();
         }
+
+        // Punkty są już widoczne: reszta w osobnym zadaniu (gdy przepadnie, dokończy ją matchday:resume).
+        if ($settled && ! $this->inline) {
+            FinishMatchday::dispatch($this->matchdayId);
+        }
     }
 
-    private function recalculate(SaveMatchdayResult $action): void
+    /** @return bool czy kolejka jest rozliczona */
+    private function recalculate(SaveMatchdayResult $action): bool
     {
         $matchday = Matchday::findOrFail($this->matchdayId);
         RecalcProgress::set($matchday->id, 5, __('Starting'));
 
         try {
-            $stats = $action->recalculate($matchday, fn (int $percent, string $label) => RecalcProgress::set($matchday->id, $percent, $label));
+            $stats = $action->recalculate($matchday, fn (int $percent, string $label) => RecalcProgress::set($matchday->id, $percent, $label), $this->inline);
         } catch (DomainException $e) {
             RecalcProgress::set($matchday->id, 100, __('Stopped'), 'failed', $e->getMessage());
 
-            return;
+            return false;
         }
 
         $message = __('Matchday recalculated. Matches settled: :count.', ['count' => $stats['fixtures']]);
@@ -71,7 +84,13 @@ class RecalculateMatchday implements ShouldBeUnique, ShouldQueue
             $message .= ' '.__('Liga podwórkowa: the next round has been drawn (:matches).', ['matches' => trans_choice(':count match|:count matches', (int) $stats['swiss'])]);
         }
 
+        if ($this->inline && (RecalcSteps::state($matchday->id)['pending'] ?? []) !== []) {
+            $message .= ' '.__('Some statistics are not updated yet. The game will try again in a few minutes.');
+        }
+
         RecalcProgress::set($matchday->id, 100, __('Done'), 'done', $message);
+
+        return true;
     }
 
     public function failed(?Throwable $e): void

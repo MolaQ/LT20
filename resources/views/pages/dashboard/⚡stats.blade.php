@@ -122,6 +122,18 @@ new class extends Component {
         ], array_keys($labels)));
     }
 
+    /** Przerwane przeliczenie kolejki: dokończenie brakujących kroków (Support\RecalcSteps). */
+    public function resumeRecalculation(int $matchdayId): void
+    {
+        abort_unless(auth()->user()->can(Permission::SeasonEdit->value), 403);
+
+        $done = \App\Support\RecalcSteps::retry($matchdayId);
+        unset($this->alerts, $this->nextStep);
+        $this->dispatch('ui-toast', variant: $done ? 'success' : 'danger', text: $done
+            ? __('The recalculation is finished.')
+            : __('Not everything could be updated. Details are in the alert and in the logs.'));
+    }
+
     /** Gracze z rolą bez miejsca na liście sezonu trafiają do Ligi podwórkowej (jak przy zmianie roli, Roster::place). */
     public function placeUnlisted(int $seasonId): void
     {
