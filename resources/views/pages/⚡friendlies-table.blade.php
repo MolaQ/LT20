@@ -150,8 +150,9 @@ new #[Layout('layouts::public')] class extends Component
             <table class="w-full text-sm">
                 <thead class="border-b border-ui-line bg-ui-raised/60 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                     <tr>
-                        <th class="w-14 py-2.5 ps-4 text-start">#</th>
-                        <th class="px-2 py-2.5 text-start">{{ __('Team') }}</th>
+                        {{-- Miejsce i drużyna stoją w miejscu przy przewijaniu w bok (24.12.2026) --}}
+                        <th class="pin-cell award-head sticky start-0 z-10 w-12 min-w-12 max-w-12 py-2.5 ps-3 pe-1 text-start">#</th>
+                        <th class="pin-cell award-head award-sticky sticky start-12 z-10 px-2 py-2.5 text-start max-md:max-w-44">{{ __('Team') }}</th>
                         <th class="px-2 py-2.5 text-end">{{ __('Pl') }}</th>
                         <th class="hidden px-2 py-2.5 text-end sm:table-cell">{{ __('W–D–L') }}</th>
                         <th class="hidden px-2 py-2.5 text-end sm:table-cell">{{ __('Goals') }}</th>
@@ -171,14 +172,15 @@ new #[Layout('layouts::public')] class extends Component
                         @endphp
                         <tr wire:key="ft-{{ $row['user']->id }}" @class([
                             'transition-colors',
-                            'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' => $isMe,
+                            'bg-amber-50 dark:bg-amber-500/10' => $isMe,
                             'bg-amber-500/[0.04]' => !$isMe && $medal,
                             'hover:bg-ui-raised/60' => !$isMe,
                         ])>
-                            <td class="py-2.5 ps-4">
+                            {{-- Przyklejone komórki z pełnym tłem; mój wiersz: barwa i pasek na nich (zakryłyby barwę wiersza) --}}
+                            <td @class(['pin-cell sticky start-0 z-10 w-12 min-w-12 max-w-12 py-2.5 ps-3 pe-1', 'pin-mine shadow-[inset_4px_0_0_#f59e0b]' => $isMe])>
                                 <span @class(['grid size-8 place-items-center rounded-full text-xs font-black tabular-nums', $medal => $medal, 'bg-ui-raised text-ui-muted ring-1 ring-ui-line' => !$medal])>{{ $i + 1 }}</span>
                             </td>
-                            <td class="px-2 py-2.5">
+                            <td @class(['pin-cell award-sticky sticky start-12 z-10 px-2 py-2.5 max-md:max-w-44', 'pin-mine' => $isMe])>
                                 <a href="{{ route('team.show', $row['user']) }}" wire:navigate class="group flex min-w-0 items-center gap-2.5">
                                     <x-crest :team="$row['user']" :size="28" class="shrink-0" />
                                     <span class="min-w-0 truncate font-semibold group-hover:text-club group-hover:underline">{{ Friendlies::teamName($row['user']) }}</span>

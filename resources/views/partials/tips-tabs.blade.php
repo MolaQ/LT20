@@ -141,7 +141,8 @@
                 <table class="w-full text-sm">
                     <thead class="bg-zinc-50 text-[11px] font-bold uppercase tracking-wider text-ui-muted dark:bg-white/5">
                         <tr>
-                            <th class="px-4 py-2 text-left">{{ __('Competition') }}</th>
+                            {{-- Nazwa rozgrywek stoi w miejscu przy przewijaniu w bok (24.12.2026) --}}
+                            <th class="pin-cell award-head award-sticky sticky start-0 z-10 px-4 py-2 text-left max-md:max-w-44">{{ __('Competition') }}</th>
                             <th class="hidden px-2 py-2 text-left sm:table-cell">{{ __('Status') }}</th>
                             <th class="px-2 py-2 text-right">{{ __('W–D–L') }}</th>
                             <th class="px-4 py-2 text-right">{{ __('Points') }}</th>
@@ -150,7 +151,7 @@
                     <tbody class="divide-y divide-ui-line">
                         @foreach ($this->myEntries as $entry)
                             <tr wire:key="hist-now-{{ $entry['entry_id'] }}">
-                                <td class="px-4 py-2.5">
+                                <td class="pin-cell award-sticky sticky start-0 z-10 px-4 py-2.5 max-md:max-w-44">
                                     <span class="flex items-center gap-2 font-semibold">
                                         <span class="comp-badge {{ \App\Support\CompetitionColors::dashed($entry['trophy']) ? 'comp-dashed' : '' }} size-3 shrink-0 rounded-full" style="{{ \App\Support\CompetitionColors::style($entry['trophy']) }}"></span>
                                         {{ $entry['name'] }}
@@ -180,7 +181,8 @@
                 <table class="w-full min-w-[34rem] text-sm">
                     <thead class="bg-zinc-50 text-[11px] font-bold uppercase tracking-wider text-ui-muted dark:bg-white/5">
                         <tr>
-                            <th class="px-4 py-2 text-left">{{ __('Competition') }}</th>
+                            {{-- Nazwa rozgrywek stoi w miejscu przy przewijaniu w bok (24.12.2026) --}}
+                            <th class="pin-cell award-head award-sticky sticky start-0 z-10 px-4 py-2 text-left max-md:max-w-44">{{ __('Competition') }}</th>
                             <th class="px-2 py-2 text-right">{{ __('Seasons') }}</th>
                             <th class="px-2 py-2 text-right">{{ __('Best place') }}</th>
                             <th class="px-2 py-2 text-right">{{ __('Titles') }}</th>
@@ -192,7 +194,7 @@
                     <tbody class="divide-y divide-ui-line">
                         @foreach ($history['competitions'] as $row)
                             <tr wire:key="hist-{{ $loop->index }}">
-                                <td class="px-4 py-2.5">
+                                <td class="pin-cell award-sticky sticky start-0 z-10 px-4 py-2.5 max-md:max-w-44">
                                     <span class="flex items-center gap-2 font-semibold">
                                         <span class="comp-badge {{ \App\Support\CompetitionColors::dashed($row['key']) ? 'comp-dashed' : '' }} size-3 shrink-0 rounded-full" style="{{ \App\Support\CompetitionColors::style($row['key']) }}"></span>
                                         {{ $row['label'] }}
