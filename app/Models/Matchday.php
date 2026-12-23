@@ -35,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $recap_email_at mail z podsumowaniem kolejki wysłany
  * @property array<string, mixed>|null $post_steps kroki po rozliczeniu (App\Support\RecalcSteps)
  * @property int|null $recap_sent do ilu graczy poszedł mail z podsumowaniem
+ * @property array{id: int, opponent: string, is_home: bool, competition: ?string, kickoff_at: ?string, at: string}|null $replaced mecz, który był w tej kolejce przed obecnym (grafika „Zmiana w kolejce”)
  * @property-read string $fixture "Lech Poznań – rywal" albo "rywal – Lech Poznań" (akcesor fixture)
  */
 class Matchday extends Model
@@ -91,6 +92,7 @@ class Matchday extends Model
             'kickoff_at' => 'datetime',
             'live_phase_times' => 'array',
             'post_steps' => 'array',
+            'replaced' => 'array',
             'push_open_at' => 'datetime',
             'push_eve_at' => 'datetime',
             'push_reminder_at' => 'datetime',
@@ -122,6 +124,9 @@ class Matchday extends Model
     {
         $previous = $this->lech_match_id;
         $wasFilled = $this->isFilled();
+        // Inny mecz w uzupełnionej kolejce (23.12.2026): zapamiętujemy poprzedni do grafiki „Zmiana w kolejce”.
+        $before = $wasFilled && $previous !== $match->id && mb_strtolower(trim((string) $this->opponent)) !== mb_strtolower(trim((string) $match->opponent))
+            ? $this->snapshot() : null;
 
         $this->fill([
             'lech_match_id' => $match->id,
@@ -138,11 +143,33 @@ class Matchday extends Model
             $this->is_draft = true;
         }
 
+        if ($before !== null) {
+            $this->replaced = $before;
+        }
+
         $this->save();
 
         if ($previous !== null && $previous !== $match->id) {
             LechMatch::placeholders()->whereKey($previous)->whereDoesntHave('matchday')->delete();
         }
+    }
+
+    /**
+     * Mecz tej kolejki do zapamiętania jako poprzedni (pole replaced, grafika „Zmiana w kolejce”, 23.12.2026):
+     * rywal, u siebie, rozgrywki, termin, id kolejki (żeby znaleźć, dokąd mecz przeszedł) i chwila zmiany.
+     *
+     * @return array{id: int, opponent: string, is_home: bool, competition: ?string, kickoff_at: ?string, at: string}
+     */
+    public function snapshot(): array
+    {
+        return [
+            'id' => (int) $this->id,
+            'opponent' => (string) $this->opponent,
+            'is_home' => (bool) $this->is_home,
+            'competition' => $this->competition,
+            'kickoff_at' => $this->kickoff_at?->toIso8601String(),
+            'at' => now()->toIso8601String(),
+        ];
     }
 
     /**

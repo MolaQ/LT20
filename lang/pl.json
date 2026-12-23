@@ -4942,5 +4942,15 @@
     ":count players get a push notification about it right away (it cannot be taken back),": "graczy z pushem od razu: :count (powiadomienia nie da się cofnąć),",
     "he leaves the line-ups of matchdays before kickoff and his experience in the clubs starts from zero.": "wypadnie ze składów kolejek przed gwizdkiem, a jego doświadczenie w klubach zacznie się od zera.",
     "If the transfer falls through, use Undo departure next to the player: the points disappear and the players get a message explaining why.": "Jeśli transfer nie dojdzie do skutku, użyj „Cofnij odejście” przy zawodniku: punkty znikną, a gracze dostaną wiadomość z wyjaśnieniem.",
-    "Confirm departure": "Potwierdź odejście"
+    "Confirm departure": "Potwierdź odejście",
+    "Matchday change": "Zmiana w kolejce",
+    "Matchday change!": "Zmiana w kolejce!",
+    "Change in matchday :n! Instead of :before we play :after (:when).": "Zmiana w :n. kolejce! Zamiast meczu :before gramy :after (:when).",
+    "The match with :rival moves to matchday :n.": "Mecz z rywalem :rival przechodzi do :n. kolejki.",
+    "The match with :rival waits for the next season.": "Mecz z rywalem :rival czeka na następny sezon.",
+    "Tips and squads go with their matches.": "Typy i składy idą razem ze swoimi meczami.",
+    "Change from :date.": "Zmiana z :date.",
+    "Shown when another match took the place of the planned one in this matchday.": "Grafika pojawia się, gdy w miejsce planowanego meczu tej kolejki wskoczył inny.",
+    "It was going to be": "Miało być",
+    "Now we play": "Teraz gramy"
 }

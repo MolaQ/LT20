@@ -13,7 +13,7 @@ use Livewire\Component;
 
 /**
  * Grafiki kolejki do mediów społecznościowych (Promocja → Grafiki kolejki). Przed meczem: zapowiedź w barwach
- * drużyn, pytania (jedna grafika na zestaw), typy kibiców, hity kolejki w grze i ostatnia prosta. Po meczu: wynik
+ * drużyn, zmiana w kolejce (inny mecz w miejsce planowanego), pytania (jedna grafika na zestaw), typy kibiców, hity kolejki w grze i ostatnia prosta. Po meczu: wynik
  * z najlepszymi strzelcami, „pod prąd” i wyścig o nagrody. Między kolejkami: nowi gracze i ich ligi. Tylko odczyt; obrazki robi przycisk udostępniania.
  */
 new class extends Component
@@ -168,6 +168,67 @@ new class extends Component
                         </div>
                     </div>
                 </x-graphic-card>
+
+                {{-- Zmiana w kolejce (23.12.2026): w kolejce wskoczył inny mecz (np. sparing zamiast meczu z Torreense).
+                     Było (przekreślone) i jest (w barwach drużyn), a pod spodem, dokąd przeszedł poprzedni mecz. --}}
+                @php $change = MatchdayGraphics::change($md); @endphp
+                @if ($change)
+                    @php
+                        $was = $change['before'];
+                        $wasFixture = $was['home']['name'] . ' – ' . $was['away']['name'];
+                        $wasWhen = trim(($change['before_competition'] ?? '') . ' · ' . ($change['before_kickoff']?->translatedFormat('D j.m · H:i') ?? ''), ' ·');
+                        $nowWhen = trim(($md->competitionLabel() ?? '') . ' · ' . $md->kickoff_at->translatedFormat('D j.m · H:i'), ' ·');
+                        $movedNote = match (true) {
+                            $change['moved_to'] !== null => __('The match with :rival moves to matchday :n.', ['rival' => $change['opponent'], 'n' => $change['moved_to']]),
+                            $change['next_season'] => __('The match with :rival waits for the next season.', ['rival' => $change['opponent']]),
+                            default => '',
+                        };
+                    @endphp
+                    <x-graphic-card :title="__('Matchday change')" :when="__('Before the match')"
+                        :text="__('Change in matchday :n! Instead of :before we play :after (:when).', ['n' => $md->number, 'before' => $wasFixture, 'after' => $fixture, 'when' => $nowWhen]) . ($movedNote !== '' ? ' ' . $movedNote . ' ' . __('Tips and squads go with their matches.') : '') . ' ' . __('Tip at :site', ['site' => $site]) . '.' . $hashtag"
+                        :badge="($change['at'] ? __('Change from :date.', ['date' => $change['at']->translatedFormat('j.m H:i')]) . ' ' : '') . __('Shown when another match took the place of the planned one in this matchday.')">
+                        <div class="flex h-full flex-col p-4">
+                            {!! $top !!}
+                            <div class="mt-3 text-2xl font-black uppercase leading-none text-amber-300">{{ __('Matchday change!') }}</div>
+                            <div class="text-xs text-lech-200">{{ __('Matchday :n', ['n' => $md->number]) }}</div>
+                            <div class="my-auto space-y-2">
+                                {{-- Było: przekreślony mecz, przygaszony --}}
+                                <div class="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
+                                    <div class="text-[9px] font-bold uppercase tracking-widest text-white/60">{{ __('It was going to be') }}</div>
+                                    <div class="text-sm font-black uppercase leading-tight text-white/70 line-through decoration-red-400 decoration-2">{{ $wasFixture }}</div>
+                                    @if ($wasWhen !== '')
+                                        <div class="text-[10px] text-white/50">{{ $wasWhen }}</div>
+                                    @endif
+                                </div>
+                                <div class="flex justify-center">
+                                    <div class="grid size-8 place-items-center rounded-full bg-amber-300 text-base font-black text-lech-950 ring-2 ring-lech-950">↓</div>
+                                </div>
+                                {{-- Jest: nowy mecz w barwach drużyn, po skosie jak w zapowiedzi --}}
+                                <div class="relative overflow-hidden rounded-xl ring-2 ring-amber-300">
+                                    <div class="absolute inset-0" style="background: {{ $home['colors'][0] }}; clip-path: polygon(0 0, 58% 0, 42% 100%, 0 100%)"></div>
+                                    <div class="absolute inset-0" style="background: {{ $away['colors'][0] }}; clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%)"></div>
+                                    <div class="absolute inset-0 bg-gradient-to-b from-black/10 to-black/45"></div>
+                                    <div class="relative px-3 py-2">
+                                        <div class="text-[9px] font-bold uppercase tracking-widest text-amber-300 drop-shadow">{{ __('Now we play') }}</div>
+                                        <div class="flex items-center justify-between gap-2">
+                                            @foreach ([$home, $away] as $i => $team)
+                                                <div class="w-[44%] {{ $i === 0 ? 'text-left' : 'text-right' }}">
+                                                    <div class="text-sm font-black uppercase leading-tight break-words drop-shadow" style="color: {{ $team['ink'] }}">{{ $team['name'] }}</div>
+                                                    <div class="{{ $i === 0 ? '' : 'ml-auto' }} mt-1 h-1 w-10 rounded-full ring-1 ring-black/20" style="background: {{ $stripe($team['colors']) }}"></div>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                        <div class="mt-1 text-[10px] font-semibold text-white drop-shadow">{{ $nowWhen }}</div>
+                                    </div>
+                                </div>
+                                @if ($movedNote !== '')
+                                    <div class="text-center text-[11px] leading-tight text-lech-100">{{ $movedNote }}<br><span class="text-lech-200">{{ __('Tips and squads go with their matches.') }}</span></div>
+                                @endif
+                            </div>
+                            {!! $md->isUpcoming() ? $cta : '' !!}
+                        </div>
+                    </x-graphic-card>
+                @endif
 
                 {{-- Odliczanie do meczu (11.12.2026): dni, godziny i minuty do pierwszego gwizdka w chwili zrobienia obrazka.
                      Kolejka publikacji na X (App\Support\XQueue) pokazuje ją raz na dobę aż do meczu. --}}
