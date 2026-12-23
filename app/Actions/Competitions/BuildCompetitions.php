@@ -15,6 +15,7 @@ use App\Support\EuropeanCup;
 use App\Support\EuropeanQualification;
 use App\Support\LeagueSchedule;
 use App\Support\LegendsLeague;
+use App\Support\PageCache;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +36,9 @@ class BuildCompetitions
     public function handle(Season $season): array
     {
         return DB::transaction(function () use ($season): array {
+            // Nowe wpisy rozgrywek: zapamiętane tabele stron (Standings w PageCache) do odświeżenia po zatwierdzeniu.
+            PageCache::flush();
+
             $teams = SeasonTeam::where('season_id', $season->id)->orderBy('position')->get(['id', 'position'])->keyBy('position');
 
             if ($teams->count() < SeasonTeam::CUP_SIZE) {
@@ -215,7 +219,11 @@ class BuildCompetitions
     /** Brakujące rozgrywki z podstawą w historii: ligi europejskie (strona Rozgrywki). */
     public function buildFromHistory(Season $season): int
     {
-        return DB::transaction(fn (): int => $this->buildEuropean($season));
+        return DB::transaction(function () use ($season): int {
+            PageCache::flush();
+
+            return $this->buildEuropean($season);
+        });
     }
 
     /**
@@ -238,7 +246,11 @@ class BuildCompetitions
             return 0;
         }
 
-        return DB::transaction(fn (): int => $this->fillRoundRobin($competition, $this->historySeats($competition->season, $competition->type)));
+        return DB::transaction(function () use ($competition): int {
+            PageCache::flush();
+
+            return $this->fillRoundRobin($competition, $this->historySeats($competition->season, $competition->type));
+        });
     }
 
     /**
