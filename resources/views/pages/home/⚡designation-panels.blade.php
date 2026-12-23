@@ -14,18 +14,21 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
- * Desygnowanie zawodników na /tips (zakładka Typowanie). Dwie części tego samego komponentu (`part`), zsynchronizowane zdarzeniami:
- *  - 'select' (obok tablicy typu, 3/4 szerokości): wybór typu rozgrywek, do którego dodajemy (kafelki z licznikiem),
- *    dostępni zawodnicy według doświadczenia w klubie gracza (filtr B / O / P / N, wystawieni w barwach swojego typu),
- *  - 'cards' (pod spodem, cała szerokość): karty typów rozgrywek z wystawionymi, po rozliczeniu protokoły meczów
- *    (Support\MatchSheet) z legendą, niżej odpoczywający (kolor według godzin do końca odpoczynku).
+ * Desygnowanie zawodników na /tips (zakładka Typowanie). Części tego samego komponentu (`part`), zsynchronizowane zdarzeniami.
+ * Układ 2.4.125 (23.12.2026): zakładki rozgrywek, karta rozgrywek ze składem obok pytań, pod nią lista wolnych zawodników.
+ *  - 'assist': asystent typowania i paski „Przywróć” po cofnięciu powołań albo odpowiedzi (nad zakładkami rozgrywek),
+ *  - 'squad': skład wybranych rozgrywek w karcie rozgrywek (stałe miejsca jak na stronie głównej, bateria kondycji),
+ *    zegary czasu gry: przytrzymanie pokazuje kondycję składu na gwizdek następnego meczu,
+ *  - 'select': dostępni zawodnicy (tylko jeszcze niewystawieni), klik przenosi zawodnika do składu wybranych rozgrywek,
+ *  - 'cards' (pod spodem): po rozliczeniu karty typów z protokołami meczów (Support\MatchSheet) z legendą,
+ *    niżej odpoczywający (kolor według godzin do końca odpoczynku).
  * Klik w zawodnika: dodaje do wybranego typu, przenosi z innego typu albo zdejmuje (zapis od razu). Zasady: Support\Squad.
  */
 new class extends Component {
     #[Locked]
     public int $matchdayId = 0;
 
-    /** Część: 'select' (wybór zawodników) albo 'cards' (karty typów, protokoły, odpoczywający). */
+    /** Część: 'assist', 'squad', 'select' (wybór zawodników) albo 'cards' (protokoły, odpoczywający). */
     #[Locked]
     public string $part = 'select';
 
@@ -49,6 +52,9 @@ new class extends Component {
      * @var array<int, array{answer: bool, side: ?string}>
      */
     public array $recalledAnswers = [];
+
+    /** Ostatnio dodany zawodnik (część 'squad'): jego miejsce w składzie wskakuje z błyskiem. */
+    public ?int $justAdded = null;
 
     public function mount(): void
     {
@@ -190,11 +196,41 @@ new class extends Component {
         }
     }
 
-    /** Skład zmieniony w drugiej części. */
+    /** Skład zmieniony w innej części; $added: dodany zawodnik (miejsce w składzie wskakuje z błyskiem). */
     #[On('designation-changed')]
-    public function refreshPicks(): void
+    public function refreshPicks(?int $added = null): void
     {
+        $this->justAdded = $added;
         unset($this->picks, $this->squad);
+    }
+
+    /**
+     * Zegary czasu gry przy składzie (23.12.2026): krok odpoczynku (rest_hours_{n}) => opis. Zwykły mecz: mniej niż
+     * połowa, połowa, półtorej połowy, cały mecz; mecz, w którym może być dogrywka: połowa, cały mecz, mecz
+     * i połowa dogrywki, mecz z całą dogrywką. Ikona to zegar czasu gry z protokołu (x-match-clock :to = krok).
+     * Prognozę liczy Support\Squad (wątek kondycji); bez niej zegarów nie ma.
+     *
+     * @return array<int, string>
+     */
+    #[Computed]
+    public function clocks(): array
+    {
+        if (!$this->matchday) {
+            return [];
+        }
+
+        $extra = Squad::extraTimePossible($this->matchday);
+
+        return $extra
+            ? [2 => __('half of the match'), 4 => __('the whole match'), 6 => __('the match and half of extra time'), 8 => __('the match with the whole extra time')]
+            : [1 => __('less than half of the match'), 2 => __('half of the match'), 3 => __('one and a half halves'), 4 => __('the whole match')];
+    }
+
+    /** Chwila, na którą zegary pokazują kondycję: gwizdek następnej kolejki (albo 3 dni po gwizdku tej). */
+    #[Computed]
+    public function forecastAt(): ?int
+    {
+        return $this->clocks !== [] ? Squad::forecastAt($this->matchday)['at'] : null;
     }
 
     /**
@@ -242,15 +278,17 @@ new class extends Component {
             return;
         }
 
+        $result = null;
         try {
-            Squad::toggle($user, $this->matchday, $type, $playerId);
+            $result = Squad::toggle($user, $this->matchday, $type, $playerId);
             $this->recalled = [];
         } catch (DomainException $e) {
             $this->dispatch('ui-toast', variant: 'danger', text: $e->getMessage());
         }
 
         unset($this->picks);
-        $this->dispatch('designation-changed');
+        $this->justAdded = $result === 'removed' ? null : ($result ? $playerId : null);
+        $this->dispatch('designation-changed', added: $this->justAdded);
     }
 
     /**
@@ -338,7 +376,7 @@ new class extends Component {
     #[On('answers-changed')]
     public function refreshAnswers(): void
     {
-        if ($this->part !== 'select') {
+        if ($this->part !== 'assist') {
             $this->skipRender();
 
             return;
@@ -381,7 +419,7 @@ new class extends Component {
     }
 }; ?>
 
-<div>
+<div @class(['h-full' => $part === 'squad'])>
     @if ($this->matchday && count($this->sets) > 0)
         @php
             $max = \App\Support\Designation::value('max_players');
@@ -411,29 +449,9 @@ new class extends Component {
             $fmt = fn ($v) => \App\Support\ClubStats::experience($v);
         @endphp
 
-        @if ($part === 'select')
-            @php
-                // Zmęczeni (koniec regeneracji blisko) też są do wyboru, z żółtą baterią.
-                // Domyślna kolejność (19.12.2026): forma Lecha (doświadczenie z ostatnich meczów Lecha), sortowanie w Alpine (playerSort).
-                $lechForm = \App\Support\MatchReport::formTotals();
-                $available = $squad->filter(fn ($p) => !isset($locks[$p->id]) || isset($tired[$p->id]))->sortByDesc(fn ($p) => $lechForm[$p->id] ?? 0)->values();
-                $sortData = fn ($p) => 'data-sort-id="' . $p->id . '" data-sort-lech="' . ($lechForm[$p->id] ?? 0) . '" data-sort-form="' . $p->club_form . '" data-sort-experience="' . $p->club_experience . '" data-sort-fitness="' . -$battery($p)['hours'] . '" x-bind:style="{ order: orderOf(' . $p->id . ') }"';
-                // Bez kreski w chwili gwizdka: kafelek wyszarzony i nie do wybrania, na końcu siatki (18.12.2026)
-                $blocked = $squad->filter(fn ($p) => isset($locks[$p->id]) && !isset($tired[$p->id]));
-            @endphp
+        @if ($part === 'assist')
+            {{-- Asystent typowania i paski „Przywróć” (2.4.125: nad zakładkami rozgrywek, wcześniej w części 'select') --}}
             <div class="space-y-3">
-                <div class="flex flex-wrap items-end justify-between gap-2">
-                    <div>
-                        <x-ui.heading size="lg">{{ __('Your line-ups') }}</x-ui.heading>
-                        <x-ui.text class="text-sm">
-                            {{ __('Field up to :count Lech players in each competition type. Their goals and assists add attack points, clean sheets take points from the rival.', ['count' => $max]) }}
-                        </x-ui.text>
-                    </div>
-                    @if (!$open)
-                        <x-ui.badge color="zinc" icon="lock-closed">{{ __('Line-ups closed') }}</x-ui.badge>
-                    @endif
-                </div>
-
                 {{-- Szybki skład (18.12.2026): dobór na wolne miejsca we wszystkich rozgrywkach, potem można poprawiać ręcznie --}}
                 @if ($open)
                     @php
@@ -483,41 +501,146 @@ new class extends Component {
                     </div>
                 @endif
 
-                {{-- Wybór typu rozgrywek, do którego trafia kliknięty zawodnik (albo tylko nazwa, gdy wybór jest wyżej na stronie) --}}
-                @if ($open && !$chooser && $active)
-                    <div class="flex flex-wrap items-center gap-2">
-                        <div class="comp-chip inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold" style="{{ \App\Support\CompetitionColors::style($colors[$this->active] ?? 'league_1') }}">
-                            {{ __('Adding to: :set', ['set' => $active->scoreSetLabel()]) }}
-                            <span class="tabular-nums">{{ count($picks[$this->active] ?? []) }}/{{ $max }}</span>
-                        </div>
-                        @include('partials.recall-current-button', ['count' => count($picks[$this->active] ?? [])])
-                    </div>
-                @elseif ($open)
-                    <div class="space-y-1.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="text-xs font-medium text-ui-muted">{{ __('Add players to') }}</div>
-                            @include('partials.recall-current-button', ['count' => count($picks[$this->active] ?? [])])
-                        </div>
-                        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                            @foreach ($sets as $setValue => $set)
-                                @php
-                                    $isActive = $setValue === $this->active;
-                                    $count = count($picks[$setValue] ?? []);
-                                @endphp
-                                <button type="button" wire:click="selectSet('{{ $setValue }}')" wire:key="pick-set-{{ $setValue }}"
-                                    style="{{ \App\Support\CompetitionColors::style($colors[$setValue] ?? 'league_1') }}"
-                                    class="{{ $isActive ? 'comp-chip shadow-sm ring-1 ring-club/60' : 'comp-chip opacity-60 hover:opacity-100' }} flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition">
-                                    <span class="truncate text-xs font-medium">{{ $set->scoreSetLabel() }}</span>
-                                    <span class="shrink-0 text-xs font-semibold tabular-nums">{{ $count }}/{{ $max }}</span>
+                @if (!$open)
+                    <x-ui.badge color="zinc" icon="lock-closed">{{ __('Line-ups closed') }}</x-ui.badge>
+                @endif
+            </div>
+        @elseif ($part === 'squad')
+            @php
+                // Skład wybranych rozgrywek w karcie rozgrywek (23.12.2026): stałe miejsca jak na stronie głównej, bateria zamiast formy.
+                $mine = $squad->whereIn('id', $picks[$this->active] ?? [])->sortBy(fn ($p) => array_search($p->position, \App\Enums\PlayerPosition::cases(), true))->values();
+                $clocks = $open ? $this->clocks : [];
+                $friendlySet = in_array($this->active, \App\Support\Friendlies::friendlySetsInRound(auth()->id(), $this->matchday->season_id, $this->matchday->number), true);
+                $at = $this->forecastAt;
+                // Prognoza każdego zawodnika na każdy zegar: kreski na gwizdek następnego meczu i od kiedy znowu może zagrać.
+                $forecast = [];
+                foreach ($mine as $player) {
+                    foreach (array_keys($clocks) as $step) {
+                        $forecast[$player->id][$step] = \App\Support\Squad::forecast($locks[$player->id] ?? null, $this->matchday, $this->active, $step, $friendlySet, $at);
+                    }
+                }
+                $tint = fn (int $bars) => match (true) { $bars >= 3 => 'background:#e6f0ff', $bars >= 1 => 'background:#fff6d8', default => 'background:#fde4e4' };
+                $atText = $at ? \Illuminate\Support\Carbon::createFromTimestamp($at, config('app.timezone'))->translatedFormat('D j.m, H:i') : '';
+                $nextNumber = $clocks !== [] ? \App\Support\Squad::forecastAt($this->matchday)['matchday']?->number : null;
+            @endphp
+            {{-- Wysokość: kolumna rośnie razem z pytaniami obok (miejsca rozciągają się równo, legenda w stałym rzędzie) --}}
+            <div class="flex h-full flex-col gap-2" x-data="squadPeek">
+                <div class="flex min-h-8 flex-wrap items-center justify-between gap-2">
+                    <div class="text-[11px] font-extrabold uppercase tracking-widest">{{ __('Squad') }} <span class="ms-1 tabular-nums opacity-80">{{ $mine->count() }}/{{ $max }}</span></div>
+                    @if ($clocks !== [] && $mine->isNotEmpty())
+                        {{-- Zegary czasu gry: przytrzymanie pokazuje kondycję składu na gwizdek następnego meczu, puszczenie wraca --}}
+                        <div class="flex gap-1.5" role="group" aria-label="{{ __('Fitness after the match') }}">
+                            @foreach ($clocks as $step => $label)
+                                <button type="button" data-peek="{{ $step }}" title="{{ __('Hold: fitness at the next match if everybody plays :time', ['time' => $label]) }}" aria-label="{{ __('Hold: fitness at the next match if everybody plays :time', ['time' => $label]) }}"
+                                    x-on:pointerdown.prevent="hold({{ $step }})" x-on:keydown.space.prevent="hold({{ $step }})" x-on:keydown.enter.prevent="hold({{ $step }})" x-on:keyup="release()" x-on:contextmenu.prevent
+                                    x-bind:class="peek === {{ $step }} ? 'scale-95 bg-(--c-accent) shadow-lg' : 'bg-white/90 hover:-translate-y-0.5 hover:bg-white hover:shadow-md'"
+                                    class="grid h-8 w-10 touch-none select-none place-items-center rounded-full border border-(--c-accent)/60 transition duration-150 [-webkit-touch-callout:none]">
+                                    <x-match-clock :to="$step" />
                                 </button>
                             @endforeach
                         </div>
-                    </div>
-                @endif
+                    @endif
+                </div>
 
+                <div class="flex flex-1 flex-col gap-1.5">
+                    @foreach ($mine as $player)
+                        @php
+                            $forfeit = isset($locks[$player->id]) && !isset($tired[$player->id]);
+                            $b = $battery($player);
+                            $tints = collect($forecast[$player->id] ?? [])->map(fn ($f) => $tint((int) $f['bars']))->all();
+                        @endphp
+                        <div wire:key="slot-{{ $this->active }}-{{ $player->id }}" data-squad-slot x-data="{ tint: @js($tints) }" x-bind:style="peek ? tint[peek] : ''"
+                            @class([
+                                'flex min-h-11 flex-1 items-center gap-2 rounded-xl px-2.5 text-[13px] font-semibold shadow-sm transition-colors duration-200',
+                                'bg-red-600 text-white' => $forfeit,
+                                'bg-white/95 text-zinc-900' => !$forfeit,
+                                'ui-slot-in' => $player->id === $this->justAdded,
+                            ])
+                            title="{{ $forfeit ? __('This player rests now: the pick does not count.') : '' }}">
+                            <span class="w-7 shrink-0 rounded-md border border-zinc-300 py-px text-center text-[11px] font-bold tabular-nums text-zinc-500">{{ $player->number ?? '–' }}</span>
+                            <span class="w-3 shrink-0 text-[10px] font-semibold uppercase opacity-60" title="{{ $player->position->label() }}">{{ $player->position->short() }}</span>
+                            <span class="min-w-0 flex-1 truncate">
+                                {{ $player->name }}
+                                @if ($player->is_academy)
+                                    <x-ui.icon name="academic-cap" variant="micro" class="inline opacity-60" />
+                                @endif
+                            </span>
+                            <span x-show="!peek" class="shrink-0 text-[11px] font-medium tabular-nums opacity-60" title="{{ __('Experience in your club') }}"><x-ui.icon name="star" variant="micro" class="inline size-3" /> {{ $fmt($player->club_experience) }}</span>
+                            <span x-show="!peek" class="flex shrink-0"><x-battery :bars="$b['bars']" :title="$batteryTitle($player)" /></span>
+                            @foreach ($forecast[$player->id] ?? [] as $step => $f)
+                                @php $back = $f['playable_at'] ? \Illuminate\Support\Carbon::createFromTimestamp($f['playable_at'], config('app.timezone'))->format('d.m, H:i') : null; @endphp
+                                <span x-show="peek === {{ $step }}" x-cloak class="ui-pop flex shrink-0" title="{{ \App\Support\Squad::fitnessName((int) $f['bars']) }}{{ $back && $f['bars'] <= 0 ? ' · ' . __('can play from :date', ['date' => $back]) : '' }}">
+                                    <x-battery :bars="$f['bars']" />
+                                </span>
+                            @endforeach
+                            @if ($forfeit)
+                                <x-ui.icon name="no-symbol" variant="micro" class="shrink-0" />
+                            @endif
+                            @if ($open)
+                                <button type="button" wire:click="toggle({{ $player->id }}, '{{ $this->active }}')" title="{{ __('Remove') }}" aria-label="{{ __('Remove') }}"
+                                    class="grid size-6 shrink-0 place-items-center rounded-full opacity-50 transition hover:bg-black/10 hover:opacity-100">
+                                    <x-ui.icon name="x-mark" variant="micro" />
+                                </button>
+                            @endif
+                        </div>
+                    @endforeach
+                    {{-- Wolne miejsca: zawsze tyle, ile wolno wystawić; pierwsze przewija do listy wolnych zawodników --}}
+                    @for ($slot = $mine->count(); $slot < $max; $slot++)
+                        @if ($slot === $mine->count() && $open)
+                            <button type="button" data-squad-empty x-on:click="window.ui.toPlayers()"
+                                class="flex min-h-11 flex-1 items-center gap-2 rounded-xl border-[1.5px] border-dashed border-(--c-accent)/60 px-2.5 text-start text-[13px] font-bold text-(--c-accent) transition hover:bg-white/10">
+                                <span class="w-7 shrink-0 rounded-md border border-dashed border-current py-px text-center text-[11px] opacity-70">{{ $slot + 1 }}</span>
+                                <span class="grid size-5 place-items-center rounded-full bg-(--c-accent) text-(--c-bg1)"><x-ui.icon name="plus" variant="micro" class="size-3.5" /></span>
+                                {{ __('Pick a player') }}
+                            </button>
+                        @else
+                            <div class="flex min-h-11 flex-1 items-center gap-2 rounded-xl border-[1.5px] border-dashed border-(--c-accent)/40 px-2.5 text-[12px] opacity-80">
+                                <span class="w-7 shrink-0 rounded-md border border-dashed border-current py-px text-center text-[11px] opacity-60">{{ $slot + 1 }}</span>
+                                @if ($slot === 0 && !$open)
+                                    <span>{{ __('Nobody was fielded.') }}</span>
+                                @endif
+                            </div>
+                        @endif
+                    @endfor
+                </div>
+
+                {{-- Legenda zegarów albo (przy przytrzymaniu) prognoza; ta sama wysokość co legenda pytań obok --}}
+                <div class="flex min-h-12 items-center text-[11.5px]">
+                    @if ($clocks !== [] && $mine->isNotEmpty())
+                        <span x-show="!peek" class="flex items-center gap-2 opacity-90">
+                            <x-match-clock :to="4" />
+                            <span>{{ __('Hold a match clock: the battery shows the fitness at the start of the next match if the player plays that long.') }}{{ $this->active === \App\Enums\CompetitionType::Legends->value && !$friendlySet ? ' ' . __('In Liga Legend recovery takes ×1.25.') : '' }}{{ $friendlySet ? ' ' . __('After a friendly recovery takes half as long.') : '' }}</span>
+                        </span>
+                        @foreach ($clocks as $step => $label)
+                            <span x-show="peek === {{ $step }}" x-cloak class="w-full rounded-xl bg-black/25 px-3 py-2 font-bold text-(--c-accent)">
+                                {{ __('Forecast if they play :time', ['time' => $label]) }} · {{ $nextNumber ? __('Matchday :number', ['number' => $nextNumber]) . ', ' : '' }}{{ $atText }}
+                            </span>
+                        @endforeach
+                    @endif
+                </div>
+            </div>
+        @elseif ($part === 'select')
+            @php
+                // Zmęczeni (koniec regeneracji blisko) też są do wyboru, z żółtą baterią.
+                // Domyślna kolejność (19.12.2026): forma Lecha (doświadczenie z ostatnich meczów Lecha), sortowanie w Alpine (playerSort).
+                // 23.12.2026: na liście tylko jeszcze niewystawieni; klik przenosi zawodnika do składu wybranych rozgrywek.
+                $lechForm = \App\Support\MatchReport::formTotals();
+                $available = $squad->filter(fn ($p) => (!isset($locks[$p->id]) || isset($tired[$p->id])) && !isset($pickedIn[$p->id]))->sortByDesc(fn ($p) => $lechForm[$p->id] ?? 0)->values();
+                $sortData = fn ($p) => 'data-sort-id="' . $p->id . '" data-sort-lech="' . ($lechForm[$p->id] ?? 0) . '" data-sort-form="' . $p->club_form . '" data-sort-experience="' . $p->club_experience . '" data-sort-fitness="' . -$battery($p)['hours'] . '" x-bind:style="{ order: orderOf(' . $p->id . ') }"';
+                // Bez kreski w chwili gwizdka: kafelek wyszarzony i nie do wybrania, na końcu siatki (18.12.2026)
+                $blocked = $squad->filter(fn ($p) => isset($locks[$p->id]) && !isset($tired[$p->id]) && !isset($pickedIn[$p->id]));
+            @endphp
+            <div class="space-y-3">
                 {{-- Dostępni zawodnicy według doświadczenia w klubie: barwa = typ rozgrywek, w którym są wystawieni --}}
                 {{-- Udostępnianie całej siatki z barwami składów (16.12.2026) --}}
-                <section data-share-target class="space-y-2 rounded-2xl border border-ui-line bg-ui-surface p-4" x-data="playerSort">
+                <section id="available-players" data-share-target class="scroll-mt-28 space-y-2 rounded-2xl border border-ui-line bg-ui-surface p-4 transition-shadow duration-300" x-data="playerSort">
+                    {{-- Po „Wybierz zawodnika” w składzie: podpowiedź, do których rozgrywek trafi kliknięty zawodnik (window.ui.toPlayers) --}}
+                    @if ($open && $active)
+                        <div data-players-hint hidden class="comp-chip flex items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-bold" style="{{ \App\Support\CompetitionColors::style($colors[$this->active] ?? 'league_1') }}">
+                            <x-ui.icon name="hand-raised" variant="micro" class="size-4 shrink-0" />
+                            <span>{{ __('Click a player and he joins the squad: :set', ['set' => $this->setNames[$this->active] ?? $active->scoreSetLabel()]) }}</span>
+                        </div>
+                    @endif
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <x-ui.heading>{{ __('Available players') }} <span class="font-normal text-ui-muted">({{ $available->count() }})</span></x-ui.heading>
                         <div class="flex flex-wrap items-center gap-1">
@@ -573,7 +696,7 @@ new class extends Component {
                                 $full = $active && $in !== $this->active && count($picks[$this->active] ?? []) >= $max;
                                 $title = ($inSet ? $inSet->scoreSetLabel() . '. ' : '') . (!$open ? '' : ($in === $this->active ? __('Remove') : ($full ? __('You can field at most :count players here.', ['count' => $max]) : ($in ? __('Move to :set', ['set' => $active?->scoreSetLabel()]) : __('Add to :set', ['set' => $active?->scoreSetLabel()])))));
                             @endphp
-                            <button type="button" wire:click="toggle({{ $player->id }})" wire:key="avail-{{ $player->id }}" {!! $sortData($player) !!} @disabled(!$open || $full) data-hold="{{ view('partials.battery-hold', ['name' => $player->name, 'battery' => $battery($player)])->render() }}" data-hold-color="{{ \App\Support\Squad::BATTERY_COLORS[max(-1, min(4, $battery($player)['bars']))] }}"
+                            <button type="button" wire:click="toggle({{ $player->id }})" x-on:click="window.ui.flyToSlot($el)" wire:key="avail-{{ $player->id }}" {!! $sortData($player) !!} @disabled(!$open || $full) data-hold="{{ view('partials.battery-hold', ['name' => $player->name, 'battery' => $battery($player)])->render() }}" data-hold-color="{{ \App\Support\Squad::BATTERY_COLORS[max(-1, min(4, $battery($player)['bars']))] }}"
                                 x-show="pos === '' || pos === '{{ $player->position->value }}'" title="{{ $title }}"
                                 @if ($in) style="{{ \App\Support\CompetitionColors::style($colors[$in] ?? 'league_1') }}" @endif
                                 class="{{ $in ? 'comp-chip shadow-sm' : 'border border-ui-line hover:border-club/40 hover:bg-ui-raised/60' }} {{ $full && !$in ? 'opacity-50' : '' }} flex min-w-0 select-none flex-col gap-0.5 rounded-lg px-2.5 py-1.5 text-left transition [-webkit-touch-callout:none] disabled:cursor-default">
@@ -671,6 +794,8 @@ new class extends Component {
                         <span class="flex items-center gap-1.5 rounded-lg bg-white/90 px-2 py-1 text-zinc-900"><x-battery :bars="2" /> {{ $plastered }}</span>
                     </div>
                 </div>
+                {{-- 2.4.125: przed rozliczeniem skład stoi w karcie rozgrywek nad listą zawodników, tu tylko protokoły po rozliczeniu --}}
+                @if ($sheets !== [])
                 <div class="grid items-start gap-3 sm:grid-cols-2">
                     @foreach ($sets as $setValue => $set)
                         @php
@@ -726,6 +851,7 @@ new class extends Component {
                         </section>
                     @endforeach
                 </div>
+                @endif
 
                 {{-- Legenda protokołów --}}
                 @if ($sheets !== [])

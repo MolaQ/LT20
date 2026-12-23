@@ -41,28 +41,29 @@
 
 <div x-data="{ prefs: @js($alpinePrefs), open: false, menu: null, recall: null, move(group, step) { const i = this.prefs.order.indexOf(group); const j = i + step; if (i < 0 || j < 0 || j >= this.prefs.order.length) return; this.prefs.order.splice(i, 1); this.prefs.order.splice(j, 0, group) } }" class="rounded-2xl border border-club/25 bg-gradient-to-br from-club/[0.07] to-transparent">
     {{-- Nagłówek: ikona, nazwa i opis w jednej kolumnie, przycisk po prawej (na telefonie pod spodem na całą szerokość) --}}
-    <div class="grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 p-3 sm:grid-cols-[2.25rem_minmax(0,1fr)_auto]">
+    {{-- Telefon (2.4.125): zwarty, ikona, nazwa i przycisk w jednym rzędzie, pod spodem trzy równe przyciski --}}
+    <div class="grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 p-3">
         <span class="grid size-9 place-items-center rounded-xl bg-club text-club-ink shadow-sm"><x-ui.icon name="sparkles" variant="mini" class="size-5" /></span>
         <div class="min-w-0">
             <div class="text-sm font-bold leading-tight">{{ __('Tipping assistant') }}</div>
-            <div class="text-[11px] leading-snug text-ui-muted">{{ __('One click: free places in the line-ups and empty questions. Your choices stay.') }}</div>
+            <div class="hidden text-[11px] leading-snug text-ui-muted sm:block">{{ __('One click: free places in the line-ups and empty questions. Your choices stay.') }}</div>
         </div>
         <button type="button" x-on:click="$wire.assistFill(prefs)" wire:loading.attr="disabled" wire:target="assistFill"
-            class="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-club px-4 text-sm font-bold text-club-ink shadow-sm transition active:scale-95 disabled:opacity-60 sm:col-span-1">
+            class="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-club px-3 text-sm font-bold text-club-ink shadow-sm transition active:scale-95 disabled:opacity-60 sm:px-4">
             <x-ui.icon name="sparkles" variant="micro" class="size-4" wire:loading.remove wire:target="assistFill" />
             <x-ui.icon name="arrow-path" variant="micro" class="size-4 animate-spin" wire:loading wire:target="assistFill" />
-            {{ __('Fill in everything') }}
+            <span class="sm:hidden">{{ __('Fill in') }}</span><span class="hidden sm:inline">{{ __('Fill in everything') }}</span>
         </button>
 
         {{-- Strategia i Powołania (21.12.2026): dwa wyraźne przyciski zamiast samego podsumowania z „Ustawieniami” --}}
-        <div class="relative col-span-2 grid grid-cols-2 gap-2 sm:col-span-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <div class="relative col-span-3 grid grid-cols-3 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
             {{-- Strategia: ikony strategii każdej grupy rozgrywek w ustalonej kolejności; klik rozwija ustawienia --}}
             <button type="button" x-on:click="open = !open; menu = null; recall = null" :aria-expanded="open"
-                class="col-span-2 flex h-10 min-w-0 items-center gap-1.5 rounded-xl border-2 border-club/50 bg-ui-surface px-2.5 text-[13px] font-bold text-club shadow-sm transition hover:border-club sm:col-span-1"
+                class="flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border-2 border-club/50 bg-ui-surface px-2 text-[13px] font-bold text-club shadow-sm transition hover:border-club sm:justify-start sm:px-2.5"
                 :class="open && 'border-club ring-2 ring-club/30'">
                 <x-ui.icon name="adjustments-horizontal" class="size-[18px]" />
                 <span class="shrink-0">{{ __('Strategy') }}</span>
-                <span class="flex min-w-0 items-center gap-0.5 overflow-hidden">
+                <span class="hidden min-w-0 items-center gap-0.5 overflow-hidden sm:flex">
                     @foreach ($groups as $group => $info)
                         <span class="flex" :style="'order:' + prefs.order.indexOf('{{ $group }}')">
                             @foreach ($strategyOptions as $value => $option)
@@ -75,16 +76,16 @@
                         </span>
                     @endforeach
                 </span>
-                <x-ui.icon name="chevron-down" variant="micro" class="ms-auto size-4 shrink-0 transition" ::class="open && 'rotate-180'" />
+                <x-ui.icon name="chevron-down" variant="micro" class="hidden size-4 shrink-0 transition sm:ms-auto sm:block" ::class="open && 'rotate-180'" />
             </button>
 
             {{-- Powołania: menu „Cofnij powołania” (bieżący skład od razu, wszystkie składy po potwierdzeniu) --}}
             <div x-on:click.outside="recall === 'menu' && (recall = null)" x-on:keydown.escape.window="recall === 'menu' && (recall = null)">
             <button type="button" x-on:click="recall = recall === 'menu' ? null : 'menu'; menu = null" :aria-expanded="recall === 'menu'"
-                class="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border-2 px-3 text-[13px] font-bold shadow-sm transition"
+                class="flex h-10 w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border-2 px-2 text-[13px] font-bold shadow-sm transition sm:px-3"
                 :class="recall === 'menu' || recall === 'confirm' ? 'border-bad bg-bad/10 text-bad' : 'border-ui-line bg-ui-surface hover:border-club/40'">
                 <x-ui.icon name="user-group" class="size-[18px]" />{{ __('Call-ups') }}
-                <x-ui.icon name="chevron-down" variant="micro" class="size-3.5 opacity-60 transition" ::class="recall === 'menu' && 'rotate-180'" />
+                <x-ui.icon name="chevron-down" variant="micro" class="hidden size-3.5 opacity-60 transition sm:block" ::class="recall === 'menu' && 'rotate-180'" />
             </button>
             <div x-show="recall === 'menu'" x-cloak x-transition.opacity.duration.100ms
                 class="absolute end-0 top-[calc(100%+6px)] z-30 w-[min(19rem,100%)] overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-2xl">
@@ -112,10 +113,10 @@
             {{-- Pytania (22.12.2026): menu „Cofnij odpowiedzi” na wzór „Powołań” (bieżące rozgrywki od razu, wszystkie po potwierdzeniu) --}}
             <div x-on:click.outside="recall === 'qmenu' && (recall = null)" x-on:keydown.escape.window="recall === 'qmenu' && (recall = null)">
             <button type="button" x-on:click="recall = recall === 'qmenu' ? null : 'qmenu'; menu = null" :aria-expanded="recall === 'qmenu'"
-                class="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border-2 px-3 text-[13px] font-bold shadow-sm transition"
+                class="flex h-10 w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border-2 px-2 text-[13px] font-bold shadow-sm transition sm:px-3"
                 :class="recall === 'qmenu' || recall === 'qconfirm' ? 'border-bad bg-bad/10 text-bad' : 'border-ui-line bg-ui-surface hover:border-club/40'">
                 <x-ui.icon name="question-mark-circle" class="size-[18px]" />{{ __('Questions') }}
-                <x-ui.icon name="chevron-down" variant="micro" class="size-3.5 opacity-60 transition" ::class="recall === 'qmenu' && 'rotate-180'" />
+                <x-ui.icon name="chevron-down" variant="micro" class="hidden size-3.5 opacity-60 transition sm:block" ::class="recall === 'qmenu' && 'rotate-180'" />
             </button>
             <div x-show="recall === 'qmenu'" x-cloak x-transition.opacity.duration.100ms
                 class="absolute end-0 top-[calc(100%+6px)] z-30 w-[min(19rem,100%)] overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-2xl">
