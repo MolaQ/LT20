@@ -1174,7 +1174,7 @@ new class extends Component {
                                             @foreach (\App\Support\MatchReport::OFF_LABELS as $slot => $slotLabel)
                                                 @continue($slot < $from || $slot > $to)
                                                 <button type="button" wire:click="$set('eventSlot', {{ $slot }})" title="{{ \App\Support\MatchReport::phase($slot, long: true) }}"
-                                                    class="{{ $chip }} px-2 {{ $this->eventSlot === $slot ? $chipOn : $chipOff }}"><x-match-clock :to="$slot" /></button>
+                                                    class="{{ $chip }} px-2 {{ $this->eventSlot === $slot ? $chipOn : $chipOff }}"><x-match-clock :to="$slot" :inherit="$this->eventSlot === $slot" /></button>
                                             @endforeach
                                         </div>
                                     @endforeach
