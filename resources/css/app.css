@@ -2182,3 +2182,20 @@
 .pin-cell.pin-page {
     background-color: var(--ui-bg);
 }
+
+/*
+ * Tabele rozgrywek (Wyniki, sparingi; 24.12.2026): przyklejone miejsce i drużyna. Wyróżniony wiersz (mój klub) i zespół,
+ * który odpadł z Ligi Legend, jako warstwy na pełnym tle; nagłówek na kolorowej karcie rozgrywek dostaje jej barwę.
+ */
+.pin-cell.pin-hl {
+    --pin-tint: color-mix(in srgb, var(--ui-club) 10%, transparent);
+}
+
+.pin-cell.pin-out {
+    background-image: repeating-linear-gradient(135deg, rgb(113 113 122 / 0.08) 0 6px, transparent 6px 12px);
+}
+
+.pin-cell.pin-comp {
+    background-color: color-mix(in srgb, var(--c-bg1) 75%, var(--c-bg2));
+    background-image: none;
+}

@@ -1251,8 +1251,15 @@ new #[Layout('layouts::public')] class extends Component {
                         <table class="w-full border-separate border-spacing-0 text-sm">
                             <thead class="text-[11px] font-semibold uppercase tracking-wide opacity-80">
                                 <tr>
-                                    <th class="px-3 py-1.5 text-right">#</th>
-                                    <th class="px-2 py-1.5 text-left">{{ __('Team') }}</th>
+                                    {{--
+                                        Miejsce, herb i nazwa stoją w miejscu przy przewijaniu w bok (24.12.2026). Kolumna miejsca ma stałą,
+                                        wąską szerokość, a „#” leży w takim samym układzie jak numery (numer, miejsce na strzałkę), więc stoi
+                                        dokładnie nad nimi.
+                                    --}}
+                                    <th class="pin-cell pin-comp sticky start-0 z-10 w-16 min-w-16 max-w-16 py-1.5 ps-2 pe-1 text-right">
+                                        <span class="inline-flex items-center justify-end gap-0.5"><span class="w-7 text-right">#</span><span class="w-5"></span></span>
+                                    </th>
+                                    <th class="pin-cell pin-comp award-sticky sticky start-16 z-10 px-2 py-1.5 text-left max-md:w-40 max-md:min-w-40 max-md:max-w-40">{{ __('Team') }}</th>
                                     <th class="px-1.5 py-1.5 text-right" title="{{ __('Matches played') }}">{{ __('P') }}</th>
                                     <th class="px-1.5 py-1.5 text-right" title="{{ __('Won') }}">{{ __('W') }}</th>
                                     <th class="px-1.5 py-1.5 text-right" title="{{ __('Drawn') }}">{{ __('D') }}</th>
@@ -1290,13 +1297,15 @@ new #[Layout('layouts::public')] class extends Component {
                                             $zoneClass = 'text-zinc-400 dark:text-zinc-500 bg-[repeating-linear-gradient(135deg,rgba(113,113,122,0.08)_0_6px,transparent_6px_12px)]';
                                         }
                                         $move = $this->tableMoves[$row['entry_id']] ?? 0;
+                                        // Tło przyklejonych komórek (miejsce, drużyna): pełne, z barwą wiersza jako warstwą.
+                                        $pinTone = $outRound !== null ? 'pin-out' : ($this->highlighted($row['team']->id) ? 'pin-hl' : '');
                                     @endphp
                                     <tr wire:key="row-{{ $row['entry_id'] }}"
                                         class="{{ $zoneClass }} transition-colors hover:bg-black/[.03] dark:hover:bg-white/[.04] [&>td]:border-b [&>td]:border-zinc-200/80 last:[&>td]:border-b-0 dark:[&>td]:border-white/10 {{ $this->highlighted($row['team']->id) ? 'bg-club/10 font-bold' : '' }}">
                                         {{-- Miejsce, a po prawej zmiana po kolejce: zielony trójkąt w górę, czerwony w dół (liczba miejsc w podpowiedzi) --}}
-                                        <td class="{{ $zoneBar }} px-2 py-1.5 text-right tabular-nums text-ui-muted">
-                                            <span class="inline-flex items-center justify-end gap-1">
-                                                <span>{{ $index + 1 }}.</span>
+                                        <td class="{{ $zoneBar }} pin-cell {{ $pinTone }} sticky start-0 z-10 w-16 min-w-16 max-w-16 py-1.5 ps-2 pe-1 text-right tabular-nums text-ui-muted">
+                                            <span class="inline-flex items-center justify-end gap-0.5">
+                                                <span class="w-7 text-right">{{ $index + 1 }}.</span>
                                                 @if ($outRound !== null)
                                                     <span title="{{ __('Knocked out after matchday :number', ['number' => $outRound]) }}" class="flex w-5 text-zinc-400"><x-ui.icon name="arrow-right-start-on-rectangle" variant="micro" class="size-3.5" /></span>
                                                 @elseif ($move > 0)
@@ -1309,7 +1318,7 @@ new #[Layout('layouts::public')] class extends Component {
                                                 @endif
                                             </span>
                                         </td>
-                                        <td class="max-w-56 px-2 py-1.5">
+                                        <td class="pin-cell {{ $pinTone }} award-sticky sticky start-16 z-10 max-w-56 px-2 py-1.5 max-md:w-40 max-md:min-w-40 max-md:max-w-40">
                                             {{-- Herb, nazwa (ucinana dopiero, gdy brakuje miejsca) i trofea w jednej linii --}}
                                             <span class="flex min-w-0 items-center gap-1.5">
                                                 <x-crest :team="$row['team']" :size="18" />
