@@ -30,3 +30,7 @@ parameters:
         -
             identifier: trait.unused
             path: app/Livewire/Concerns/ImportsRoster.php
+        # Pasek postępu przeliczenia: trait używany tylko w panelach Blade (match-report, matchday-wizard).
+        -
+            identifier: trait.unused
+            path: app/Livewire/Concerns/WatchesRecalc.php

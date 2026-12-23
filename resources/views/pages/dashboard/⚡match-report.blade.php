@@ -37,6 +37,8 @@ use Livewire\Component;
  * Uwaga: nie nazywaj własności "slots" ani "rows" – Livewire rezerwuje część nazw.
  */
 new class extends Component {
+    use \App\Livewire\Concerns\WatchesRecalc;
+
     #[Locked]
     public int $lechMatchId = 0;
 
@@ -45,9 +47,6 @@ new class extends Component {
 
     /** Wyjściowa jedenastka. */
     public const STARTERS = 11;
-
-    /** Przeliczenie kolejki w tle trwa (pasek postępu, wire:poll). */
-    public bool $recalcRunning = false;
 
     /** Nowy wpis protokołu: rodzaj (MatchReport::EVENTS), zawodnik, drugi zawodnik (asysta, wchodzący), kartka, czas. */
     public string $eventType = MatchReport::EVENT_GOAL;
@@ -305,6 +304,7 @@ new class extends Component {
     private function startRecalc(): void
     {
         $this->recalcRunning = true;
+        $this->recalcLast = null;
         \App\Support\RecalcProgress::start($this->matchday->id);
         $this->checkRecalc();
     }
@@ -317,31 +317,22 @@ new class extends Component {
         }
 
         $this->recalcRunning = true;
+        $this->recalcLast = null;
         \App\Support\RecalcProgress::runNow($this->matchday->id);
         $this->checkRecalc();
     }
 
-    /** Odpytywane co chwilę (wire:poll), dopóki przeliczenie trwa. */
-    public function checkRecalc(): void
+    protected function recalcMatchdayId(): int
     {
-        $progress = $this->matchday ? \App\Support\RecalcProgress::get($this->matchday->id) : null;
+        return $this->matchdayId;
+    }
 
-        if (!$this->recalcRunning || !$progress || !in_array($progress['status'], ['done', 'failed'], true)) {
-            return;
-        }
-
-        $this->recalcRunning = false;
-        \App\Support\RecalcProgress::forget($this->matchday->id);
+    /** Po przeliczeniu (WatchesRecalc::checkRecalc). */
+    protected function afterRecalc(): void
+    {
         $this->refresh();
         $this->dispatch('match-report-saved');
         $this->dispatch('recalc-finished');
-        $this->dispatch('ui-toast', variant: $progress['status'] === 'done' ? 'success' : 'danger', text: $progress['message']);
-    }
-
-    #[Computed]
-    public function recalcProgress(): ?array
-    {
-        return $this->matchday ? \App\Support\RecalcProgress::get($this->matchday->id) : null;
     }
 
     /* ==================================================================
@@ -835,28 +826,11 @@ new class extends Component {
                                 @endif
                             </x-ui.text>
                             @if ($recalcRunning)
-                                {{-- Pasek postępu przeliczenia w tle (Jobs\RecalculateMatchday) --}}
-                                @php $progress = $this->recalcProgress ?? ['percent' => 2, 'label' => __('Waiting in the queue')]; @endphp
-                                <div wire:poll.750ms="checkRecalc" class="space-y-1.5" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $progress['percent'] }}">
-                                    <div class="flex justify-between text-xs font-semibold">
-                                        <span>{{ $progress['label'] }}</span><span class="tabular-nums">{{ $progress['percent'] }}%</span>
-                                    </div>
-                                    <div class="h-2.5 overflow-hidden rounded-full bg-ui-line">
-                                        <div class="h-full rounded-full bg-lech-600 transition-[width] duration-700" style="width: {{ $progress['percent'] }}%"></div>
-                                    </div>
-                                    @if (($progress['status'] ?? '') === 'queued')
-                                        <x-ui.text class="text-xs">{{ __('The recalculation starts within a minute (queue worker or cron).') }}</x-ui.text>
-                                    @endif
-                                    @if (\App\Support\RecalcProgress::stalled($md->id))
-                                        {{-- Worker albo cron nie działa: przeliczenie od razu, w tym żądaniu (RecalcProgress::runNow) --}}
-                                        <x-ui.text class="text-xs">{{ __('The queue is not responding. You can recalculate right away, it may take a minute.') }}</x-ui.text>
-                                        <x-ui.btn class="w-full" size="sm" variant="primary" icon="bolt" wire:click="recalculateNow" wire:loading.attr="disabled" wire:target="recalculateNow">
-                                            <span wire:loading.remove wire:target="recalculateNow">{{ __('Recalculate now (without the queue)') }}</span>
-                                            <span wire:loading wire:target="recalculateNow">{{ __('Recalculating without the queue') }}…</span>
-                                        </x-ui.btn>
-                                    @endif
-                                </div>
+                                @include('partials.recalc-progress', ['progress' => $this->recalcProgress ?? \App\Support\RecalcProgress::waiting(), 'running' => true])
                             @else
+                                @if ($recalcLast)
+                                    @include('partials.recalc-progress', ['progress' => $recalcLast, 'running' => false])
+                                @endif
                                 <x-ui.btn class="w-full" :variant="$played ? 'filled' : 'primary'" icon="calculator" wire:click="recalculate" wire:loading.attr="disabled"
                                     :disabled="$md->lech_goals === null || ! $editable">
                                     {{ $played ? __('Recalculate again') : __('Recalculate results') }}

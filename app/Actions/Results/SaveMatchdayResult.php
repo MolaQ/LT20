@@ -81,7 +81,7 @@ class SaveMatchdayResult
     /**
      * Przeliczenie kolejki: status „rozegrana”, punkty i mecze.
      *
-     * $progress (opcjonalnie): fn(int $procent, string $etap) do paska postępu przy przeliczeniu w tle (Jobs\RecalculateMatchday).
+     * $progress (opcjonalnie): fn(string $etap) do paska postępu przy przeliczeniu w tle (etapy: RecalcProgress::STAGES).
      * $finish = false: bez kroków po rozliczeniu (Hall of Fame, statystyki, odznaki, kontrola), robi je Jobs\FinishMatchday.
      *
      * @return array{teams: int, fixtures: int, eliminated: int, swiss: int}
@@ -90,7 +90,7 @@ class SaveMatchdayResult
      */
     public function recalculate(Matchday $matchday, ?Closure $progress = null, bool $finish = true): array
     {
-        $progress ??= fn (int $percent, string $label) => null;
+        $progress ??= fn (string $stage) => null;
 
         self::ensureEditable($matchday);
 
@@ -107,9 +107,9 @@ class SaveMatchdayResult
             // Lista kroków po rozliczeniu zapisuje się razem z punktami, więc po awarii wiadomo, co dokończyć.
             RecalcSteps::open($matchday->id);
 
-            $progress(15, __('Scoring teams and matches'));
-            $stats = $this->score->handle($matchday->fresh());
-            $progress(70, __('Drawing next rounds'));
+            $progress('points');
+            $stats = $this->score->handle($matchday->fresh(), $progress);
+            $progress('draws');
 
             // Liga podwórkowa: pary kolejnej rundy losujemy od razu według nowej klasyfikacji.
             $stats['swiss'] = app(DrawNextSwissRound::class)->afterMatchday($matchday->fresh());
