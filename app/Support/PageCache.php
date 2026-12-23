@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Pamięć policzonych bloków stron (szybkość, 15.10.2026), np. „Ostatni mistrzowie” na stronie głównej
- * albo awanse i spadki po sezonie na /results. Wszystkie wpisy mają wspólną wersję: flush() podbija ją po
- * rozliczeniu kolejki, końcu sezonu, nagrodach HoF, utworzeniu i cofnięciu sezonu, zmianie nazwy zespołu albo bota,
+ * albo awanse i spadki po sezonie na /results, a od 23.12.2026 także tabele wszystkich rozgrywek (Standings::for). Wszystkie wpisy mają wspólną wersję: flush() podbija ją po
+ * rozliczeniu kolejki, końcu sezonu, nagrodach HoF, utworzeniu i cofnięciu sezonu, zmianie składu rozgrywek, zmianie nazwy zespołu albo bota,
  * więc stare wpisy przestają być czytane (i same wygasają po TTL).
  */
 class PageCache
