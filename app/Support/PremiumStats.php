@@ -315,14 +315,13 @@ final class PremiumStats
     {
         $names = HallOfFame::trophies();
 
-        return HallOfFameAward::where('season_id', $season->id)->where('user_id', $user->id)->whereNotNull('trophy')
+        return array_values(HallOfFameAward::where('season_id', $season->id)->where('user_id', $user->id)->whereNotNull('trophy')
             ->pluck('trophy')
             ->map(fn ($key) => (string) $key)
             ->unique()
             ->sortBy(fn (string $key) => HallOfFame::trophyRank($key))
             ->map(fn (string $key) => ['key' => $key, 'label' => $names[$key] ?? $key])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
