@@ -143,7 +143,42 @@ const flyToSlot = (tile) => {
     setTimeout(() => { if (tile.isConnected) tile.style.visibility = ''; }, 1500);
 };
 
-window.ui = { confetti, vibrate, applyTheme, reducedMotion, toPlayers, flyToSlot };
+// Zdjęcie ze składu (2.4.128): odwrotność flyToSlot. Kopia miejsca zjeżdża i maleje w stronę listy wolnych zawodników
+// (pod kartą), samo miejsce gaśnie; kafelek na liście wskakuje z błyskiem po odpowiedzi serwera (klasa ui-tile-back).
+const flyToList = (slot) => {
+    const list = document.getElementById('available-players');
+    if (!slot || reducedMotion()) return;
+    const from = slot.getBoundingClientRect();
+    const fly = slot.cloneNode(true);
+    [fly, ...fly.querySelectorAll('*')].forEach((el) => [...el.attributes].forEach((attr) => {
+        if (/^(x-|wire:|:|@)/.test(attr.name)) el.removeAttribute(attr.name);
+    }));
+    fly.setAttribute('x-ignore', '');
+    Object.assign(fly.style, {
+        position: 'fixed', left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`,
+        margin: '0', zIndex: '60', pointerEvents: 'none', boxShadow: '0 18px 40px -10px rgb(0 0 0 / .55)',
+    });
+    document.body.appendChild(fly);
+    slot.style.transition = 'opacity .25s, transform .25s';
+    slot.style.opacity = '0.25';
+    slot.style.transform = 'scale(.96)';
+    // Cel: początek listy wolnych, a gdy jest poza ekranem, dół okna (zawodnik „odjeżdża” w dół).
+    const to = list ? list.getBoundingClientRect() : null;
+    const targetY = to && to.top < window.innerHeight ? to.top + 24 : window.innerHeight + 20;
+    const targetX = to ? to.left + Math.min(to.width, from.width) / 2 - from.width / 2 : from.left;
+    const dx = targetX - from.left;
+    const dy = targetY - from.top;
+    const anim = fly.animate([
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+        { transform: `translate(${dx * 0.3}px, -18px) scale(1.04)`, opacity: 1, offset: 0.25 },
+        { transform: `translate(${dx}px, ${dy}px) scale(.45)`, opacity: 0 },
+    ], { duration: 650, easing: 'cubic-bezier(.5, 0, .3, 1)' });
+    anim.onfinish = () => fly.remove();
+    // Gdy serwer odmówi (np. zamknięte typowanie), miejsce wraca do pełnego koloru.
+    setTimeout(() => { if (slot.isConnected) { slot.style.opacity = ''; slot.style.transform = ''; } }, 1500);
+};
+
+window.ui = { confetti, vibrate, applyTheme, reducedMotion, toPlayers, flyToSlot, flyToList };
 
 // PWA: rejestracja service workera (tryb offline i instalacja na ekranie). Tylko https albo localhost.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
