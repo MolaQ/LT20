@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Models\AuditLog;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -124,8 +125,10 @@ final class Premium
      * Konta do hurtowego przedłużenia premium (23.12.2026): „welcome” = dostali kiedyś premium na start (wpis w dzienniku),
      * „players” = wszyscy gracze z rolą User. Bez zbanowanych i bez premium bezterminowego (rola bez daty), żeby
      * przedłużenie nie zamieniło go na premium z datą. Wygasłe premium też się liczy.
+     *
+     * @return Builder<User>
      */
-    public static function bulkQuery(string $scope)
+    public static function bulkQuery(string $scope): Builder
     {
         $query = User::query()
             ->whereDoesntHave('roles', fn ($q) => $q->where('name', RoleName::Banned->value))
