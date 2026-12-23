@@ -156,7 +156,7 @@ final class Push
      * Zawodnicy zdjęci ze składu, bo nie zregenerują się na gwizdek kolejki (Squad::dropResting, 23.12.2026): jeden push
      * na gracza z nazwiskami, żeby zdążył wybrać zmiennika. Rodzaj „lineup” (skład i pytania).
      *
-     * @param  array<int, list<string>>  $byUser  user_id => nazwiska zdjętych zawodników
+     * @param  array<array-key, array<array-key, string>>  $byUser  user_id => nazwiska zdjętych zawodników
      */
     public static function droppedResting(Matchday $matchday, array $byUser): int
     {
