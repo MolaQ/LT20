@@ -213,15 +213,22 @@
             <table class="w-full text-sm">
                 <thead class="border-b border-ui-line bg-ui-raised/60 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                     <tr>
-                        @foreach (['number' => ['#', __('Number'), 'w-14 text-center ps-4'], 'name' => [__('Footballer'), __('Footballer'), 'text-left'], 'form' => [__('Form'), __('Form: experience from the last :count Lech matches', ['count' => \App\Support\MatchReport::FORM_MATCHES]), 'w-px text-left']] + collect($cols)->map(fn ($c) => [$c[0], $c[1], 'w-px text-right'])->all() + ['experience' => [__('Exp.'), __('Experience earned in this team'), 'w-px text-left pe-4']] as $key => [$short, $long, $align])
-                            <th class="{{ $align }} whitespace-nowrap px-2.5 py-2.5" title="{{ $long }}" x-bind:class="sort === '{{ $key }}' && 'bg-club/[0.07]'">
+                        @foreach (['number' => ['#', __('Number'), 'text-center'], 'name' => [__('Footballer'), __('Footballer'), 'text-left'], 'form' => [__('Form'), __('Form: experience from the last :count Lech matches', ['count' => \App\Support\MatchReport::FORM_MATCHES]), 'w-px text-left']] + collect($cols)->map(fn ($c) => [$c[0], $c[1], 'w-px text-right'])->all() + ['experience' => [__('Exp.'), __('Experience earned in this team'), 'w-px text-left pe-4']] as $key => [$short, $long, $align])
+                            {{-- Numer, znaczek wychowanka i nazwisko stoją w miejscu przy przewijaniu w bok (24.12.2026) --}}
+                            @php $pinned = in_array($key, ['number', 'name'], true); @endphp
+                            <th @class([
+                                $align, 'whitespace-nowrap py-2.5',
+                                'pin-cell award-head sticky start-0 z-10 w-13 min-w-13 max-w-13 ps-3 pe-1' => $key === 'number',
+                                'pin-cell award-head award-sticky sticky start-19 z-10 px-2.5 max-md:w-36 max-md:min-w-36 max-md:max-w-36' => $key === 'name',
+                                'px-2.5' => ! $pinned,
+                            ]) title="{{ $long }}" x-bind:class="sort === '{{ $key }}' && '{{ $pinned ? 'pin-sorted' : 'bg-club/[0.07]' }}'">
                                 <button type="button" x-on:click="sortBy('{{ $key }}')" class="inline-flex items-center gap-1 uppercase hover:text-club" x-bind:class="sort === '{{ $key }}' && 'text-club'">
                                     {{ $short }}<span x-show="sort === '{{ $key }}'" x-text="dir > 0 ? '▲' : '▼'" class="text-[11px]"></span>
                                 </button>
                             </th>
                             @if ($key === 'number')
                                 {{-- Wychowankowie w osobnej, wąskiej kolumnie (16.12.2026) --}}
-                                <th class="w-8 px-1 py-2.5 text-center" title="{{ __('Academy') }}"><x-ui.icon name="academic-cap" variant="micro" class="mx-auto" /></th>
+                                <th class="pin-cell award-head sticky start-13 z-10 w-6 min-w-6 max-w-6 px-0 py-2.5 text-center" title="{{ __('Academy') }}"><x-ui.icon name="academic-cap" variant="micro" class="mx-auto" /></th>
                             @endif
                         @endforeach
                     </tr>
@@ -231,16 +238,17 @@
                         <tr x-on:click="open = open === p.id ? null : p.id" x-bind:id="'sq-row-' + p.id"
                             x-bind:class="[p.idle ? 'text-ui-muted opacity-60' : 'text-ui-ink', open === p.id ? 'bg-club/[0.08] shadow-[inset_4px_0_0_var(--club-primary)]' : '']"
                             class="cursor-pointer transition-colors hover:bg-ui-raised/60">
-                            <td x-bind:class="sort === 'number' && 'bg-club/[0.07]'" class="py-2.5 pe-2 ps-4 text-center">
+                            {{-- Rozwinięty wiersz: barwa i pasek na przyklejonych komórkach (pełne tło zakryłoby barwę wiersza) --}}
+                            <td x-bind:class="[sort === 'number' && 'pin-sorted', open === p.id && 'pin-hl shadow-[inset_4px_0_0_var(--club-primary)]']" class="pin-cell sticky start-0 z-10 w-13 min-w-13 max-w-13 py-2.5 pe-1 ps-3 text-center">
                                 <span x-bind:class="tone[p.pos]" x-bind:title="p.posLabel"
                                     class="mx-auto grid size-9 place-items-center rounded-xl text-sm font-black tabular-nums shadow-sm ring-1 ring-black/10" x-text="p.number ?? '–'"></span>
                             </td>
-                            <td class="px-1 py-2.5 text-center">
+                            <td x-bind:class="open === p.id && 'pin-hl'" class="pin-cell sticky start-13 z-10 w-6 min-w-6 max-w-6 px-0 py-2.5 text-center">
                                 <template x-if="p.academy"><x-ui.icon name="academic-cap" variant="mini" class="mx-auto text-lech-600 dark:text-lech-300" title="{{ __('Academy') }}" /></template>
                             </td>
-                            <td x-bind:class="sort === 'name' && 'bg-club/[0.07]'" class="px-2.5 py-2.5">
-                                {{-- Pozycja zwykłym tekstem pod nazwiskiem (16.12.2026) --}}
-                                <span class="block whitespace-nowrap text-[15px] font-semibold" x-text="p.name"></span>
+                            <td x-bind:class="[sort === 'name' && 'pin-sorted', open === p.id && 'pin-hl']" class="pin-cell award-sticky sticky start-19 z-10 px-2.5 py-2.5 max-md:w-36 max-md:min-w-36 max-md:max-w-36">
+                                {{-- Pozycja zwykłym tekstem pod nazwiskiem (16.12.2026); na telefonie dłuższe nazwisko w dwóch wierszach --}}
+                                <span class="block whitespace-nowrap text-[15px] font-semibold max-md:whitespace-normal" x-text="p.name"></span>
                                 <span class="block text-xs text-ui-muted"><span x-text="p.posLabel"></span><template x-if="p.status"><span class="font-semibold" x-text="' · ' + p.status"></span></template></span>
                             </td>
                             <td x-bind:class="sort === 'form' && 'bg-club/[0.07]'" class="px-2.5 py-2.5">

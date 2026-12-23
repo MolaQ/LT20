@@ -257,8 +257,9 @@ new #[Layout('layouts::public')] class extends Component {
                 <table class="w-full text-sm">
                     <thead class="bg-zinc-50 text-[11px] font-bold uppercase tracking-wider text-ui-muted dark:bg-white/5">
                         <tr>
-                            <th class="w-12 py-2 ps-4 text-left">#</th>
-                            <th class="px-2 text-left">{{ __('Team') }}</th>
+                            {{-- Miejsce i drużyna stoją w miejscu przy przewijaniu w bok (24.12.2026) --}}
+                            <th class="pin-cell award-head sticky start-0 z-10 w-11 min-w-11 max-w-11 py-2 ps-3 pe-1 text-left">#</th>
+                            <th class="pin-cell award-head award-sticky sticky start-11 z-10 px-2 text-left">{{ __('Team') }}</th>
                             <th class="px-2 text-right" title="{{ __('Experience') }}">{{ __('Exp.') }}</th>
                             <th class="px-2 text-right" title="{{ __('Won matches of the club in which the player was fielded') }}">{{ __('Win %') }}</th>
                             <th class="px-2 text-right" title="{{ __('Attack points + defence points') }}">{{ __('Contr.') }}</th>
@@ -274,9 +275,9 @@ new #[Layout('layouts::public')] class extends Component {
                     <tbody class="divide-y divide-ui-line">
                         @foreach ($teams as $team)
                             @php $isMine = $me && $team['user_id'] === $me; @endphp
-                            <tr wire:key="team-{{ $team['user_id'] }}" class="{{ $isMine ? 'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' : '' }}">
-                                <td class="py-2 ps-4"><span class="{{ $team['rank'] <= 3 ? 'shirt-no' : 'bg-ui-raised text-ui-muted' }} grid size-7 place-items-center rounded-lg text-[12px] font-black tabular-nums">{{ $team['rank'] }}</span></td>
-                                <td class="max-w-0 px-2 py-2"><span class="flex min-w-0 items-center gap-1.5"><x-crest :user-id="$team['user_id']" :size="18" /><a href="{{ $team['url'] }}" wire:navigate class="block truncate font-semibold hover:text-club hover:underline">{{ $team['club'] }}</a></span></td>
+                            <tr wire:key="team-{{ $team['user_id'] }}" class="{{ $isMine ? 'bg-amber-50 dark:bg-amber-500/10' : '' }}">
+                                <td class="pin-cell {{ $isMine ? 'pin-mine shadow-[inset_4px_0_0_#f59e0b]' : '' }} sticky start-0 z-10 w-11 min-w-11 max-w-11 py-2 ps-3 pe-1"><span class="{{ $team['rank'] <= 3 ? 'shirt-no' : 'bg-ui-raised text-ui-muted' }} grid size-7 place-items-center rounded-lg text-[12px] font-black tabular-nums">{{ $team['rank'] }}</span></td>
+                                <td class="pin-cell {{ $isMine ? 'pin-mine' : '' }} award-sticky sticky start-11 z-10 max-w-0 px-2 py-2 max-md:min-w-40"><span class="flex min-w-0 items-center gap-1.5"><x-crest :user-id="$team['user_id']" :size="18" /><a href="{{ $team['url'] }}" wire:navigate class="block truncate font-semibold hover:text-club hover:underline">{{ $team['club'] }}</a></span></td>
                                 <td class="{{ $by === 'experience' ? 'font-black text-club' : '' }} px-2 text-right tabular-nums">{{ $fmt($team['experience']) }}</td>
                                 <td class="px-2 text-right tabular-nums" title="{{ __(':won of :games', ['won' => $team['won'], 'games' => $team['games']]) }}">{{ $team['win_pct'] === null ? '—' : $fmt($team['win_pct']) . '%' }}</td>
                                 <td class="{{ $by === 'contribution' ? 'font-black text-club' : '' }} px-2 text-right tabular-nums">{{ $fmt($team['contribution']) }}</td>

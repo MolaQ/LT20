@@ -711,8 +711,9 @@ new #[Layout('layouts::shell')] class extends Component {
                         <table class="w-full text-sm">
                             <thead class="text-[11px] uppercase tracking-wider text-ui-muted">
                                 <tr class="border-b border-ui-line">
-                                    <th class="w-10 py-2 ps-4 text-start">#</th>
-                                    <th class="py-2 pe-2 text-start">{{ __('Team') }}</th>
+                                    {{-- Miejsce i drużyna stoją w miejscu przy przewijaniu w bok (24.12.2026) --}}
+                                    <th class="pin-cell sticky start-0 z-10 w-10 min-w-10 max-w-10 py-2 ps-3 pe-1 text-start">#</th>
+                                    <th class="pin-cell award-sticky sticky start-10 z-10 py-2 pe-2 text-start max-md:max-w-44">{{ __('Team') }}</th>
                                     <th class="w-10 px-1.5 py-2 text-center">{{ __('Pl') }}</th>
                                     <th class="w-20 px-1.5 py-2 text-center">{{ __('W–D–L') }}</th>
                                     <th class="w-16 px-1.5 py-2 text-center">{{ __('Goals') }}</th>
@@ -722,11 +723,11 @@ new #[Layout('layouts::shell')] class extends Component {
                             <tbody class="divide-y divide-ui-line">
                                 @foreach ($this->ranking as $i => $row)
                                     @php $own = $row['user']->id === $me->id; @endphp
-                                    <tr wire:key="rank-{{ $row['user']->id }}" @class(['bg-amber-50 font-bold shadow-[inset_4px_0_0_#f59e0b] dark:bg-amber-500/10' => $own])>
-                                        <td class="py-2 ps-4">
+                                    <tr wire:key="rank-{{ $row['user']->id }}" @class(['bg-amber-50 font-bold dark:bg-amber-500/10' => $own])>
+                                        <td @class(['pin-cell sticky start-0 z-10 w-10 min-w-10 max-w-10 py-2 ps-3 pe-1', 'pin-mine shadow-[inset_4px_0_0_#f59e0b]' => $own])>
                                             <span @class(['inline-grid size-6 place-items-center rounded-full text-xs font-bold tabular-nums', 'bg-amber-400 text-amber-950' => $i === 0, 'bg-zinc-300 text-zinc-800' => $i === 1, 'bg-orange-300 text-orange-950' => $i === 2, 'text-ui-muted' => $i > 2])>{{ $i + 1 }}</span>
                                         </td>
-                                        <td class="max-w-[12rem] py-2 pe-2">
+                                        <td @class(['pin-cell award-sticky sticky start-10 z-10 max-w-[12rem] py-2 pe-2 max-md:max-w-44', 'pin-mine' => $own])>
                                             <a href="{{ route('team.show', $row['user']) }}" wire:navigate class="flex min-w-0 items-center gap-2 hover:underline">
                                                 <x-crest :team="$row['user']" :size="20" />
                                                 <span class="truncate">{{ Friendlies::teamName($row['user']) }}</span>

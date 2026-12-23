@@ -52,8 +52,9 @@
             <table class="w-full border-separate border-spacing-0 text-sm">
                 <thead class="text-[11px] font-semibold uppercase tracking-wide opacity-80">
                     <tr>
-                        <th class="px-3 py-1.5 text-right">#</th>
-                        <th class="px-2 py-1.5 text-left">{{ __('Team') }}</th>
+                        {{-- Miejsce, herb i nazwa stoją w miejscu przy przewijaniu w bok (24.12.2026); wąska kolumna miejsca, „#” nad numerami --}}
+                        <th class="pin-cell pin-comp sticky start-0 z-10 w-10 min-w-10 max-w-10 py-1.5 ps-2 pe-1 text-right"><span class="inline-block w-7 text-right">#</span></th>
+                        <th class="pin-cell pin-comp award-sticky sticky start-10 z-10 px-2 py-1.5 text-left max-md:w-40 max-md:min-w-40 max-md:max-w-40">{{ __('Team') }}</th>
                         <th class="px-1.5 py-1.5 text-right" title="{{ __('Matches played') }}">{{ __('P') }}</th>
                         <th class="px-1.5 py-1.5 text-right" title="{{ __('Won') }}">{{ __('W') }}</th>
                         <th class="px-1.5 py-1.5 text-right" title="{{ __('Drawn') }}">{{ __('D') }}</th>
@@ -70,8 +71,9 @@
                         @endphp
                         <tr wire:key="frow-{{ $row['user']->id }}"
                             class="transition-colors hover:bg-black/[.03] dark:hover:bg-white/[.04] [&>td]:border-b [&>td]:border-zinc-200/80 last:[&>td]:border-b-0 dark:[&>td]:border-white/10 {{ $row['user']->id === $fMe ? 'bg-club/10 font-bold' : '' }}">
-                            <td class="{{ $fLeader ? 'shadow-[inset_4px_0_0_#fbbf24]' : '' }} px-3 py-1.5 text-right tabular-nums text-ui-muted">{{ $index + 1 }}.</td>
-                            <td class="max-w-56 px-2 py-1.5">
+                            @php $pinTone = $row['user']->id === $fMe ? 'pin-hl' : ''; @endphp
+                            <td class="{{ $fLeader ? 'shadow-[inset_4px_0_0_#fbbf24]' : '' }} pin-cell {{ $pinTone }} sticky start-0 z-10 w-10 min-w-10 max-w-10 py-1.5 ps-2 pe-1 text-right tabular-nums text-ui-muted"><span class="inline-block w-7 text-right">{{ $index + 1 }}.</span></td>
+                            <td class="pin-cell {{ $pinTone }} award-sticky sticky start-10 z-10 max-w-56 px-2 py-1.5 max-md:w-40 max-md:min-w-40 max-md:max-w-40">
                                 <span class="flex min-w-0 items-center gap-1.5">
                                     <x-crest :team="$row['user']" :size="18" />
                                     <a href="{{ route('team.show', $row['user']) }}" wire:navigate class="min-w-0 truncate hover:text-club hover:underline">{{ \App\Support\Friendlies::teamName($row['user']) }}</a>

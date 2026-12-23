@@ -119,8 +119,15 @@
                     <table class="w-full text-sm sm:min-w-[36rem]">
                         <thead class="bg-zinc-50 text-[11px] font-bold uppercase tracking-wider text-ui-muted dark:bg-white/5">
                             <tr>
-                                @foreach (['pos' => ['#', '#', 'w-12 text-center ps-4'], 'name' => [__('Team'), __('Team'), 'text-left'], 'games' => [__('Matches'), __('Matches'), 'hidden sm:table-cell text-right'], 'won' => [__('W'), __('Won'), 'text-right'], 'drawn' => [__('D'), __('Drawn'), 'hidden sm:table-cell text-right'], 'lost' => [__('L'), __('Lost'), 'text-right'], 'goals' => [__('Goals'), __('Goal difference'), 'text-right'], 'diff' => ['+/−', __('Balance'), 'text-right pe-3 sm:pe-2'], 'rate' => [__('Win %'), __('Win %'), 'hidden sm:table-cell text-right'], 'hof' => [__('HoF'), __('Hall of Fame'), 'hidden sm:table-cell text-right pe-3 sm:pe-4']] as $sortKey => [$short, $long, $align])
-                                    <th class="{{ $align }} whitespace-nowrap px-1.5 py-2" title="{{ $long }}" x-bind:class="sort === '{{ $sortKey }}' && 'bg-club/[0.07]'">
+                                @foreach (['pos' => ['#', '#', 'text-center'], 'name' => [__('Team'), __('Team'), 'text-left'], 'games' => [__('Matches'), __('Matches'), 'hidden sm:table-cell text-right'], 'won' => [__('W'), __('Won'), 'text-right'], 'drawn' => [__('D'), __('Drawn'), 'hidden sm:table-cell text-right'], 'lost' => [__('L'), __('Lost'), 'text-right'], 'goals' => [__('Goals'), __('Goal difference'), 'text-right'], 'diff' => ['+/−', __('Balance'), 'text-right pe-3 sm:pe-2'], 'rate' => [__('Win %'), __('Win %'), 'hidden sm:table-cell text-right'], 'hof' => [__('HoF'), __('Hall of Fame'), 'hidden sm:table-cell text-right pe-3 sm:pe-4']] as $sortKey => [$short, $long, $align])
+                                    {{-- Miejsce i drużyna stoją w miejscu przy przewijaniu w bok (24.12.2026) --}}
+                                    @php $pinned = in_array($sortKey, ['pos', 'name'], true); @endphp
+                                    <th @class([
+                                        $align, 'whitespace-nowrap py-2',
+                                        'pin-cell award-head sticky start-0 z-10 w-12 min-w-12 max-w-12 ps-3 pe-1' => $sortKey === 'pos',
+                                        'pin-cell award-head award-sticky sticky start-12 z-10 px-1.5' => $sortKey === 'name',
+                                        'px-1.5' => ! $pinned,
+                                    ]) title="{{ $long }}" x-bind:class="sort === '{{ $sortKey }}' && '{{ $pinned ? 'pin-sorted' : 'bg-club/[0.07]' }}'">
                                         <button type="button" x-on:click="sortBy('{{ $sortKey }}')" class="inline-flex items-center gap-1 uppercase hover:text-club" x-bind:class="sort === '{{ $sortKey }}' && 'text-club'">
                                             {{ $short }}<span x-show="sort === '{{ $sortKey }}'" x-cloak x-text="dir > 0 ? '▲' : '▼'" class="text-[11px]"></span>
                                         </button>
@@ -139,10 +146,10 @@
                                     data-pos="{{ $i + 1 }}" data-name="{{ $rival['name'] }}" data-games="{{ $g }}" data-won="{{ $rival['won'] }}" data-drawn="{{ $rival['drawn'] }}"
                                     data-lost="{{ $rival['lost'] }}" data-diff="{{ $diff }}" data-goals="{{ ($rival['for'] ?? 0) - ($rival['against'] ?? 0) }}" data-rate="{{ $rate }}" data-hof="{{ $rival['hof'] }}"
                                     class="group relative transition hover:bg-zinc-50 dark:hover:bg-white/5">
-                                    <td class="py-2.5 ps-4 text-center">
+                                    <td class="pin-cell sticky start-0 z-10 w-12 min-w-12 max-w-12 py-2.5 ps-3 pe-1 text-center">
                                         <span class="relative grid size-8 place-items-center rounded-full bg-lech-50 text-xs font-black tabular-nums text-club dark:bg-white/10">{{ $i + 1 }}</span>
                                     </td>
-                                    <td class="w-full max-w-0 px-1.5 py-2.5 sm:px-2">
+                                    <td class="pin-cell award-sticky sticky start-12 z-10 w-full max-w-0 px-1.5 py-2.5 sm:px-2 max-md:min-w-40">
                                         <a href="{{ $rival['url'] }}" wire:navigate class="flex min-w-0 items-center gap-2.5">
                                             <x-crest :user-id="$rival['id'] ?? null" :size="28" />
                                             <span class="min-w-0">
