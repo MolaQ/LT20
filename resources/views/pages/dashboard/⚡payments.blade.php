@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\Audit;
 use App\Support\Supporters;
 use App\Support\Premium;
+use App\Support\PremiumSettings;
 use App\Support\Przelewy24;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
@@ -66,6 +67,14 @@ new class extends Component {
     // Premium ręcznie.
     public string $premiumUntil = '';
 
+    // Ustawienia premium (23.12.2026): zamiast PREMIUM_FREE i PREMIUM_WELCOME_DAYS w .env.
+    public bool $premiumFree = false;
+    public string $welcomeDays = '';
+
+    // Hurtowe przedłużenie premium: o ile dni i komu (Premium::BULK_SCOPES).
+    public string $bulkDays = '30';
+    public string $bulkScope = 'welcome';
+
     // Księgowanie wiszącej wpłaty.
     public ?int $completeId = null;
 
@@ -79,6 +88,8 @@ new class extends Component {
     public function mount(): void
     {
         $this->loadRanks();
+        $this->premiumFree = Premium::free();
+        $this->welcomeDays = (string) (int) config('premium.welcome_days', 0);
     }
 
     public function render(): View
@@ -311,6 +322,57 @@ new class extends Component {
         $this->dispatch('ui-toast', variant: 'success', text: __('Premium saved.'));
     }
 
+    /* ==================================================================
+     | USTAWIENIA PREMIUM I PRZEDŁUŻENIE HURTEM
+     * ================================================================*/
+
+    public function savePremiumSettings(): void
+    {
+        $this->validate(
+            ['welcomeDays' => ['required', 'integer', 'min:0', 'max:' . PremiumSettings::MAX_WELCOME_DAYS]],
+            [],
+            ['welcomeDays' => __('Premium days on the start')],
+        );
+
+        $old = ['free' => Premium::free(), 'welcome_days' => (int) config('premium.welcome_days', 0)];
+        PremiumSettings::save($this->premiumFree, (int) $this->welcomeDays);
+        Audit::log('premium.settings', null, $old, ['free' => $this->premiumFree, 'welcome_days' => (int) $this->welcomeDays]);
+
+        $this->dispatch('ui-toast', variant: 'success', text: __('Premium settings saved.'));
+    }
+
+    /** Liczba kont, którym przycisk przedłuży premium (podgląd w oknie). */
+    #[Computed]
+    public function bulkCount(): int
+    {
+        return in_array($this->bulkScope, Premium::BULK_SCOPES, true) ? Premium::bulkQuery($this->bulkScope)->count() : 0;
+    }
+
+    public function openBulk(): void
+    {
+        $this->bulkDays = '30';
+        $this->bulkScope = 'welcome';
+        $this->resetValidation();
+        unset($this->bulkCount);
+
+        $this->dispatch('ui-sheet', name: 'premium-bulk');
+    }
+
+    public function extendBulk(): void
+    {
+        $this->validate(
+            ['bulkDays' => ['required', 'integer', 'min:1', 'max:365'], 'bulkScope' => ['required', 'in:' . implode(',', Premium::BULK_SCOPES)]],
+            [],
+            ['bulkDays' => __('Days'), 'bulkScope' => __('Who')],
+        );
+
+        $count = Premium::extendMany($this->bulkScope, (int) $this->bulkDays);
+
+        $this->dispatch('ui-sheet', name: 'premium-bulk', open: false);
+        $this->clearCaches();
+        $this->dispatch('ui-toast', variant: 'success', text: trans_choice('Premium extended for :count player.|Premium extended for :count players.', $count, ['count' => $count]));
+    }
+
     public ?int $revokeId = null;
 
     public function confirmRevoke(int $userId): void
@@ -396,7 +458,7 @@ new class extends Component {
 
     private function clearCaches(): void
     {
-        unset($this->payments, $this->premiumUsers, $this->supporters, $this->selectedUser, $this->userResults);
+        unset($this->payments, $this->premiumUsers, $this->supporters, $this->selectedUser, $this->userResults, $this->bulkCount);
     }
 }; ?>
 
@@ -423,6 +485,10 @@ new class extends Component {
             <button type="button" wire:click="openPremium"
                 class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/20">
                 <x-ui.icon name="sparkles" variant="mini" class="size-4" />{{ __('Grant premium') }}
+            </button>
+            <button type="button" wire:click="openBulk"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold ring-1 ring-white/15 transition hover:bg-white/20">
+                <x-ui.icon name="user-group" variant="mini" class="size-4" />{{ __('Extend premium for many') }}
             </button>
         </div>
     </x-admin-hero>
@@ -509,6 +575,25 @@ new class extends Component {
         </div>
 
         <div class="space-y-6">
+            {{-- Ustawienia premium: zamiast PREMIUM_FREE i PREMIUM_WELCOME_DAYS w .env --}}
+            <x-ui.card class="space-y-3">
+                <div>
+                    <x-ui.heading>{{ __('Premium settings') }}</x-ui.heading>
+                    <x-ui.text class="text-xs">{{ __('Saved here they take the place of the values from the .env file.') }}</x-ui.text>
+                </div>
+                <x-ui.switch wire:model="premiumFree" :label="__('Premium free for everyone')"
+                    :description="__('Every logged in player has premium, payments are only support and the price list is hidden.')" />
+                <div>
+                    <x-ui.input type="number" step="1" min="0" max="{{ \App\Support\PremiumSettings::MAX_WELCOME_DAYS }}" wire:model="welcomeDays"
+                        :label="__('Premium days on the start')" :suffix="__('days')" />
+                    <x-ui.error name="welcomeDays" />
+                    <x-ui.text class="mt-1 text-xs">{{ __('A new account gets them after confirming the e-mail address. 0 = no gift. Players who already joined keep their date: extend it with Extend premium for many.') }}</x-ui.text>
+                </div>
+                <div class="flex justify-end">
+                    <x-ui.btn size="sm" variant="primary" wire:click="savePremiumSettings">{{ __('Save') }}</x-ui.btn>
+                </div>
+            </x-ui.card>
+
             {{-- Premium --}}
             <x-ui.card class="space-y-3">
                 <x-ui.heading>{{ __('Active premium') }} ({{ $this->premiumUsers->count() }})</x-ui.heading>
@@ -630,6 +715,34 @@ new class extends Component {
                     <x-ui.btn variant="ghost">{{ __('Cancel') }}</x-ui.btn>
                 </x-ui.modal.close>
                 <x-ui.btn variant="primary" wire:click="savePremium">{{ __('Save') }}</x-ui.btn>
+            </div>
+        </div>
+    </x-ui.modal>
+
+    <x-ui.modal name="premium-bulk" class="w-full md:w-[30rem]">
+        <div class="space-y-4">
+            <x-ui.heading size="lg">{{ __('Extend premium for many') }}</x-ui.heading>
+            <x-ui.text class="text-sm">{{ __('Valid premium is extended from its end date, expired premium from today. Unlimited premium and banned players are skipped.') }}</x-ui.text>
+
+            <x-ui.radio.group wire:model.live="bulkScope" :label="__('Who')">
+                <x-ui.radio value="welcome" :label="__('With premium on the start')" />
+                <x-ui.radio value="players" :label="__('All players')" />
+            </x-ui.radio.group>
+
+            <div>
+                <x-ui.input type="number" step="1" min="1" max="365" wire:model="bulkDays" :label="__('Extend by')" :suffix="__('days')" />
+                <x-ui.error name="bulkDays" />
+            </div>
+
+            <x-ui.callout icon="information-circle">
+                <p>{{ trans_choice('This extends premium for :count player.|This extends premium for :count players.', $this->bulkCount, ['count' => $this->bulkCount]) }}</p>
+            </x-ui.callout>
+
+            <div class="flex justify-end gap-2">
+                <x-ui.modal.close>
+                    <x-ui.btn variant="ghost">{{ __('Cancel') }}</x-ui.btn>
+                </x-ui.modal.close>
+                <x-ui.btn variant="primary" wire:click="extendBulk" wire:loading.attr="disabled" wire:target="extendBulk">{{ __('Extend premium') }}</x-ui.btn>
             </div>
         </div>
     </x-ui.modal>
