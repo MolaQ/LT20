@@ -122,7 +122,7 @@ document.addEventListener('alpine:init', () => {
         async share(shot, text) {
             // Długi tekst bez miejsca na oznaczenia: zamiast niego tytuł grafiki z podpisem.
             const short = shot?.title ? shot.title + '\n\n' + config.signature : '';
-            const copied = await postOnX(shot?.blob, shot?.url, bestWithMentions([text, short], shot?.handles, config.maxMentions ?? 5));
+            const copied = await postOnX(shot?.blob, shot?.url, bestWithMentions([text, short], shot?.handles, config.maxMentions ?? 50));
             toast(copied ? config.copied : config.downloaded, copied ? 'success' : 'warning');
         },
 

@@ -9,7 +9,7 @@ use App\Models\User;
 
 /**
  * Konta graczy na X (14.12.2026): osoba z uprawnieniem x-verify wpisuje zweryfikowany login gracza, a posty publikowane
- * na X z kolejki (pages::dashboard.x-queue) oznaczają graczy z grafiki: @login, w losowej kolejności, do limitu znaków.
+ * na X z kolejki (pages::dashboard.x-queue) oznaczają graczy z grafiki: @login, w losowej kolejności, tylu, ilu zmieści się w limicie znaków.
  * Gracz domyślnie się zgadza i może wyłączyć oznaczanie w profilu; raz widzi okno z informacją (pages::home.x-notice).
  * Loginy trafiają do strony (atrybut data-x-handle przy herbie) tylko dla Admina, który publikuje na X.
  */
@@ -18,8 +18,11 @@ final class XAccounts
     /** Login na X: 1-15 znaków, litery, cyfry i podkreślenie. */
     public const PATTERN = '/^[A-Za-z0-9_]{1,15}$/';
 
-    /** Najwięcej oznaczeń w jednym poście (X ogranicza zasięg postów z wieloma @). */
-    public const MAX_MENTIONS = 5;
+    /**
+     * Najwięcej oznaczeń w jednym poście. 23.12.2026: zamiast 5 tylu, ilu zmieści się w limicie znaków X (280),
+     * czyli w praktyce bez osobnego limitu; 50 to tylko bezpiecznik.
+     */
+    public const MAX_MENTIONS = 50;
 
     /** Login z wpisu admina: bez @, spacji i adresu profilu (x.com/login, twitter.com/login). */
     public static function normalize(?string $value): string

@@ -1,5 +1,5 @@
 // Oznaczenia graczy na X (14.12.2026, App\Support\XAccounts): loginy z [data-x-handle] w grafice, w losowej kolejności,
-// najwyżej `max` i tyle, ile zmieści się w limicie znaków X (adres liczy się jak link: 23 znaki).
+// tyle, ile zmieści się w limicie znaków X (od 23.12.2026 bez limitu 5; `max` to tylko bezpiecznik) (adres liczy się jak link: 23 znaki).
 // Wspólne dla kolejki publikacji na X (x-queue.js) i galerii grafik (fb-gallery.js).
 const X_LIMIT = 280;
 const xLength = (text) => text.replace(/(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?/gi, 'x'.repeat(23)).length;

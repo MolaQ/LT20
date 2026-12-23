@@ -223,7 +223,7 @@ document.addEventListener('alpine:init', () => {
                             busy: false,
                             message: base + '\n\n' + link,
                             handles,
-                            xText: bestWithMentions([base + '\n\n' + link, title + '\n\n' + link, name + '\n\n' + link], handles, config.maxMentions ?? 5),
+                            xText: bestWithMentions([base + '\n\n' + link, title + '\n\n' + link, name + '\n\n' + link], handles, config.maxMentions ?? 50),
                             at: config.defaultAt,
                         };
                         this.items.push(item);

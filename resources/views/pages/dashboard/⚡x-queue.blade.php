@@ -145,7 +145,7 @@ new class extends Component
     </x-admin-hero>
     {{-- Oznaczenia graczy (14.12.2026, App\Support\XAccounts) --}}
     <x-ui.callout icon="link">
-        {{ __('Posts tag players from the graphic who have a verified X account and did not turn tagging off: in random order, at most :max, only as many as fit in the post.', ['max' => \App\Support\XAccounts::MAX_MENTIONS]) }}
+        {{ __('Posts tag players from the graphic who have a verified X account and did not turn tagging off: in random order, as many as fit in the post.') }}
         @if (\App\Support\XAccounts::canVerify(auth()->user()))
             <a href="{{ auth()->user()->hasRole('Admin') ? route('dashboard.users', ['roleFilter' => '__x']) : route('dashboard.x-accounts') }}" wire:navigate class="font-semibold text-club hover:underline">{{ __('X accounts') }} →</a>
         @endif
