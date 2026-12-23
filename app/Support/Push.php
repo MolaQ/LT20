@@ -155,6 +155,37 @@ final class Push
         ));
     }
 
+    /**
+     * Zawodnicy zdjęci ze składu, bo nie zregenerują się na gwizdek kolejki (Squad::dropResting, 23.12.2026): jeden push
+     * na gracza z nazwiskami, żeby zdążył wybrać zmiennika. Rodzaj „lineup” (skład i pytania).
+     *
+     * @param  array<array-key, array<array-key, string>>  $byUser  user_id => nazwiska zdjętych zawodników
+     */
+    public static function droppedResting(Matchday $matchday, array $byUser): int
+    {
+        if (! self::enabled() || $byUser === []) {
+            return 0;
+        }
+
+        $users = self::wanting(User::query()->whereHas('pushSubscriptions')->whereIn('id', array_keys($byUser))->get(), 'lineup');
+
+        return self::send($users, function (User $user) use ($matchday, $byUser) {
+            $names = $byUser[$user->id] ?? [];
+            $many = count($names) > 1;
+
+            return new PushMessage(
+                $many ? 'Players dropped out of your squad' : 'A player dropped out of your squad',
+                $many
+                    ? ':players will not recover in time for :fixture and dropped out of your squad. Pick replacements.'
+                    : ':players will not recover in time for :fixture and dropped out of your squad. Pick a replacement.',
+                route('tips'),
+                'dropped-'.$matchday->id,
+                [],
+                ['players' => implode(', ', $names), 'fixture' => $matchday->fixture],
+            );
+        });
+    }
+
     /** Po pierwszym przeliczeniu kolejki: wynik i punkty gracza (za typ i bonusy). */
     public static function results(Matchday $matchday): int
     {

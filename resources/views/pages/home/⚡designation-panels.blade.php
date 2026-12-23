@@ -532,10 +532,11 @@ new class extends Component {
                         </div>
                     </div>
 
-                    {{-- Sortowanie (19.12.2026): forma w klubie, doświadczenie w klubie, kondycja. Bez wyboru: forma Lecha. --}}
+                    {{-- Sortowanie (19.12.2026): doświadczenie w klubie, kondycja. Bez wyboru: forma Lecha. Forma w klubie bez przycisku
+                         (23.12.2026, plan kondycji z 17.12: forma znika z widoków graczy, liczą ją dalej automaty). --}}
                     <div class="flex flex-wrap items-center gap-1 text-xs" role="group" aria-label="{{ __('Sort players') }}">
                         <span class="me-1 text-ui-muted">{{ __('Sort:') }}</span>
-                        @foreach (['form' => ['fire', __('Form in your club')], 'experience' => ['star', __('Experience in your club')], 'fitness' => [null, __('Fitness')]] as $key => [$icon, $label])
+                        @foreach (['experience' => ['star', __('Experience in your club')], 'fitness' => [null, __('Fitness')]] as $key => [$icon, $label])
                             <button type="button" x-on:click="cycle('{{ $key }}')" title="{{ $label }}" aria-label="{{ $label }}"
                                 x-bind:aria-pressed="sort === '{{ $key }}'"
                                 x-bind:class="sort === '{{ $key }}' ? 'bg-club text-club-ink' : 'bg-ui-raised text-ui-muted'"
@@ -554,9 +555,17 @@ new class extends Component {
                     <div class="relative grid grid-cols-2 gap-1 sm:grid-cols-3" x-data="holdTip"
                         x-on:pointerdown="start($event)" x-on:pointerup="end()" x-on:pointerleave="cancel()" x-on:pointercancel="cancel()"
                         x-on:click.capture="click($event)" x-on:contextmenu="held && $event.preventDefault()" x-on:scroll.window.passive="cancel(); show = false">
-                        <div x-show="show" x-cloak x-transition.opacity.duration.150ms role="status" x-html="tip" x-on:click.outside="show = false"
-                            class="pointer-events-none fixed z-50 w-44 -translate-x-1/2 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium leading-snug text-white shadow-xl dark:bg-zinc-100 dark:text-zinc-900"
-                            :style="`left: ${x}px; top: ${y}px`"></div>
+                        {{-- Dymek (23.12.2026): wyśrodkowany pod zawodnikiem, strzałka nad nim także przy brzegu ekranu, na dole pasek
+                             w kolorze baterii, który maleje do zamknięcia dymka (holdTip.CLOSE_MS) --}}
+                        <div x-show="show" x-cloak x-transition.opacity.duration.150ms role="status" x-on:click.outside="show = false"
+                            class="pointer-events-none fixed z-50 w-60 -translate-x-1/2 rounded-xl bg-zinc-900 text-xs font-medium leading-snug text-white shadow-xl dark:bg-zinc-100 dark:text-zinc-900"
+                            :style="`left: ${x}px; top: ${y}px`">
+                            <span class="absolute -top-1.5 -ms-1.5 size-3 rotate-45 rounded-[2px] bg-zinc-900 dark:bg-zinc-100" :style="`left: ${arrow}px`"></span>
+                            <div class="relative" x-html="tip"></div>
+                            <div class="h-1 overflow-hidden rounded-b-xl bg-white/15 dark:bg-zinc-900/10">
+                                <span class="block h-full" :style="`width: ${closing ? 0 : 100}%; background: ${color}; transition: ${closing ? `width ${closeMs}ms linear` : 'none'}`"></span>
+                            </div>
+                        </div>
                         @foreach ($available as $player)
                             @php
                                 $in = $pickedIn[$player->id] ?? null;
@@ -564,7 +573,7 @@ new class extends Component {
                                 $full = $active && $in !== $this->active && count($picks[$this->active] ?? []) >= $max;
                                 $title = ($inSet ? $inSet->scoreSetLabel() . '. ' : '') . (!$open ? '' : ($in === $this->active ? __('Remove') : ($full ? __('You can field at most :count players here.', ['count' => $max]) : ($in ? __('Move to :set', ['set' => $active?->scoreSetLabel()]) : __('Add to :set', ['set' => $active?->scoreSetLabel()])))));
                             @endphp
-                            <button type="button" wire:click="toggle({{ $player->id }})" wire:key="avail-{{ $player->id }}" {!! $sortData($player) !!} @disabled(!$open || $full) data-hold="{{ view('partials.battery-hold', ['name' => $player->name, 'battery' => $battery($player)])->render() }}"
+                            <button type="button" wire:click="toggle({{ $player->id }})" wire:key="avail-{{ $player->id }}" {!! $sortData($player) !!} @disabled(!$open || $full) data-hold="{{ view('partials.battery-hold', ['name' => $player->name, 'battery' => $battery($player)])->render() }}" data-hold-color="{{ \App\Support\Squad::BATTERY_COLORS[max(-1, min(4, $battery($player)['bars']))] }}"
                                 x-show="pos === '' || pos === '{{ $player->position->value }}'" title="{{ $title }}"
                                 @if ($in) style="{{ \App\Support\CompetitionColors::style($colors[$in] ?? 'league_1') }}" @endif
                                 class="{{ $in ? 'comp-chip shadow-sm' : 'border border-ui-line hover:border-club/40 hover:bg-ui-raised/60' }} {{ $full && !$in ? 'opacity-50' : '' }} flex min-w-0 select-none flex-col gap-0.5 rounded-lg px-2.5 py-1.5 text-left transition [-webkit-touch-callout:none] disabled:cursor-default">
@@ -580,12 +589,12 @@ new class extends Component {
                                         <x-ui.icon name="check-circle" variant="micro" class="size-4 shrink-0" />
                                     @endif
                                 </span>
-                                {{-- Stałe szerokości kolumn: numer 1 i 99 wyglądają tak samo, płomień i gwiazdka zawsze w tym samym miejscu. --}}
+                                {{-- Stałe szerokości kolumn: numer 1 i 99 wyglądają tak samo, gwiazdka zawsze w tym samym miejscu. Bez płomienia
+                                     formy (23.12.2026): „20,0” z ikoną nie mieściło się w 32 px i liczby wchodziły na siebie. --}}
                                 <span class="flex w-full min-w-0 items-center gap-1 overflow-hidden text-[11px] tabular-nums">
                                     <span class="w-4 shrink-0 text-right font-semibold opacity-70">{{ $player->number }}</span>
                                     <span class="w-3 shrink-0 font-semibold uppercase opacity-70" title="{{ $player->position->label() }}">{{ $player->position->short() }}</span>
-                                    <span class="flex w-8 shrink-0 items-center gap-0.5 {{ $in ? 'opacity-90' : 'text-amber-600 dark:text-amber-400' }}" title="{{ __('Form: experience in your club from the last :count matchdays', ['count' => \App\Support\Squad::CLUB_FORM_MATCHDAYS]) }}"><x-ui.icon name="fire" variant="micro" class="size-3" />{{ $fmt($player->club_form) }}</span>
-                                    <span class="flex w-8 shrink-0 items-center gap-0.5 opacity-75" title="{{ __('Experience in your club') }}"><x-ui.icon name="star" variant="micro" class="size-3" />{{ $fmt($player->club_experience) }}</span>
+                                    <span class="ms-1.5 flex w-11 shrink-0 items-center gap-0.5 opacity-80" title="{{ __('Experience in your club') }}"><x-ui.icon name="star" variant="micro" class="size-3" />{{ $fmt($player->club_experience) }}</span>
                                     @php $b = $battery($player); @endphp
                                     <x-battery :bars="$b['bars']" :title="$batteryTitle($player)" class="ms-auto" />
                                 </span>
@@ -593,7 +602,7 @@ new class extends Component {
                         @endforeach
                         @foreach ($blocked as $player)
                             @php $b = $battery($player); @endphp
-                            <div role="button" aria-disabled="true" tabindex="-1" wire:key="blocked-{{ $player->id }}" {!! $sortData($player) !!} data-sort-blocked="1" data-hold="{{ view('partials.battery-hold', ['name' => $player->name, 'battery' => $b])->render() }}"
+                            <div role="button" aria-disabled="true" tabindex="-1" wire:key="blocked-{{ $player->id }}" {!! $sortData($player) !!} data-sort-blocked="1" data-hold="{{ view('partials.battery-hold', ['name' => $player->name, 'battery' => $b])->render() }}" data-hold-color="{{ \App\Support\Squad::BATTERY_COLORS[max(-1, min(4, $b['bars']))] }}"
                                 x-show="pos === '' || pos === '{{ $player->position->value }}'" title="{{ __('Without a bar at the kickoff: can not play this matchday.') }}"
                                 class="flex min-w-0 cursor-not-allowed select-none flex-col gap-0.5 rounded-lg border border-dashed border-ui-line bg-ui-raised/40 px-2.5 py-1.5 text-left text-ui-muted opacity-60 [-webkit-touch-callout:none]">
                                 <span class="flex w-full min-w-0 items-center gap-1">
@@ -602,8 +611,7 @@ new class extends Component {
                                 <span class="flex w-full min-w-0 items-center gap-1 overflow-hidden text-[11px] tabular-nums">
                                     <span class="w-4 shrink-0 text-right font-semibold">{{ $player->number }}</span>
                                     <span class="w-3 shrink-0 font-semibold uppercase" title="{{ $player->position->label() }}">{{ $player->position->short() }}</span>
-                                    <span class="flex w-8 shrink-0 items-center gap-0.5"><x-ui.icon name="fire" variant="micro" class="size-3" />{{ $fmt($player->club_form) }}</span>
-                                    <span class="flex w-8 shrink-0 items-center gap-0.5"><x-ui.icon name="star" variant="micro" class="size-3" />{{ $fmt($player->club_experience) }}</span>
+                                    <span class="ms-1.5 flex w-11 shrink-0 items-center gap-0.5"><x-ui.icon name="star" variant="micro" class="size-3" />{{ $fmt($player->club_experience) }}</span>
                                     <x-battery :bars="$b['bars']" :title="$batteryTitle($player)" class="ms-auto" />
                                 </span>
                             </div>
@@ -630,7 +638,7 @@ new class extends Component {
                         </div>
                     @endif
                 </section>
-                <x-ui.text class="text-xs">{{ __('Under a player: the flame shows his form in your club (experience from the last :count matchdays), the star his experience in your club and the battery his fitness now. A click picks a player, holding him shows when his battery gets the next bar. A player can be in only one competition type per matchday: clicking him with another type selected moves him there.', ['count' => \App\Support\Squad::CLUB_FORM_MATCHDAYS]) }}</x-ui.text>
+                <x-ui.text class="text-xs">{{ __('Under a player: the star shows his experience in your club and the battery his fitness now. A click picks a player, holding him shows when his battery gets the next bar. A player can be in only one competition type per matchday: clicking him with another type selected moves him there.') }}</x-ui.text>
             </div>
         @else
             @php
