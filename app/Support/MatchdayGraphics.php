@@ -108,8 +108,9 @@ final class MatchdayGraphics
             'before_kickoff' => filled($previous['kickoff_at'] ?? null) ? Carbon::parse($previous['kickoff_at'])->timezone(config('app.timezone')) : null,
             'before_competition' => $competition,
             'opponent' => (string) $previous['opponent'],
-            'moved_to' => $old !== null && $old->season_id !== null && (int) $old->season_id === (int) $matchday->season_id && $old->id !== $matchday->id ? (int) $old->number : null,
-            'next_season' => $old !== null && $old->season_id === null,
+            // Odłożona kolejka nie ma sezonu (season_id = null, Season::placeMatch).
+            'moved_to' => $old !== null && (int) $old->season_id !== 0 && (int) $old->season_id === (int) $matchday->season_id && $old->id !== $matchday->id ? (int) $old->number : null,
+            'next_season' => $old !== null && (int) $old->season_id === 0,
             'at' => filled($previous['at'] ?? null) ? Carbon::parse($previous['at'])->timezone(config('app.timezone')) : null,
         ];
     }
@@ -122,14 +123,15 @@ final class MatchdayGraphics
      */
     private static function changeFromAudit(Matchday $matchday): ?array
     {
-        $season = $matchday->season_id !== null ? Season::find($matchday->season_id) : null;
+        $season = Season::find((int) $matchday->season_id);
         if ($season === null) {
             return null;
         }
 
         $log = AuditLog::where('event', 'matchday.reordered')->where('description', $season->title)->latest('id')->first();
         $pairs = [];
-        foreach ((array) ($log?->properties['new']['moved'] ?? []) as $pair) {
+        $properties = $log === null ? [] : (array) $log->getAttributeValue('properties');
+        foreach ((array) data_get($properties, 'new.moved', []) as $pair) {
             if (preg_match('/^(\d+)\s*→\s*(\d+)$/u', (string) $pair, $m)) {
                 $pairs[(int) $m[1]] = (int) $m[2];
             }
@@ -145,7 +147,12 @@ final class MatchdayGraphics
             return null;
         }
 
-        return ['at' => $log->created_at?->toIso8601String()] + $old->snapshot();
+        $snapshot = $old->snapshot();
+        if ($log?->created_at !== null) {
+            $snapshot['at'] = $log->created_at->toIso8601String();
+        }
+
+        return $snapshot;
     }
 
     /** Czytelny kolor napisu na tle $hex: granat na jasnym, biały na ciemnym. */
