@@ -1166,11 +1166,12 @@ new #[Layout('layouts::public')] class extends Component {
                     <div class="truncate text-xs opacity-85">{{ $cardTile['status'] }}</div>
                 @endif
             </div>
-            <div class="relative z-10 grid gap-4 lg:grid-cols-[minmax(0,.72fr)_minmax(0,1.28fr)] lg:gap-6">
-                <div class="min-w-0">
+            {{-- 2.4.127: trzy wspólne rzędy (nagłówek, wiersze, legenda), które skład i pytania dzielą przez grid-rows-subgrid --}}
+            <div class="relative z-10 grid gap-4 lg:grid-cols-[minmax(0,.72fr)_minmax(0,1.28fr)] lg:grid-rows-[auto_1fr_auto] lg:gap-x-6 lg:gap-y-2">
+                <div class="min-w-0 lg:row-span-3 lg:grid lg:grid-rows-subgrid">
                     <livewire:pages::home.designation-panels part="squad" :chooser="false" :active="$this->activeQuestionSet()" :matchday-id="$md->id" :key="'designation-squad-' . $md->id" />
                 </div>
-                <div class="min-w-0 border-t border-white/15 pt-3 lg:border-s lg:border-t-0 lg:ps-6 lg:pt-0">
+                <div class="min-w-0 border-t border-white/15 pt-3 lg:row-span-3 lg:grid lg:grid-rows-subgrid lg:border-s lg:border-t-0 lg:ps-6 lg:pt-0">
                     @include('partials.tip-questions')
                 </div>
             </div>

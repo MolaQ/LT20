@@ -6,6 +6,11 @@
     2.4.125 (23.12.2026): w karcie rozgrywek obok składu, w jej barwach. Dwa przełączniki o równych przyciskach
     („Tak | Nie” i „Atak | Obrona”), wybrane pole w pełnym kolorze; wiersze rozciągają się do wysokości składu obok,
     legenda w stałym rzędzie na wysokości legendy zegarów pod składem.
+    2.4.127: na komputerze karta to siatka o trzech wspólnych rzędach (nagłówek, wiersze, legenda; grid-rows-subgrid),
+    więc pytania zaczynają się i kończą tam, gdzie skład. Kolejka i rywal w nagłówku, ramka sparingu i bonus w rzędzie
+    legendy. Wiersze dzielą wysokość równo, ale nigdy nie są niższe niż ich treść (długie pytanie nie wychodzi z ramki);
+    w wąskiej kolumnie (poniżej 44rem, np. telefon) przyciski schodzą pod treść pytania (zapytanie o kontener na liście
+    pytań, nie na sekcji: kontener ma zawieranie układu, a z nim subgrid przestaje działać).
     Po zamknięciu typowania pod każdym pytaniem pasek „jak odpowiadali kibice” (Questions::crowd), a całość
     z odpowiedziami gracza można udostępnić jako obrazek (x-share-image).
 --}}
@@ -34,12 +39,16 @@
     $segBtn = 'inline-flex h-9 min-w-0 items-center justify-center gap-1 rounded-lg px-2 text-[13px] font-extrabold transition duration-150 active:scale-95 disabled:cursor-default sm:h-8 sm:text-[12.5px]';
     $segOff = 'bg-[color-mix(in_srgb,currentColor_10%,transparent)] hover:bg-[color-mix(in_srgb,currentColor_18%,transparent)]';
 @endphp
-<section data-share-target class="flex h-full flex-col gap-2">
+<section data-share-target class="flex h-full flex-col gap-2 lg:row-span-3 lg:grid lg:grid-rows-subgrid">
     <div class="flex min-h-8 flex-wrap items-center justify-between gap-2">
-        <div class="text-[11px] font-extrabold uppercase tracking-widest">
+        <div class="min-w-0 text-[11px] font-extrabold uppercase tracking-widest">
             {{ __('Questions') }}
             @if ($questions->isNotEmpty() && ! $friendly)
                 <span class="ms-1 tabular-nums opacity-80">{{ $answers->count() }}/{{ $questions->count() }}</span>
+            @endif
+            @if (!$open && $md)
+                {{-- Na obrazku widać, której kolejki dotyczą odpowiedzi; w nagłówku, żeby nie spychać pytań niżej niż skład --}}
+                <span class="ms-2 text-xs font-semibold normal-case tracking-normal opacity-80">{{ __('Matchday :number', ['number' => $md->number]) }} · {{ $md->opponent }}</span>
             @endif
         </div>
         <span class="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -61,41 +70,14 @@
             @endif
         </span>
     </div>
-    @if (!$open && $md)
-        {{-- Na obrazku widać, której kolejki dotyczą odpowiedzi --}}
-        <div class="-mt-1 text-xs opacity-80">{{ __('Matchday :number', ['number' => $md->number]) }} · {{ $md->opponent }}</div>
-    @endif
-
-    @if ($friendly)
-        <div class="flex items-start gap-3 rounded-xl bg-black/20 p-3">
-            <x-ui.icon name="hand-raised" class="mt-0.5 size-6 shrink-0" />
-            <div>
-                <div class="text-sm font-bold">{{ __('Questions are not active in friendlies') }}</div>
-                <div class="text-xs opacity-90">{{ __('A friendly is decided by your score tip for the match and by the points of your fielded players (attack minus the rival\'s defence). Your score tip is the same for every match of the matchday.') }}</div>
-            </div>
-        </div>
-    @endif
-
-    {{-- Po rozstrzygnięciu: bonus osobno dla ataku i obrony (pudło zeruje tylko swoją stronę) --}}
-    @if ($bonus && ! $friendly)
-        <div class="flex flex-wrap items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-sm font-bold">
-            <span>{{ __('Question bonus') }}:</span>
-            @foreach (['attack' => ['swords', 'var(--q-attack)'], 'defense' => ['shield', 'var(--q-defense)']] as $side => [$icon, $color])
-                @if ($bonus[$side.'_missed'])
-                    <span class="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-red-800"><x-ui.icon :name="$icon" variant="micro" class="size-3.5" /> 0 · {{ __('miss') }}</span>
-                @else
-                    <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-white" style="background: {{ $color }}"><x-ui.icon :name="$icon" variant="micro" class="size-3.5" /> +{{ $bonus[$side] }}</span>
-                @endif
-            @endforeach
-        </div>
-    @endif
-
     @if ($questions->isEmpty())
         @unless ($friendly)
             <p class="flex-1 text-sm opacity-85">{{ __('No questions for this competition in this matchday.') }}</p>
+        @else
+            <div></div>
         @endunless
     @else
-        <div @class(['flex flex-1 flex-col gap-1.5', 'pointer-events-none select-none opacity-35 grayscale' => $friendly]) @if ($friendly) inert aria-hidden="true" @endif>
+        <div @class(['@container grid flex-1 auto-rows-fr gap-1.5', 'pointer-events-none select-none opacity-35 grayscale' => $friendly]) @if ($friendly) inert aria-hidden="true" @endif>
             @foreach ($questions as $question)
                 @php
                     $mine = $answers->get($question->id);
@@ -109,7 +91,7 @@
                     $fans = $crowd[$question->id] ?? null;
                 @endphp
                 <div wire:key="q-{{ $active }}-{{ $question->id }}"
-                    class="grid min-h-11 flex-1 grid-cols-[1.25rem_minmax(0,1fr)] content-center items-center gap-x-2 gap-y-2 rounded-xl border border-[color-mix(in_srgb,currentColor_15%,transparent)] bg-[color-mix(in_srgb,currentColor_7%,transparent)] px-2.5 py-2 sm:grid-cols-[1.25rem_minmax(0,1fr)_auto] sm:py-1.5">
+                    class="grid min-h-11 grid-cols-[1.25rem_minmax(0,1fr)] content-center items-center gap-x-2 gap-y-2 rounded-xl border border-[color-mix(in_srgb,currentColor_15%,transparent)] bg-[color-mix(in_srgb,currentColor_7%,transparent)] px-2.5 py-2 @min-[44rem]:grid-cols-[1.25rem_minmax(0,1fr)_auto] @min-[44rem]:py-1.5">
                     <span class="font-extrabold tabular-nums opacity-70">{{ $loop->iteration }}.</span>
                     <span class="min-w-0 text-[13px] font-semibold leading-snug">
                         {{ $question->text }}
@@ -126,8 +108,8 @@
                             <x-ui.chip class="mt-1">{{ $question->correct ? __('Yes') : __('No') }}</x-ui.chip>
                         @endif
                     </span>
-                    {{-- Dwa przełączniki o równych przyciskach: na telefonie pod treścią na całą szerokość, na komputerze z prawej --}}
-                    <div class="col-span-2 grid grid-cols-2 gap-1.5 sm:col-span-1 sm:w-[23.5rem]">
+                    {{-- Dwa przełączniki o równych przyciskach: w wąskiej kolumnie pod treścią na całą szerokość, w szerokiej z prawej --}}
+                    <div class="col-span-2 grid grid-cols-2 gap-1.5 @min-[44rem]:col-span-1 @min-[44rem]:w-[23.5rem]">
                         <div class="{{ $segBox }}" role="group" aria-label="{{ __('Answer') }}">
                             @foreach (['yes' => ['check', __('Yes'), 'bg-green-600 text-white ring-2 ring-inset ring-green-200'], 'no' => ['x-mark', __('No'), 'bg-red-600 text-white ring-2 ring-inset ring-red-200']] as $option => [$icon, $label, $onClass])
                                 <button type="button" wire:click="answerQuestion({{ $question->id }}, '{{ $value === $option ? '' : $option }}')" @disabled(!$open) aria-pressed="{{ $value === $option ? 'true' : 'false' }}"
@@ -146,7 +128,7 @@
                     </div>
                     @if ($fans && $fans['yes'] !== null)
                         {{-- Jak odpowiadali kibice: zielone TAK, czerwone NIE; „Ty” przy odpowiedzi gracza --}}
-                        <div class="col-span-2 sm:col-span-3 sm:ps-7">
+                        <div class="col-span-2 @min-[44rem]:col-span-3 @min-[44rem]:ps-7">
                             <div class="flex h-1.5 overflow-hidden rounded-full bg-red-500/80" role="img" aria-label="{{ __('Fans') }}: {{ __('Yes') }} {{ $fans['yes'] }}%, {{ __('No') }} {{ 100 - $fans['yes'] }}%">
                                 <i class="block h-full bg-green-500" style="width: {{ $fans['yes'] }}%"></i>
                             </div>
@@ -162,12 +144,36 @@
         </div>
     @endif
 
-    {{-- Legenda w stałym rzędzie, na wysokości legendy zegarów pod składem --}}
-    @if ($questions->isNotEmpty() && ! $friendly)
-        <div class="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px]">
-            <span class="inline-flex items-center gap-1"><x-ui.icon name="swords" variant="micro" class="size-3.5" style="color: var(--q-attack)" /><b>{{ __('Attack') }}</b>: {{ __('a hit gives +1 attack') }}</span>
-            <span class="inline-flex items-center gap-1"><x-ui.icon name="shield" variant="micro" class="size-3.5" style="color: var(--q-defense)" /><b>{{ __('Defence') }}</b>: {{ __('a hit gives +1 defence') }}</span>
-            <span class="opacity-75">{{ __('A miss wipes the bonus of its side. Click again to take an answer back.') }}</span>
-        </div>
-    @endif
+    {{-- Rząd legendy, na wysokości legendy zegarów pod składem: w sparingu ramka „pytania nie są aktywne”, po rozliczeniu bonus --}}
+    <div class="flex min-h-12 flex-col justify-center gap-1.5">
+        @if ($friendly)
+            <div class="flex items-start gap-2.5 rounded-xl bg-black/20 px-3 py-2">
+                <x-ui.icon name="hand-raised" class="mt-0.5 size-5 shrink-0" />
+                <div>
+                    <div class="text-sm font-bold">{{ __('Questions are not active in friendlies') }}</div>
+                    <div class="text-xs opacity-90">{{ __('A friendly is decided by your score tip for the match and by the points of your fielded players (attack minus the rival\'s defence). Your score tip is the same for every match of the matchday.') }}</div>
+                </div>
+            </div>
+        @endif
+        {{-- Po rozstrzygnięciu: bonus osobno dla ataku i obrony (pudło zeruje tylko swoją stronę) --}}
+        @if ($bonus && ! $friendly)
+            <div class="flex flex-wrap items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-sm font-bold">
+                <span>{{ __('Question bonus') }}:</span>
+                @foreach (['attack' => ['swords', 'var(--q-attack)'], 'defense' => ['shield', 'var(--q-defense)']] as $side => [$icon, $color])
+                    @if ($bonus[$side.'_missed'])
+                        <span class="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-red-800"><x-ui.icon :name="$icon" variant="micro" class="size-3.5" /> 0 · {{ __('miss') }}</span>
+                    @else
+                        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-white" style="background: {{ $color }}"><x-ui.icon :name="$icon" variant="micro" class="size-3.5" /> +{{ $bonus[$side] }}</span>
+                    @endif
+                @endforeach
+            </div>
+        @endif
+        @if ($questions->isNotEmpty() && ! $friendly)
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px]">
+                <span class="inline-flex items-center gap-1"><x-ui.icon name="swords" variant="micro" class="size-3.5" style="color: var(--q-attack)" /><b>{{ __('Attack') }}</b>: {{ __('a hit gives +1 attack') }}</span>
+                <span class="inline-flex items-center gap-1"><x-ui.icon name="shield" variant="micro" class="size-3.5" style="color: var(--q-defense)" /><b>{{ __('Defence') }}</b>: {{ __('a hit gives +1 defence') }}</span>
+                <span class="opacity-75">{{ __('A miss wipes the bonus of its side. Click again to take an answer back.') }}</span>
+            </div>
+        @endif
+    </div>
 </section>
