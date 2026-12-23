@@ -4454,7 +4454,7 @@
     "This X account is already assigned to :team.": "To konto X jest już przypisane do drużyny :team.",
     "X account @:handle verified.": "Konto X @:handle zweryfikowane.",
     "X account removed.": "Konto X usunięte.",
-    "Enter the X login of a player you have verified. Posts from the X publishing queue then tag players from the graphic: @login, in random order, at most :max and only as many as fit in the post.": "Wpisz login na X gracza, którego konto zweryfikowałeś. Posty z kolejki publikacji na X oznaczą graczy z grafiki: @login, w losowej kolejności, najwyżej :max i tylu, ilu zmieści się w poście.",
+    "Enter the X login of a player you have verified. Posts from the X publishing queue then tag players from the graphic: @login, in random order, up to the number of tags set in the X publishing queue.": "Wpisz login na X gracza, którego konto zweryfikowałeś. Posty z kolejki publikacji na X oznaczą graczy z grafiki: @login, w losowej kolejności, do liczby oznaczeń ustawionej w kolejce publikacji na X.",
     "Verified accounts": "Zweryfikowane konta",
     "Can be tagged": "Można oznaczać",
     "Tagging turned off": "Oznaczanie wyłączone",
@@ -4480,7 +4480,7 @@
     "You do not have to agree: you can turn tagging off at any time in your profile.": "Nie musisz się zgadzać: oznaczanie wyłączysz w każdej chwili w profilu.",
     "Got it": "Rozumiem",
     "Change in profile": "Zmień w profilu",
-    "Posts tag players from the graphic who have a verified X account and did not turn tagging off: in random order, at most :max, only as many as fit in the post.": "Posty oznaczają graczy z grafiki, którzy mają zweryfikowane konto X i nie wyłączyli oznaczania: w losowej kolejności, najwyżej :max i tylu, ilu zmieści się w poście.",
+    "Posts tag players from the graphic who have a verified X account and did not turn tagging off: in random order, up to the number set here. The post may be longer than 280 characters: remove the extra tags on X before publishing.": "Posty oznaczają graczy z grafiki, którzy mają zweryfikowane konto X i nie wyłączyli oznaczania: w losowej kolejności, do liczby ustawionej tutaj. Post może przekroczyć 280 znaków: nadmiarowe oznaczenia usuń w X przed publikacją.",
     "All-time rankings": "Rankingi wszech czasów",
     "Most goals in the game": "Najwięcej goli w grze",
     "Game goals": "Gole w grze",
@@ -4958,5 +4958,6 @@
     "Change from :date.": "Zmiana z :date.",
     "Shown when another match took the place of the planned one in this matchday.": "Grafika pojawia się, gdy w miejsce planowanego meczu tej kolejki wskoczył inny.",
     "It was going to be": "Miało być",
-    "Now we play": "Teraz gramy"
+    "Now we play": "Teraz gramy",
+    "Tags in a post": "Oznaczeń w poście"
 }

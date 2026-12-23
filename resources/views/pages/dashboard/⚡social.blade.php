@@ -483,7 +483,7 @@ new class extends Component {
                     'copyFailed' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post.'),
                     // Publikacja na X z galerii (14.12.2026): oznaczenia graczy jak w kolejce X.
                     'siteUrl' => rtrim((string) config('app.url'), '/'),
-                    'maxMentions' => \App\Support\XAccounts::MAX_MENTIONS,
+                    'maxMentions' => \App\Support\XAccounts::maxMentions(),
                     'xCopied' => __('Image copied and a new post on X opened: paste the image (Ctrl+V) and publish.'),
                     'xDownloaded' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post on X.'),
                 ];

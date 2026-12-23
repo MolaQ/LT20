@@ -1,5 +1,5 @@
 // Oznaczenia graczy na X (14.12.2026, App\Support\XAccounts): loginy z [data-x-handle] w grafice, w losowej kolejności,
-// najwyżej `max` i tyle, ile zmieści się w limicie znaków X (adres liczy się jak link: 23 znaki).
+// najwyżej `max` (ustawiane w kolejce X). Od 23.12.2026 bez limitu znaków: admin sam usuwa w X nadmiar ponad 280 (adres liczy się jak link: 23 znaki).
 // Wspólne dla kolejki publikacji na X (x-queue.js) i galerii grafik (fb-gallery.js).
 const X_LIMIT = 280;
 const xLength = (text) => text.replace(/(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?/gi, 'x'.repeat(23)).length;
@@ -18,7 +18,7 @@ export const handlesIn = (target) => {
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Nazwa drużyny w tekście zamienia się na @login (14.12.2026: tak mieści się więcej oznaczeń); gracz, którego
-// drużyny w tekście nie ma, dostaje @login na końcu. Najwyżej `max` oznaczeń i tylko w limicie znaków X.
+// drużyny w tekście nie ma, dostaje @login na końcu. Najwyżej `max` oznaczeń, także ponad limit znaków X (23.12.2026).
 const mention = (text, handles, max) => {
     const pool = [...(handles || [])].map((h) => (typeof h === 'string' ? { handle: h, team: '' } : h));
     for (let i = pool.length - 1; i > 0; i--) {
@@ -35,32 +35,27 @@ const mention = (text, handles, max) => {
         }
         const pattern = team ? new RegExp('(?<![\\p{L}\\p{N}_@])' + escape(team) + '(?![\\p{L}\\p{N}_])', 'gu') : null;
         if (pattern && pattern.test(out)) {
-            const next = out.replace(pattern, '@' + handle);
-            if (xLength(join(next, tail)) <= X_LIMIT) {
-                out = next;
-                added++;
-                continue;
-            }
-        }
-        if (xLength(join(out, [...tail, '@' + handle])) <= X_LIMIT) {
+            out = out.replace(pattern, '@' + handle);
+        } else {
             tail = [...tail, '@' + handle];
-            added++;
         }
+        added++;
     }
     return { out: join(out, tail), added };
 };
 
 export const withMentions = (text, handles, max) => mention(text, handles, max).out;
 
-// Kilka wersji tekstu (np. pełny opis z listą drużyn i krótki tytuł): wygrywa pierwsza, która zmieści najwięcej
-// oznaczeń (14.12.2026: długi opis grafiki zajmował cały limit X i oznaczenia się nie mieściły).
+// Kilka wersji tekstu (np. pełny opis z listą drużyn i krótki tytuł): wszystkie mają te same oznaczenia (23.12.2026),
+// więc wygrywa pierwsza, która mieści się w limicie znaków X, a gdy żadna, to pierwsza (pełna).
 export const bestWithMentions = (texts, handles, max) => {
     let best = null;
     for (const text of texts.filter(Boolean)) {
         const result = mention(text, handles, max);
-        if (best === null || result.added > best.added) {
-            best = result;
+        if (xLength(result.out) <= X_LIMIT) {
+            return result.out;
         }
+        best ??= result;
     }
     return best?.out ?? '';
 };

@@ -124,7 +124,7 @@ new class extends Component
 
 <div class="flex w-full flex-col gap-6">
     <x-admin-hero :title="__('X accounts')" icon="link"
-        :subtitle="__('Enter the X login of a player you have verified. Posts from the X publishing queue then tag players from the graphic: @login, in random order, at most :max and only as many as fit in the post.', ['max' => XAccounts::MAX_MENTIONS])">
+        :subtitle="__('Enter the X login of a player you have verified. Posts from the X publishing queue then tag players from the graphic: @login, in random order, up to the number of tags set in the X publishing queue.')">
         <div class="grid grid-cols-3 gap-2">
             <x-admin-hero-stat :label="__('Verified accounts')" :value="$this->stats['verified']" />
             <x-admin-hero-stat :label="__('Can be tagged')" :value="$this->stats['mentionable']" />

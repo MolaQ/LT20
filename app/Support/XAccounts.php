@@ -6,10 +6,13 @@ use App\Enums\Permission;
 use App\Enums\RoleName;
 use App\Models\SeasonTeam;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Konta graczy na X (14.12.2026): osoba z uprawnieniem x-verify wpisuje zweryfikowany login gracza, a posty publikowane
- * na X z kolejki (pages::dashboard.x-queue) oznaczają graczy z grafiki: @login, w losowej kolejności, do limitu znaków.
+ * na X z kolejki (pages::dashboard.x-queue) oznaczają graczy z grafiki: @login, w losowej kolejności, do ustawionej liczby oznaczeń.
  * Gracz domyślnie się zgadza i może wyłączyć oznaczanie w profilu; raz widzi okno z informacją (pages::home.x-notice).
  * Loginy trafiają do strony (atrybut data-x-handle przy herbie) tylko dla Admina, który publikuje na X.
  */
@@ -18,8 +21,35 @@ final class XAccounts
     /** Login na X: 1-15 znaków, litery, cyfry i podkreślenie. */
     public const PATTERN = '/^[A-Za-z0-9_]{1,15}$/';
 
-    /** Najwięcej oznaczeń w jednym poście (X ogranicza zasięg postów z wieloma @). */
-    public const MAX_MENTIONS = 5;
+    /**
+     * Oznaczenia w jednym poście (23.12.2026): zamiast stałych 5 liczba ustawiana w kolejce publikacji na X
+     * (domyślnie MAX_MENTIONS, czyli w praktyce wszyscy gracze z grafiki). Tekst może przekroczyć 280 znaków:
+     * admin sam usuwa w X tych, którzy się nie mieszczą. Zapis w tabeli club_settings pod kluczem SETTING.
+     */
+    public const MAX_MENTIONS = 50;
+
+    public const SETTING = 'x_max_mentions';
+
+    private const CACHE = 'x-max-mentions';
+
+    /** Ustawiona liczba oznaczeń w poście (1-MAX_MENTIONS). */
+    public static function maxMentions(): int
+    {
+        try {
+            $value = Cache::rememberForever(self::CACHE, fn () => (int) DB::table('club_settings')->where('key', self::SETTING)->value('value'));
+        } catch (Throwable) {
+            $value = 0;
+        }
+
+        return $value >= 1 ? min($value, self::MAX_MENTIONS) : self::MAX_MENTIONS;
+    }
+
+    public static function setMaxMentions(int $value): void
+    {
+        $value = max(1, min($value, self::MAX_MENTIONS));
+        DB::table('club_settings')->upsert([['key' => self::SETTING, 'value' => (string) $value, 'created_at' => now(), 'updated_at' => now()]], ['key'], ['value', 'updated_at']);
+        Cache::forget(self::CACHE);
+    }
 
     /** Login z wpisu admina: bez @, spacji i adresu profilu (x.com/login, twitter.com/login). */
     public static function normalize(?string $value): string

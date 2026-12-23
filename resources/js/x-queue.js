@@ -22,6 +22,8 @@ document.addEventListener('alpine:init', () => {
         progress: '',
 
         init() {
+            // Nowa liczba oznaczeń zapisana w panelu działa od razu, bez przeładowania strony (23.12.2026).
+            window.addEventListener('x-max-mentions', (e) => (config.maxMentions = e.detail?.value ?? config.maxMentions));
             // Chwila na Livewire, zanim lista będzie gotowa (11.12.2026: bez tego obrazki robiły się dopiero po kliknięciu).
             setTimeout(() => this.load(), 400);
             document.addEventListener('livewire:navigated', () => setTimeout(() => this.load(), 400), { once: true });
@@ -120,9 +122,9 @@ document.addEventListener('alpine:init', () => {
 
         // Obrazek do schowka, nowy post na X w nowej karcie; bez schowka obrazek się pobiera.
         async share(shot, text) {
-            // Długi tekst bez miejsca na oznaczenia: zamiast niego tytuł grafiki z podpisem.
+            // Gdy pełny tekst z oznaczeniami przekracza limit X, a tytuł z podpisem się mieści, idzie tytuł.
             const short = shot?.title ? shot.title + '\n\n' + config.signature : '';
-            const copied = await postOnX(shot?.blob, shot?.url, bestWithMentions([text, short], shot?.handles, config.maxMentions ?? 5));
+            const copied = await postOnX(shot?.blob, shot?.url, bestWithMentions([text, short], shot?.handles, config.maxMentions ?? 50));
             toast(copied ? config.copied : config.downloaded, copied ? 'success' : 'warning');
         },
 
