@@ -196,6 +196,16 @@ new class extends Component {
         }
     }
 
+    /**
+     * Oznaczenie „właśnie dodany” działa tylko w odpowiedzi, w której zawodnik trafił do składu (2.4.127). Bez tego
+     * zostawało w stanie komponentu i przy powrocie na zakładkę miejsce wskakiwało z błyskiem jeszcze raz.
+     * dehydrate() biegnie po wyrenderowaniu, więc ten widok jeszcze klasę dostaje, a następny już nie.
+     */
+    public function dehydrate(): void
+    {
+        $this->justAdded = null;
+    }
+
     /** Skład zmieniony w innej części; $added: dodany zawodnik (miejsce w składzie wskakuje z błyskiem). */
     #[On('designation-changed')]
     public function refreshPicks(?int $added = null): void
@@ -419,7 +429,7 @@ new class extends Component {
     }
 }; ?>
 
-<div @class(['h-full' => $part === 'squad'])>
+<div @class(['flex h-full flex-col lg:row-span-3 lg:grid lg:grid-rows-subgrid' => $part === 'squad'])>
     @if ($this->matchday && count($this->sets) > 0)
         @php
             $max = \App\Support\Designation::value('max_players');
@@ -523,8 +533,11 @@ new class extends Component {
                 $atText = $at ? \Illuminate\Support\Carbon::createFromTimestamp($at, config('app.timezone'))->translatedFormat('D j.m, H:i') : '';
                 $nextNumber = $clocks !== [] ? \App\Support\Squad::forecastAt($this->matchday)['matchday']?->number : null;
             @endphp
-            {{-- Wysokość: kolumna rośnie razem z pytaniami obok (miejsca rozciągają się równo, legenda w stałym rzędzie) --}}
-            <div class="flex h-full flex-col gap-2" x-data="squadPeek">
+            {{--
+                Wysokość: na komputerze trzy wspólne rzędy z pytaniami obok (grid-rows-subgrid, 2.4.127): nagłówek, miejsca
+                i legenda zaczynają się na tej samej wysokości co u pytań; miejsca dzielą rząd równo (auto-rows-fr).
+            --}}
+            <div class="flex h-full flex-col gap-2 lg:row-span-3 lg:grid lg:grid-rows-subgrid" x-data="squadPeek">
                 <div class="flex min-h-8 flex-wrap items-center justify-between gap-2">
                     <div class="text-[11px] font-extrabold uppercase tracking-widest">{{ __('Squad') }} <span class="ms-1 tabular-nums opacity-80">{{ $mine->count() }}/{{ $max }}</span></div>
                     @if ($clocks !== [] && $mine->isNotEmpty())
@@ -542,7 +555,7 @@ new class extends Component {
                     @endif
                 </div>
 
-                <div class="flex flex-1 flex-col gap-1.5">
+                <div class="grid flex-1 auto-rows-fr gap-1.5">
                     @foreach ($mine as $player)
                         @php
                             $forfeit = isset($locks[$player->id]) && !isset($tired[$player->id]);
@@ -551,7 +564,7 @@ new class extends Component {
                         @endphp
                         <div wire:key="slot-{{ $this->active }}-{{ $player->id }}" data-squad-slot x-data="{ tint: @js($tints) }" x-bind:style="peek ? tint[peek] : ''"
                             @class([
-                                'flex min-h-11 flex-1 items-center gap-2 rounded-xl px-2.5 text-[13px] font-semibold shadow-sm transition-colors duration-200',
+                                'flex min-h-11 items-center gap-2 rounded-xl px-2.5 text-[13px] font-semibold shadow-sm transition-colors duration-200',
                                 'bg-red-600 text-white' => $forfeit,
                                 'bg-white/95 text-zinc-900' => !$forfeit,
                                 'ui-slot-in' => $player->id === $this->justAdded,
@@ -588,13 +601,13 @@ new class extends Component {
                     @for ($slot = $mine->count(); $slot < $max; $slot++)
                         @if ($slot === $mine->count() && $open)
                             <button type="button" data-squad-empty x-on:click="window.ui.toPlayers()"
-                                class="flex min-h-11 flex-1 items-center gap-2 rounded-xl border-[1.5px] border-dashed border-(--c-accent)/60 px-2.5 text-start text-[13px] font-bold text-(--c-accent) transition hover:bg-white/10">
+                                class="flex min-h-11 items-center gap-2 rounded-xl border-[1.5px] border-dashed border-(--c-accent)/60 px-2.5 text-start text-[13px] font-bold text-(--c-accent) transition hover:bg-white/10">
                                 <span class="w-7 shrink-0 rounded-md border border-dashed border-current py-px text-center text-[11px] opacity-70">{{ $slot + 1 }}</span>
                                 <span class="grid size-5 place-items-center rounded-full bg-(--c-accent) text-(--c-bg1)"><x-ui.icon name="plus" variant="micro" class="size-3.5" /></span>
                                 {{ __('Pick a player') }}
                             </button>
                         @else
-                            <div class="flex min-h-11 flex-1 items-center gap-2 rounded-xl border-[1.5px] border-dashed border-(--c-accent)/40 px-2.5 text-[12px] opacity-80">
+                            <div class="flex min-h-11 items-center gap-2 rounded-xl border-[1.5px] border-dashed border-(--c-accent)/40 px-2.5 text-[12px] opacity-80">
                                 <span class="w-7 shrink-0 rounded-md border border-dashed border-current py-px text-center text-[11px] opacity-60">{{ $slot + 1 }}</span>
                                 @if ($slot === 0 && !$open)
                                     <span>{{ __('Nobody was fielded.') }}</span>
