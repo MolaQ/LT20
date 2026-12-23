@@ -56,6 +56,9 @@ new class extends Component {
     /** Ostatnio dodany zawodnik (część 'squad'): jego miejsce w składzie wskakuje z błyskiem. */
     public ?int $justAdded = null;
 
+    /** Zawodnik właśnie zdjęty ze składu (2.4.128): jego kafelek wraca na listę wolnych z błyskiem, tylko w tej odpowiedzi. */
+    public ?int $justRemoved = null;
+
     public function mount(): void
     {
         // Rozgrywki podane przez stronę (np. wybrane na /tips) albo pierwsze z rozgrywek gracza.
@@ -204,13 +207,15 @@ new class extends Component {
     public function dehydrate(): void
     {
         $this->justAdded = null;
+        $this->justRemoved = null;
     }
 
     /** Skład zmieniony w innej części; $added: dodany zawodnik (miejsce w składzie wskakuje z błyskiem). */
     #[On('designation-changed')]
-    public function refreshPicks(?int $added = null): void
+    public function refreshPicks(?int $added = null, ?int $removed = null): void
     {
         $this->justAdded = $added;
+        $this->justRemoved = $removed;
         unset($this->picks, $this->squad);
     }
 
@@ -298,7 +303,8 @@ new class extends Component {
 
         unset($this->picks);
         $this->justAdded = $result === 'removed' ? null : ($result ? $playerId : null);
-        $this->dispatch('designation-changed', added: $this->justAdded);
+        $this->justRemoved = $result === 'removed' ? $playerId : null;
+        $this->dispatch('designation-changed', added: $this->justAdded, removed: $this->justRemoved);
     }
 
     /**
@@ -590,7 +596,8 @@ new class extends Component {
                                 <x-ui.icon name="no-symbol" variant="micro" class="shrink-0" />
                             @endif
                             @if ($open)
-                                <button type="button" wire:click="toggle({{ $player->id }}, '{{ $this->active }}')" title="{{ __('Remove') }}" aria-label="{{ __('Remove') }}"
+                                {{-- Zdjęcie ze składu (2.4.128): miejsce zjeżdża w stronę listy wolnych, kafelek wraca tam z błyskiem --}}
+                                <button type="button" wire:click="toggle({{ $player->id }}, '{{ $this->active }}')" x-on:click="window.ui.flyToList($el.closest('[data-squad-slot]'))" title="{{ __('Remove') }}" aria-label="{{ __('Remove') }}"
                                     class="grid size-6 shrink-0 place-items-center rounded-full opacity-50 transition hover:bg-black/10 hover:opacity-100">
                                     <x-ui.icon name="x-mark" variant="micro" />
                                 </button>
@@ -712,7 +719,7 @@ new class extends Component {
                             <button type="button" wire:click="toggle({{ $player->id }})" x-on:click="window.ui.flyToSlot($el)" wire:key="avail-{{ $player->id }}" {!! $sortData($player) !!} @disabled(!$open || $full) data-hold="{{ view('partials.battery-hold', ['name' => $player->name, 'battery' => $battery($player)])->render() }}" data-hold-color="{{ \App\Support\Squad::BATTERY_COLORS[max(-1, min(4, $battery($player)['bars']))] }}"
                                 x-show="pos === '' || pos === '{{ $player->position->value }}'" title="{{ $title }}"
                                 @if ($in) style="{{ \App\Support\CompetitionColors::style($colors[$in] ?? 'league_1') }}" @endif
-                                class="{{ $in ? 'comp-chip shadow-sm' : 'border border-ui-line hover:border-club/40 hover:bg-ui-raised/60' }} {{ $full && !$in ? 'opacity-50' : '' }} flex min-w-0 select-none flex-col gap-0.5 rounded-lg px-2.5 py-1.5 text-left transition [-webkit-touch-callout:none] disabled:cursor-default">
+                                class="{{ $in ? 'comp-chip shadow-sm' : 'border border-ui-line hover:border-club/40 hover:bg-ui-raised/60' }} {{ $full && !$in ? 'opacity-50' : '' }} {{ $player->id === $this->justRemoved ? 'ui-tile-back' : '' }} flex min-w-0 select-none flex-col gap-0.5 rounded-lg px-2.5 py-1.5 text-left transition [-webkit-touch-callout:none] disabled:cursor-default">
                                 {{-- Dwie linie (19.11.2026): na telefonie w jednej linii nazwisko miało jedną literę. Góra: nazwisko na całą szerokość i znacznik; dół: numer, pozycja, forma, doświadczenie. --}}
                                 <span class="flex w-full min-w-0 items-center gap-1">
                                     <span class="min-w-0 flex-1 truncate text-[13px] font-semibold">
