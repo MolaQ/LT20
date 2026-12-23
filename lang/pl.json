@@ -4918,5 +4918,16 @@
     "wrong winners: :count": "błędni zwycięzcy: :count",
     "cup promotions or eliminations: :count": "awanse lub odpadnięcia w pucharach: :count",
     "points for tips: :count": "punkty za typy: :count",
-    "points of the fielded players: :count": "punkty wystawionych zawodników: :count"
+    "points of the fielded players: :count": "punkty wystawionych zawodników: :count",
+    "Undo answers": "Cofnij odpowiedzi",
+    "Current competition": "Bieżące rozgrywki",
+    "All questions": "Wszystkie pytania",
+    "Answers and bonus sides are removed. Line-ups stay.": "Znikają odpowiedzi i strony bonusów. Składy zostają.",
+    "Undo all answers?": "Cofnąć wszystkie odpowiedzi?",
+    "You remove :count answer from all questions of this matchday. You can answer again right away, e.g. with “Fill in everything”.|You remove :count answers from all questions of this matchday. You can answer again right away, e.g. with “Fill in everything”.": "Skasujesz :count odpowiedź na pytania tej kolejki. Odpowiesz od nowa od razu, np. przyciskiem „Uzupełnij wszystko”.|Skasujesz :count odpowiedzi na pytania tej kolejki. Odpowiesz od nowa od razu, np. przyciskiem „Uzupełnij wszystko”.|Skasujesz :count odpowiedzi na pytania tej kolejki. Odpowiesz od nowa od razu, np. przyciskiem „Uzupełnij wszystko”.",
+    "Undo :count": "Cofnij :count",
+    "Undone :count answer.|Undone :count answers.": "Cofnięto :count odpowiedź.|Cofnięto :count odpowiedzi.|Cofnięto :count odpowiedzi.",
+    "Restored :count answer.|Restored :count answers.": "Przywrócono :count odpowiedź.|Przywrócono :count odpowiedzi.|Przywrócono :count odpowiedzi.",
+    "Restored :back of :all answers.": "Przywrócono :back z :all odpowiedzi.",
+    "No answers to undo.": "Nie ma odpowiedzi do cofnięcia."
 }
