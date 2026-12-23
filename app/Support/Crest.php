@@ -276,7 +276,7 @@ final class Crest
         'pale-bars' => ['Pół na pół z pasami', '<rect x="50" y="0" width="50" height="120" fill="{c}"/><rect x="0" y="40" width="50" height="10" fill="{c}"/><rect x="0" y="64" width="50" height="10" fill="{c}"/>'],
     ];
 
-    /** Czy rysować symbole w środku herbu: tak od 10.12.2026 (91 płaskich symboli, App\Support\CrestSymbols). */
+    /** Czy rysować symbole w środku herbu: tak od 10.12.2026 (108 płaskich symboli od 23.12.2026, App\Support\CrestSymbols). */
     public static function symbols(): bool
     {
         return true;
