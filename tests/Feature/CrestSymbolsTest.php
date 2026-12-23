@@ -9,7 +9,7 @@ use App\Support\Crests;
 
 test('every crest symbol has a name, a path, a frame and a source', function () {
     expect(Crest::symbols())->toBeTrue()
-        ->and(count(Crest::SYMBOLS))->toBe(91);
+        ->and(count(Crest::SYMBOLS))->toBe(108);
 
     foreach (Crest::SYMBOLS as $key => [$name, $path, $box, $source]) {
         expect($name)->not->toBe('', $key)
