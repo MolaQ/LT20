@@ -190,7 +190,6 @@ new class extends Component
                         <div class="flex h-full flex-col p-4">
                             {!! $top !!}
                             <div class="mt-3 text-2xl font-black uppercase leading-none text-amber-300">{{ __('Matchday change!') }}</div>
-                            <div class="text-xs text-lech-200">{{ __('Matchday :n', ['n' => $md->number]) }}</div>
                             <div class="my-auto space-y-2">
                                 {{-- Było: przekreślony mecz, przygaszony --}}
                                 <div class="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
