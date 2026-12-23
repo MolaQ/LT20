@@ -2121,3 +2121,8 @@
 .pin-cell.award-head {
     background-color: color-mix(in srgb, var(--ui-raised) 60%, var(--ui-surface));
 }
+
+/* Przyklejone kolumny tabeli leżącej wprost na tle strony (panel, np. kadra Lecha, 23.12.2026): tło strony, nie karty. */
+.pin-cell.pin-page {
+    background-color: var(--ui-bg);
+}

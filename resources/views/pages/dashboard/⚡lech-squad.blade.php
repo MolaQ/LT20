@@ -340,8 +340,9 @@ new class extends Component {
 
     <x-ui.table>
         <x-ui.table.columns>
-            <x-ui.table.column class="w-12">#</x-ui.table.column>
-            <x-ui.table.column>{{ __('Player') }}</x-ui.table.column>
+            {{-- Numer i nazwisko stoją w miejscu przy przewijaniu w bok (23.12.2026), żeby było widać, kogo dotyczą liczby --}}
+            <x-ui.table.column class="pin-cell pin-page sticky start-0 z-10 w-12 min-w-12 max-w-12">#</x-ui.table.column>
+            <x-ui.table.column class="pin-cell pin-page award-sticky sticky start-12 z-10 max-md:w-36 max-md:min-w-36 max-md:max-w-36">{{ __('Player') }}</x-ui.table.column>
             <x-ui.table.column>{{ __('Position') }}</x-ui.table.column>
             @foreach ($statCols as [$short, $long])
                 <x-ui.table.column align="center"><span title="{{ $long }}">{{ $short }}</span></x-ui.table.column>
@@ -355,8 +356,8 @@ new class extends Component {
         <x-ui.table.rows>
             @forelse ($this->players as $player)
                 <x-ui.table.row :key="$player->id">
-                    <x-ui.table.cell class="tabular-nums text-ui-muted">{{ $player->number ?? '–' }}</x-ui.table.cell>
-                    <x-ui.table.cell>
+                    <x-ui.table.cell class="pin-cell pin-page sticky start-0 z-10 w-12 min-w-12 max-w-12 tabular-nums text-ui-muted">{{ $player->number ?? '–' }}</x-ui.table.cell>
+                    <x-ui.table.cell class="pin-cell pin-page award-sticky sticky start-12 z-10 max-md:w-36 max-md:min-w-36 max-md:max-w-36">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="font-medium">{{ $player->name }}</span>
                             @if ($player->is_academy)
