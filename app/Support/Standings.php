@@ -99,9 +99,9 @@ final class Standings
 
         $season = $competition->season;
         $rows = [];
-        $teams = [];
+        /** @var array<int, int|null> $teams */
+        $teams = $entries->pluck('season_team_id', 'id')->all();
         foreach ($entries as $entry) {
-            $teams[$entry->id] = $entry->season_team_id;
             $rows[$entry->id] = [
                 'entry_id' => $entry->id,
                 'played' => 0, 'won' => 0, 'drawn' => 0, 'lost' => 0,
