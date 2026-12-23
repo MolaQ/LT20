@@ -5012,5 +5012,6 @@
     "a hit gives +1 attack": "trafienie +1 do ataku",
     "a hit gives +1 defence": "trafienie +1 do obrony",
     "A miss wipes the bonus of its side. Click again to take an answer back.": "Pudło zeruje bonus tej strony. Ponowny klik cofa odpowiedź.",
-    "Forecast if they play :time": "Prognoza, jeśli zagrają :time"
+    "Forecast if they play :time": "Prognoza, jeśli zagrają :time",
+    "not in friendlies": "nie w sparingu"
 }

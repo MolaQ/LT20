@@ -1077,14 +1077,15 @@ new #[Layout('layouts::public')] class extends Component {
                 <div class="relative space-y-3 border-t border-white/15 pt-4">
                     @if ($this->isOpen)
                         {{--
-                            Szybkie wyniki jako pigułki, wybrany w złocie; na telefonie jeden rząd przewijany w bok.
+                            Szybkie wyniki jako pigułki, wybrany w złocie; na telefonie jeden rząd przewijany w bok, szerzej jeden rząd
+                            dziewięciu równych pigułek (2.4.130: wcześniej ostatni wynik spadał sam do drugiego rzędu).
                             Zestaw to wyniki Lecha (najpierw zwycięstwa), a napis jest w kolejności gospodarz:gość,
                             więc na wyjeździe zwycięstwo 2:1 Lecha to pigułka „1:2”.
                         --}}
-                        <div class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap sm:justify-center" role="group" aria-label="{{ __('Quick scores') }}">
+                        <div class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-9 sm:overflow-visible sm:px-0" role="group" aria-label="{{ __('Quick scores') }}">
                             @foreach ([[1, 0], [2, 0], [2, 1], [3, 1], [1, 1], [0, 0], [2, 2], [0, 1], [1, 2]] as [$quickLech, $quickOpp])
                                 <button type="button" wire:click="pick({{ $quickLech }}, {{ $quickOpp }})" @class([
-                                    'ui-num min-h-10 shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-bold transition active:scale-95',
+                                    'ui-num min-h-10 shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-bold transition active:scale-95 sm:min-w-0 sm:px-0',
                                     'border-(--club-accent) bg-(--club-accent) text-(--club-deep)' => (int) $this->lech === $quickLech && (int) $this->opponent === $quickOpp,
                                     'border-white/20 bg-white/10 hover:bg-white/20' => ! ((int) $this->lech === $quickLech && (int) $this->opponent === $quickOpp),
                                 ])>{{ $md->orderScore($quickLech, $quickOpp) }}</button>
@@ -1120,7 +1121,8 @@ new #[Layout('layouts::public')] class extends Component {
         </section>
 
         @if ($this->tip && $md->isReady())
-            <x-ui.modal name="my-tip-story" class="w-full md:w-[26rem]">
+            {{-- display: contents (2.4.130): pusty korzeń okna nie dokłada odstępu gap-6 pod kartą, więc karta kończy się równo z kafelkami obok --}}
+            <x-ui.modal name="my-tip-story" class="w-full md:w-[26rem]" style="display: contents">
                 <div class="space-y-4">
                     <x-ui.heading size="lg">{{ __('Show off your tip') }}</x-ui.heading>
                     <x-ui.text>{{ __('Tap the share icon on the graphic to post it in a story or send it to friends.') }}</x-ui.text>
