@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\CompetitionType;
+use App\Enums\MatchCompetition;
 use App\Enums\MatchdayStatus;
 use App\Enums\PlayerPosition;
 use App\Enums\PlayerStatus;
@@ -89,7 +90,8 @@ class Squad
     /**
      * Zdejmuje ze składów kolejek przed gwizdkiem zawodników, którzy w chwili gwizdka jeszcze odpoczywają (bez zmęczonych,
      * tych z plastrem można wystawić): wybór i tak by się nie liczył, a gracz nie widzi ich na liście do wyboru.
-     * Wołane po zapisaniu raportu meczu, bo dopiero raport wyznacza odpoczynek. Zwraca liczbę zdjętych wyborów.
+     * Wołane po zapisaniu raportu meczu, bo dopiero raport wyznacza odpoczynek. Gracze dostają push z nazwiskami
+     * (Push::droppedResting). Zwraca liczbę zdjętych wyborów.
      */
     public static function dropResting(): int
     {
@@ -115,6 +117,12 @@ class Squad
 
             if ($resting->isNotEmpty()) {
                 $dropped += (int) DesignatedPlayer::whereIn('id', $resting->pluck('id'))->delete();
+                // Push do graczy (23.12.2026): kto wypadł ze składu, żeby zdążyli wybrać zmiennika (boty bez powiadomień).
+                $names = LechPlayer::whereIn('id', $resting->pluck('lech_player_id')->unique())->pluck('name', 'id');
+                $byUser = $resting->whereNotNull('user_id')->groupBy('user_id')
+                    ->map(fn (Collection $picks) => $picks->pluck('lech_player_id')->unique()->map(fn ($id) => (string) ($names[$id] ?? ''))->filter()->values()->all())
+                    ->filter()->all();
+                Push::droppedResting($matchday, $byUser);
             }
         }
 
@@ -250,6 +258,79 @@ class Squad
     public static function restFactor(int $bars): float
     {
         return $bars >= 1 && $bars <= 3 ? max(1.0, Designation::number('battery_factor_'.$bars)) : 1.0;
+    }
+
+    /**
+     * Mnożnik regeneracji po meczu kolejki (rozliczenie i prognoza): kreski w chwili gwizdka, w Lidze Legend (dwa pojedynki)
+     * battery_legends_factor, w sparingu battery_friendly_factor (lżejsza regeneracja niż w innych rozgrywkach) i bez
+     * mnożnika za kreski (19.12.2026).
+     */
+    public static function matchRestFactor(?int $freeAt, Matchday $matchday, string $set, bool $friendly = false): float
+    {
+        $tired = $freeAt !== null && self::isTired($freeAt, $matchday);
+
+        return round(($tired && ! $friendly ? self::restFactor(self::barsAtKickoff($freeAt, $matchday)) : 1)
+            * ($friendly ? min(1, max(0.1, Designation::number('battery_friendly_factor'))) : ($set === CompetitionType::Legends->value ? max(1, Designation::number('battery_legends_factor')) : 1)), 2);
+    }
+
+    /**
+     * Prognoza kondycji (23.12.2026, zegary czasu gry przy składzie): bateria zawodnika na gwizdek następnej kolejki
+     * (self::forecastAt, albo w chwili $at), jeśli w kolejce $matchday zagra czas gry o kroku $step (rest_hours_{n}:
+     * 1 = część połowy, 2 = połowa, 4 = cały mecz, 6 = mecz i pół dogrywki, 8 = mecz z całą dogrywką). Te same reguły
+     * co rozliczenie (pickValues): mnożnik za kreski w chwili gwizdka, Liga Legend, sparing ($friendly).
+     * Wynik jak self::battery, plus playable_at (od kiedy znów może zagrać: pierwsza kreska; null = może od razu)
+     * i free_at (pełna regeneracja; null = już zregenerowany).
+     *
+     * @return array{bars: int, hours: int, next: int, selectable_at: int|null, at: int, playable_at: int|null, free_at: int|null}
+     */
+    public static function forecast(?int $freeAt, Matchday $matchday, string $set, int $step, bool $friendly = false, ?int $at = null): array
+    {
+        $at ??= self::forecastAt($matchday)['at'];
+        $kickoff = ($matchday->kickoff_at ?? now())->getTimestamp();
+        $hours = $step >= 1 && $step <= 8
+            ? (int) round(Designation::value('rest_hours_'.$step) * self::matchRestFactor($freeAt, $matchday, $set, $friendly))
+            : 0;
+        // Jak w locksForClubs: liczy się najpóźniejsza pełna regeneracja ze wszystkich meczów.
+        $after = max($freeAt ?? 0, $hours > 0 ? $kickoff + $hours * 3600 : 0);
+        $free = $after > $at ? $after : null;
+        $playable = $after - Designation::value('battery_bar_1') * 3600;
+
+        return self::battery($free, $at) + ['playable_at' => $playable > $kickoff ? $playable : null, 'free_at' => $free];
+    }
+
+    /**
+     * Chwila prognozy kondycji: gwizdek następnej kolejki (najbliższy po tej, także w kolejnym sezonie), a bez niej
+     * gwizdek tej kolejki + 72 h.
+     *
+     * @return array{at: int, matchday: Matchday|null}
+     */
+    public static function forecastAt(Matchday $matchday): array
+    {
+        $kickoff = $matchday->kickoff_at ?? now();
+        $next = Matchday::where('id', '!=', $matchday->id)
+            ->where('is_draft', false)
+            ->whereNotNull('kickoff_at')
+            ->where('kickoff_at', '>', $kickoff)
+            ->orderBy('kickoff_at')
+            ->first();
+
+        return ['at' => $next?->kickoff_at?->getTimestamp() ?? $kickoff->getTimestamp() + 72 * 3600, 'matchday' => $next];
+    }
+
+    /**
+     * Czy w meczu Lecha tej kolejki może być dogrywka (zegary 105' i 120' w prognozie, 23.12.2026). Bez pola w kalendarzu:
+     * Puchar Polski zawsze, puchary europejskie od lutego do sierpnia (eliminacje i fazy pucharowe), a od września do
+     * stycznia nie (faza ligowa). Liga i sparingi nie.
+     */
+    public static function extraTimePossible(Matchday $matchday): bool
+    {
+        $competition = MatchCompetition::tryFrom((string) $matchday->competition);
+
+        return match ($competition) {
+            MatchCompetition::PolishCup => true,
+            MatchCompetition::ChampionsLeague, MatchCompetition::EuropaLeague, MatchCompetition::ConferenceLeague => in_array((int) ($matchday->kickoff_at ?? now())->format('n'), [2, 3, 4, 5, 6, 7, 8], true),
+            default => false,
+        };
     }
 
     /**
@@ -555,10 +636,7 @@ class Squad
         // Zmęczony (koniec regeneracji blisko): gra normalnie, ale następna regeneracja trwa dłużej.
         $tired = $freeAt !== null && self::isTired($freeAt, $matchday);
         $locked = $freeAt !== null && ! $tired;
-        // Mnożnik ładowania: kreski w chwili gwizdka, w Lidze Legend (dwa pojedynki) battery_legends_factor,
-        // w sparingu battery_friendly_factor (lżejsze ładowanie niż w innych rozgrywkach) i bez mnożnika za kreski (19.12.2026).
-        $factor = round(($tired && ! $friendly ? self::restFactor(self::barsAtKickoff($freeAt, $matchday)) : 1)
-            * ($friendly ? min(1, max(0.1, Designation::number('battery_friendly_factor'))) : ($pick->score_set->value === CompetitionType::Legends->value ? max(1, Designation::number('battery_legends_factor')) : 1)), 2);
+        $factor = self::matchRestFactor($freeAt, $matchday, $pick->score_set->value, $friendly);
         $r = $report[$pick->lech_player_id] ?? null;
         // W kadrze meczowej (jedenastka albo ławka): doświadczenie za powołanie i kartki; zagrał: reszta dorobku.
         $inSquad = ! $locked && $r !== null;

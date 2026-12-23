@@ -51,6 +51,46 @@ final class GameUpdates
         return $created;
     }
 
+    /** Słownictwo kondycji (23.12.2026, MolaQ): zawodnicy się regenerują, a nie ładują. Zamiany w zapisanym artykule. */
+    public const BATTERY_WORDING = [
+        'Kto zagrał, musi się naładować' => 'Kto zagrał, musi się zregenerować',
+        'ładuje baterię w Twoim klubie' => 'regeneruje się w Twoim klubie',
+        'nie potrzebuje ładowania.' => 'nie potrzebuje regeneracji.',
+        'zawodnik w pełni naładowany.' => 'optymalna kondycja, zawodnik w pełni zregenerowany.',
+        ' h ładowania' => ' h regeneracji',
+        'jego następne ładowanie trwa dłużej' => 'jego następna regeneracja trwa dłużej',
+        'ładowanie trwa ×' => 'regeneracja trwa ×',
+        'pod każdym zawodnikiem jest płomień (forma w Twoim klubie), gwiazdka (doświadczenie) i bateria.' => 'pod każdym zawodnikiem jest gwiazdka (doświadczenie w Twoim klubie) i bateria.',
+        'i kiedy będzie w pełni naładowany.' => 'i kiedy będzie w pełni zregenerowany.',
+        'nie zdąży się naładować, gra sama zdejmie go ze składu, żeby nie zajmował miejsca.' => 'nie zdąży się zregenerować, gra sama zdejmie go ze składu, żeby nie zajmował miejsca, i wyśle Ci powiadomienie, żebyś zdążył wybrać zmiennika.',
+    ];
+
+    /**
+     * Poprawia słownictwo w zapisanym artykule o kondycji (szkic albo opublikowany, także po zmianach w panelu: tylko
+     * zamiany zdań z BATTERY_WORDING) i rysuje okładkę z nowym podtytułem. Zwraca liczbę poprawionych artykułów.
+     */
+    public static function fixBatteryWording(): int
+    {
+        $articles = self::articles();
+        $index = array_search('battery', array_column($articles, 'theme'), true);
+        if ($index === false) {
+            return 0;
+        }
+        $article = $articles[$index];
+        $fixed = 0;
+        foreach (News::where('kind', News::UPDATES)->where('title', $article['title'])->get() as $news) {
+            $news->lead = strtr((string) $news->lead, self::BATTERY_WORDING);
+            $news->body = strtr((string) $news->body, self::BATTERY_WORDING);
+            $news->cover = self::cover($article, (int) $index + 1, count($articles)) ?? $news->cover;
+            if ($news->isDirty()) {
+                $news->save();
+                $fixed++;
+            }
+        }
+
+        return $fixed;
+    }
+
     /** @param  array{title: string, subtitle: string, theme: string}  $article */
     private static function cover(array $article, int $part, int $parts): ?string
     {
@@ -80,24 +120,24 @@ final class GameUpdates
         return [
             [
                 'title' => 'Kondycja zawodników: baterie',
-                'subtitle' => 'Każdy zawodnik ładuje się po meczu. Liczy się stan w chwili gwizdka.',
+                'subtitle' => 'Każdy zawodnik regeneruje się po meczu. Liczy się stan w chwili gwizdka.',
                 'theme' => 'battery',
-                'lead' => 'Zawodnicy w Twoim klubie mają teraz kondycję pokazaną jako bateria. Kto zagrał, musi się naładować, a o tym, czy zagra w kolejnym meczu, decyduje bateria w chwili gwizdka.',
+                'lead' => 'Zawodnicy w Twoim klubie mają teraz kondycję pokazaną jako bateria. Kto zagrał, musi się zregenerować, a o tym, czy zagra w kolejnym meczu, decyduje bateria w chwili gwizdka.',
                 'body' => <<<HTML
 <h2>Jak w prawdziwej piłce</h2>
-<p>Zawodnik, który zagrał w meczu, ładuje baterię w Twoim klubie od gwizdka kolejki, w której go wystawiłeś. Im dłużej był na boisku, tym dłużej to trwa: od {$days($h('rest_hours_1'))} za część połowy do {$days($h('rest_hours_8'))} za cały mecz z dogrywką. Rezerwowy, który nie wszedł na boisko, nie potrzebuje ładowania.</p>
+<p>Zawodnik, który zagrał w meczu, regeneruje się w Twoim klubie od gwizdka kolejki, w której go wystawiłeś. Im dłużej był na boisku, tym dłużej to trwa: od {$days($h('rest_hours_1'))} za część połowy do {$days($h('rest_hours_8'))} za cały mecz z dogrywką. Rezerwowy, który nie wszedł na boisko, nie potrzebuje regeneracji.</p>
 <h2>Cztery kreski</h2>
 <ul>
-<li><strong>4 kreski (niebieska)</strong>: zawodnik w pełni naładowany.</li>
-<li><strong>3 kreski (zielona)</strong>: do {$h('battery_bar_3')} h ładowania.</li>
-<li><strong>2 kreski (żółta)</strong>: do {$h('battery_bar_2')} h ładowania.</li>
-<li><strong>1 kreska (pomarańczowa)</strong>: do {$h('battery_bar_1')} h ładowania. To ostatnia kreska, z którą można wybrać zawodnika.</li>
+<li><strong>4 kreski (niebieska)</strong>: optymalna kondycja, zawodnik w pełni zregenerowany.</li>
+<li><strong>3 kreski (zielona)</strong>: do {$h('battery_bar_3')} h regeneracji.</li>
+<li><strong>2 kreski (żółta)</strong>: do {$h('battery_bar_2')} h regeneracji.</li>
+<li><strong>1 kreska (pomarańczowa)</strong>: do {$h('battery_bar_1')} h regeneracji. To ostatnia kreska, z którą można wybrać zawodnika.</li>
 <li><strong>Pusta bateria</strong>: zawodnik nie zagra w tej kolejce. Jego kafelek jest wyszarzony i nie da się go wybrać.</li>
 </ul>
 <h2>Zmęczony gra, ale płaci za to później</h2>
-<p>Zawodnik z 1–3 kreskami gra i zdobywa punkty normalnie, ale jego następne ładowanie trwa dłużej: ×{$f('battery_factor_3')} przy 3 kreskach, ×{$f('battery_factor_2')} przy 2 i ×{$f('battery_factor_1')} przy 1. Po Lidze Legend, gdzie jeden wybór gra w dwóch pojedynkach, ładowanie trwa ×{$f('battery_legends_factor')}, a po sparingu tylko ×{$f('battery_friendly_factor')}. Kondycja liczy się w Twoim klubie we wszystkich rozgrywkach naraz.</p>
+<p>Zawodnik z 1–3 kreskami gra i zdobywa punkty normalnie, ale jego następna regeneracja trwa dłużej: ×{$f('battery_factor_3')} przy 3 kreskach, ×{$f('battery_factor_2')} przy 2 i ×{$f('battery_factor_1')} przy 1. Po Lidze Legend, gdzie jeden wybór gra w dwóch pojedynkach, regeneracja trwa ×{$f('battery_legends_factor')}, a po sparingu tylko ×{$f('battery_friendly_factor')}. Kondycja liczy się w Twoim klubie we wszystkich rozgrywkach naraz.</p>
 <h2>Gdzie to widać</h2>
-<p>Na stronie typowania pod każdym zawodnikiem jest płomień (forma w Twoim klubie), gwiazdka (doświadczenie) i bateria. Przytrzymaj zawodnika, a zobaczysz, kiedy dostanie następną kreskę i kiedy będzie w pełni naładowany. Jeśli zmieni się data meczu i ktoś z Twojego składu nie zdąży się naładować, gra sama zdejmie go ze składu, żeby nie zajmował miejsca.</p>
+<p>Na stronie typowania pod każdym zawodnikiem jest gwiazdka (doświadczenie w Twoim klubie) i bateria. Przytrzymaj zawodnika, a zobaczysz, kiedy dostanie następną kreskę i kiedy będzie w pełni zregenerowany. Jeśli zmieni się data meczu i ktoś z Twojego składu nie zdąży się zregenerować, gra sama zdejmie go ze składu, żeby nie zajmował miejsca, i wyśle Ci powiadomienie, żebyś zdążył wybrać zmiennika.</p>
 <p>Wszystkie szczegóły znajdziesz w <a href="/poradnik#recovery">poradniku, w części „Jak działa kondycja”</a>.</p>
 HTML,
             ],

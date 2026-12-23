@@ -212,8 +212,11 @@ document.addEventListener('alpine:init', () => {
 
     // Przytrzymanie zawodnika (18.12.2026, baterie): dymek z data-hold pod kafelkiem, bez wyboru zawodnika.
     // Ten sam gest na telefonie i komputerze; zwykłe kliknięcie działa jak dotąd.
+    // 23.12.2026: dymek wyśrodkowany pod zawodnikiem (przy brzegu ekranu przesuwa się, strzałka zostaje nad zawodnikiem),
+    // po puszczeniu pasek w kolorze baterii (data-hold-color) maleje przez CLOSE_MS do zamknięcia.
     Alpine.data('holdTip', () => ({
-        tip: '', x: 0, y: 0, show: false, held: false, timer: null, hide: null,
+        tip: '', x: 0, y: 0, arrow: 120, color: '#2563eb', closing: false, closeMs: 4000,
+        show: false, held: false, timer: null, hide: null,
         start(event) {
             const el = event.target.closest('[data-hold]');
             this.held = false;
@@ -221,9 +224,15 @@ document.addEventListener('alpine:init', () => {
             if (!el) return;
             this.timer = setTimeout(() => {
                 const r = el.getBoundingClientRect();
+                const half = 120;
+                const center = r.left + r.width / 2;
+                clearTimeout(this.hide);
+                this.closing = false;
                 this.tip = el.dataset.hold;
-                this.x = Math.min(Math.max(r.left + r.width / 2, 100), window.innerWidth - 100);
-                this.y = r.bottom + 6;
+                this.color = el.dataset.holdColor || '#2563eb';
+                this.x = Math.min(Math.max(center, half + 8), window.innerWidth - half - 8);
+                this.arrow = Math.min(Math.max(center - this.x + half, 16), 2 * half - 16);
+                this.y = r.bottom + 8;
                 this.show = true;
                 this.held = true;
                 navigator.vibrate?.(15);
@@ -233,7 +242,10 @@ document.addEventListener('alpine:init', () => {
         end() {
             clearTimeout(this.timer);
             clearTimeout(this.hide);
-            if (this.show) this.hide = setTimeout(() => { this.show = false; }, 2500);
+            if (!this.show) return;
+            // Pasek rusza w następnej klatce, żeby przejście szerokości z 100% do 0 zadziałało.
+            requestAnimationFrame(() => { this.closing = true; });
+            this.hide = setTimeout(() => { this.show = false; this.closing = false; }, this.closeMs);
         },
         click(event) {
             if (!this.held) return;
