@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\Players;
 use App\Support\Push;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -14,7 +15,8 @@ use Livewire\Component;
 /**
  * Statystyki powiadomień (30.11.2026, tylko Admin): ilu graczy ma push w przeglądarce, które rodzaje push mają włączone,
  * ustawienia maili (przypomnienie przed kolejką, podsumowanie i jego kanał) oraz skuteczność maila z podsumowaniem:
- * ile poszło i ile osób kliknęło przycisk w mailu w każdej kolejce (recap_clicks).
+ * ile poszło i ile osób kliknęło przycisk w mailu w każdej kolejce (recap_clicks). Od 2.4.121 także skuteczność
+ * przypomnień o braku typu: ilu graczy otypowało kolejkę po pushu „dzień przed”, „ostatni dzwonek” i po mailu.
  */
 new class extends Component {
     public function render(): View
@@ -92,6 +94,64 @@ new class extends Component {
     public function eveHours(): array
     {
         return $this->players->whereNotNull('email_verified_at')->countBy(fn (User $u) => (int) $u->email_reminder_hours)->sortKeysDesc()->all();
+    }
+
+    /**
+     * Przypomnienia o braku typu w kolejkach bieżącego sezonu (2.4.121): ilu graczy je dostało i ilu potem otypowało
+     * przed pierwszym gwizdkiem (tips.created_at po wysyłce). Push z matchday_push_reminders, mail z matchday_email_reminders
+     * (bez maili o brakach w składzie do graczy, którzy mieli już typ).
+     *
+     * @return array<int, array{number: int, opponent: string, eve: array{sent: int, tipped: int}, reminder: array{sent: int, tipped: int}, email: array{sent: int, tipped: int}}>
+     */
+    #[Computed]
+    public function reminders(): array
+    {
+        $season = Season::current() ?? Season::orderByDesc('number')->first();
+        $matchdays = Matchday::where('season_id', $season?->id ?? 0)->orderByDesc('number')->get(['id', 'number', 'opponent', 'kickoff_at']);
+        $ids = $matchdays->pluck('id');
+
+        $push = DB::table('matchday_push_reminders')->whereIn('matchday_id', $ids)->get(['matchday_id', 'user_id', 'kind', 'sent_at']);
+        $email = DB::table('matchday_email_reminders')->whereIn('matchday_id', $ids)->get(['matchday_id', 'user_id', 'sent_at']);
+        if ($push->isEmpty() && $email->isEmpty()) {
+            return [];
+        }
+
+        // Chwila typu gracza w kolejce (jeden typ na kolejkę).
+        $tips = [];
+        foreach (DB::table('tips')->whereIn('matchday_id', $ids)->get(['matchday_id', 'user_id', 'created_at']) as $tip) {
+            $tips[$tip->matchday_id][$tip->user_id] = $tip->created_at;
+        }
+
+        $empty = ['sent' => 0, 'tipped' => 0];
+        $out = [];
+        foreach ($matchdays as $md) {
+            $row = ['number' => (int) $md->number, 'opponent' => (string) $md->opponent, 'eve' => $empty, 'reminder' => $empty, 'email' => $empty];
+            $kickoff = $md->kickoff_at;
+            $count = function (string $kind, object $sent) use (&$row, $tips, $md, $kickoff) {
+                $at = $tips[$md->id][$sent->user_id] ?? null;
+                // Mail do gracza, który miał już typ (braki w składzie lub pytaniach), nie jest przypomnieniem o typie.
+                if ($kind === 'email' && $at !== null && $at <= $sent->sent_at) {
+                    return;
+                }
+                $row[$kind]['sent']++;
+                if ($at !== null && $at > $sent->sent_at && ($kickoff === null || Carbon::parse($at)->lte($kickoff))) {
+                    $row[$kind]['tipped']++;
+                }
+            };
+            foreach ($push->where('matchday_id', $md->id) as $sent) {
+                if (isset($row[$sent->kind])) {
+                    $count($sent->kind, $sent);
+                }
+            }
+            foreach ($email->where('matchday_id', $md->id) as $sent) {
+                $count('email', $sent);
+            }
+            if ($row['eve']['sent'] + $row['reminder']['sent'] + $row['email']['sent'] > 0) {
+                $out[] = $row;
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -186,6 +246,43 @@ new class extends Component {
             @endforeach
         </x-ui.card>
     </div>
+
+    {{-- Przypomnienia o braku typu: ilu dostało i ilu potem otypowało (2.4.121) --}}
+    <x-ui.card class="space-y-3">
+        <x-ui.heading>{{ __('Tip reminders and tips') }}</x-ui.heading>
+        <x-ui.text size="sm">{{ __('Players without a tip who got a reminder, and how many of them tipped after it, before kick-off. Push is counted from version 2.4.121.') }}</x-ui.text>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
+                    <tr>
+                        <th class="py-2 pe-2 text-left">{{ __('Matchday') }}</th>
+                        <th class="px-2 py-2 text-right">{{ __('Day before the match') }}</th>
+                        <th class="px-2 py-2 text-right">{{ __('Last call') }}</th>
+                        <th class="py-2 ps-2 text-right">{{ __('Email reminder') }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-ui-line">
+                    @forelse ($this->reminders as $row)
+                        <tr wire:key="reminder-{{ $row['number'] }}">
+                            <td class="py-2 pe-2"><span class="me-1 inline-grid h-6 min-w-6 place-items-center rounded-md bg-ui-raised px-1 text-xs font-bold tabular-nums text-ui-muted">{{ $row['number'] }}</span> {{ $row['opponent'] }}</td>
+                            @foreach (['eve', 'reminder', 'email'] as $kind)
+                                <td class="{{ $loop->last ? 'py-2 ps-2' : 'px-2 py-2' }} text-right tabular-nums">
+                                    @if ($row[$kind]['sent'] === 0)
+                                        <span class="text-ui-muted">—</span>
+                                    @else
+                                        <span title="{{ __(':tipped of :sent tipped after the reminder', ['tipped' => $row[$kind]['tipped'], 'sent' => $row[$kind]['sent']]) }}">{{ $row[$kind]['tipped'] }}/{{ $row[$kind]['sent'] }}</span>
+                                        <b class="ms-1">{{ $pct($row[$kind]['tipped'], $row[$kind]['sent']) }}%</b>
+                                    @endif
+                                </td>
+                            @endforeach
+                        </tr>
+                    @empty
+                        <tr><td colspan="4" class="py-6 text-center text-ui-muted">{{ __('No reminders sent yet.') }}</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </x-ui.card>
 
     {{-- Mail z podsumowaniem: wysłane i kliknięcia w kolejkach --}}
     <x-ui.card class="space-y-3">
