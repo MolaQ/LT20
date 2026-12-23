@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Enums\CompetitionType;
 use App\Enums\League;
+use App\Enums\MatchCompetition;
+use App\Models\AuditLog;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\Fixture;
@@ -15,7 +17,9 @@ use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\TeamScore;
 use App\Models\Tip;
+use Carbon\CarbonInterface;
 use Closure;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -45,13 +49,22 @@ final class MatchdayGraphics
      */
     public static function teams(Matchday $matchday): array
     {
+        return self::pair((string) $matchday->opponent, (bool) $matchday->is_home);
+    }
+
+    /**
+     * Gospodarz i gość meczu Lecha z rywalem $opponent (jak teams(), także dla meczu, którego już nie ma w kolejce).
+     *
+     * @return array{home: array{name: string, short: string, colors: list<string>, ink: string}, away: array{name: string, short: string, colors: list<string>, ink: string}}
+     */
+    public static function pair(string $opponent, bool $isHome): array
+    {
         $club = [
             'name' => (string) config('club.name'),
             'short' => mb_strtoupper(mb_substr((string) config('club.short_name'), 0, 3)),
             'colors' => Rival::LECH_COLORS,
         ];
 
-        $opponent = (string) $matchday->opponent;
         $rival = Rival::whereRaw('LOWER(name) = ?', [mb_strtolower(trim($opponent))])->first(['short_name']);
         $colors = Rival::colorsFor($opponent);
         $other = [
@@ -60,12 +73,86 @@ final class MatchdayGraphics
             'colors' => $colors ?: self::FALLBACK,
         ];
 
-        [$home, $away] = $matchday->is_home ? [$club, $other] : [$other, $club];
+        [$home, $away] = $isHome ? [$club, $other] : [$other, $club];
 
         return [
             'home' => $home + ['ink' => self::ink($home['colors'][0])],
             'away' => $away + ['ink' => self::ink($away['colors'][0])],
         ];
+    }
+
+    /**
+     * Zmiana w kolejce (23.12.2026): jaki mecz miał być w tej kolejce, zanim wskoczył obecny (np. sparing przed meczem
+     * z Torreense), i dokąd ten mecz przeszedł (numer kolejki, następny sezon albo nigdzie, gdy wypadł z kalendarza).
+     * Dane z pola replaced (Season::reorderMatchdays, Matchday::assignMatch); dla zmian sprzed tego pola z ostatniego
+     * wpisu „matchday.reordered” w dzienniku zmian sezonu. null: bez zmiany.
+     *
+     * @return array{before: array{home: array<string, mixed>, away: array<string, mixed>}, before_kickoff: ?CarbonInterface, before_competition: ?string, opponent: string, moved_to: ?int, next_season: bool, at: ?CarbonInterface}|null
+     */
+    public static function change(Matchday $matchday): ?array
+    {
+        $previous = $matchday->replaced ?: self::changeFromAudit($matchday);
+        if (! is_array($previous) || blank($previous['opponent'] ?? null)) {
+            return null;
+        }
+
+        $old = isset($previous['id']) ? Matchday::find((int) $previous['id'], ['id', 'season_id', 'number', 'opponent', 'status']) : null;
+        // Kolejka poprzedniego meczu mogła już dostać inny mecz: liczy się tylko, gdy ma tego samego rywala.
+        if ($old !== null && mb_strtolower(trim((string) $old->opponent)) !== mb_strtolower(trim((string) $previous['opponent']))) {
+            $old = null;
+        }
+        $competition = filled($previous['competition'] ?? null) ? (MatchCompetition::tryFrom((string) $previous['competition'])?->label() ?? (string) $previous['competition']) : null;
+
+        return [
+            'before' => self::pair((string) $previous['opponent'], (bool) ($previous['is_home'] ?? true)),
+            'before_kickoff' => filled($previous['kickoff_at'] ?? null) ? Carbon::parse($previous['kickoff_at'])->timezone(config('app.timezone')) : null,
+            'before_competition' => $competition,
+            'opponent' => (string) $previous['opponent'],
+            // Odłożona kolejka nie ma sezonu (season_id = null, Season::placeMatch).
+            'moved_to' => $old !== null && (int) $old->season_id !== 0 && (int) $old->season_id === (int) $matchday->season_id && $old->id !== $matchday->id ? (int) $old->number : null,
+            'next_season' => $old !== null && (int) $old->season_id === 0,
+            'at' => filled($previous['at'] ?? null) ? Carbon::parse($previous['at'])->timezone(config('app.timezone')) : null,
+        ];
+    }
+
+    /**
+     * Zmiana sprzed pola replaced: ostatnie ułożenie kolejek sezonu (Audit „matchday.reordered”, pary „stary → nowy”),
+     * w którym ta kolejka wskoczyła na swój numer, a mecz z tego numeru przeszedł dalej.
+     *
+     * @return array<string, mixed>|null jak Matchday::snapshot()
+     */
+    private static function changeFromAudit(Matchday $matchday): ?array
+    {
+        $season = Season::find((int) $matchday->season_id);
+        if ($season === null) {
+            return null;
+        }
+
+        $log = AuditLog::where('event', 'matchday.reordered')->where('description', $season->title)->latest('id')->first();
+        $pairs = [];
+        $properties = $log === null ? [] : (array) $log->getAttributeValue('properties');
+        foreach ((array) data_get($properties, 'new.moved', []) as $pair) {
+            if (preg_match('/^(\d+)\s*→\s*(\d+)$/u', (string) $pair, $m)) {
+                $pairs[(int) $m[1]] = (int) $m[2];
+            }
+        }
+
+        $number = (int) $matchday->number;
+        if (! in_array($number, $pairs, true) || ! isset($pairs[$number])) {
+            return null;
+        }
+
+        $old = Matchday::where('season_id', $season->id)->where('number', $pairs[$number])->first();
+        if ($old === null || $old->id === $matchday->id || $old->isEmptySlot()) {
+            return null;
+        }
+
+        $snapshot = $old->snapshot();
+        if ($log?->created_at !== null) {
+            $snapshot['at'] = $log->created_at->toIso8601String();
+        }
+
+        return $snapshot;
     }
 
     /** Czytelny kolor napisu na tle $hex: granat na jasnym, biały na ciemnym. */

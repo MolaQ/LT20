@@ -4948,5 +4948,15 @@
     "The check found differences. Details are on the dashboard.": "Kontrola znalazła niezgodności. Szczegóły są na pulpicie panelu.",
     ":count s": ":count s",
     "In progress": "Trwa",
-    "Error": "Błąd"
+    "Error": "Błąd",
+    "Matchday change": "Zmiana w kolejce",
+    "Matchday change!": "Zmiana w kolejce!",
+    "Change in matchday :n! Instead of :before we play :after (:when).": "Zmiana w :n. kolejce! Zamiast meczu :before gramy :after (:when).",
+    "The match with :rival moves to matchday :n.": "Mecz z rywalem :rival przechodzi do :n. kolejki.",
+    "The match with :rival waits for the next season.": "Mecz z rywalem :rival czeka na następny sezon.",
+    "Tips and squads go with their matches.": "Typy i składy idą razem ze swoimi meczami.",
+    "Change from :date.": "Zmiana z :date.",
+    "Shown when another match took the place of the planned one in this matchday.": "Grafika pojawia się, gdy w miejsce planowanego meczu tej kolejki wskoczył inny.",
+    "It was going to be": "Miało być",
+    "Now we play": "Teraz gramy"
 }
