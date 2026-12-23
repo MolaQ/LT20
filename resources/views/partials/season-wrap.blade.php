@@ -5,8 +5,14 @@
     dobrze. Przycisk udostępnienia robi z całości grafikę.
     Parametry: wrap (wynik PremiumStats::wrap), team (User do herbu), seasonTitle, title (nagłówek).
     Używane w „Moje statystyki” (Twój sezon w liczbach) i na profilu drużyny (Sezon w liczbach, dla każdego).
+    Podsumowanie sezonu (2.4.122): pod kafelkami pas z trofeami zdobytymi w sezonie (ikony z gabloty) i wynikiem
+    w pucharach, więc po zakończonym sezonie grafika z przycisku udostępnienia ma miejsce, najlepszą kolejkę i trofea.
+    Opcjonalnie post: tekst posta przy udostępnianiu.
 --}}
 @php
+    $wrapTrophies = $wrap['trophies'] ?? [];
+    $wrapCups = $wrap['cups'] ?? [];
+    $wrapIcons = $wrapTrophies !== [] || $wrapCups !== [] ? \App\Support\HallOfFame::iconUrls() : [];
     $wrapTotal = max(1, $wrap['tip_points'] + $wrap['bonus']);
     $wrapTiles = array_values(array_filter([
         $wrap['league'] ? ['trophy', __('place in the league'), $wrap['league']['place'] . '.', $wrap['league']['name'] . ' · ' . __('of :count teams', ['count' => $wrap['league']['of']]), null, 'text-gold bg-gold/15 ring-gold/25'] : null,
@@ -26,7 +32,7 @@
                 <h2 class="truncate font-display text-xl font-bold sm:text-2xl">{{ $title }}</h2>
             </div>
         </div>
-        <div class="relative"><x-share-image free :title="$title" /></div>
+        <div class="relative"><x-share-image free invite :title="$title" :post="$post ?? null" /></div>
     </div>
 
     <div class="grid gap-3 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)]">
@@ -66,4 +72,46 @@
             @endforeach
         </div>
     </div>
+
+    @if ($wrapTrophies !== [] || $wrapCups !== [])
+        {{-- Trofea sezonu i wynik w pucharach --}}
+        <div class="grid gap-3 border-t border-ui-line p-3 sm:p-4 @if ($wrapTrophies !== [] && $wrapCups !== []) lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @endif">
+            @if ($wrapTrophies !== [])
+                <div class="min-w-0 rounded-xl border border-gold/30 bg-gold/10 p-3">
+                    <p class="mb-2 text-[11px] font-bold uppercase tracking-wide text-ui-muted">{{ trans_choice('trophy of the season|trophies of the season', count($wrapTrophies)) }}</p>
+                    <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
+                        @foreach ($wrapTrophies as $trophy)
+                            <div class="flex w-20 flex-col items-center gap-1 text-center">
+                                <div class="flex h-14 items-end">
+                                    @if (isset($wrapIcons[$trophy['key']]))
+                                        <img src="{{ $wrapIcons[$trophy['key']] }}" alt="{{ $trophy['label'] }}" class="h-full w-auto object-contain drop-shadow-md">
+                                    @else
+                                        <x-ui.icon name="trophy" class="h-full w-auto text-amber-500" />
+                                    @endif
+                                </div>
+                                <span class="line-clamp-2 text-[11px] font-semibold leading-tight">{{ $trophy['label'] }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+            @if ($wrapCups !== [])
+                <div class="min-w-0 space-y-1.5">
+                    @foreach ($wrapCups as $cup)
+                        <div @class(['flex items-center gap-3 rounded-xl border p-2.5', 'border-gold/40 bg-gold/10' => $cup['won'], 'border-ui-line bg-ui-raised/60' => ! $cup['won']])>
+                            <span class="grid size-8 shrink-0 place-items-center">
+                                @if (isset($wrapIcons[$cup['key']]))
+                                    <img src="{{ $wrapIcons[$cup['key']] }}" alt="" class="max-h-8 w-auto object-contain">
+                                @else
+                                    <x-ui.icon name="trophy" variant="micro" class="size-5 text-ui-muted" />
+                                @endif
+                            </span>
+                            <span class="min-w-0 flex-1 truncate text-sm font-semibold">{{ $cup['name'] }}</span>
+                            <span @class(['shrink-0 truncate text-xs', 'font-bold text-gold' => $cup['won'], 'text-ui-muted' => ! $cup['won']])>{{ $cup['status'] }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+    @endif
 </section>

@@ -1134,7 +1134,8 @@ new #[Layout('layouts::public')] class extends Component {
         @endif
         </div>
 
-        <div @class(['flex min-w-0 flex-col', 'hidden lg:flex' => $step !== 'players'])>
+        {{-- Telefon (2.4.125): zamiast kafelków zwarte zakładki rozgrywek nad kartą składu i pytań --}}
+        <div class="hidden min-w-0 flex-col lg:flex">
             @include('partials.tip-competitions')
         </div>
     </div>
@@ -1148,14 +1149,33 @@ new #[Layout('layouts::public')] class extends Component {
                 <x-coach-tip id="questions" step="3" :title="__('Answer the questions')">{{ __('Choose Yes or No and pick the swords (attack) or the shield (defence). A correct answer adds that side to your duel.') }}</x-coach-tip>
             </div>
         @endif
-        <div class="grid gap-6 lg:grid-cols-2 lg:items-start">
-            <div class="min-w-0">
-                <livewire:pages::home.designation-panels part="select" :chooser="false" :active="$this->activeQuestionSet()" :matchday-id="$md->id" :key="'designation-select-' . $md->id" />
+        {{--
+            Układ 2.4.125 (23.12.2026): asystent, zakładki rozgrywek (na telefonie przyklejone u góry), karta w barwach
+            wybranych rozgrywek ze składem obok pytań (wiersze składu i pytań tej samej wysokości), pod nią wolni zawodnicy.
+        --}}
+        <livewire:pages::home.designation-panels part="assist" :chooser="false" :active="$this->activeQuestionSet()" :matchday-id="$md->id" :key="'designation-assist-' . $md->id" />
+        @include('partials.tip-tabs')
+        @php
+            $cardSet = $this->activeQuestionSet();
+            $cardTile = collect($this->competitionTiles)->first(fn ($e) => empty($e['free']) && $e['type']->scoreSet()->value === $cardSet);
+        @endphp
+        <section id="tip-card" class="comp-banner scroll-mt-32 rounded-2xl p-3 sm:p-4" style="{{ $this->questionSets[$cardSet]['style'] ?? '' }}">
+            <div class="relative z-10 mb-3 min-w-0">
+                <div class="truncate text-xs font-extrabold uppercase tracking-widest text-(--c-accent)">{{ $this->questionSets[$cardSet]['label'] ?? '' }}</div>
+                @if ($cardTile && filled($cardTile['status'] ?? null))
+                    <div class="truncate text-xs opacity-85">{{ $cardTile['status'] }}</div>
+                @endif
             </div>
-            <div class="min-w-0">
-                @include('partials.tip-questions')
+            <div class="relative z-10 grid gap-4 lg:grid-cols-[minmax(0,.72fr)_minmax(0,1.28fr)] lg:gap-6">
+                <div class="min-w-0">
+                    <livewire:pages::home.designation-panels part="squad" :chooser="false" :active="$this->activeQuestionSet()" :matchday-id="$md->id" :key="'designation-squad-' . $md->id" />
+                </div>
+                <div class="min-w-0 border-t border-white/15 pt-3 lg:border-s lg:border-t-0 lg:ps-6 lg:pt-0">
+                    @include('partials.tip-questions')
+                </div>
             </div>
-        </div>
+        </section>
+        <livewire:pages::home.designation-panels part="select" :chooser="false" :active="$this->activeQuestionSet()" :matchday-id="$md->id" :key="'designation-select-' . $md->id" />
         <livewire:pages::home.designation-panels part="cards" :active="$this->activeQuestionSet()" :matchday-id="$md->id" :key="'designation-cards-' . $md->id" />
     </div>
     @endif

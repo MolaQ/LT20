@@ -25,8 +25,8 @@ const loadLibrary = () => (library ??= import('html-to-image'));
 
 // Podgląd gotowego obrazka (zwykły DOM ze stylami w atrybutach, bez zależności od klas Tailwinda).
 const showPreview = (blob, file, labels) => {
-    // Tekst posta: tytuł obrazka, pusta linia i podpis gry (czytelniej niż wszystko w jednej linii).
-    const fullText = labels.title + '\n\n' + labels.text;
+    // Tekst posta: tytuł obrazka (albo własny tekst z labels.post), pusta linia i podpis gry (czytelniej niż wszystko w jednej linii).
+    const fullText = (labels.post || labels.title) + '\n\n' + labels.text;
     const url = URL.createObjectURL(blob);
     const overlay = document.createElement('div');
     overlay.setAttribute('role', 'dialog');
@@ -431,6 +431,111 @@ document.addEventListener('alpine:init', () => {
                 console.error('share-image', e);
                 const reason = e instanceof Error ? e.message : e?.type ?? String(e);
                 toast(labels.error + (reason ? ' (' + reason + ')' : ''));
+            } finally {
+                this.busy = false;
+            }
+        },
+    }));
+
+    // „Udostępnij na X” jednym kliknięciem (x-share-on-x, 23.12.2026): grafika robi się zawczasu (gdy przycisk pojawi się
+    // na ekranie), żeby kliknięcie od razu mogło użyć schowka i otworzyć nową kartę (przeglądarki pozwalają na to tylko
+    // chwilę po kliknięciu). Telefon: systemowe „Udostępnij” z grafiką i tekstem (wybiera się aplikację X). Komputer:
+    // grafika do schowka i nowy post na X z gotowym tekstem i linkiem do gry; w poście wystarczy Ctrl+V. X nie pozwala
+    // dołączyć obrazka adresem posta, stąd wklejanie. Bez dostępu do schowka grafika się pobiera.
+    window.Alpine.data('shareOnX', (selector, brand, labels) => ({
+        busy: false,
+        blob: null,
+        pending: null,
+
+        init() {
+            if (!('IntersectionObserver' in window)) {
+                return;
+            }
+            const observer = new IntersectionObserver((entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) {
+                    observer.disconnect();
+                    setTimeout(() => this.prepare(), 400);
+                }
+            });
+            observer.observe(this.$el);
+        },
+
+        target() {
+            return document.querySelector(selector);
+        },
+
+        // Jedna grafika na wczytanie strony; kolejne wywołania czekają na tę samą.
+        prepare() {
+            const target = this.target();
+            if (!target) {
+                return Promise.resolve(null);
+            }
+            this.pending ??= capture(target, brand)
+                .then((blob) => (this.blob = blob))
+                .catch((e) => {
+                    console.warn('share-on-x', e);
+                    this.pending = null;
+
+                    return null;
+                });
+
+            return this.pending;
+        },
+
+        download(blob) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = slug(labels.title) + '.png';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+        },
+
+        async share() {
+            if (this.busy) {
+                return;
+            }
+            this.busy = true;
+            try {
+                const blob = this.blob ?? (await this.prepare());
+                if (!blob) {
+                    throw new Error('empty image');
+                }
+                const file = new File([blob], slug(labels.title) + '.png', { type: 'image/png' });
+                const touch = window.matchMedia?.('(pointer: coarse)').matches;
+                if (touch && navigator.canShare?.({ files: [file] })) {
+                    try {
+                        await navigator.share({ files: [file], text: labels.post });
+                    } catch (e) {
+                        if (e.name !== 'AbortError') {
+                            console.error(e);
+                            toast(labels.error);
+                        }
+                    }
+
+                    return;
+                }
+
+                // Obrazek do schowka, zanim nowa karta zabierze stronie fokus.
+                let copied = false;
+                if (navigator.clipboard?.write && window.ClipboardItem) {
+                    try {
+                        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                        copied = true;
+                    } catch (e) {
+                        console.warn(e);
+                    }
+                }
+                window.open('https://x.com/intent/post?text=' + encodeURIComponent(labels.post), '_blank', 'noopener');
+                if (!copied) {
+                    this.download(blob);
+                }
+                toast(copied ? labels.copied : labels.downloaded, copied ? 'success' : 'warning');
+            } catch (e) {
+                console.error('share-on-x', e);
+                toast(labels.error);
             } finally {
                 this.busy = false;
             }

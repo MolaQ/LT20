@@ -101,7 +101,49 @@ const confetti = (count = 120) => {
     requestAnimationFrame(loop);
 };
 
-window.ui = { confetti, vibrate, applyTheme, reducedMotion };
+// Typowanie, skład w karcie rozgrywek (23.12.2026): „Wybierz zawodnika” przewija do listy wolnych zawodników
+// i na chwilę ją podświetla; kliknięty zawodnik przelatuje z listy na pierwsze wolne miejsce w składzie.
+const toPlayers = () => {
+    const list = document.getElementById('available-players');
+    if (!list) return;
+    list.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    const hint = list.querySelector('[data-players-hint]');
+    if (hint) hint.hidden = false;
+    list.style.boxShadow = '0 0 0 3px var(--color-club, #2563eb)';
+    clearTimeout(list._pulse);
+    list._pulse = setTimeout(() => { list.style.boxShadow = ''; if (hint) hint.hidden = true; }, 2400);
+};
+
+const flyToSlot = (tile) => {
+    const slot = document.querySelector('[data-squad-empty]');
+    if (!tile || !slot || reducedMotion()) return;
+    const from = tile.getBoundingClientRect();
+    const to = slot.getBoundingClientRect();
+    const fly = tile.cloneNode(true);
+    // Kopia bez Alpine i Livewire (inaczej Alpine próbowałby ją ożywić poza listą).
+    [fly, ...fly.querySelectorAll('*')].forEach((el) => [...el.attributes].forEach((attr) => {
+        if (/^(x-|wire:|:|@)/.test(attr.name)) el.removeAttribute(attr.name);
+    }));
+    fly.setAttribute('x-ignore', '');
+    Object.assign(fly.style, {
+        position: 'fixed', left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`,
+        margin: '0', zIndex: '60', pointerEvents: 'none', order: '', boxShadow: '0 18px 40px -10px rgb(0 0 0 / .55)',
+    });
+    document.body.appendChild(fly);
+    tile.style.visibility = 'hidden';
+    const dx = to.left - from.left;
+    const dy = to.top - from.top;
+    const anim = fly.animate([
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+        { transform: `translate(${dx / 2}px, ${dy / 2 - 40}px) scale(1.05)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${to.width / from.width}, ${to.height / from.height})`, opacity: 0.15 },
+    ], { duration: 600, easing: 'cubic-bezier(.5, 0, .2, 1)' });
+    anim.onfinish = () => fly.remove();
+    // Gdy serwer odmówi (np. pełny skład), kafelek wraca na listę.
+    setTimeout(() => { if (tile.isConnected) tile.style.visibility = ''; }, 1500);
+};
+
+window.ui = { confetti, vibrate, applyTheme, reducedMotion, toPlayers, flyToSlot };
 
 // PWA: rejestracja service workera (tryb offline i instalacja na ekranie). Tylko https albo localhost.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
@@ -212,8 +254,11 @@ document.addEventListener('alpine:init', () => {
 
     // Przytrzymanie zawodnika (18.12.2026, baterie): dymek z data-hold pod kafelkiem, bez wyboru zawodnika.
     // Ten sam gest na telefonie i komputerze; zwykłe kliknięcie działa jak dotąd.
+    // 23.12.2026: dymek wyśrodkowany pod zawodnikiem (przy brzegu ekranu przesuwa się, strzałka zostaje nad zawodnikiem),
+    // po puszczeniu pasek w kolorze baterii (data-hold-color) maleje przez CLOSE_MS do zamknięcia.
     Alpine.data('holdTip', () => ({
-        tip: '', x: 0, y: 0, show: false, held: false, timer: null, hide: null,
+        tip: '', x: 0, y: 0, arrow: 120, color: '#2563eb', closing: false, closeMs: 4000,
+        show: false, held: false, timer: null, hide: null,
         start(event) {
             const el = event.target.closest('[data-hold]');
             this.held = false;
@@ -221,9 +266,15 @@ document.addEventListener('alpine:init', () => {
             if (!el) return;
             this.timer = setTimeout(() => {
                 const r = el.getBoundingClientRect();
+                const half = 120;
+                const center = r.left + r.width / 2;
+                clearTimeout(this.hide);
+                this.closing = false;
                 this.tip = el.dataset.hold;
-                this.x = Math.min(Math.max(r.left + r.width / 2, 100), window.innerWidth - 100);
-                this.y = r.bottom + 6;
+                this.color = el.dataset.holdColor || '#2563eb';
+                this.x = Math.min(Math.max(center, half + 8), window.innerWidth - half - 8);
+                this.arrow = Math.min(Math.max(center - this.x + half, 16), 2 * half - 16);
+                this.y = r.bottom + 8;
                 this.show = true;
                 this.held = true;
                 navigator.vibrate?.(15);
@@ -233,7 +284,10 @@ document.addEventListener('alpine:init', () => {
         end() {
             clearTimeout(this.timer);
             clearTimeout(this.hide);
-            if (this.show) this.hide = setTimeout(() => { this.show = false; }, 2500);
+            if (!this.show) return;
+            // Pasek rusza w następnej klatce, żeby przejście szerokości z 100% do 0 zadziałało.
+            requestAnimationFrame(() => { this.closing = true; });
+            this.hide = setTimeout(() => { this.show = false; this.closing = false; }, this.closeMs);
         },
         click(event) {
             if (!this.held) return;
@@ -241,6 +295,25 @@ document.addEventListener('alpine:init', () => {
             event.preventDefault();
             this.held = false;
         },
+    }));
+
+    // Zegary czasu gry przy składzie (23.12.2026): przytrzymanie (mysz, palec, spacja) pokazuje kondycję składu
+    // na gwizdek następnego meczu, puszczenie wraca do stanu teraz.
+    Alpine.data('squadPeek', () => ({
+        peek: 0,
+        off: null,
+        init() {
+            this.off = () => { this.peek = 0; };
+            ['pointerup', 'pointercancel', 'blur'].forEach((ev) => window.addEventListener(ev, this.off));
+        },
+        destroy() {
+            ['pointerup', 'pointercancel', 'blur'].forEach((ev) => window.removeEventListener(ev, this.off));
+        },
+        hold(step) {
+            this.peek = step;
+            navigator.vibrate?.(10);
+        },
+        release() { this.peek = 0; },
     }));
 
     Alpine.data('liveWatch', (method = 'livePing') => ({

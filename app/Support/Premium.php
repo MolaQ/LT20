@@ -3,8 +3,10 @@
 namespace App\Support;
 
 use App\Enums\RoleName;
+use App\Models\AuditLog;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -98,7 +100,7 @@ final class Premium
     }
 
     /**
-     * Premium na start (config premium.welcome_days, domyślnie 14 dni) dla nowego konta po potwierdzeniu adresu e-mail.
+     * Premium na start (config premium.welcome_days: panel Wpłaty albo PREMIUM_WELCOME_DAYS, domyślnie 14 dni) dla nowego konta po potwierdzeniu adresu e-mail.
      * Konto, które już kiedyś miało premium, nic nie dostaje. Zwraca datę wygaśnięcia albo null.
      */
     public static function welcome(User $user): ?CarbonInterface
@@ -114,6 +116,49 @@ final class Premium
         Audit::log('premium.welcome', $user, [], ['premium_until' => $until->toDateTimeString()], __('Premium for :days days on the start', ['days' => $days]));
 
         return $until;
+    }
+
+    /** Komu panel może przedłużyć premium hurtem: dostali premium na start albo wszyscy gracze. */
+    public const BULK_SCOPES = ['welcome', 'players'];
+
+    /**
+     * Konta do hurtowego przedłużenia premium (23.12.2026): „welcome” = dostali kiedyś premium na start (wpis w dzienniku),
+     * „players” = wszyscy gracze z rolą User. Bez zbanowanych i bez premium bezterminowego (rola bez daty), żeby
+     * przedłużenie nie zamieniło go na premium z datą. Wygasłe premium też się liczy.
+     *
+     * @return Builder<User>
+     */
+    public static function bulkQuery(string $scope): Builder
+    {
+        $query = User::query()
+            ->whereDoesntHave('roles', fn ($q) => $q->where('name', RoleName::Banned->value))
+            ->where(fn ($q) => $q->whereNotNull('premium_until')
+                ->orWhereDoesntHave('roles', fn ($r) => $r->where('name', RoleName::Premium->value)));
+
+        return $scope === 'players'
+            ? $query->whereHas('roles', fn ($q) => $q->where('name', RoleName::User->value))
+            : $query->whereIn('id', AuditLog::where('event', 'premium.welcome')->whereNotNull('target_id')->select('target_id'));
+    }
+
+    /**
+     * Przedłuża premium hurtem o podaną liczbę dni: ważne od końca obecnego premium, wygasłe albo brak od dziś.
+     * Każde konto dostaje wpis w dzienniku zmian. Zwraca liczbę kont.
+     */
+    public static function extendMany(string $scope, int $days): int
+    {
+        $count = 0;
+
+        self::bulkQuery($scope)->chunkById(200, function ($users) use ($days, &$count) {
+            foreach ($users as $user) {
+                $old = $user->premium_until?->toDateTimeString();
+                $until = self::extend($user, $days);
+                Audit::log('premium.bulk', $user, ['premium_until' => $old], ['premium_until' => $until->toDateTimeString()],
+                    __('Premium extended by :days days for many players', ['days' => $days]));
+                $count++;
+            }
+        });
+
+        return $count;
     }
 
     /** Ustawia datę wygaśnięcia (np. ręcznie w panelu). Data w przeszłości odbiera premium. */

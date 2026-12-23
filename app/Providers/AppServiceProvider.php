@@ -8,6 +8,7 @@ use App\Support\ClubSettings;
 use App\Support\Comeback;
 use App\Support\Players;
 use App\Support\Premium;
+use App\Support\PremiumSettings;
 use App\Support\Referrals;
 use App\Support\RequestMemory;
 use App\Support\Seo;
@@ -56,6 +57,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Ustawienia klubu z panelu „Klub i marka” nadpisują config('club.*') (App\Support\ClubSettings).
         ClubSettings::apply();
+
+        // Premium dla wszystkich i dni premium na start z panelu Wpłaty nadpisują config('premium.*') (App\Support\PremiumSettings).
+        PremiumSettings::apply();
 
         // Opis i obrazek strony (App\Support\Seo) nie przechodzą na następne żądanie (kolejka, testy).
         $this->app->terminating(fn () => Seo::reset());

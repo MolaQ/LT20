@@ -135,7 +135,7 @@ test('the next matchday shows the player squads with form and club experience, g
     expect(MySquads::short('Mikael Ishak'))->toBe('M. Ishak')->and(MySquads::short('Ishak'))->toBe('Ishak');
 });
 
-test('the tips page shows the competition tiles with squad, experience, form and the score window', function () {
+test('the tips page shows the competition tiles with squad, experience, fitness and the score window', function () {
     [$season, $me] = homeLeague();
     $open = Matchday::create(['season_id' => $season->id, 'number' => 1, 'opponent' => 'GKS Katowice', 'is_home' => false, 'kickoff_at' => now()->addDays(3), 'status' => MatchdayStatus::Planned->value]);
     $ishak = LechPlayer::create(['name' => 'Mikael Ishak', 'number' => 9, 'position' => 'forward']);
@@ -146,7 +146,7 @@ test('the tips page shows the competition tiles with squad, experience, form and
 
     $this->actingAs($me)->get(route('tips', ['matchday_slug' => 'kolejka-1']))->assertOk()
         ->assertSee(__('Your competitions'))
-        ->assertSee(__('Form'))
+        ->assertSee(__('Fitness'))
         ->assertSee(__('Exp.'))
         ->assertSee('GKS Katowice');
 });

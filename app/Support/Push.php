@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Notifications\PushMessage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -100,9 +101,10 @@ final class Push
     /** Dzień przed meczem, tylko do graczy bez typu. */
     public static function eve(Matchday $matchday): int
     {
-        $users = self::wanting(self::recipients($matchday)
+        $users = self::wanting(self::playing(self::recipients($matchday))
             ->whereNotIn('id', Tip::where('matchday_id', $matchday->id)->select('user_id'))
             ->get(), 'eve');
+        self::remember($matchday, $users, 'eve');
 
         return self::send($users, fn () => new PushMessage(
             'Matchday :number tomorrow',
@@ -116,9 +118,10 @@ final class Push
 
     public static function reminder(Matchday $matchday): int
     {
-        $users = self::wanting(self::recipients($matchday)
+        $users = self::wanting(self::playing(self::recipients($matchday))
             ->whereNotIn('id', Tip::where('matchday_id', $matchday->id)->select('user_id'))
             ->get(), 'reminder');
+        self::remember($matchday, $users, 'reminder');
 
         return self::send($users, fn () => new PushMessage(
             'Last call: matchday :number',
@@ -133,7 +136,7 @@ final class Push
     /** Razem z ostatnim wezwaniem: gracze z typem, którym brakuje składu albo odpowiedzi na pytania (App\Support\Unfinished). */
     public static function lineup(Matchday $matchday): int
     {
-        $users = self::wanting(self::recipients($matchday)
+        $users = self::wanting(self::playing(self::recipients($matchday))
             ->whereIn('id', Tip::where('matchday_id', $matchday->id)->select('user_id'))
             ->get(), 'lineup');
         $missing = [];
@@ -150,6 +153,37 @@ final class Push
             [],
             ['missing' => Unfinished::sentence($missing[$user->id]), 'time' => $matchday->kickoff_at?->format('H:i') ?? ''],
         ));
+    }
+
+    /**
+     * Zawodnicy zdjęci ze składu, bo nie zregenerują się na gwizdek kolejki (Squad::dropResting, 23.12.2026): jeden push
+     * na gracza z nazwiskami, żeby zdążył wybrać zmiennika. Rodzaj „lineup” (skład i pytania).
+     *
+     * @param  array<array-key, array<array-key, string>>  $byUser  user_id => nazwiska zdjętych zawodników
+     */
+    public static function droppedResting(Matchday $matchday, array $byUser): int
+    {
+        if (! self::enabled() || $byUser === []) {
+            return 0;
+        }
+
+        $users = self::wanting(User::query()->whereHas('pushSubscriptions')->whereIn('id', array_keys($byUser))->get(), 'lineup');
+
+        return self::send($users, function (User $user) use ($matchday, $byUser) {
+            $names = $byUser[$user->id] ?? [];
+            $many = count($names) > 1;
+
+            return new PushMessage(
+                $many ? 'Players dropped out of your squad' : 'A player dropped out of your squad',
+                $many
+                    ? ':players will not recover in time for :fixture and dropped out of your squad. Pick replacements.'
+                    : ':players will not recover in time for :fixture and dropped out of your squad. Pick a replacement.',
+                route('tips'),
+                'dropped-'.$matchday->id,
+                [],
+                ['players' => implode(', ', $names), 'fixture' => $matchday->fixture],
+            );
+        });
     }
 
     /** Po pierwszym przeliczeniu kolejki: wynik i punkty gracza (za typ i bonusy). */
@@ -246,7 +280,7 @@ final class Push
             return 0;
         }
 
-        $users = self::wanting(self::recipients($matchday)->whereKey($rival->id)->get(), 'rival');
+        $users = self::wanting(self::playing(self::recipients($matchday))->whereKey($rival->id)->get(), 'rival');
 
         return self::send($users, fn () => new PushMessage(
             'Your rival has tipped',
@@ -269,6 +303,41 @@ final class Push
         return User::query()
             ->whereHas('pushSubscriptions')
             ->whereIn('id', SeasonTeam::where('season_id', $matchday->season_id)->whereNotNull('user_id')->select('user_id'));
+    }
+
+    /**
+     * Zachęty do typowania (dzień przed, ostatni dzwonek, braki w składzie, rywal) tylko dla graczy z prawem gry
+     * (2.4.121): konto z rolą, bez bana i bez roli „nieaktywny”, tak jak przypomnienie mailem (App\Support\EveMail).
+     *
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    private static function playing(Builder $query): Builder
+    {
+        return $query->whereHas('roles')->whereDoesntHave('roles', fn ($q) => $q->whereIn('name', Players::BLOCKING_ROLES));
+    }
+
+    /**
+     * Zapis, kto dostał przypomnienie o braku typu (matchday_push_reminders), do statystyk skuteczności.
+     *
+     * @param  Collection<int, User>  $users
+     */
+    private static function remember(Matchday $matchday, Collection $users, string $kind): void
+    {
+        if ($users->isEmpty()) {
+            return;
+        }
+        try {
+            $now = now();
+            foreach ($users->chunk(500) as $chunk) {
+                DB::table('matchday_push_reminders')->insertOrIgnore($chunk->map(fn (User $user) => [
+                    'matchday_id' => $matchday->id, 'user_id' => $user->id, 'kind' => $kind, 'sent_at' => $now,
+                ])->values()->all());
+            }
+        } catch (Throwable $e) {
+            // Statystyka nie może zatrzymać przypomnienia.
+            report($e);
+        }
     }
 
     /**

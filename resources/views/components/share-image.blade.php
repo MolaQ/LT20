@@ -3,8 +3,10 @@
     z atrybutem data-share-target. Tylko dla premium (Admin zawsze); zalogowany bez premium widzi kłódkę
     z linkiem do strony wsparcia, gość nie widzi nic. Kolor bierze z otoczenia, więc pasuje też na kolorowych belkach.
     free: bez blokady premium. Użycie: <section data-share-target> ... <x-share-image :title="__('Table')" /> ... </section>
+    post (23.12.2026): własny tekst posta zamiast samego tytułu. invite: zamiast gołego adresu strony link zapraszający gracza
+    (App\Support\Referrals::link), więc wejścia z posta liczą się do nagród za zaproszenia.
 --}}
-@props(['title', 'free' => false])
+@props(['title', 'free' => false, 'post' => null, 'invite' => false])
 
 @auth
     @php
@@ -31,8 +33,9 @@
                 'x' => __('Post on X'),
                 'xPaste' => __('Image copied and a new post on X opened: paste the image (Ctrl+V) and publish.'),
                 'hashtag' => config('club.hashtag'),
-                // Podpis każdego udostępnienia: hashtag gry i adres strony.
-                'text' => trim((config('club.hashtag') ? '#'.config('club.hashtag').' ' : '').$brand),
+                // Podpis każdego udostępnienia: hashtag gry i adres strony (z invite: link zapraszający gracza).
+                'text' => trim((config('club.hashtag') ? '#'.config('club.hashtag').' ' : '').($invite ? \App\Support\Referrals::link(auth()->user()) : $brand)),
+                'post' => filled($post) ? (string) $post : null,
                 'steps' => __('Copy the image and paste it wherever you like: a post on X or Facebook, a WhatsApp message (Ctrl+V; on a phone hold and choose Paste). Then copy the text below.'),
             ];
             // Administrator z podłączoną stroną na Facebooku (App\Support\Facebook): przycisk „Opublikuj na Facebooku”.

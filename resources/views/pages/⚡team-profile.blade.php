@@ -231,6 +231,19 @@ new #[Layout('layouts::public')] class extends Component {
         return $this->currentSeason ? \App\Support\PremiumStats::wrap($this->user, $this->currentSeason) : null;
     }
 
+    /** Podsumowanie ostatniego zakończonego sezonu (2.4.122), przez pierwsze kolejki nowego sezonu. */
+    #[Computed]
+    public function summarySeason(): ?\App\Models\Season
+    {
+        return \App\Support\PremiumStats::summarySeason($this->currentSeason);
+    }
+
+    #[Computed]
+    public function summaryWrap(): ?array
+    {
+        return $this->summarySeason ? \App\Support\PremiumStats::wrap($this->user, $this->summarySeason) : null;
+    }
+
     #[Computed]
     public function seasonStats(): ?array
     {
@@ -634,7 +647,12 @@ new #[Layout('layouts::public')] class extends Component {
 
     {{-- Sezon w liczbach (dla każdego, 09.12.2026) --}}
     @if (($wrap = $this->seasonWrap) && $wrap['played'] > 0)
-        @include('partials.season-wrap', ['wrap' => $wrap, 'team' => $user, 'seasonTitle' => $this->currentSeason?->title, 'title' => __('Season in numbers')])
+        @include('partials.season-wrap', ['wrap' => $wrap, 'team' => $user, 'seasonTitle' => $this->currentSeason?->title, 'title' => $wrap['finished'] ? __('Season summary') : __('Season in numbers')])
+    @endif
+
+    {{-- Podsumowanie zakończonego sezonu (2.4.122), dopóki nowy sezon się rozkręca --}}
+    @if (($summary = $this->summaryWrap) && $summary['played'] > 0)
+        @include('partials.season-wrap', ['wrap' => $summary, 'team' => $user, 'seasonTitle' => $this->summarySeason?->title, 'title' => __('Season summary')])
     @endif
 
     {{-- Rozgrywki w bieżącym sezonie: miejsce albo odpadnięcie, kliknięcie otwiera wyniki z wyróżnionym zespołem --}}
