@@ -9,6 +9,9 @@
     18.11.2026: kafelki na całą wysokość obok okna wyniku, w każdym skład, suma doświadczenia, średnia forma
     i ikona na każde pytanie (miecze atak, tarcza obrona, znak zapytania bez odpowiedzi); braki jako bursztynowa plakietka
     zamiast żółtej ramki. Blok można udostępnić obrazkiem.
+    2.4.130: stały układ kafelka (nazwa w dwóch liniach, opis w dwóch, pod spodem pola i rząd pytań, także w sparingu
+    jako „bez pytań”), więc pola stoją na tej samej wysokości we wszystkich kafelkach. Przy wąskim kafelku (zapytanie
+    o kontener) plakietka zostaje samą ikoną, a podpisy pól chowają się (ikona i dymek mówią, co to za pole).
 --}}
 @php
     $active = $this->activeQuestionSet();
@@ -73,7 +76,7 @@
             <button type="button" @if ($playing) wire:click="pickSet('{{ $setValue }}')" @else disabled @endif wire:key="tip-comp-{{ $entry['competition_id'] }}"
                 style="{{ \App\Support\CompetitionColors::style($entry['trophy']) }}" @if ($isActive) aria-current="true" @endif
                 @class([
-                    'comp-chip flex min-w-0 flex-col items-start justify-between gap-2 rounded-xl px-3 py-3 text-start transition duration-200',
+                    'comp-chip @container flex min-w-0 flex-col items-start gap-2 rounded-xl px-3 py-3 text-start transition duration-200',
                     'shadow-md ring-2 ring-club/70' => $isActive,
                     'cursor-pointer opacity-90 ring-1 ring-black/10 hover:-translate-y-0.5 hover:opacity-100 hover:shadow-md active:scale-[.98] dark:ring-white/15' => $playing && !$isActive,
                     'cursor-default opacity-40 grayscale' => !$playing,
@@ -84,26 +87,28 @@
                     // Brak składu albo nie wszystkie pytania: bursztynowa plakietka z tym, czego brakuje.
                     $missing = !$ready ? __('No squad') : ($questions > 0 && $answered < $questions ? __('Questions :done/:all', ['done' => $answered, 'all' => $questions]) : null);
                 @endphp
-                <span class="flex w-full items-center justify-between gap-2">
-                    <span class="min-w-0 truncate text-sm font-semibold" title="{{ $entry['name'] }}">{{ $entry['name'] }}</span>
+                <span class="flex w-full items-start justify-between gap-2">
+                    <span class="line-clamp-2 min-h-[2lh] min-w-0 text-sm font-semibold leading-snug" title="{{ $entry['name'] }}">{{ $entry['name'] }}</span>
                     @if ($playing)
-                        <span @class([
-                            'flex shrink-0 items-center gap-1 rounded-full px-2 py-px text-[11px] font-bold uppercase tracking-wide',
+                        <span title="{{ $isActive ? __('Now setting') : ($missing ?: __('Set')) }}" @class([
+                            'flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-px text-[11px] font-bold uppercase tracking-wide [&>span]:hidden @min-[17rem]:[&>span]:inline',
                             'bg-white text-zinc-900' => $isActive,
                             'bg-amber-400 text-amber-950' => !$isActive && $missing,
                             'bg-black/25' => !$isActive && !$missing,
                         ])>
                             @if ($isActive)
-                                <x-ui.icon name="pencil" variant="micro" class="size-3" />{{ __('Now setting') }}
+                                <x-ui.icon name="pencil" variant="micro" class="size-3" /><span>{{ __('Now setting') }}</span>
                             @elseif ($missing)
-                                <x-ui.icon name="exclamation-circle" variant="micro" class="size-3" />{{ $missing }}
+                                <x-ui.icon name="exclamation-circle" variant="micro" class="size-3" /><span>{{ $missing }}</span>
                             @else
-                                <x-ui.icon name="check" variant="micro" class="size-3" />{{ __('Set') }}
+                                <x-ui.icon name="check" variant="micro" class="size-3" /><span>{{ __('Set') }}</span>
                             @endif
                         </span>
                     @endif
                 </span>
-                <span class="w-full truncate text-xs opacity-90">{{ $entry['status'] ?: '—' }}</span>
+                <span class="line-clamp-2 min-h-[2lh] w-full text-xs leading-snug opacity-90" title="{{ $entry['status'] }}">{{ $entry['status'] ?: '—' }}</span>
+                {{-- Odstęp: pola i pytania zawsze przy dole kafelka --}}
+                <span class="-mt-2 flex-1"></span>
                 @if ($playing)
                     {{-- Skład, suma doświadczenia w klubie gracza i kondycja (średnia kresek baterii wystawionych w chwili gwizdka) --}}
                     <span class="grid w-full grid-cols-3 gap-1.5 tabular-nums">
@@ -112,8 +117,8 @@
                             [__('Exp.'), 'star', \App\Support\ClubStats::experience($line['experience'] ?? 0)],
                             [__('Fitness'), 'battery', isset($line['fitness']) ? \App\Support\ClubStats::experience($line['fitness']).'/4' : '–'],
                         ] as [$statLabel, $statIcon, $statValue])
-                            <span class="min-w-0 rounded-lg bg-black/20 px-2 py-1.5">
-                                <span class="block truncate text-[11px] font-bold uppercase tracking-wide opacity-75">{{ $statLabel }}</span>
+                            <span class="min-w-0 rounded-lg bg-black/20 px-2 py-1.5" title="{{ $statLabel }}">
+                                <span class="hidden truncate text-[10.5px] font-bold uppercase opacity-75 @min-[16rem]:block">{{ $statLabel }}</span>
                                 <span class="flex items-center gap-1 text-sm font-bold">
                                     @if ($statIcon === 'battery')
                                         <x-battery :bars="isset($line['fitness']) ? (int) floor($line['fitness']) : 4" />
@@ -125,9 +130,15 @@
                             </span>
                         @endforeach
                     </span>
-                    @if ($questions)
+                    @if (! $questions)
+                        {{-- Sparing albo rozgrywki bez pytań: rząd tej samej wysokości, żeby pola stały jak w innych kafelkach --}}
+                        <span class="flex min-h-6 w-full items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider opacity-75">{{ __('Questions') }}</span>
+                            <span class="text-[11px] font-semibold opacity-70">{{ ($entry['friendly'] ?? false) ? __('not in friendlies') : '–' }}</span>
+                        </span>
+                    @else
                         {{-- Pytania: ikona na każde (miecze atak, tarcza obrona, znak zapytania bez odpowiedzi) --}}
-                        <span class="flex w-full items-center justify-between gap-2">
+                        <span class="flex min-h-6 w-full items-center justify-between gap-2">
                             <span class="text-[11px] font-bold uppercase tracking-wider opacity-75">{{ __('Questions') }}</span>
                             <span class="flex flex-wrap justify-end gap-1">
                                 @foreach ($line['questions'] as $side)
