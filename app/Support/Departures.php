@@ -183,18 +183,26 @@ final class Departures
     }
 
     /**
-     * Cofnięcie ostatniego odejścia (pomyłka w panelu): wpis znika razem z punktami „Weteranów”, zawodnik wraca
-     * na „dostępny” z doświadczeniem z poprzedniego pobytu. Zwraca false, gdy zawodnik nie ma odejścia.
+     * Cofnięcie ostatniego odejścia (pomyłka albo transfer, który nie doszedł do skutku): wpis znika razem z punktami
+     * „Weteranów”, zawodnik wraca na „dostępny” z doświadczeniem z poprzedniego pobytu. Z $author i $message każdy gracz,
+     * któremu zabieramy punkty, dostaje od gry wiadomość z wyjaśnieniem (Messages, z pushem; 23.12.2026).
+     * Zwraca liczbę powiadomionych graczy albo null, gdy zawodnik nie ma odejścia.
      */
-    public static function undo(LechPlayer $player): bool
+    public static function undo(LechPlayer $player, ?User $author = null, ?string $message = null): ?int
     {
         $departure = LechPlayerDeparture::where('lech_player_id', $player->id)->orderByDesc('departed_at')->first();
 
         if ($departure === null) {
-            return false;
+            return null;
         }
 
         $season = $departure->season;
+        $userIds = [];
+        foreach (array_keys(self::stintExperience($departure)) as $club) {
+            if ($club[0] === 'u') {
+                $userIds[] = (int) substr($club, 1);
+            }
+        }
 
         DB::transaction(function () use ($departure, $player): void {
             $departure->delete();
@@ -204,7 +212,24 @@ final class Departures
         self::forget();
         self::recount($season);
 
-        return true;
+        if ($author === null || blank($message)) {
+            return 0;
+        }
+
+        $subject = __(':player does not leave :club after all', ['player' => $player->name]);
+        $sent = 0;
+
+        foreach (User::whereIn('id', $userIds)->get() as $user) {
+            try {
+                Messages::startByAdmin($author, $user, is_string($subject) ? $subject : $player->name, (string) $message);
+                $sent++;
+            } catch (Throwable $e) {
+                // Błąd jednej wiadomości nie może zatrzymać cofnięcia.
+                report($e);
+            }
+        }
+
+        return $sent;
     }
 
     /**

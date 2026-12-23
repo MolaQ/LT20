@@ -50,6 +50,13 @@ new class extends Component {
 
     public ?int $undoId = null;
 
+    /** Wiadomość do graczy przy cofnięciu odejścia (domyślny tekst, admin może go zmienić). */
+    public string $undoMessage = '';
+
+    /** Zawodnik czekający na potwierdzenie odejścia (23.12.2026) i powód odejścia z okna potwierdzenia. */
+    public ?int $departId = null;
+    public string $departNote = '';
+
     public function mount(): void
     {
         $this->loadStatuses();
@@ -140,6 +147,14 @@ new class extends Component {
 
         $player = LechPlayer::findOrFail((int) $key);
         $status = PlayerStatus::from((string) $value);
+
+        // Odejście dopiero po potwierdzeniu w oknie (punkty Weteranów i push idą od razu), lista wraca do starego statusu.
+        if ($status === PlayerStatus::Departed && $player->status !== PlayerStatus::Departed) {
+            $this->statuses[$player->id] = $player->status->value;
+            $this->askDeparture($player, $player->status_note);
+
+            return;
+        }
         // Z listy bez powodu: niedostępny zachowuje dotychczasowy opis, powód i datę powrotu ustawia formularz.
         $this->applyStatus($player, $status, $player->status_note, $player->returns_on?->toDateString());
 
@@ -211,7 +226,13 @@ new class extends Component {
             $player->status = PlayerStatus::Available;
         }
         $player->save();
-        $this->applyStatus($player, PlayerStatus::from($this->status), $this->statusNote, $this->returnsOn);
+        $target = PlayerStatus::from($this->status);
+        // Odejście z formularza też wymaga potwierdzenia: zapisujemy resztę zmian, a status po potwierdzeniu w oknie.
+        $departing = $target === PlayerStatus::Departed && $player->status !== PlayerStatus::Departed;
+        if (! $departing) {
+            $this->applyStatus($player, $target, $this->statusNote, $this->returnsOn);
+        }
+        $note = $this->statusNote;
 
         Audit::log($before === [] ? 'lech_player.created' : 'lech_player.updated', null, $before, $player->only(['name', 'number']), $player->name);
 
@@ -220,6 +241,60 @@ new class extends Component {
         $this->loadStatuses();
         unset($this->players, $this->statusCounts);
         $this->dispatch('ui-toast', variant: 'success', text: __('Player saved.'));
+
+        if ($departing) {
+            $this->askDeparture($player, $note);
+        }
+    }
+
+    /* ==================================================================
+     | POTWIERDZENIE ODEJŚCIA (23.12.2026)
+     * ================================================================*/
+
+    private function askDeparture(LechPlayer $player, ?string $note): void
+    {
+        $this->departId = $player->id;
+        $this->departNote = (string) $note;
+        unset($this->departurePreview);
+        $this->dispatch('ui-sheet', name: 'confirm-departure');
+    }
+
+    /**
+     * Skutki odejścia, gdyby zawodnik odszedł teraz: ile klubów (gracze i boty) dostanie punkty Weteranów i ile razem.
+     *
+     * @return array{name: string, clubs: int, users: int, points: float}|null
+     */
+    #[Computed]
+    public function departurePreview(): ?array
+    {
+        $player = $this->departId ? LechPlayer::find($this->departId) : null;
+        if ($player === null) {
+            return null;
+        }
+
+        $clubs = Departures::stintExperience(new \App\Models\LechPlayerDeparture(['lech_player_id' => $player->id, 'departed_at' => now()]));
+
+        return [
+            'name' => $player->name,
+            'clubs' => count($clubs),
+            'users' => count(array_filter(array_keys($clubs), fn (string $club) => $club[0] === 'u')),
+            'points' => round(array_sum($clubs), 1),
+        ];
+    }
+
+    public function confirmDeparture(): void
+    {
+        $this->authorizeEdit();
+        $this->validate(['departNote' => ['nullable', 'string', 'max:120']], [], ['departNote' => __('Reason')]);
+        $player = LechPlayer::findOrFail((int) $this->departId);
+
+        $this->applyStatus($player, PlayerStatus::Departed, $this->departNote);
+
+        $this->dispatch('ui-sheet', name: 'confirm-departure', open: false);
+        $this->reset('departId', 'departNote');
+        $this->loadStatuses();
+        unset($this->players, $this->statusCounts);
+        $this->dispatch('ui-toast', variant: 'success', text: __('Status of :name: :status.', ['name' => $player->name, 'status' => PlayerStatus::Departed->label()]));
     }
 
     public function resetForm(): void
@@ -235,22 +310,28 @@ new class extends Component {
     public function confirmUndo(int $id): void
     {
         $this->authorizeEdit();
-        $this->undoId = LechPlayer::findOrFail($id)->id;
+        $player = LechPlayer::findOrFail($id);
+        $this->undoId = $player->id;
+        $this->undoMessage = __(':player does not leave :club after all: the transfer did not happen. We have undone his departure: the Veterans points for him have been removed from your Hall of Fame and his experience in your club is back as it was. Sorry for the confusion!', ['player' => $player->name]);
+        $this->resetValidation();
         $this->dispatch('ui-sheet', name: 'undo-departure');
     }
 
     public function undoDeparture(): void
     {
         $this->authorizeEdit();
+        $this->validate(['undoMessage' => ['required', 'string', 'min:10', 'max:2000']], [], ['undoMessage' => __('Message to the players')]);
         $player = LechPlayer::findOrFail((int) $this->undoId);
 
-        if (Departures::undo($player)) {
-            Audit::log('lech_player.departure_undone', null, ['status' => PlayerStatus::Departed->label()], ['status' => PlayerStatus::Available->label()], $player->name);
-            $this->dispatch('ui-toast', variant: 'success', text: __('Departure of :name undone.', ['name' => $player->name]));
+        // Gracze, którym zabieramy punkty, dostają od gry wiadomość z wyjaśnieniem (Wiadomości, z pushem).
+        $notified = Departures::undo($player, auth()->user(), $this->undoMessage);
+        if ($notified !== null) {
+            Audit::log('lech_player.departure_undone', null, ['status' => PlayerStatus::Departed->label()], ['status' => PlayerStatus::Available->label(), 'notified' => $notified], $player->name);
+            $this->dispatch('ui-toast', variant: 'success', text: __('Departure of :name undone. Players informed: :count.', ['name' => $player->name, 'count' => $notified]));
         }
 
         $this->dispatch('ui-sheet', name: 'undo-departure', open: false);
-        $this->reset('undoId');
+        $this->reset('undoId', 'undoMessage');
         $this->loadStatuses();
         unset($this->players, $this->statusCounts);
     }
@@ -465,10 +546,35 @@ new class extends Component {
         </form>
     </x-ui.modal>
 
-    <x-ui.modal name="undo-departure" class="w-full md:w-[28rem]">
+    {{-- Potwierdzenie odejścia (23.12.2026): skutki widać przed zapisem --}}
+    <x-ui.modal name="confirm-departure" class="w-full md:w-[30rem]" @close="$wire.set('departId', null)">
+        @php $preview = $this->departurePreview; @endphp
+        <form wire:submit="confirmDeparture" class="space-y-4">
+            <x-ui.heading size="lg">{{ __(':name leaves the club?', ['name' => $preview['name'] ?? '']) }}</x-ui.heading>
+            <x-ui.text>{{ __('After you confirm:') }}</x-ui.text>
+            <ul class="list-disc space-y-1 ps-5 text-sm text-ui-ink">
+                <li>{{ __('the experience he collected goes to the Hall of Fame as Veterans points: :clubs clubs, :points points in total,', ['clubs' => $preview['clubs'] ?? 0, 'points' => \App\Support\HallOfFame::format((float) ($preview['points'] ?? 0))]) }}</li>
+                <li>{{ __(':count players get a push notification about it right away (it cannot be taken back),', ['count' => $preview['users'] ?? 0]) }}</li>
+                <li>{{ __('he leaves the line-ups of matchdays before kickoff and his experience in the clubs starts from zero.') }}</li>
+            </ul>
+            <x-ui.input wire:model="departNote" :label="__('Reason')" maxlength="120" :placeholder="__('e.g. sold to Celtic, end of career')" />
+            <x-ui.text class="text-xs">{{ __('If the transfer falls through, use Undo departure next to the player: the points disappear and the players get a message explaining why.') }}</x-ui.text>
+            <div class="flex justify-end gap-2">
+                <x-ui.modal.close>
+                    <x-ui.btn variant="ghost" type="button">{{ __('Cancel') }}</x-ui.btn>
+                </x-ui.modal.close>
+                <x-ui.btn variant="danger" type="submit">{{ __('Confirm departure') }}</x-ui.btn>
+            </div>
+        </form>
+    </x-ui.modal>
+
+    <x-ui.modal name="undo-departure" class="w-full md:w-[30rem]">
         <div class="space-y-4">
             <x-ui.heading size="lg">{{ __('Undo departure') }}</x-ui.heading>
-            <x-ui.text>{{ __('Use it only for a mistake: the Veterans points from this departure disappear from the Hall of Fame and the player is available again with the experience he had. A player who really comes back should get the status Available instead: his points stay and he collects experience from zero.') }}</x-ui.text>
+            <x-ui.text>{{ __('Use it for a mistake or a transfer that fell through: the Veterans points from this departure disappear from the Hall of Fame and the player is available again with the experience he had. A player who comes back after a real spell elsewhere should get the status Available instead: his points stay and he collects experience from zero.') }}</x-ui.text>
+            <x-ui.textarea wire:model="undoMessage" rows="5" maxlength="2000" :label="__('Message to the players')" />
+            <x-ui.error name="undoMessage" />
+            <x-ui.text class="text-xs">{{ __('Every player who got Veterans points for him receives it in Messages (with a push), so they know why the points are gone.') }}</x-ui.text>
             <div class="flex justify-end gap-2">
                 <x-ui.modal.close>
                     <x-ui.btn variant="ghost">{{ __('Cancel') }}</x-ui.btn>
