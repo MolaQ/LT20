@@ -4929,5 +4929,18 @@
     "Undone :count answer.|Undone :count answers.": "Cofnięto :count odpowiedź.|Cofnięto :count odpowiedzi.|Cofnięto :count odpowiedzi.",
     "Restored :count answer.|Restored :count answers.": "Przywrócono :count odpowiedź.|Przywrócono :count odpowiedzi.|Przywrócono :count odpowiedzi.",
     "Restored :back of :all answers.": "Przywrócono :back z :all odpowiedzi.",
-    "No answers to undo.": "Nie ma odpowiedzi do cofnięcia."
+    "No answers to undo.": "Nie ma odpowiedzi do cofnięcia.",
+    ":player does not leave :club after all": ":player jednak nie odchodzi z :club_gen",
+    ":player does not leave :club after all: the transfer did not happen. We have undone his departure: the Veterans points for him have been removed from your Hall of Fame and his experience in your club is back as it was. Sorry for the confusion!": ":player jednak nie odchodzi z :club_gen: transfer nie doszedł do skutku. Cofnęliśmy jego odejście: punkty Weteranów za niego zniknęły z Twojej Hall of Fame, a jego doświadczenie w Twoim klubie wróciło do poprzedniego stanu. Przepraszamy za zamieszanie!",
+    "Message to the players": "Wiadomość do graczy",
+    "Departure of :name undone. Players informed: :count.": "Cofnięto odejście: :name. Powiadomieni gracze: :count.",
+    "Use it for a mistake or a transfer that fell through: the Veterans points from this departure disappear from the Hall of Fame and the player is available again with the experience he had. A player who comes back after a real spell elsewhere should get the status Available instead: his points stay and he collects experience from zero.": "Na pomyłkę albo transfer, który nie doszedł do skutku: punkty Weteranów z tego odejścia znikną z Hall of Fame, a zawodnik wróci jako dostępny z dotychczasowym doświadczeniem. Zawodnikowi, który wraca po prawdziwym pobycie w innym klubie, ustaw po prostu status „Dostępny”: punkty zostaną, a doświadczenie zbiera od zera.",
+    "Every player who got Veterans points for him receives it in Messages (with a push), so they know why the points are gone.": "Każdy gracz, który dostał za niego punkty Weteranów, otrzyma ją w Wiadomościach (z pushem), żeby wiedział, dlaczego punkty zniknęły.",
+    ":name leaves the club?": ":name odchodzi z klubu?",
+    "After you confirm:": "Po potwierdzeniu:",
+    "the experience he collected goes to the Hall of Fame as Veterans points: :clubs clubs, :points points in total,": "doświadczenie, które zebrał, trafi do Hall of Fame jako punkty Weteranów: klubów :clubs, razem :points pkt,",
+    ":count players get a push notification about it right away (it cannot be taken back),": "graczy z pushem od razu: :count (powiadomienia nie da się cofnąć),",
+    "he leaves the line-ups of matchdays before kickoff and his experience in the clubs starts from zero.": "wypadnie ze składów kolejek przed gwizdkiem, a jego doświadczenie w klubach zacznie się od zera.",
+    "If the transfer falls through, use Undo departure next to the player: the points disappear and the players get a message explaining why.": "Jeśli transfer nie dojdzie do skutku, użyj „Cofnij odejście” przy zawodniku: punkty znikną, a gracze dostaną wiadomość z wyjaśnieniem.",
+    "Confirm departure": "Potwierdź odejście"
 }

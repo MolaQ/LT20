@@ -3,6 +3,7 @@
 use App\Enums\MatchdayStatus;
 use App\Enums\PlayerStatus;
 use App\Enums\SeasonStatus;
+use App\Models\Conversation;
 use App\Models\DesignatedPlayer;
 use App\Models\HallOfFameAward;
 use App\Models\LechPlayer;
@@ -69,7 +70,7 @@ test('undoing a departure removes its Veterans points and the player is availabl
     [$user, , $player] = departureSetup();
 
     Departures::depart($player);
-    expect(Departures::undo($player))->toBeTrue();
+    expect(Departures::undo($player))->toBe(0);
 
     expect(HallOfFameAward::where('kind', Departures::KIND)->count())->toBe(0)
         ->and($player->fresh()->status)->toBe(PlayerStatus::Available)
@@ -83,4 +84,14 @@ test('an unavailable player is back on his return date', function () {
     expect(Departures::returnDue())->toBe(1)
         ->and($player->fresh()->status)->toBe(PlayerStatus::Available)
         ->and($player->fresh()->status_note)->toBeNull();
+});
+
+test('undoing a departure sends the explanation to every player who lost points', function () {
+    [$user, , $player] = departureSetup();
+    $admin = User::factory()->create();
+
+    Departures::depart($player);
+
+    expect(Departures::undo($player, $admin, 'Transfer nie doszedł do skutku.'))->toBe(1)
+        ->and(Conversation::where('user_id', $user->id)->count())->toBe(1);
 });
