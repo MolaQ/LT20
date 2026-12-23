@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\MatchdayStatus;
+use App\Enums\RoleName;
 use App\Enums\SeasonStatus;
 use App\Models\Matchday;
 use App\Models\Season;
@@ -9,7 +10,9 @@ use App\Models\Tip;
 use App\Models\User;
 use App\Notifications\PushMessage;
 use App\Support\Push;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Spatie\Permission\Models\Role;
 
 // Powiadomienia push: otwarcie typowania i przypomnienie idą raz, tylko do graczy z listy sezonu z subskrypcją,
 // przypomnienie tylko do tych bez typu, a wyłączony rodzaj nie przychodzi.
@@ -29,8 +32,11 @@ function pushSetup(int $hoursToKickoff = 48): array
         'status' => MatchdayStatus::Planned->value,
     ]);
 
+    // Gracze z prawem gry (rola User): przypomnienia o typie nie idą do kont bez roli, zbanowanych ani nieaktywnych.
+    Role::findOrCreate(RoleName::User->value, 'web');
     $users = collect(range(1, 3))->map(function (int $i) use ($season) {
         $user = User::factory()->create();
+        $user->assignRole(RoleName::User->value);
         SeasonTeam::create(['season_id' => $season->id, 'position' => $i, 'user_id' => $user->id]);
         $user->updatePushSubscription('https://push.example/'.$i, 'key', 'token', 'aes128gcm');
 
@@ -101,6 +107,19 @@ test('the day-before reminder goes once to players without a tip', function () {
     Notification::assertSentToTimes($users[0], PushMessage::class, 1);
     Notification::assertSentToTimes($users[1], PushMessage::class, 1);
     Notification::assertSentToTimes($users[2], PushMessage::class, 2);
+});
+
+test('reminders about a missing tip skip banned players and are recorded for the statistics', function () {
+    [$matchday, $users] = pushSetup(hoursToKickoff: 1);
+    Role::findOrCreate(RoleName::Banned->value, 'web');
+    $users[2]->assignRole(RoleName::Banned->value);
+
+    // Ostatni dzwonek: otwarcie dla trzech, przypomnienie tylko dla dwóch bez bana.
+    expect(Push::tick())->toBe(5);
+
+    Notification::assertSentToTimes($users[2], PushMessage::class, 1);
+    expect(DB::table('matchday_push_reminders')->where('matchday_id', $matchday->id)->where('kind', 'reminder')->pluck('user_id')->map(fn ($id) => (int) $id)->sort()->values()->all())
+        ->toBe([$users[0]->id, $users[1]->id]);
 });
 
 test('the home page invites logged-in players to turn notifications on', function () {
