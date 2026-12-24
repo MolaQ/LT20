@@ -38,6 +38,10 @@
                 'post' => filled($post) ? (string) $post : null,
                 'steps' => __('Copy the image and paste it wherever you like: a post on X or Facebook, a WhatsApp message (Ctrl+V; on a phone hold and choose Paste). Then copy the text below.'),
             ];
+            // Oznaczenia graczy na X (2.4.132): limit z kolejki publikacji; loginy w grafice ma tylko Admin (App\Support\XAccounts).
+            if (\App\Support\XAccounts::forViewer()) {
+                $labels['maxMentions'] = \App\Support\XAccounts::maxMentions();
+            }
             // Administrator z podłączoną stroną na Facebooku (App\Support\Facebook): przycisk „Opublikuj na Facebooku”.
             if (auth()->user()->hasRole('Admin') && \App\Support\Facebook::connected()) {
                 $labels += [

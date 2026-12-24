@@ -29,19 +29,24 @@
     @php
         // Grafika: wiersz na kolejkę do ostatniej, w której jest mecz (albo do odpadnięcia), bez pustego ogona sezonu.
         $graphicRounds = [];
+        $ownerTeam = null;
         try {
         $lastStage = max(array_merge([1], array_keys(array_filter($path ?? [], fn ($list) => count($list) > 0))));
         foreach (range(1, max($lastStage, min($rounds, $current ?? 1))) as $stage) {
             $graphicRounds[] = [
                 'label' => $stageLabel($stage),
-                'matches' => collect($path[$stage] ?? [])->map(function ($fx) use ($entryId) {
+                'matches' => collect($path[$stage] ?? [])->map(function ($fx) use ($entryId, &$ownerTeam) {
                     $home = $fx->home_entry_id === $entryId;
+                    // Drużyna gracza do oznaczenia na X (2.4.132, x-matches-graphic owner).
+                    $ownerTeam ??= ($home ? $fx->home : $fx->away)?->seasonTeam;
                     $mine = $home ? $fx->home_goals : $fx->away_goals;
                     $theirs = $home ? $fx->away_goals : $fx->home_goals;
-                    $rival = $fx->isBye() ? \App\Models\Fixture::virtualOpponent() : (($home ? $fx->away : $fx->home)?->seasonTeam?->name ?? __('Opponent not known yet'));
+                    $rivalTeam = $fx->isBye() ? null : ($home ? $fx->away : $fx->home)?->seasonTeam;
+                    $rival = $fx->isBye() ? \App\Models\Fixture::virtualOpponent() : ($rivalTeam?->name ?? __('Opponent not known yet'));
 
                     return [
                         'rival' => $rival,
+                        'rival_team' => $rivalTeam,
                         'score' => $fx->isPlayed() ? $mine . ':' . $theirs : null,
                         'outcome' => match (true) {
                             ! $fx->isPlayed() => null,
@@ -62,7 +67,7 @@
     @endphp
     @if ($graphicRounds !== [])
     <x-matches-graphic id="my-matches-graphic" :title="$competitionName ?? $title" :team="$teamName ?? ''" :status="$status"
-        :color-key="$colorKey ?? 'league_1'" :rounds="$graphicRounds" :per-round="$perRound" />
+        :color-key="$colorKey ?? 'league_1'" :rounds="$graphicRounds" :per-round="$perRound" :owner="$ownerTeam" />
     @endif
     {{-- Pasek przesuwany w bok bez suwaka (palcem albo strzałkami), wybrana kolejka przewinięta na środek --}}
     <x-ui.scroller class="relative p-4" wire:key="path-scroll-{{ $current ?? 0 }}"
