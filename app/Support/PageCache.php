@@ -19,7 +19,11 @@ class PageCache
     /** Domyślny czas życia wpisu w sekundach (zabezpieczenie, gdyby jakaś zmiana ominęła flush). */
     public const TTL = 600;
 
-    /** Wersja odczytana w tym żądaniu (['v' => int]); strona czyta kilkadziesiąt wpisów, a wersja to jedno zapytanie (24.12.2026). */
+    /**
+     * Wersja odczytana w tym żądaniu; strona czyta kilkadziesiąt wpisów, a wersja to jedno zapytanie (24.12.2026).
+     *
+     * @var array{v?: int}
+     */
     private static array $memo = [];
 
     /**
