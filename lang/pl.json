@@ -5017,12 +5017,12 @@
     "Bot in #LechTYPER": "Bot w :game_name",
     ":competition, matchday :number · :season": ":competition, kolejka :number · :season",
     "Table and matches": "Tabela i mecze",
-    "Lech match: :match.": "Mecz Lecha: :match.",
+    "Lech match: :match.": "Mecz :club_gen: :match.",
     "Next match: :match.": "Najbliższy mecz: :match.",
     "Last match: :match.": "Ostatni mecz: :match.",
-    "Tip the score, pick your squad of Lech players and play in leagues and cups with other fans. Free.": "Wytypuj wynik, wybierz skład z piłkarzy Lecha i graj w ligach i pucharach z innymi kibicami. Za darmo.",
-    ":team – club in the Lech Poznań predictor": ":team – klub w typerze Lecha Poznań",
-    ":team – bot in the Lech Poznań predictor": ":team – bot w typerze Lecha Poznań",
-    ":team – club in #LechTYPER, the Lech Poznań predictor. League: :league (:season). Trophies, Hall of Fame points and season history.": ":team – klub w :game_name, typerze Lecha Poznań. Liga: :league (:season). Trofea, punkty Hall of Fame i historia sezonów.",
-    ":team – bot in #LechTYPER, the Lech Poznań predictor. League: :league (:season).": ":team – bot w :game_name, typerze Lecha Poznań. Liga: :league (:season)."
+    "Tip the score, pick your squad of Lech players and play in leagues and cups with other fans. Free.": "Wytypuj wynik, wybierz skład z piłkarzy :club_gen i graj w ligach i pucharach z innymi kibicami. Za darmo.",
+    ":team – club in the Lech Poznań predictor": ":team – klub w typerze :club_full_gen",
+    ":team – bot in the Lech Poznań predictor": ":team – bot w typerze :club_full_gen",
+    ":team – club in #LechTYPER, the Lech Poznań predictor. League: :league (:season). Trophies, Hall of Fame points and season history.": ":team – klub w :game_name, typerze :club_full_gen. Liga: :league (:season). Trofea, punkty Hall of Fame i historia sezonów.",
+    ":team – bot in #LechTYPER, the Lech Poznań predictor. League: :league (:season).": ":team – bot w :game_name, typerze :club_full_gen. Liga: :league (:season)."
 }
