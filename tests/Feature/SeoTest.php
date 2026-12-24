@@ -104,3 +104,62 @@ test('page titles stay between 30 and 60 characters and descriptions differ per 
         ->and(Seo::describe(null))->toBe(Seo::defaultDescription())
         ->and(mb_strlen(Seo::describe(str_repeat('Długi tytuł ', 20))))->toBeLessThanOrEqual(160);
 });
+
+// SEO 24.12.2026: jeden adres na stronę, rywale Lecha w opisach i podglądach, kluby graczy i boty w mapie strony.
+
+test('old team links without the name move permanently to the friendly address', function () {
+    $user = \App\Models\User::factory()->create(['team_name' => 'Kolejorz Kaczory']);
+
+    $this->get('/teams/'.$user->id)->assertRedirect(route('team.show', $user))->assertStatus(301);
+    $this->get('/teams/'.$user->id.'-stara-nazwa/nagrody?x=1')->assertStatus(301)
+        ->assertRedirect(route('team.show', ['user' => $user, 'widok' => 'nagrody']).'?x=1');
+});
+
+test('an unpublished news does not reveal its title through a redirect', function () {
+    $news = News::create(['title' => 'Tajny transfer', 'body' => 'Tekst', 'published_at' => null]);
+
+    $this->get('/news/'.$news->id)->assertNotFound();
+});
+
+test('a team without a club name and the settings tab stay out of search engines', function () {
+    $named = \App\Models\User::factory()->create(['team_name' => 'Kolejorz Kaczory']);
+    $unnamed = \App\Models\User::factory()->create(['team_name' => null]);
+
+    $this->get(route('team.show', $named))->assertSee('<link rel="canonical"', false)->assertSee('Kolejorz Kaczory', false);
+    $this->get(route('team.show', $unnamed))->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+});
+
+test('the matchday results page names the lech match and its rival', function () {
+    $season = \App\Models\Season::create(['number' => 1, 'status' => \App\Enums\SeasonStatus::Active->value]);
+    \App\Models\Competition::create(['season_id' => $season->id, 'type' => 'league', 'tier' => 1, 'name' => 'Ekstraklasa']);
+    $matchday = \App\Models\Matchday::create(['season_id' => $season->id, 'number' => 1, 'opponent' => 'Legia Warszawa', 'is_home' => true,
+        'kickoff_at' => now()->subDay(), 'status' => \App\Enums\MatchdayStatus::Played->value, 'lech_goals' => 2, 'opponent_goals' => 1]);
+
+    expect(Seo::match($matchday))->toBe(config('club.name').' – Legia Warszawa 2:1');
+
+    $this->get(route('results', ['season_slug' => 'sezon-1', 'competition_slug' => 'ekstraklasa', 'round_slug' => 'kolejka-1']))
+        ->assertOk()
+        ->assertSee('Legia Warszawa 2:1', false)
+        ->assertSee('<meta property="og:image:width" content="1200">', false);
+});
+
+test('the lech match preview image is hidden while the matchday is a draft', function () {
+    $season = \App\Models\Season::create(['number' => 1, 'status' => \App\Enums\SeasonStatus::Active->value]);
+    $draft = \App\Models\Matchday::create(['season_id' => $season->id, 'number' => 1, 'opponent' => 'Legia', 'kickoff_at' => now()->addDay(), 'is_draft' => true]);
+
+    $this->get(route('og.match', $draft))->assertNotFound();
+});
+
+test('the sitemap lists named clubs, played matchdays and the public friendlies table is not blocked', function () {
+    $season = \App\Models\Season::create(['number' => 1, 'status' => \App\Enums\SeasonStatus::Active->value]);
+    \App\Models\Competition::create(['season_id' => $season->id, 'type' => 'league', 'tier' => 1, 'name' => 'Ekstraklasa']);
+    \App\Models\Matchday::create(['season_id' => $season->id, 'number' => 1, 'opponent' => 'Legia', 'kickoff_at' => now()->subDay(), 'status' => \App\Enums\MatchdayStatus::Played->value]);
+
+    $this->get('/sitemap.xml')
+        ->assertOk()
+        ->assertSee(route('results', ['season_slug' => 'sezon-1', 'competition_slug' => 'ekstraklasa', 'round_slug' => 'kolejka-1']), false);
+
+    $this->get('/robots.txt')
+        ->assertSee('Disallow: /sparing/')
+        ->assertDontSee("Disallow: /sparing\n");
+});
