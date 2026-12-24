@@ -572,7 +572,7 @@ new class extends Component {
                                     class="grid size-9 shrink-0 place-items-center rounded-lg text-ui-muted transition hover:bg-ui-raised hover:text-ui-ink"><x-ui.icon name="pencil-square" variant="micro" /></button>
                             @endif
                         </div>
-                        <div class="grid grid-cols-4 gap-1 sm:flex">
+                        <div class="grid grid-cols-2 gap-1 sm:flex">
                             @foreach (['yes' => __('Yes'), 'no' => __('No'), 'void' => __('Voided'), '' => __('Not yet')] as $value => $label)
                                 <button type="button" wire:click="settle({{ $question->id }}, '{{ $value }}')" @disabled(!$canEdit)
                                     class="{{ $state === $value ? 'bg-club text-club-ink' : 'bg-ui-raised' }} min-h-10 rounded-lg px-1 py-1 text-xs font-bold leading-tight sm:min-h-9 sm:px-2.5">{{ $label }}</button>
