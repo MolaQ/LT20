@@ -575,7 +575,7 @@ new class extends Component {
                         <div class="grid grid-cols-4 gap-1 sm:flex">
                             @foreach (['yes' => __('Yes'), 'no' => __('No'), 'void' => __('Voided'), '' => __('Not yet')] as $value => $label)
                                 <button type="button" wire:click="settle({{ $question->id }}, '{{ $value }}')" @disabled(!$canEdit)
-                                    class="{{ $state === $value ? 'bg-club text-club-ink' : 'bg-ui-raised' }} min-h-9 rounded-lg px-2.5 py-1 text-xs font-bold">{{ $label }}</button>
+                                    class="{{ $state === $value ? 'bg-club text-club-ink' : 'bg-ui-raised' }} min-h-10 rounded-lg px-1 py-1 text-xs font-bold leading-tight sm:min-h-9 sm:px-2.5">{{ $label }}</button>
                             @endforeach
                         </div>
                     </div>
@@ -592,8 +592,19 @@ new class extends Component {
             @endif
         </x-ui.card>
 
-        <x-ui.card class="space-y-3">
-            <x-ui.heading>{{ __('Question bank') }}</x-ui.heading>
+        {{-- Bank (24.12.2026): szukajka i kategorie zwijane na telefonie (88 pytań to było ~8 ekranów przewijania).
+             Stan szukania i otwarcia trzyma Alpine, więc klik w pytanie (przerysowanie Livewire) go nie gubi. --}}
+        <x-ui.card>
+          <div class="space-y-3" x-data="{ q: '', all: window.matchMedia('(min-width: 768px)').matches, hit(t) { const n = this.q.trim().toLowerCase(); return ! n || t.includes(n) } }">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <x-ui.heading>{{ __('Question bank') }}</x-ui.heading>
+                <label class="relative block w-full sm:w-64">
+                    <span class="sr-only">{{ __('Search questions') }}</span>
+                    <x-ui.icon name="magnifying-glass" variant="mini" class="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-ui-muted" />
+                    <input type="search" x-model="q" placeholder="{{ __('Search questions') }}" autocomplete="off"
+                        class="w-full rounded-xl border border-ui-line bg-ui-surface py-2 ps-8 pe-3 text-sm focus:border-club focus:outline-none">
+                </label>
+            </div>
             @php($chosen = $this->questions->pluck('question_template_id')->all())
             @php($elsewhere = $this->allQuestions->where('score_set', '!=', $set)->pluck('score_set', 'question_template_id'))
             {{-- Kategorie zajęte w tym zestawie: w ich grupie kolejne pytanie da się dodać, ale grupa jest przygaszona --}}
@@ -601,17 +612,20 @@ new class extends Component {
             <div class="grid gap-3 md:grid-cols-2">
                 @foreach ($this->bankGroups as $categoryName => $group)
                     @php($covered = $categoryName !== '' && in_array(mb_strtolower($categoryName), $setCategories, true))
-                    <section class="{{ $covered ? 'opacity-70' : '' }} rounded-xl border border-ui-line p-3 transition" wire:key="qcat-{{ md5($categoryName) }}">
-                        <header class="mb-2 flex items-center justify-between gap-2">
+                    @php($groupTexts = $group->map(fn ($t) => mb_strtolower($t->text.' '.$categoryName))->values()->all())
+                    <section class="{{ $covered ? 'opacity-70' : '' }} rounded-xl border border-ui-line p-3 transition" wire:key="qcat-{{ md5($categoryName) }}"
+                        x-data="{ open: all }" x-show="@js($groupTexts).some((t) => hit(t))">
+                        <button type="button" class="flex w-full items-center justify-between gap-2 text-start" x-on:click="open = ! open" x-bind:aria-expanded="open || q !== ''">
                             <span class="text-xs font-bold uppercase tracking-wide text-ui-muted">{{ $categoryName !== '' ? $categoryName : __('No category') }}</span>
                             <span class="flex items-center gap-2 text-[11px] text-ui-muted">
                                 @if ($covered)
                                     <span class="rounded-full bg-club/15 px-2 py-0.5 font-semibold text-club">{{ __('In this set') }}</span>
                                 @endif
                                 <span class="tabular-nums">{{ $group->count() }}</span>
+                                <x-ui.icon name="chevron-down" variant="micro" class="size-4 transition" x-bind:class="(open || q !== '') && 'rotate-180'" />
                             </span>
-                        </header>
-                        <div class="flex flex-wrap gap-2">
+                        </button>
+                        <div class="mt-2 flex flex-wrap gap-2" x-show="open || q !== ''">
                             @foreach ($group as $template)
                             @php($otherSet = $elsewhere->get($template->id))
                             @php($picked = in_array($template->id, $chosen))
@@ -619,7 +633,7 @@ new class extends Component {
                                 <div class="basis-full" wire:key="qt-edit-{{ $template->id }}">@include('partials.question-edit-form')</div>
                             @else
                                 {{-- Kafelek: klik dodaje do zestawu albo zdejmuje, ołówek obok poprawia treść w miejscu --}}
-                                <span class="group inline-flex" wire:key="qt-{{ $template->id }}">
+                                <span class="group inline-flex" wire:key="qt-{{ $template->id }}" x-show="hit(@js(mb_strtolower($template->text.' '.$categoryName)))">
                                     <button type="button" wire:click="toggleTemplate({{ $template->id }})" @disabled(!$canEdit || $otherSet)
                                         class="{{ $picked ? 'border-lech-700 bg-club text-club-ink' : ($otherSet ? 'cursor-not-allowed border-dashed border-ui-line opacity-50' : 'border-zinc-300 hover:border-lech-500 dark:border-zinc-600') }} {{ $canEdit ? 'rounded-s-xl border-e-0' : 'rounded-xl' }} border py-2 ps-3 pe-2 text-start text-sm transition">
                                         {{ $template->text }}
@@ -648,13 +662,14 @@ new class extends Component {
                         </div>
                     </section>
                 @endforeach
+                <p x-show="q !== '' && ! @js($this->bankGroups->flatMap(fn ($g, $c) => $g->map(fn ($t) => mb_strtolower($t->text.' '.$c)))->values()->all()).some((t) => hit(t))" x-cloak class="text-sm text-ui-muted md:col-span-2">{{ __('No question matches the search.') }}</p>
             </div>
 
             @if ($canEdit)
                 <form wire:submit="addTemplate" class="flex flex-wrap gap-2">
                     <x-ui.input wire:model="newText" :placeholder="__('New yes/no question, e.g. Will Lech score first?')" class="min-w-60 flex-1" />
-                    <x-ui.input wire:model="newCategory" list="question-categories" :placeholder="__('Category')" class="w-44" />
-                    <x-ui.select wire:model="newStage" class="w-48" :aria-label="__('Settled at')">
+                    <x-ui.input wire:model="newCategory" list="question-categories" :placeholder="__('Category')" class="w-44 max-sm:w-full" />
+                    <x-ui.select wire:model="newStage" class="w-48 max-sm:flex-1" :aria-label="__('Settled at')">
                         @foreach (\App\Support\Questions::STAGES as $stageOption)
                             <x-ui.select.option value="{{ $stageOption }}">{{ __('Settled at') }}: {{ \App\Support\Questions::stageLabel($stageOption) }}</x-ui.select.option>
                         @endforeach
@@ -750,6 +765,7 @@ new class extends Component {
                     </div>
                 </div>
             @endif
+          </div>
         </x-ui.card>
     @endif
 </div>

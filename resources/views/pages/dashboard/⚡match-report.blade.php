@@ -689,7 +689,7 @@ new class extends Component {
             ]);
         @endphp
         <div x-data="{ tab: '{{ $appearances->isEmpty() ? 'squad' : 'events' }}' }">
-        <div class="grid gap-3 lg:grid-cols-3 lg:grid-rows-[auto_auto_1fr] lg:gap-x-6 lg:gap-y-0">
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-3 lg:grid-rows-[auto_auto_1fr] lg:gap-x-6 lg:gap-y-0">
             {{-- 1/3: wynik (na komputerze cała wysokość po lewej), 2/3: zakładki --}}
             <div class="contents">
                 <div class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm max-lg:order-1 max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:self-start">
@@ -843,22 +843,20 @@ new class extends Component {
                 {{-- Telefon: zakładki pod wynikiem, przyklejone do góry przy przewijaniu --}}
                 {{-- 08.12.2026: na telefonie wynik z +/− jedzie razem z zakładkami, więc gol wpisuje się z każdej zakładki bez przewijania do góry --}}
                 <nav class="sticky top-0 z-20 -mx-1 space-y-1 rounded-2xl bg-ui-bg/90 p-1 backdrop-blur max-lg:order-2 lg:hidden" aria-label="{{ __('Match report') }}">
-                    <div class="flex items-center justify-center gap-2 rounded-xl border border-ui-line bg-ui-surface px-2 py-1.5">
+                    {{-- Mini tablica wyniku (24.12.2026): nazwa nad przyciskami, bo w jednym rzędzie z nazwami nie mieściła się na 360–390 px i rozpychała stronę w bok. --}}
+                    <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 rounded-xl border border-ui-line bg-ui-surface px-2 py-1.5">
                         @foreach ($boardSides as $side => $team)
                             @if (! $loop->first)
-                                <span class="text-xl font-black text-zinc-400">:</span>
+                                <span class="self-end pb-2 text-xl font-black text-zinc-400">:</span>
                             @endif
                             @php $miniGoals = $side === 'lech' ? $match->lech_goals : $match->opponent_goals; @endphp
-                            <div class="flex min-w-0 items-center gap-1" wire:key="mini-{{ $side }}">
-                                @if ($loop->first)
-                                    <span class="max-w-20 truncate text-xs font-bold">{{ $team }}</span>
-                                @endif
-                                <button type="button" wire:click="bump('{{ $side }}', -1)" @disabled(!$editable || !$miniGoals) class="grid size-9 place-items-center rounded-lg border border-ui-line text-lg font-black text-club disabled:opacity-30" aria-label="{{ __('One goal less') }}">−</button>
-                                <span class="lech-banner grid h-10 w-10 place-items-center rounded-xl text-2xl font-black tabular-nums">{{ $miniGoals ?? 0 }}</span>
-                                <button type="button" wire:click="bump('{{ $side }}', 1)" @disabled(!$editable) class="grid size-9 place-items-center rounded-lg border border-club/40 bg-club/10 text-lg font-black text-club disabled:opacity-30" aria-label="{{ __('One goal more') }}">+</button>
-                                @if ($loop->last)
-                                    <span class="max-w-20 truncate text-xs font-bold">{{ $team }}</span>
-                                @endif
+                            <div class="flex min-w-0 flex-col items-center gap-0.5" wire:key="mini-{{ $side }}">
+                                <span class="max-w-full truncate text-[11px] font-bold leading-tight text-ui-muted">{{ $team }}</span>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" wire:click="bump('{{ $side }}', -1)" @disabled(!$editable || !$miniGoals) class="grid size-9 place-items-center rounded-lg border border-ui-line text-lg font-black text-club disabled:opacity-30" aria-label="{{ __('One goal less') }}">−</button>
+                                    <span class="lech-banner grid h-10 w-10 place-items-center rounded-xl text-2xl font-black tabular-nums">{{ $miniGoals ?? 0 }}</span>
+                                    <button type="button" wire:click="bump('{{ $side }}', 1)" @disabled(!$editable) class="grid size-9 place-items-center rounded-lg border border-club/40 bg-club/10 text-lg font-black text-club disabled:opacity-30" aria-label="{{ __('One goal more') }}">+</button>
+                                </div>
                             </div>
                         @endforeach
                     </div>
@@ -1033,11 +1031,12 @@ new class extends Component {
                                         <button type="button" wire:click="togglePlayer({{ $player->id }})" @disabled(!$lineupEditable)
                                             class="{{ $a ? 'border-lech-600 bg-lech-50 font-semibold text-lech-900 dark:bg-lech-500/10 dark:text-lech-100' : 'border-transparent text-ui-ink hover:bg-ui-raised' }} flex w-full items-center gap-2 border-l-4 px-2 py-2.5 text-left text-sm transition disabled:cursor-default lg:py-1.5">
                                             <span class="w-5 shrink-0 text-right text-xs tabular-nums text-zinc-400">{{ $player->number }}</span>
-                                            <span class="min-w-0 flex-1 truncate">{{ $player->name }}</span>
+                                            {{-- Telefon (24.12.2026): pełne nazwisko w dwóch liniach zamiast „Wojciech …”, doświadczenie od sm wzwyż. --}}
+                                            <span class="min-w-0 flex-1 leading-tight [overflow-wrap:anywhere] lg:truncate">{{ $player->name }}</span>
                                             @if ($a)
                                                 <span class="{{ $a->started ? 'bg-club text-club-ink' : 'bg-zinc-300 text-zinc-800 dark:bg-zinc-600 dark:text-white' }} w-6 shrink-0 rounded text-center text-[10px] font-bold leading-4">{{ $a->started ? __('XI') : __('Sub') }}</span>
                                             @else
-                                                <span class="w-8 shrink-0 text-right text-[11px] tabular-nums text-zinc-400" title="{{ __('Experience') }}">{{ \App\Support\ClubStats::experience($totals[$player->id] ?? 0) }}</span>
+                                                <span class="w-8 shrink-0 text-right text-[11px] tabular-nums text-zinc-400 max-sm:hidden" title="{{ __('Experience') }}">{{ \App\Support\ClubStats::experience($totals[$player->id] ?? 0) }}</span>
                                             @endif
                                         </button>
                                     </li>

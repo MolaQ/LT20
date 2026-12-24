@@ -110,8 +110,18 @@ final class AdminAlerts
             }
 
             // Szkic przed pierwszym gwizdkiem: gracze go nie widzą, trzeba ułożyć pytania i opublikować.
+            // Tylko najbliższy szkic (24.12.2026): kilka szkiców naprzód to normalny stan, więc jedno powiadomienie
+            // z liczbą pozostałych zamiast osobnego dla każdej kolejki; link otwiera kreator na tej kolejce.
             if ($matchday->is_draft && ! $played && ! $started) {
-                $alerts[] = self::alert(self::WARNING, 'megaphone', __(':matchday: publish the draft', ['matchday' => $label]), __('Players do not see the matchday and cannot tip until you publish it.'), 'dashboard.matchday-wizard');
+                $drafts = $matchdays->filter(fn ($m) => $m->is_draft && $m->status !== MatchdayStatus::Played && ! ($m->kickoff_at && now()->gte($m->kickoff_at)));
+                if ($drafts->first()?->is($matchday)) {
+                    $others = $drafts->count() - 1;
+                    $detail = __('Players do not see the matchday and cannot tip until you publish it.');
+                    if ($others > 0) {
+                        $detail .= ' '.trans_choice(':count more matchday is still a draft.|:count more matchdays are still drafts.', $others, ['count' => $others]);
+                    }
+                    $alerts[] = self::alert(self::WARNING, 'megaphone', __(':matchday: publish the draft', ['matchday' => $label]), $detail, 'dashboard.matchday-wizard', ['kolejka' => $matchday->number]);
+                }
             }
 
             if ($started && ! $played && $matchday->status !== MatchdayStatus::Postponed) {

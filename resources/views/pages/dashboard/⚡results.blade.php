@@ -148,7 +148,7 @@ new class extends Component {
             @endif
 
             @if ($this->matchdays->isNotEmpty())
-                <x-ui.filter-pills model="number" :value="$number" :label="__('Matchday')" class="min-w-0 flex-1"
+                <x-ui.filter-pills model="number" :value="$number" :label="__('Matchday')" scroll class="min-w-0 flex-1"
                     :options="$this->matchdays->mapWithKeys(fn ($o) => [$o->number => $o->number.'. '.(filled($o->opponent) ? $o->opponent : '–')])->all()" />
             @endif
         </div>

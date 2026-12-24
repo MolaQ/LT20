@@ -252,7 +252,7 @@
     "Played": "Rozegrana",
     "One real Lech match per matchday. Every competition of the season tips the same match.": "Jedna kolejka to jeden prawdziwy mecz :club_gen. Wszystkie rozgrywki sezonu typują ten sam mecz.",
     "Filled matchdays": "Uzupełnione kolejki",
-    "Next kickoff": "Najbliższy mecz",
+    "Next kickoff": "Najbliższy gwizdek",
     "Create 9 matchdays": "Utwórz 9 kolejek",
     "No matchdays yet.": "Brak kolejek.",
     "Match": "Mecz",
@@ -5013,5 +5013,9 @@
     "a hit gives +1 defence": "trafienie +1 do obrony",
     "A miss wipes the bonus of its side. Click again to take an answer back.": "Pudło zeruje bonus tej strony. Ponowny klik cofa odpowiedź.",
     "Forecast if they play :time": "Prognoza, jeśli zagrają :time",
-    "not in friendlies": "nie w sparingu"
+    "not in friendlies": "nie w sparingu",
+    ":count more matchday is still a draft.|:count more matchdays are still drafts.": "Szkicem jest jeszcze :count kolejka.|Szkicami są jeszcze :count kolejki.|Szkicami jest jeszcze :count kolejek.",
+    "Next opponent": "Najbliższy rywal",
+    "Search questions": "Szukaj pytań",
+    "No question matches the search.": "Żadne pytanie nie pasuje do wyszukiwania."
 }

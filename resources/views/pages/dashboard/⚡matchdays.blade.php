@@ -572,7 +572,7 @@ new class extends Component {
                 <x-admin-hero-stat :label="__('Played matchdays')" :value="$playedCount . ' / ' . \App\Models\Matchday::PER_SEASON"
                     :percent="$playedCount * 100 / \App\Models\Matchday::PER_SEASON" />
                 <x-admin-hero-stat :label="__('Next kickoff')" :value="$next?->kickoff_at?->translatedFormat('j M, H:i') ?? '—'" />
-                <x-admin-hero-stat :label="__('Next match')" :value="$next ? ($next->opponent ?: '—') : '—'" class="[&_b]:truncate [&_b]:text-xl sm:[&_b]:text-2xl" />
+                <x-admin-hero-stat :label="__('Next opponent')" :value="$next ? ($next->opponent ?: '—') : '—'" class="[&_b]:truncate [&_b]:text-xl sm:[&_b]:text-2xl" />
             </div>
         @endif
     </x-admin-hero>
@@ -699,9 +699,13 @@ new class extends Component {
                                 @if ($hasScore)
                                     <span class="rounded-lg bg-white/15 px-2.5 py-1 font-display text-xl font-bold tabular-nums">{{ $matchday->scoreLine() }}</span>
                                 @endif
-                                <x-ui.badge size="sm" :color="$matchday->status->color()">{{ $matchday->status->label() }}</x-ui.badge>
+                                {{-- Na granatowej głowie karty jasne plakietki z kropką koloru: zwykłe (szare, bursztynowe) prawie znikały na ciemnym tle (24.12.2026). --}}
+                                @php $statusDot = ['green' => 'bg-emerald-400', 'amber' => 'bg-amber-400'][$matchday->status->color()] ?? 'bg-white/60'; @endphp
+                                <span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-white/15 px-1.5 py-0.5 text-xs font-semibold text-white ring-1 ring-white/20">
+                                    <span class="{{ $statusDot }} size-1.5 rounded-full"></span>{{ $matchday->status->label() }}
+                                </span>
                                 @if ($draft)
-                                    <x-ui.badge size="sm" color="amber">{{ __('Draft') }}</x-ui.badge>
+                                    <span class="inline-flex items-center whitespace-nowrap rounded-md bg-amber-400 px-1.5 py-0.5 text-xs font-bold text-amber-950">{{ __('Draft') }}</span>
                                 @endif
                             </div>
                             @if ($stripe)
@@ -732,7 +736,7 @@ new class extends Component {
                                     <span class="{{ $dotColors[$state] }} mt-1.5 size-2.5 shrink-0 rounded-full" title="{{ $stateLabels[$state] }}"></span>
                                     <div class="min-w-0">
                                         <div class="text-sm font-semibold">{{ $title }}</div>
-                                        <div class="truncate text-sm text-ui-muted" title="{{ $detail }}">{{ $detail }}</div>
+                                        <div class="text-sm text-ui-muted">{{ $detail }}</div>
                                     </div>
                                 </li>
                             @endforeach
