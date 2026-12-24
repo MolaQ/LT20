@@ -41,8 +41,6 @@ class CanonicalSlug
     /**
      * Właściwy fragment adresu: klucz modelu („12-nazwa”), a dla zawodnika (bez własnego klucza) id i nazwisko.
      * Nieznane id: null, czyli bez przekierowania (strona sama odpowie 404).
-     *
-     * @param  class-string  $model
      */
     private function canonical(mixed $value, string $model): ?string
     {
@@ -52,7 +50,7 @@ class CanonicalSlug
 
                 return $player ? $player->id.'-'.Str::slug($player->name) : null;
             }
-            $value = is_subclass_of($model, UrlRoutable::class) ? (new $model)->resolveRouteBinding((string) $value) : null;
+            $value = class_exists($model) && is_subclass_of($model, UrlRoutable::class) ? (new $model)->resolveRouteBinding((string) $value) : null;
         }
 
         // News przed publikacją: bez przekierowania, żeby adres nie zdradził tytułu (strona odpowie 404).
