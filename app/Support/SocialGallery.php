@@ -4,10 +4,10 @@ namespace App\Support;
 
 use App\Enums\CompetitionType;
 use App\Models\Competition;
-use App\Models\CompetitionEntry;
 use App\Models\Fixture;
 use App\Models\Matchday;
 use App\Models\Season;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Galeria grafik w panelu (03.12.2026, od 24.12.2026 katalog z opisami i wyszukiwarką): strony serwisu z grafikami do udostępnienia ([data-share-target]).
@@ -31,14 +31,14 @@ final class SocialGallery
         // Nazwy drużyn graczy (bez botów) po rozgrywkach: jedno zapytanie na cały sezon.
         $teams = [];
         if ($season = Season::current()) {
-            CompetitionEntry::query()
+            DB::table('competition_entries')
                 ->join('competitions', 'competitions.id', '=', 'competition_entries.competition_id')
                 ->join('season_teams', 'season_teams.id', '=', 'competition_entries.season_team_id')
                 ->join('users', 'users.id', '=', 'season_teams.user_id')
                 ->where('competitions.season_id', $season->id)
                 ->get(['competition_entries.competition_id', 'users.team_name', 'users.name'])
-                ->each(function ($row) use (&$teams) {
-                    $teams[$row->competition_id][] = $row->team_name ?: $row->name;
+                ->each(function (object $row) use (&$teams) {
+                    $teams[(int) $row->competition_id][] = (string) ($row->team_name ?: $row->name);
                 });
         }
 
