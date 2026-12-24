@@ -1004,9 +1004,10 @@ new #[Layout('layouts::public')] class extends Component {
                     </div>
                 </div>
 
-                <div class="flex flex-wrap gap-2">
+                {{-- Telefon: rozgrywki na całą szerokość, kolejka i sezon pół na pół (bez dziury w pierwszym rzędzie) --}}
+                <div class="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
                     @foreach ($navs as [$navLabel, $navMethod, $canBack, $canForward])
-                        <div class="flex items-center gap-1.5 rounded-full bg-black/15 px-1.5 py-1">
+                        <div @class(['flex items-center justify-between gap-1.5 rounded-full bg-black/15 px-1.5 py-1 md:justify-start', 'col-span-2' => $loop->first])>
                             <button type="button" wire:click="{{ $navMethod }}(-1)" @disabled(!$canBack) class="{{ $arrowClass }}"
                                 aria-label="{{ $navLabel }}: {{ __('Previous') }}" title="{{ __('Previous') }}">
                                 <x-ui.icon name="chevron-left" variant="mini" />
