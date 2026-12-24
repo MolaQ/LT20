@@ -78,12 +78,11 @@ class BannerCampaign extends Model
      */
     public static function forSlot(BannerSlot $slot): Collection
     {
-        if (! Schema::hasTable('banner_campaigns')) {
-            return new Collection;
-        }
+        // Aktywne banery wszystkich miejsc raz na żądanie (once): strona pyta o kilka miejsc naraz (24.12.2026).
+        $live = once(fn (): Collection => Schema::hasTable('banner_campaigns') ? static::live()->get() : new Collection);
 
         // Losowanie ważone bez powtórzeń (Efraimidis–Spirakis): klucz = u^(1/waga), sortowanie malejąco.
-        return static::live()->where('slot', $slot->value)->get()
+        return $live->filter(fn (BannerCampaign $c) => $c->slot === $slot)
             ->sortByDesc(fn (BannerCampaign $c) => (mt_rand(1, mt_getrandmax()) / mt_getrandmax()) ** (1 / max(1, $c->weight)))
             ->values();
     }
