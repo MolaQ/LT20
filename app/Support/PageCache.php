@@ -19,6 +19,9 @@ class PageCache
     /** Domyślny czas życia wpisu w sekundach (zabezpieczenie, gdyby jakaś zmiana ominęła flush). */
     public const TTL = 600;
 
+    /** Wersja odczytana w tym żądaniu (['v' => int]); strona czyta kilkadziesiąt wpisów, a wersja to jedno zapytanie (24.12.2026). */
+    private static array $memo = [];
+
     /**
      * @template T
      *
@@ -33,11 +36,15 @@ class PageCache
     /** Unieważnia wszystkie wpisy, po zatwierdzeniu bieżącej transakcji (albo od razu, gdy jej nie ma). */
     public static function flush(): void
     {
-        DB::afterCommit(fn () => Cache::forever(self::VERSION_KEY, self::version() + 1));
+        DB::afterCommit(function (): void {
+            $next = (int) Cache::get(self::VERSION_KEY, 1) + 1;
+            Cache::forever(self::VERSION_KEY, $next);
+            self::$memo = ['v' => $next];
+        });
     }
 
     private static function version(): int
     {
-        return (int) Cache::get(self::VERSION_KEY, 1);
+        return self::$memo['v'] ??= (int) Cache::get(self::VERSION_KEY, 1);
     }
 }

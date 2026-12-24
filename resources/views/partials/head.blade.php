@@ -68,8 +68,6 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 @endif
 
-@fonts
-
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 {{-- Motyw przed pierwszym malowaniem (bez mrugnięcia): zapisany wybór albo ustawienie telefonu, ten sam klucz co w app.js. --}}
 <script>

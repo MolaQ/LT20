@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Once;
 use ReflectionClass;
 
 /**
@@ -21,6 +22,7 @@ final class RequestMemory
         Designation::class,
         HallOfFame::class,
         Ownership::class,
+        PageCache::class,
         PlayerStats::class,
         SeasonArchive::class,
         Squad::class,
@@ -29,6 +31,9 @@ final class RequestMemory
 
     public static function flush(): void
     {
+        // Wartości z once() (Modules, banery, miejsca właściciela) też tylko na jedno zadanie (24.12.2026).
+        Once::flush();
+
         foreach (self::CLASSES as $class) {
             foreach ((new ReflectionClass($class))->getProperties(\ReflectionProperty::IS_STATIC) as $property) {
                 match ((string) $property->getType()) {
