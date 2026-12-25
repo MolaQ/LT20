@@ -203,32 +203,35 @@ final class YearSeasons
     }
 
     /**
-     * Dla polecenia „trophies:year-seasons”: ostatnie dwie zakończone pory roku. Jeśli pora miała rozegrane kolejki,
-     * a jej trofeum nie jest jeszcze zapisane w sezonie ostatniej kolejki, przelicza Hall of Fame tego sezonu.
+     * Dla polecenia „trophies:year-seasons”: wszystkie zakończone pory roku od pierwszej rozegranej kolejki gry (także te
+     * sprzed wgrania trofeów). Jeśli pora miała zdobywcę, a jej trofeum nie jest jeszcze zapisane w sezonie ostatniej
+     * kolejki, przelicza Hall of Fame tego sezonu (raz na sezon, przeliczenie obejmuje wszystkie jego pory).
      *
      * @return int liczba przeliczonych sezonów
      */
     public static function settleEnded(?CarbonInterface $now = null): int
     {
         $now = CarbonImmutable::instance($now ?? now());
-        $current = self::periodAt($now);
-        $previous = self::periodAt($current['start']->subDay());
-        $older = self::periodAt($previous['start']->subDay());
-
-        $recalculated = 0;
-        foreach ([$older, $previous] as $period) {
-            $seasonId = self::homeSeasonId($period);
-            if ($seasonId === null || self::winners($period) === []) {
-                continue;
-            }
-            $saved = HallOfFameAward::where('season_id', $seasonId)->where('trophy', $period['trophy'])->get()
-                ->contains(fn (HallOfFameAward $award) => ($award->meta['period'] ?? null) === $period['season'].' '.$period['year']);
-            if (! $saved && ($season = Season::find($seasonId))) {
-                app(AwardHallOfFame::class)->handle($season);
-                $recalculated++;
-            }
+        $first = Matchday::whereNotNull('season_id')->where('status', MatchdayStatus::Played)->whereNotNull('kickoff_at')->min('kickoff_at');
+        if ($first === null) {
+            return 0;
         }
 
-        return $recalculated;
+        $done = [];
+        $period = self::periodAt(CarbonImmutable::parse((string) $first, config('app.timezone')));
+        while ($period['end']->lessThanOrEqualTo($now)) {
+            $seasonId = self::homeSeasonId($period);
+            if ($seasonId !== null && ! isset($done[$seasonId]) && self::winners($period) !== []) {
+                $saved = HallOfFameAward::where('season_id', $seasonId)->where('trophy', $period['trophy'])->get()
+                    ->contains(fn (HallOfFameAward $award) => ($award->meta['period'] ?? null) === $period['season'].' '.$period['year']);
+                if (! $saved && ($season = Season::find($seasonId))) {
+                    app(AwardHallOfFame::class)->handle($season);
+                    $done[$seasonId] = true;
+                }
+            }
+            $period = self::periodAt($period['end']);
+        }
+
+        return count($done);
     }
 }
