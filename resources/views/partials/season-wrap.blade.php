@@ -182,7 +182,7 @@
         </div>
     @endif
 
-    @if (isset($season) && $season instanceof \App\Models\Season)
+    @if (isset($season) && $season instanceof \App\Models\Season && \App\Support\Modules::enabled(\App\Support\Modules::SEASON_CARDS))
         {{-- Gotowe grafiki z serwera (25.12.2026): zawsze ten sam układ, niezależnie od szerokości ekranu --}}
         @php
             $wrapCards = [

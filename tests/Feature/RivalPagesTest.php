@@ -96,3 +96,10 @@ test('the score map buckets goals above three into the last row and column', fun
     expect(RivalPages::grid(['2:1' => 2, '5:0' => 1, '0:4' => 1], 4))
         ->toBe([[0, 0, 0, 25], [0, 0, 0, 0], [0, 50, 0, 0], [25, 0, 0, 0]]);
 });
+
+test('the fan tips image disappears when the module is turned off', function () {
+    $next = Matchday::create(['season_id' => rivalSeason()->id, 'number' => 1, 'opponent' => 'Legia Warszawa', 'is_home' => true, 'kickoff_at' => now()->addDays(2)]);
+    \App\Support\Modules::set(\App\Support\Modules::FAN_TIPS, false);
+
+    $this->get(route('og.crowd', $next))->assertNotFound();
+});

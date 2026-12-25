@@ -152,7 +152,7 @@ new #[Layout('layouts::public')] class extends Component {
 
         // Link „Mój sezon” (25.12.2026, partials/season-wrap): przegląd klubu z ?sezon=ID ma w podglądzie kartę podsumowania sezonu.
         $seasonId = request()->query('sezon');
-        if ($this->tab === 'przeglad' && is_numeric($seasonId) && ($season = Season::find((int) $seasonId))) {
+        if ($this->tab === 'przeglad' && is_numeric($seasonId) && \App\Support\Modules::enabled(\App\Support\Modules::SEASON_CARDS) && ($season = Season::find((int) $seasonId))) {
             \App\Support\Seo::ogImage(route('og.season', ['user' => $user, 'season' => $season, 'format' => 'x']));
         }
     }

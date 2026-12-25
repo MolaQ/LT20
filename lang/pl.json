@@ -5125,5 +5125,8 @@
     "Image for X": "Grafika na X",
     "Instagram post (4:5)": "Post na Instagram (4:5)",
     "Story (9:16)": "Relacja (9:16)",
-    ":team in #LechTYPER: :points pts in :season": ":team w :game_name: :points pkt w sezonie :season"
+    ":team in #LechTYPER: :points pts in :season": ":team w :game_name: :points pkt w sezonie :season",
+    "Your season": "Twój sezon",
+    "The split of the fans’ tips for everyone: a card on the home page (also for guests), the split on the tips page without premium and an image to download for X, Instagram or WhatsApp. The most common score shows before kick-off only to those who already tipped (and to premium). Turned off: the split on the tips page is premium only again, the card and the image disappear. The rival pages keep the percentages.": "Rozkład typów kibiców dla każdego: karta na stronie głównej (także dla gości), rozkład przy typowaniu bez premium i grafika do pobrania na X, Instagram albo WhatsApp. Najczęstszy wynik przed meczem widzą tylko ci, którzy już zatypowali (i premium). Wyłączony: rozkład przy typowaniu znowu tylko dla premium, karta i grafika znikają. Strony rywali zostają z procentami.",
+    "Extra parts of the season summary: the best tip of the season, the favourite player, the comparison with the other players and ready images for X, an Instagram post and a story, with a link that shows the season card in the link preview. Turned off: the summary shows only the numbers it had before.": "Dodatkowe części podsumowania sezonu: najlepszy typ sezonu, ulubiony zawodnik, porównanie z innymi graczami i gotowe grafiki na X, post na Instagram i relację, z linkiem, który pokazuje kartę sezonu w podglądzie. Wyłączony: podsumowanie pokazuje tylko dotychczasowe liczby."
 }

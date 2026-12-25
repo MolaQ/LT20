@@ -379,12 +379,20 @@ new #[Layout('layouts::public')] class extends Component {
 
     /**
      * Jak typują kibice (25.12.2026) dla każdego: rozkład typów, a po zapisaniu typu także „Twój typ” i najczęstszy wynik
-     * (RivalPages::crowdFor). Null bez kolejki albo bez rywala.
+     * (RivalPages::crowdFor; premium widzi go zawsze). Null bez kolejki albo bez rywala, a przy wyłączonym module
+     * „Jak typują kibice” także bez premium (jak przed 25.12.2026).
      */
     #[Computed]
     public function fanTips(): ?array
     {
-        return $this->matchday && filled($this->matchday->opponent) ? \App\Support\RivalPages::crowdFor($this->matchday, $this->tip) : null;
+        if (! $this->matchday || blank($this->matchday->opponent)) {
+            return null;
+        }
+        if (! $this->premium && ! \App\Support\Modules::enabled(\App\Support\Modules::FAN_TIPS)) {
+            return null;
+        }
+
+        return \App\Support\RivalPages::crowdFor($this->matchday, $this->tip, $this->premium);
     }
 
     /** Rozliczenie kolejki po wpisaniu wyniku: typ rozgrywek (score_set) => TeamScore. */
@@ -1260,6 +1268,9 @@ new #[Layout('layouts::public')] class extends Component {
                         :text="__('With premium you see the map of all scores and which Lech players the others pick.')" />
                 @endif
             </div>
+        @elseif (! $this->premium)
+            <x-premium-lock :title="__('How the others tip')"
+                :text="__('With premium you see live how the other players tip this match.')" />
         @endif
     </div>
     @endif

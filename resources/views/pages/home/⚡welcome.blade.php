@@ -754,9 +754,9 @@ new #[Layout('layouts::public')] class extends Component {
                 wynik przed meczem tylko po oddaniu własnego typu (RivalPages::crowdFor). Grafika do udostępnienia i link
                 do strony rywala.
             --}}
-            @if (! $played && $matchday->isReady() && filled($matchday->opponent))
+            @if (! $played && $matchday->isReady() && filled($matchday->opponent) && \App\Support\Modules::enabled(\App\Support\Modules::FAN_TIPS))
                 @php
-                    $homeCrowd = \App\Support\RivalPages::crowdFor($matchday, $this->myTip);
+                    $homeCrowd = \App\Support\RivalPages::crowdFor($matchday, $this->myTip, \App\Support\Premium::isActive(auth()->user()));
                     $homeRivalColors = \App\Models\Rival::colorsFor((string) $matchday->opponent);
                     $homeTipUrl = auth()->check() ? route('tips', ['matchday_slug' => 'kolejka-' . $matchday->number]) : route('register');
                 @endphp

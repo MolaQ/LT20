@@ -129,7 +129,9 @@ new #[Layout('layouts::public')] class extends Component {
         @if ($next)
             @php
                 $myNextTip = auth()->check() ? \App\Models\Tip::where('matchday_id', $next->id)->where('user_id', auth()->id())->first() : null;
-                $crowd = \App\Support\RivalPages::crowdFor($next, $myNextTip);
+                // Moduł „Jak typują kibice” wyłączony: same procenty, jak przed 25.12.2026.
+                $fanTipsOn = \App\Support\Modules::enabled(\App\Support\Modules::FAN_TIPS);
+                $crowd = $fanTipsOn ? \App\Support\RivalPages::crowdFor($next, $myNextTip, \App\Support\Premium::isActive(auth()->user())) : \App\Support\RivalPages::crowd($next);
             @endphp
             <section class="{{ $card }} p-5" aria-labelledby="rival-next">
                 <p class="{{ $eyebrow }}">{{ __('Next match') }}</p>
@@ -146,7 +148,9 @@ new #[Layout('layouts::public')] class extends Component {
                 </div>
                 <div class="mt-4 flex flex-wrap items-center gap-2">
                     <a href="{{ $cta[0] }}" wire:navigate class="inline-flex rounded-full bg-club px-4 py-2 text-sm font-semibold text-club-ink">{{ $cta[1] }}</a>
-                    @include('partials.crowd-graphic-link', ['matchday' => $next])
+                    @if ($fanTipsOn)
+                        @include('partials.crowd-graphic-link', ['matchday' => $next])
+                    @endif
                 </div>
             </section>
         @endif

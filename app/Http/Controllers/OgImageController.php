@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\CrestRaster;
 use App\Support\Crests;
 use App\Support\Graphic;
+use App\Support\Modules;
 use App\Support\OgImage;
 use App\Support\PremiumStats;
 use App\Support\RivalPages;
@@ -86,7 +87,7 @@ class OgImageController extends Controller
      */
     public function crowd(Matchday $matchday): Response|RedirectResponse
     {
-        abort_unless($matchday->season_id && $matchday->isReady() && filled($matchday->opponent), 404);
+        abort_unless(Modules::enabled(Modules::FAN_TIPS) && $matchday->season_id && $matchday->isReady() && filled($matchday->opponent), 404);
         $crowd = RivalPages::crowd($matchday);
         $key = 'crowd-'.$matchday->id.'-'.$crowd['count'].'-'.(int) $crowd['started'].'-'.(int) RivalPages::isPlayed($matchday);
         $response = $this->png($key, fn () => OgImage::crowdPost($matchday, $crowd));
@@ -104,6 +105,7 @@ class OgImageController extends Controller
      */
     public function season(User $user, Season $season, string $format): Response|RedirectResponse
     {
+        abort_unless(Modules::enabled(Modules::SEASON_CARDS), 404);
         $format = in_array($format, ['x', 'post', 'story'], true) ? $format : 'x';
         $wrap = PremiumStats::wrap($user, $season);
         abort_unless($wrap !== null && $wrap['played'] > 0, 404);

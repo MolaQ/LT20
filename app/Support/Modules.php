@@ -42,9 +42,18 @@ final class Modules
     /** Studio na żywo w trakcie meczu (etap 4, 10.12.2026). */
     public const LIVE_STUDIO = 'live_studio';
 
+    /**
+     * Jak typują kibice dla każdego (25.12.2026, App\Support\RivalPages::crowdFor): karta na stronie głównej, rozkład
+     * typów przy typowaniu bez premium i grafika do pobrania. Strona rywala pokazuje procenty niezależnie od modułu.
+     */
+    public const FAN_TIPS = 'fan_tips';
+
+    /** Twój sezon (25.12.2026): najlepszy typ, ulubiony zawodnik, porównanie i grafiki sezonu z serwera. */
+    public const SEASON_CARDS = 'season_cards';
+
     /** Wartości domyślne: moduł => włączony. */
     public const DEFAULTS = [self::FRIENDLIES => true, self::RECAP_MAIL => true, self::MATCH_PREVIEWS => true, self::MATCH_RECAPS => true, self::COMEBACK_MAIL => true, self::CRESTS => false,
-        self::AWARDS => true, self::HALL_OF_FAME => true, self::LIVE_STUDIO => true];
+        self::AWARDS => true, self::HALL_OF_FAME => true, self::LIVE_STUDIO => true, self::FAN_TIPS => true, self::SEASON_CARDS => true];
 
     /** Moduły ze stroną: moduł => nazwa trasy. Wyłączony moduł = 404 i brak linków w menu, stopce i wyszukiwarce. */
     public const PAGES = [self::AWARDS => 'awards', self::HALL_OF_FAME => 'hall-of-fame', self::LIVE_STUDIO => 'live-studio'];
@@ -133,6 +142,8 @@ final class Modules
             self::AWARDS => [__('Race for the awards'), __('The live race for the individual awards of the season (MVP, Golden Ball, Golden Boot, Golden Gloves and top scorers): the page, the Awards tab on the team page and the links. Turned off: they disappear, the awards at the end of the season are still given.')],
             self::HALL_OF_FAME => [__('Hall of Fame'), __('The all-time table of teams by trophies and points. Turned off: the page and the links disappear, the points are still counted and come back when you turn it on again.')],
             self::LIVE_STUDIO => [__('Live studio'), __('A full-screen view of the match and all duels changing live, with links from the live bar and notifications. Turned off: the page and its links disappear, live scores on the other pages stay.')],
+            self::FAN_TIPS => [__('How the fans tip'), __('The split of the fans’ tips for everyone: a card on the home page (also for guests), the split on the tips page without premium and an image to download for X, Instagram or WhatsApp. The most common score shows before kick-off only to those who already tipped (and to premium). Turned off: the split on the tips page is premium only again, the card and the image disappear. The rival pages keep the percentages.')],
+            self::SEASON_CARDS => [__('Your season'), __('Extra parts of the season summary: the best tip of the season, the favourite player, the comparison with the other players and ready images for X, an Instagram post and a story, with a link that shows the season card in the link preview. Turned off: the summary shows only the numbers it had before.')],
             self::RECAP_MAIL => [__('Matchday summary by email'), __('The morning after the match players get an email with the score, their results in every competition, the squad players who scored and a reminder about an empty squad. Turned off: nobody gets it and the option disappears from the settings.')],
         ];
     }

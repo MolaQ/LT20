@@ -275,6 +275,7 @@ final class PremiumStats
 
         $entries = CompetitionEntry::where('season_team_id', $team->id)->with('competition')->get();
         $points = array_sum(array_column($rows, 'points')) + array_sum(array_column($rows, 'bonus'));
+        $extras = Modules::enabled(Modules::SEASON_CARDS);
 
         return [
             'played' => count($rows),
@@ -290,9 +291,10 @@ final class PremiumStats
             'trophies' => self::seasonTrophies($user, $season),
             'cups' => self::cupRuns($user, $season),
             'finished' => $season->status === SeasonStatus::Finished,
-            'best_tip' => self::bestTip($user, $season),
-            'player' => self::favouritePlayer($user, $season),
-            'compare' => self::compare($user, $season, $points),
+            // Moduł „Twój sezon” wyłączony: karta bez nowych części (null = ukryte).
+            'best_tip' => $extras ? self::bestTip($user, $season) : null,
+            'player' => $extras ? self::favouritePlayer($user, $season) : null,
+            'compare' => $extras ? self::compare($user, $season, $points) : null,
         ];
     }
 

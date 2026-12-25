@@ -161,19 +161,20 @@ final class RivalPages
     /**
      * Typy kibiców oglądane przez gracza (25.12.2026): jak crowd(), a gdy gracz już zatypował ten mecz, także przed
      * pierwszym gwizdkiem najczęstszy wynik i mine: jego typ (gospodarz:gość) i ilu kibiców postawiło to samo (procent).
-     * Gość i gracz bez typu widzą przed meczem tylko procenty, żeby gotowy wynik nie podpowiadał typu.
+     * Gość i gracz bez typu widzą przed meczem tylko procenty, żeby gotowy wynik nie podpowiadał typu; premium ($premium)
+     * widzi najczęstszy wynik zawsze, jak wcześniej w statystykach premium.
      *
      * @return array{count: int, lech: ?int, draw: ?int, opponent: ?int, popular: ?string, popular_count: int, exact: ?int, started: bool, scores: array<string, int>, mine: array{score: string, percent: int}|null}
      */
-    public static function crowdFor(Matchday $matchday, ?Tip $tip): array
+    public static function crowdFor(Matchday $matchday, ?Tip $tip, bool $premium = false): array
     {
         $crowd = self::crowd($matchday);
         $crowd['mine'] = null;
+        if (($tip !== null || $premium) && $crowd['popular'] === null && $crowd['lech'] !== null) {
+            [$crowd['popular'], $crowd['popular_count']] = self::topScore($matchday, $crowd['scores']) ?? [null, 0];
+        }
         if ($tip === null) {
             return $crowd;
-        }
-        if ($crowd['popular'] === null && $crowd['lech'] !== null) {
-            [$crowd['popular'], $crowd['popular_count']] = self::topScore($matchday, $crowd['scores']) ?? [null, 0];
         }
         // Typy są w krótkiej pamięci, więc świeżo zapisany typ może jeszcze nie być policzony: wtedy liczymy go sami.
         $same = $crowd['scores'][(int) $tip->lech_goals.':'.(int) $tip->opponent_goals] ?? 0;
