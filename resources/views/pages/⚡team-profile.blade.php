@@ -56,8 +56,7 @@ new #[Layout('layouts::public')] class extends Component {
         $this->showStandIn = ! $user->hide_stand_in;
 
         $this->countView();
-        \App\Support\Seo::description(__(':team in #LechTYPER: trophies, Hall of Fame points and season history.', ['team' => $user->team_name ?: $user->name]));
-        \App\Support\Seo::image(route('og.team', $user));
+        $this->describeForSearch();
     }
 
     /** Trofeum zastępcze w pustej gablocie widoczne (ustawienie właściciela, 16.12.2026). */
@@ -126,7 +125,30 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function render(): View
     {
-        return $this->view()->title($this->user->team_name ?: $this->user->name);
+        // Nazwa klubu z dopiskiem o typerze Lecha (SEO 24.12.2026): kibic szukający klubu z gry trafia prosto na profil.
+        $name = $this->user->team_name ?: $this->user->name;
+
+        return $this->view()->title(filled($this->user->team_name) ? __(':team – club in the Lech Poznań predictor', ['team' => $name]) : $name);
+    }
+
+    /**
+     * Opis i obrazek podglądu linku do klubu (SEO 24.12.2026): nazwa klubu, liga w obecnym sezonie, trofea.
+     * Poza wyszukiwarkami: konto bez nazwy klubu (tytuł byłby imieniem i nazwiskiem gracza) i zakładka „Ustawienia”.
+     */
+    private function describeForSearch(): void
+    {
+        $user = $this->user;
+        if (blank($user->team_name) || $this->tab === 'ustawienia') {
+            \App\Support\Seo::noindex();
+        }
+        $league = $this->currentLeague;
+        $text = __(':team in #LechTYPER: trophies, Hall of Fame points and season history.', ['team' => $user->team_name ?: $user->name]);
+        if ($league !== null && $this->currentSeason) {
+            $text = __(':team – club in #LechTYPER, the Lech Poznań predictor. League: :league (:season). Trophies, Hall of Fame points and season history.',
+                ['team' => $user->team_name ?: $user->name, 'league' => $league['label'], 'season' => $this->currentSeason->title]);
+        }
+        \App\Support\Seo::description($text);
+        \App\Support\Seo::ogImage(route('og.team', $user));
     }
 
     /** Sezon do sekcji „Rozgrywki w sezonie”: aktywny albo zatwierdzony (przed startem), a bez nich ostatnio zakończony. */

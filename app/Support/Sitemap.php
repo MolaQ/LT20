@@ -2,12 +2,21 @@
 
 namespace App\Support;
 
+use App\Enums\MatchdayStatus;
+use App\Enums\SeasonStatus;
+use App\Models\Bot;
+use App\Models\Competition;
+use App\Models\LechPlayer;
+use App\Models\Matchday;
 use App\Models\News;
+use App\Models\Season;
+use App\Models\SeasonTeam;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Mapa strony dla wyszukiwarek (sitemap.xml) i robots.txt: strony publiczne, opublikowane newsy i kluby graczy.
+ * Mapa strony dla wyszukiwarek (sitemap.xml) i robots.txt: strony publiczne, opublikowane newsy, kluby graczy i boty,
+ * zawodnicy Lecha, tabele nagród oraz wyniki każdych rozgrywek po każdej rozegranej kolejce (SEO 24.12.2026).
  * Panel, ustawienia, logowanie, strefa gracza (typowanie, wiadomości) i żądania Livewire są wyłączone z indeksowania.
  * Mapa w cache na godzinę.
  */
@@ -29,7 +38,9 @@ final class Sitemap
             'Disallow: /email/',
             'Disallow: /tips',
             'Disallow: /my-stats',
-            'Disallow: /sparing',
+            // Zaproszenie na sparing i strefa sparingów gracza; publiczna tabela sparingów (/sparingi/tabela) zostaje.
+            'Disallow: /sparing/',
+            'Disallow: /sparingi$',
             'Disallow: /wiadomosci',
             'Disallow: /partner/',
             'Disallow: /payments/',
@@ -38,6 +49,9 @@ final class Sitemap
             // Przekierowania banerów i partnerów (liczą kliknięcia, nie mają treści).
             'Disallow: /b/',
             'Disallow: /p/',
+            // Grafiki dla Instagrama pod losową nazwą i stan wyników na żywo (pliki techniczne).
+            'Disallow: /media/ig/',
+            'Disallow: /live/',
             '',
             'Sitemap: '.route('sitemap'),
             '',
@@ -64,8 +78,40 @@ final class Sitemap
             foreach (News::published()->latest('published_at')->limit(500)->get(['id', 'title', 'updated_at']) as $news) {
                 $urls[] = [route('news.show', $news), $news->updated_at, 'monthly'];
             }
-            foreach (User::whereNotNull('team_name')->whereHas('roles')->orderBy('id')->limit(5000)->get(['id', 'updated_at']) as $user) {
-                $urls[] = [route('team.show', $user), null, 'weekly'];
+            // Kluby graczy i boty (SEO 24.12.2026): każdy klub z nazwą ma swoją stronę w wyszukiwarce. Konto bez nazwy klubu
+            // pomijamy (profil pokazałby imię gracza i ma noindex).
+            foreach (User::whereNotNull('team_name')->where('team_name', '!=', '')->whereHas('roles')->orderBy('id')->limit(5000)->get(['id', 'name', 'team_name', 'updated_at']) as $user) {
+                $urls[] = [route('team.show', $user), $user->updated_at, 'weekly'];
+            }
+            $bots = SeasonTeam::whereNotNull('bot_id')->distinct()->pluck('bot_id');
+            foreach (Bot::whereIn('id', $bots)->orderBy('id')->get(['id', 'name']) as $bot) {
+                $urls[] = [route('bot.show', $bot), null, 'weekly'];
+            }
+            // Zawodnicy Lecha: „Gdzie gra najlepiej?” (/stars/77-luis-palma).
+            foreach (LechPlayer::orderBy('id')->limit(1000)->get(['id', 'name']) as $player) {
+                $urls[] = [PlayerGraphics::url($player->id, $player->name), null, 'weekly'];
+            }
+            // Nagrody indywidualne: każda tabela pod własnym adresem (/nagrody/golden-boot).
+            if (Modules::enabled(Modules::AWARDS)) {
+                // MVP to domyślna tabela pod samym /nagrody (już w mapie), więc bez drugiego adresu.
+                foreach (array_diff([...AwardRace::keys(), 'scorers'], ['mvp']) as $award) {
+                    $urls[] = [route('awards', str_replace('_', '-', $award)), null, 'daily'];
+                }
+            }
+            if (Friendlies::on()) {
+                $urls[] = [route('friendlies.table'), null, 'daily'];
+            }
+            // Wyniki: każde rozgrywki każdego sezonu i każda rozegrana kolejka. Tytuł i opis strony kolejki mają mecz
+            // Lecha z rywalem i wynikiem, więc te adresy niosą nazwy rywali do wyszukiwarki.
+            foreach (Season::whereIn('status', [SeasonStatus::Active->value, SeasonStatus::Finished->value])->orderBy('number')->get(['id', 'number']) as $season) {
+                $played = Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played->value)->orderBy('number')->get(['number', 'updated_at']);
+                foreach (Competition::where('season_id', $season->id)->orderBy('id')->get() as $competition) {
+                    $base = ['season_slug' => 'sezon-'.$season->number, 'competition_slug' => $competition->slug()];
+                    $urls[] = [route('results', $base), null, 'daily'];
+                    foreach ($played as $matchday) {
+                        $urls[] = [route('results', $base + ['round_slug' => 'kolejka-'.$matchday->number]), $matchday->updated_at, 'weekly'];
+                    }
+                }
             }
 
             $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
