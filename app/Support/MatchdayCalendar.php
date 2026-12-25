@@ -298,7 +298,7 @@ final class MatchdayCalendar
     /** Czy kolejkę można dodać do kalendarza (karta meczu). */
     public static function addable(Matchday $matchday): bool
     {
-        return ! $matchday->is_draft && $matchday->kickoff_at instanceof \DateTimeInterface && filled($matchday->opponent)
+        return ! $matchday->is_draft && $matchday->kickoff_at !== null && filled($matchday->opponent)
             && $matchday->status === MatchdayStatus::Planned;
     }
 }
