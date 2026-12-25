@@ -18,6 +18,7 @@ use App\Support\Squad;
 use App\Support\Threads;
 use App\Support\Unverified;
 use App\Support\WhatsAppQueue;
+use App\Support\YearSeasons;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -48,6 +49,14 @@ Artisan::command('squad:return-due', function () {
 })->purpose('Make unavailable Lech players available again on their return date');
 
 Schedule::command('squad:return-due')->hourly()->withoutOverlapping();
+
+// Trofea pór roku (25.12.2026): po końcu pory roku przelicza Hall of Fame sezonu jej ostatniej kolejki, jeśli trofeum
+// nie zostało jeszcze zapisane (np. pora skończyła się już po zakończeniu sezonu albo w przerwie między kolejkami).
+Artisan::command('trophies:year-seasons', function () {
+    $this->info('Seasons recalculated: '.YearSeasons::settleEnded());
+})->purpose('Award the seasons of the year trophies after a season of the year ends');
+
+Schedule::command('trophies:year-seasons')->dailyAt('00:30')->withoutOverlapping();
 
 // Kolejka zadań (etap F: przeliczenie kolejki w tle z paskiem postępu). Na hostingu współdzielonym bez procesów w tle
 // zadania wykonuje ten sam cron co harmonogram: co minutę worker kończy pracę, gdy kolejka jest pusta.

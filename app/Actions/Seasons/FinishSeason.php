@@ -28,6 +28,7 @@ use App\Support\Roster;
 use App\Support\SeasonArchive;
 use App\Support\Standings;
 use App\Support\SystemFeed;
+use App\Support\YearSeasons;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
@@ -126,7 +127,7 @@ class FinishSeason
                 [
                     'team' => $award->user->team_name ?: $award->user->name,
                     // Nagrody indywidualne (MVP, Złota Piłka, Złote Rękawice) pod własną nazwą, nie nazwą ligi.
-                    'competition' => in_array($award->trophy, [...HallOfFame::INDIVIDUAL, 'hooligans', HallOfFame::FAIR_PLAY, HallOfFame::FRIENDLIES], true)
+                    'competition' => in_array($award->trophy, [...HallOfFame::INDIVIDUAL, 'hooligans', HallOfFame::FAIR_PLAY, HallOfFame::FRIENDLIES, ...YearSeasons::TROPHIES], true)
                         ? HallOfFame::trophies()[$award->trophy]
                         : ($award->competition?->name ?? $season->title),
                 ],

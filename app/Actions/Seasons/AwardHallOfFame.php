@@ -21,6 +21,7 @@ use App\Support\Oracle;
 use App\Support\Ownership;
 use App\Support\PageCache;
 use App\Support\Standings;
+use App\Support\YearSeasons;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -44,6 +45,8 @@ use Illuminate\Support\Facades\DB;
  *    Złote Rękawice (punkty obrony zawodników, czyste konta, w zestawie lig);
  *    przy remisie więcej trofeów zespołowych w sezonie (tytuły, puchary, królowie strzelców), potem wyższe miejsce
  *    w lidze (poziom, potem miejsce w tabeli końcowej).
+ *  - Trofea pór roku (25.12.2026, po końcu pory roku): najwięcej punktów z typów wiosną, latem, jesienią i zimą
+ *    (Support\YearSeasons), do gabloty bez punktów.
  *  - Weterani (19.12.2026, na bieżąco): doświadczenie z pobytu zawodnika, który odszedł z Lecha, zebrane w klubie
  *    (1 punkt doświadczenia = 1 punkt, bez mnożnika), w sezonie odejścia (Support\Departures).
  * Punkty za mecze i etapy dostaje ten, kto w danej kolejce naprawdę grał miejscem (Ownership): gracz, który wskoczył
@@ -89,6 +92,8 @@ class AwardHallOfFame
             $this->individual($standings->all());
             $this->friendlies();
             $this->oracle();
+            // Trofea pór roku (25.12.2026): najwięcej punktów z typów w zakończonej porze roku (Support\YearSeasons).
+            $this->yearSeasons();
             // Weterani (19.12.2026): doświadczenie zawodników, którzy w tym sezonie odeszli z Lecha (Support\Departures).
             array_push($this->rows, ...Departures::awards($this->season));
 
@@ -539,6 +544,18 @@ class AwardHallOfFame
         $this->push(null, (int) $winner['team_id'], (int) $winner['user_id'], null, Oracle::KEY, 0, Oracle::KEY, [
             'accuracy' => $winner['value'], 'hits' => $winner['hits'], 'answered' => $winner['answered'],
         ]);
+    }
+
+    /**
+     * Trofea pór roku (25.12.2026): Wiosenny Pąk, Letnie Słońce, Złoty Liść, Zimowy Kryształ za najwięcej punktów z samych
+     * typów w porze roku (YearSeasons). Tylko pory zakończone, których ostatnia kolejka należy do tego sezonu; przy remisie
+     * (punkty, dokładne wyniki, różnice) trofeum dla wszystkich. Do gabloty, bez punktów Hall of Fame.
+     */
+    private function yearSeasons(): void
+    {
+        foreach (YearSeasons::awardsFor($this->season) as $award) {
+            $this->push(null, $award['team_id'], $award['user_id'], null, $award['trophy'], 0, $award['trophy'], $award['meta']);
+        }
     }
 
     private function add(Competition $competition, FinalStanding $standing, string $kind, float $points, ?string $trophy = null, array $meta = []): void
