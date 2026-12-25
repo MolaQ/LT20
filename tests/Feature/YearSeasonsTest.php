@@ -1,0 +1,35 @@
+<?php
+
+use App\Support\HallOfFame;
+use App\Support\YearSeasons;
+use Carbon\CarbonImmutable;
+
+// Trofea pór roku: pory to pełne miesiące, zima zaczyna się w grudniu i trwa do końca lutego następnego roku.
+
+test('a date falls into the season of the year by full months', function () {
+    $at = fn (string $date) => YearSeasons::periodAt(CarbonImmutable::parse($date, 'Europe/Warsaw'));
+
+    expect($at('2027-03-01 00:00')['season'])->toBe('spring')
+        ->and($at('2027-05-31 23:59')['season'])->toBe('spring')
+        ->and($at('2027-06-01 12:00')['trophy'])->toBe('season_summer')
+        ->and($at('2026-11-30 20:30')['season'])->toBe('autumn')
+        ->and($at('2026-12-01 18:00')['season'])->toBe('winter')
+        ->and($at('2026-12-01 18:00')['year'])->toBe(2026)
+        ->and($at('2027-02-28 18:00')['season'])->toBe('winter')
+        ->and($at('2027-02-28 18:00')['year'])->toBe(2026);
+});
+
+test('a season of the year ends at the first moment of the next one', function () {
+    $winter = YearSeasons::period('winter', 2026);
+
+    expect($winter['start']->format('Y-m-d H:i'))->toBe('2026-12-01 00:00')
+        ->and($winter['end']->format('Y-m-d H:i'))->toBe('2027-03-01 00:00');
+});
+
+test('the four trophies have names in the trophy cabinet', function () {
+    $names = HallOfFame::trophies();
+
+    foreach (YearSeasons::TROPHIES as $key) {
+        expect($names)->toHaveKey($key);
+    }
+});

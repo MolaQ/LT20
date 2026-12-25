@@ -209,6 +209,8 @@ final class HallOfFame
         }
         // Król Sparingów (11.12.2026): najlepszy w tabeli sparingów sezonu (Friendlies::ranking), trofeum bez punktów Hall of Fame.
         $out[self::FRIENDLIES] = __('Friendlies champion');
+        // Trofea pór roku (25.12.2026): najwięcej punktów z typów w porze roku (YearSeasons), bez punktów Hall of Fame.
+        $out += YearSeasons::labels();
 
         return $out;
     }
