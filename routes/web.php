@@ -13,6 +13,7 @@ use App\Http\Controllers\RecapClickController;
 use App\Http\Controllers\SiteUpdateChunkController;
 use App\Http\Controllers\SponsorController;
 use App\Http\Controllers\VerifyLinkController;
+use App\Http\Controllers\WidgetController;
 use App\Models\Bot;
 use App\Models\LechPlayer;
 use App\Models\News;
@@ -54,6 +55,11 @@ Route::livewire('nagrody/{award_slug?}', 'pages::awards')->where('award_slug', '
 // Adres bez nazwy albo ze starą nazwą (/teams/12, /bots/3) przenosi 301 na obecny „id-nazwa” (App\Http\Middleware\CanonicalSlug).
 Route::livewire('teams/{user}/{widok?}', 'pages::team-profile')->where('widok', '[a-z]+')->middleware('canonical:user,'.User::class)->name('team.show');
 Route::livewire('bots/{bot}', 'pages::bot-profile')->middleware('canonical:bot,'.Bot::class)->name('bot.show');
+// Rywale Lecha (25.12.2026): lista i strona rywala z typami kibiców przed meczem, bilansem i najlepszymi typerami.
+Route::livewire('rywale/{slug?}', 'pages::rivals')->where('slug', '[a-z0-9-]+')->name('rivals');
+// Widżet dla stron kibiców (25.12.2026): strona z kodem do wklejenia i sam widżet w ramce (iframe).
+Route::livewire('widzet', 'pages::widget')->name('widget');
+Route::get('widzet/ramka', WidgetController::class)->name('widget.frame');
 
 // Premium i wsparcie (etap 15): cennik i płatność online, powiadomienia od Przelewy24 (bez CSRF, patrz bootstrap/app.php).
 Route::livewire('support', 'pages::support')->name('support');
@@ -86,6 +92,7 @@ Route::get('media/ig/{name}', [FacebookController::class, 'instagramImage'])->wh
 Route::get('og/tabela/{competition}/{round}.png', [OgImageController::class, 'table'])->whereNumber('round')->name('og.table');
 Route::get('og/druzyna/{user}.png', [OgImageController::class, 'team'])->name('og.team');
 Route::get('og/herb/{user}.png', [OgImageController::class, 'crest'])->name('og.crest');
+Route::get('og/rywal/{slug}.png', [OgImageController::class, 'rival'])->where('slug', '[a-z0-9-]+')->name('og.rival');
 // Profil bota i mecz Lecha z kolejki (zapowiedź z rywalem i datą albo wynik) jako podgląd linku (SEO 24.12.2026).
 Route::get('og/bot/{bot}.png', [OgImageController::class, 'bot'])->name('og.bot');
 Route::get('og/mecz/{matchday}.png', [OgImageController::class, 'match'])->whereNumber('matchday')->name('og.match');

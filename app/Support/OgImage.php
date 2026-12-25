@@ -260,6 +260,104 @@ final class OgImage
     }
 
     /**
+     * Podgląd linku do strony rywala (25.12.2026, App\Support\RivalPages): mecz z tym rywalem (najbliższy albo ostatni)
+     * z drużynami po bokach, a pod nimi typy kibiców: udział typów na wygraną klubu, remis i wygraną rywala z paskiem.
+     *
+     * @param  array{count: int, lech: ?int, draw: ?int, opponent: ?int, popular: ?string, popular_count: int, exact: ?int, started: bool}  $crowd
+     */
+    public static function rival(Matchday $matchday, array $crowd): string
+    {
+        $club = (string) config('club.short_name', 'Lech');
+        $lech = (string) config('club.name', 'Lech Poznań');
+        $rival = (string) ($matchday->opponent ?: __('Rival'));
+        $rivalColors = Rival::colorsFor($rival);
+        $sides = $matchday->is_home ? [[$lech, Rival::LECH_COLORS], [$rival, $rivalColors]] : [[$rival, $rivalColors], [$lech, Rival::LECH_COLORS]];
+        $played = RivalPages::isPlayed($matchday);
+        $score = $played ? $matchday->orderScore($matchday->lech_goals, $matchday->opponent_goals) : null;
+        $rivalBar = $rivalColors[0] ?? '#94a3b8';
+        if (in_array(strtolower($rivalBar), ['#ffffff', '#fff'], true)) {
+            $rivalBar = $rivalColors[1] ?? '#cbd5e1';
+        }
+        $parts = [[$club, $crowd['lech'], Rival::LECH_COLORS[0]], [__('Drawn result'), $crowd['draw'], '#cbd5e1'], [$rival, $crowd['opponent'], $rivalBar]];
+        // Procenty w kolejności drużyn na karcie (gospodarz z lewej).
+        if (! $matchday->is_home) {
+            $parts = array_reverse($parts);
+        }
+
+        return self::crowdCard(
+            $sides,
+            mb_strtoupper(__('How the fans tip')),
+            $played ? $matchday->kickoff_at?->translatedFormat('j F Y') : $matchday->kickoff_at?->translatedFormat('l, d.m · H:i'),
+            $score,
+            $crowd['lech'] === null ? [] : $parts,
+            trans_choice(':count tip|:count tips', $crowd['count'], ['count' => $crowd['count']]),
+        );
+    }
+
+    /**
+     * Karta typów kibiców 1200×630 z gotowych danych (bez bazy).
+     *
+     * @param  array<int, array{0: string, 1: array<int, string>}>  $sides  [nazwa, barwy] gospodarza i gościa
+     * @param  list<array{0: string, 1: ?int, 2: string}>  $parts  [etykieta, procent, kolor] albo pusta lista (za mało typów)
+     */
+    public static function crowdCard(array $sides, string $eyebrow, ?string $when, ?string $score, array $parts, string $footnote): string
+    {
+        [$w, $h] = [self::WIDTH, self::HEIGHT];
+        $g = self::canvas($w, $h, 760);
+
+        self::brand($g, 56, 44, '#ffffff', 64);
+        $g->text($w - 56, 86, $eyebrow, 26, self::GOLD, 'Black', 'right');
+        if ($when) {
+            $g->text($w - 56, 120, $when, 22, '#bfdbfe', 'SemiBold', 'right', 560);
+        }
+
+        // Drużyny po bokach, w środku wynik albo VS.
+        $y = 250;
+        foreach ($sides as $i => [$team, $colors]) {
+            $name = mb_strtoupper($team);
+            $size = $g->fitSize($name, 56, 'Black', 360, 26);
+            $cx = $i === 0 ? 300 : 900;
+            $g->text($cx, $y, $name, $size, '#ffffff', 'Black', 'center');
+            self::colorBar($g, $cx, $y + 24, 160, $colors);
+        }
+        if ($score !== null) {
+            $g->rect(600 - 85, $y - 74, 170, 100, 22, '#0b1020', 0.75);
+            $g->text(600, $y + 4, $score, 70, '#ffffff', 'Black', 'center');
+        } else {
+            $g->ellipse(600, $y - 20, 48, 48, '#0b1020', 0.75);
+            $g->text(600, $y - 4, 'VS', 40, self::SKY, 'Black', 'center');
+        }
+
+        // Typy kibiców: trzy procenty i pasek.
+        $y = 365;
+        if ($parts === []) {
+            $g->text(600, $y + 50, __('Make your tip and be among the first!'), 36, '#ffffff', 'Black', 'center', 1000);
+        } else {
+            foreach ($parts as $i => [$label, $percent, $color]) {
+                $cx = [250, 600, 950][$i];
+                $g->text($cx, $y + 40, ((int) $percent).'%', 64, '#ffffff', 'Black', 'center');
+                $g->text($cx, $y + 76, mb_strtoupper($label), 20, '#bfdbfe', 'Bold', 'center', 320);
+            }
+            $x = 100;
+            $barY = $y + 100;
+            $g->rect(96, $barY - 4, 1008, 26, 13, '#ffffff', 0.25);
+            foreach ($parts as $i => [, $percent, $color]) {
+                $width = $i === count($parts) - 1 ? 1100 - $x : (int) round(1000 * ((int) $percent) / 100);
+                if ($width > 0) {
+                    $g->rect($x, $barY, $width, 18, 0, $color);
+                }
+                $x += $width;
+            }
+        }
+        $g->text(600, $y + 150, $footnote, 22, '#dbeafe', 'SemiBold', 'center', 900);
+
+        self::cta($g, 56, $h - 110, 0.7);
+        $g->text($w - 56, $h - 56, '#LECHTYPER', 28, self::GOLD, 'Black', 'right');
+
+        return $g->png();
+    }
+
+    /**
      * Okładka artykułu „Nowości w grze” (19.12.2026, App\Support\GameUpdates): po lewej nadtytuł z numerem części,
      * tytuł w dwóch wierszach i podtytuł, po prawej ilustracja tematu ($theme: battery, assist, friendly, awards, misc).
      */

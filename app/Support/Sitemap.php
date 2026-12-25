@@ -75,6 +75,12 @@ final class Sitemap
             foreach (array_keys(CompetitionHistory::keys()) as $key) {
                 $urls[] = [route('history', CompetitionHistory::slug($key)), null, 'weekly'];
             }
+            // Rywale Lecha (25.12.2026): lista i strona każdego rywala z meczów gry, widżet dla stron kibiców.
+            $urls[] = [route('rivals'), null, 'weekly'];
+            foreach (RivalPages::all() as $rival) {
+                $urls[] = [route('rivals', ['slug' => $rival['slug']]), null, $rival['next'] ? 'daily' : 'weekly'];
+            }
+            $urls[] = [route('widget'), null, 'monthly'];
             foreach (News::published()->latest('published_at')->limit(500)->get(['id', 'title', 'updated_at']) as $news) {
                 $urls[] = [route('news.show', $news), $news->updated_at, 'monthly'];
             }

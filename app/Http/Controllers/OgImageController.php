@@ -11,6 +11,7 @@ use App\Support\CrestRaster;
 use App\Support\Crests;
 use App\Support\Graphic;
 use App\Support\OgImage;
+use App\Support\RivalPages;
 use App\Support\Seo;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -57,6 +58,23 @@ class OgImageController extends Controller
         $hash = substr(md5(implode('|', [$matchday->opponent, (int) $matchday->is_home, $matchday->competition, $matchday->kickoff_at?->getTimestamp(), $matchday->lech_goals, $matchday->opponent_goals])), 0, 8);
 
         return $this->png('match-'.$matchday->id.'-'.$hash, fn () => OgImage::newsCover($matchday, $recap ? News::RECAP : News::PREVIEW));
+    }
+
+    /**
+     * Podgląd linku do strony rywala (25.12.2026): najbliższy mecz z tym rywalem z typami kibiców, a bez niego ostatni
+     * rozegrany z wynikiem. Nazwa pliku zawiera liczbę typów, więc nowe typy dają nowy obrazek. Bez meczu: obrazek domyślny.
+     */
+    public function rival(string $slug): Response|RedirectResponse
+    {
+        $matches = RivalPages::matches($slug);
+        $match = $matches->sortBy('kickoff_at')->first(fn (Matchday $m) => ! RivalPages::isPlayed($m) && $m->kickoff_at?->isFuture())
+            ?? $matches->first(fn (Matchday $m) => RivalPages::isPlayed($m));
+        if ($match === null) {
+            return redirect(asset(Seo::defaultImage()));
+        }
+        $crowd = RivalPages::crowd($match);
+
+        return $this->png('rival-'.$match->id.'-'.$crowd['count'].'-'.(int) RivalPages::isPlayed($match), fn () => OgImage::rival($match, $crowd));
     }
 
     /**
