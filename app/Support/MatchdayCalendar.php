@@ -7,7 +7,6 @@ use App\Models\Matchday;
 use App\Models\Season;
 use App\Models\Tip;
 use App\Models\User;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -299,7 +298,7 @@ final class MatchdayCalendar
     /** Czy kolejkę można dodać do kalendarza (karta meczu). */
     public static function addable(Matchday $matchday): bool
     {
-        return ! $matchday->is_draft && $matchday->kickoff_at instanceof Carbon && filled($matchday->opponent)
+        return ! $matchday->is_draft && $matchday->kickoff_at instanceof \DateTimeInterface && filled($matchday->opponent)
             && $matchday->status === MatchdayStatus::Planned;
     }
 }
