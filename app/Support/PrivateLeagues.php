@@ -164,8 +164,8 @@ final class PrivateLeagues
      */
     public static function seasons(): array
     {
-        return Season::whereIn('status', [SeasonStatus::Active->value, SeasonStatus::Finished->value])
-            ->orderByDesc('number')->get()->values()->all();
+        return array_values(Season::whereIn('status', [SeasonStatus::Active->value, SeasonStatus::Finished->value])
+            ->orderByDesc('number')->get()->all());
     }
 
     /**
