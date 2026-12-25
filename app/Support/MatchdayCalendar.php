@@ -266,7 +266,7 @@ final class MatchdayCalendar
     /** Tekst w iCalendar: ukośnik, średnik, przecinek i nowa linia poprzedzone ukośnikiem. */
     public static function escape(string $text): string
     {
-        return str_replace(["\\", ';', ',', "\r\n", "\n"], ["\\\\", '\;', '\,', '\n', '\n'], $text);
+        return str_replace(['\\', ';', ',', "\r\n", "\n"], ['\\\\', '\;', '\,', '\n', '\n'], $text);
     }
 
     /** Linie dłuższe niż 75 bajtów łamane spacją na początku następnej (RFC 5545), bez dzielenia znaków UTF-8. */
