@@ -360,6 +360,8 @@ new #[Layout('layouts::public')] class extends Component {
             @if (\App\Support\Push::enabled())
                 <livewire:pages::home.push-nudge />
             @endif
+            {{-- Kanał WhatsApp gry (25.12.2026): karta do zamknięcia, gdy admin wpisał adres kanału --}}
+            @include('partials.whatsapp-nudge')
         @endauth
 
         {{-- Twój tydzień (16.12.2026): typ, ostatnia kolejka, miejsce w lidze i forma w jednym rzędzie kafelków --}}
@@ -635,9 +637,21 @@ new #[Layout('layouts::public')] class extends Component {
                     @endif
 
                     @if ($matchday->kickoff_at)
-                        <div class="relative flex items-center justify-center gap-1.5 text-sm text-lech-100">
-                            <x-ui.icon name="calendar-days" variant="mini" />
-                            <span>{{ $matchday->kickoff_at->translatedFormat('l, j F Y, H:i') }}</span>
+                        <div class="relative flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 text-sm text-lech-100">
+                            <span class="inline-flex items-center gap-1.5">
+                                <x-ui.icon name="calendar-days" variant="mini" />
+                                <span>{{ $matchday->kickoff_at->translatedFormat('l, j F Y, H:i') }}</span>
+                            </span>
+                            {{-- Jedna kolejka do kalendarza telefonu (25.12.2026, App\Support\MatchdayCalendar); wszystkie: ustawienia powiadomień --}}
+                            @if (\App\Support\MatchdayCalendar::addable($matchday))
+                                <a href="{{ route('calendar.matchday', $matchday) }}" data-share-hide
+                                    x-data x-on:click="setTimeout(() => $dispatch('ui-toast', { text: @js(auth()->check() ? __('Matchday :number is going to your calendar. Want all of them? Settings, Notifications.', ['number' => $matchday->number]) : __('Matchday :number is going to your calendar.', ['number' => $matchday->number])), variant: 'success' }), 400)"
+                                    class="inline-flex h-7 items-center gap-1 rounded-full bg-white/10 px-2.5 text-xs font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/20 active:scale-95"
+                                    title="{{ __('Add to calendar') }}">
+                                    <x-ui.icon name="plus" variant="micro" class="size-3.5" />
+                                    {{ __('To calendar') }}
+                                </a>
+                            @endif
                         </div>
                     @endif
 

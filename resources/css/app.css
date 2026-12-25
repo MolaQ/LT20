@@ -282,6 +282,36 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* Kalendarz kolejek i kanał WhatsApp (25.12.2026): wiersze arkusza wjeżdżają po kolei, przycisk „Udostępnij” pulsuje. */
+@keyframes ui-rise {
+    from {
+        transform: translateY(10px);
+        opacity: 0;
+    }
+}
+
+@keyframes wa-pulse {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 rgb(37 211 102 / 0.5);
+    }
+
+    50% {
+        box-shadow: 0 0 0 8px rgb(37 211 102 / 0);
+    }
+}
+
+@utility wa-pulse {
+    animation: wa-pulse 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wa-pulse,
+    [class*='animate-[ui-rise'] {
+        animation: none !important;
+    }
+}
+
 @keyframes ui-bump {
     40% {
         transform: scale(1.25);

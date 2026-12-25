@@ -40,6 +40,8 @@ final class ClubSettings
         'social_youtube' => ['socials', 'url', 255, 'socials.youtube'],
         'social_tiktok' => ['socials', 'url', 255, 'socials.tiktok'],
         'social_linkedin' => ['socials', 'url', 255, 'socials.linkedin'],
+        // Kanał gry na WhatsAppie (25.12.2026): link w stopce, karta „Obserwuj kanał” i kolejka wpisów (App\Support\WhatsAppQueue).
+        'social_whatsapp' => ['socials', 'url', 255, 'socials.whatsapp'],
     ];
 
     /** Katalog obrazków (logo, ikona, obrazek do udostępniania) na dysku public. */
@@ -75,6 +77,7 @@ final class ClubSettings
             'social_youtube' => 'YouTube',
             'social_tiktok' => 'TikTok',
             'social_linkedin' => 'LinkedIn',
+            'social_whatsapp' => __('WhatsApp channel'),
         ];
     }
 

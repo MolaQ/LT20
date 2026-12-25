@@ -36,6 +36,7 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed>|null $post_steps kroki po rozliczeniu (App\Support\RecalcSteps)
  * @property int|null $recap_sent do ilu graczy poszedł mail z podsumowaniem
  * @property array{id: int, opponent: string, is_home: bool, competition: ?string, kickoff_at: ?string, at: string}|null $replaced mecz, który był w tej kolejce przed obecnym (grafika „Zmiana w kolejce”)
+ * @property array<string, string>|null $whatsapp wpisy na kanał WhatsApp: rodzaj => kiedy udostępniony albo pominięty, notify_rodzaj => push do admina (App\Support\WhatsAppQueue)
  * @property-read string $fixture "Lech Poznań – rywal" albo "rywal – Lech Poznań" (akcesor fixture)
  */
 class Matchday extends Model
@@ -93,6 +94,7 @@ class Matchday extends Model
             'live_phase_times' => 'array',
             'post_steps' => 'array',
             'replaced' => 'array',
+            'whatsapp' => 'array',
             'push_open_at' => 'datetime',
             'push_eve_at' => 'datetime',
             'push_reminder_at' => 'datetime',

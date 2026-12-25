@@ -2,6 +2,7 @@
 
 use App\Notifications\PushMessage;
 use App\Support\EveMail;
+use App\Support\MatchdayCalendar;
 use App\Support\Push;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -30,8 +31,21 @@ new class extends Component {
     /** Jak dostać podsumowanie kolejki: email, push, both albo none (mail = users.email_recap, push = rodzaj „results”). */
     public string $recapChannel = 'email';
 
+    /** Kalendarz kolejek (App\Support\MatchdayCalendar): przypomnienie w minutach przed gwizdkiem (0 = bez). */
+    public int $calendarAlarm = MatchdayCalendar::DEFAULT_ALARM;
+
+    /** ✅ w tytule kolejki z typem gracza. */
+    public bool $calendarDone = true;
+
+    /** Rozgrywki gracza w kolejce (także sparingi i puchary) w opisie wydarzenia. */
+    public bool $calendarExtra = false;
+
     public function mount(): void
     {
+        $calendar = MatchdayCalendar::prefs(auth()->user());
+        $this->calendarAlarm = $calendar['alarm'];
+        $this->calendarDone = $calendar['done'];
+        $this->calendarExtra = $calendar['extra'];
         foreach (Push::KINDS as $kind) {
             $this->prefs[$kind] = auth()->user()->wantsPush($kind);
         }
@@ -61,6 +75,41 @@ new class extends Component {
         auth()->user()->forceFill(['email_recap' => $this->emailRecap])->save();
         $this->recapChannel = self::channel($this->emailRecap, $this->prefs['results'] ?? true);
         $this->dispatch('ui-toast', text: __('Saved.'));
+    }
+
+    public function updatedCalendarAlarm(): void
+    {
+        $alarm = in_array($this->calendarAlarm, MatchdayCalendar::ALARMS, true) ? $this->calendarAlarm : MatchdayCalendar::DEFAULT_ALARM;
+        MatchdayCalendar::savePrefs(auth()->user(), ['alarm' => $alarm]);
+        $this->calendarAlarm = $alarm;
+        $this->dispatch('ui-toast', text: __('Saved. The calendar picks up the change at its next refresh.'));
+    }
+
+    public function updatedCalendarDone(): void
+    {
+        MatchdayCalendar::savePrefs(auth()->user(), ['done' => $this->calendarDone]);
+        $this->dispatch('ui-toast', text: __('Saved. The calendar picks up the change at its next refresh.'));
+    }
+
+    public function updatedCalendarExtra(): void
+    {
+        MatchdayCalendar::savePrefs(auth()->user(), ['extra' => $this->calendarExtra]);
+        $this->dispatch('ui-toast', text: __('Saved. The calendar picks up the change at its next refresh.'));
+    }
+
+    /** Adresy do dodania kalendarza (token powstaje przy pierwszym otwarciu ustawień). */
+    #[Computed]
+    public function calendarLinks(): array
+    {
+        return MatchdayCalendar::links(auth()->user());
+    }
+
+    /** Nowy link: stary przestaje działać we wszystkich kalendarzach. */
+    public function resetCalendar(): void
+    {
+        MatchdayCalendar::resetToken(auth()->user());
+        unset($this->calendarLinks);
+        $this->dispatch('ui-toast', variant: 'success', text: __('New calendar link created. The old one no longer works: add the calendar again.'));
     }
 
     public function updatedEmailHours(): void
@@ -192,5 +241,83 @@ new class extends Component {
                 <p class="text-sm text-ui-muted">{{ __('After the matchday: the score, your points, your results in every competition, who scored from your squad and the next matchday. The email comes the morning after the match, the push right after the results.') }}</p>
             @endif
         </div>
+        {{-- Kolejki w kalendarzu telefonu (25.12.2026, App\Support\MatchdayCalendar): osobisty link do subskrypcji --}}
+        @php
+            $calendar = $this->calendarLinks;
+            $alarms = collect(\App\Support\MatchdayCalendar::ALARMS)->mapWithKeys(fn (int $m) => [$m => match (true) {
+                $m === 0 => __('No reminder'),
+                $m >= 1440 => __('Day before'),
+                $m >= 60 => trans_choice(':count hour before|:count hours before', intdiv($m, 60)),
+                default => __(':count min before', ['count' => $m]),
+            }])->all();
+        @endphp
+        <div class="mt-6 space-y-4 border-t border-ui-line pt-5" id="kalendarz">
+            <div class="flex items-start gap-3">
+                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-lech-50 text-club dark:bg-lech-950/60">
+                    <x-ui.icon name="calendar-days" class="size-5" />
+                </span>
+                <div class="min-w-0">
+                    <div class="font-display text-lg font-bold leading-tight">{{ __('Matchdays in your calendar') }}</div>
+                    <p class="text-sm text-ui-muted">{{ __('Every match of the season starts at the first whistle, when tipping closes. A rescheduled match moves by itself in your phone.') }}</p>
+                </div>
+            </div>
+            <x-ui.filter-pills model="calendarAlarm" :value="$calendarAlarm" :options="$alarms" :label="__('Reminder')" />
+            <x-ui.switch wire:model.live="calendarDone" :label="__('Mark tipped matchdays')" :description="__('A tipped matchday gets ✅ in its title and loses the reminder.')" />
+            <x-ui.switch wire:model.live="calendarExtra" :label="__('Also friendlies and cups')" :description="__('The event lists your competitions in this matchday, friendlies too, with the number of footballers in each squad.')" />
+            <div class="flex flex-wrap items-center gap-2">
+                <x-ui.btn variant="primary" icon="plus" x-on:click="$dispatch('ui-sheet', { name: 'calendar-add' })">{{ __('Add to calendar') }}</x-ui.btn>
+                <x-ui.btn size="sm" variant="ghost" icon="arrow-path" wire:click="resetCalendar" wire:confirm="{{ __('Create a new link? The old one stops working in every calendar where you added it.') }}">{{ __('New link') }}</x-ui.btn>
+            </div>
+            <p class="text-xs text-ui-muted">{{ __('Google Calendar refreshes subscriptions less often (up to a day) and ignores reminders from the link: set a default notification for this calendar in Google.') }}</p>
+        </div>
+
+        <x-ui.sheet name="calendar-add" :title="__('Where to add?')">
+            @php
+                $options = [
+                    ['href' => $calendar['webcal'], 'logo' => 'iOS', 'bg' => 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900', 'title' => __('iPhone, iPad or Mac'), 'hint' => __('The Subscribe window opens')],
+                    ['href' => $calendar['google'], 'logo' => 'G', 'bg' => 'bg-[#1a73e8] text-white', 'title' => __('Google Calendar'), 'hint' => __('Android and browser')],
+                    ['href' => $calendar['outlook'], 'logo' => 'O', 'bg' => 'bg-[#0f6cbd] text-white', 'title' => 'Outlook', 'hint' => __('Microsoft account')],
+                ];
+            @endphp
+            <ul class="space-y-2">
+                @foreach ($options as $i => $option)
+                    <li class="animate-[ui-rise_.35s_ease-out_both]" style="animation-delay: {{ $i * 50 }}ms">
+                        <a href="{{ $option['href'] }}" target="_blank" rel="noopener" x-on:click="$dispatch('ui-sheet', { name: 'calendar-add', open: false })"
+                            class="flex items-center gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3 transition hover:border-club active:scale-[.98]">
+                            <span class="{{ $option['bg'] }} grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold">{{ $option['logo'] }}</span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block font-semibold">{{ $option['title'] }}</span>
+                                <span class="block text-sm text-ui-muted">{{ $option['hint'] }}</span>
+                            </span>
+                            <x-ui.icon name="chevron-right" variant="mini" class="text-ui-muted rtl:rotate-180" />
+                        </a>
+                    </li>
+                @endforeach
+                <li class="animate-[ui-rise_.35s_ease-out_both]" style="animation-delay: 150ms">
+                    <button type="button" x-data
+                        x-on:click="navigator.clipboard?.writeText(@js($calendar['https'])).then(() => $dispatch('ui-toast', { text: @js(__('Link copied. Paste it in your calendar app as a subscription (from URL).')), variant: 'success' })).catch(() => {}); $dispatch('ui-sheet', { name: 'calendar-add', open: false })"
+                        class="flex w-full items-center gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3 text-start transition hover:border-club active:scale-[.98]">
+                        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-ui-raised text-ui-muted"><x-ui.icon name="link" class="size-5" /></span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block font-semibold">{{ __('Copy link') }}</span>
+                            <span class="block text-sm text-ui-muted">{{ __('For another calendar app') }}</span>
+                        </span>
+                    </button>
+                </li>
+            </ul>
+            <p class="text-xs text-ui-muted">{{ __('The link is personal: do not share it. If it leaks, create a new one.') }}</p>
+        </x-ui.sheet>
+
+        {{-- Kanał WhatsApp gry (25.12.2026): tylko gdy admin wpisał adres w panelu „Klub i marka” --}}
+        @if ($whatsapp = \App\Support\WhatsAppQueue::channelUrl())
+            <div class="mt-6 flex items-center gap-3 border-t border-ui-line pt-5">
+                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#25d366]/15 text-[#128c4a]">@include('partials.whatsapp-icon', ['class' => 'size-5'])</span>
+                <div class="min-w-0 flex-1">
+                    <div class="font-semibold">{{ __('WhatsApp channel') }}</div>
+                    <p class="text-sm text-ui-muted">{{ __('A reminder before tipping closes and the graphic after the matchday.') }}</p>
+                </div>
+                <a href="{{ $whatsapp }}" target="_blank" rel="noopener" class="shrink-0 whitespace-nowrap font-semibold text-club hover:underline">{{ __('Follow') }} ›</a>
+            </div>
+        @endif
     </x-pages::settings.layout>
 </section>

@@ -61,6 +61,8 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $signup_source skąd przyszło konto: serwis (Facebook…), invite (link zapraszający), host strony albo null (App\Support\Referrals)
  * @property int|null $referred_by kto zaprosił
  * @property int $referral_rewards ile nagród premium za zaproszenia już dostał
+ * @property string|null $calendar_token token osobistego linku do kalendarza kolejek (App\Support\MatchdayCalendar)
+ * @property array{alarm?: int, done?: bool, extra?: bool}|null $calendar_prefs ustawienia kalendarza kolejek
  */
 #[Fillable(['name', 'email', 'password', 'team_name', 'locale'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'verification_code'])]
@@ -101,6 +103,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'verification_code_expires_at' => 'datetime',
             'verification_reminded_at' => 'datetime',
             'push_prefs' => 'array',
+            'calendar_prefs' => 'array',
             'assist_prefs' => 'array',
             'live_studio_picks' => 'array',
             'email_reminder_hours' => 'integer',
