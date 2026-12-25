@@ -52,7 +52,7 @@ new #[Layout('layouts::public')] class extends Component {
     public int $dir = 1;
 
     /** Kolumny, po których można sortować tabelę. */
-    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'won', 'drawn', 'lost', 'diff', 'answered', 'hits', 'tip', 'players_att', 'q_att', 'players_def', 'q_def', 'singles', 'doubles', 'red', 'value'];
+    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'won', 'drawn', 'lost', 'diff', 'answered', 'hits', 'tip', 'players_att', 'q_att', 'players_def', 'q_def', 'singles', 'doubles', 'red', 'exact_hits', 'diff_hits', 'tips', 'value'];
 
     public function mount(?string $award_slug = null): void
     {
@@ -659,7 +659,12 @@ new #[Layout('layouts::public')] class extends Component {
                         'lost' => [__('L'), __('Lost')],
                         'diff' => [__('Goals'), __('Goals scored and conceded')],
                     ],
-                    default => [],
+                    // Trofeum bieżącej pory roku (25.12.2026): typy, dokładne wyniki i różnice (kolejność remisu).
+                    default => \App\Support\YearSeasons::isTrophy($award) ? [
+                        'tips' => [__('Tips'), __('Settled tips in this season of the year')],
+                        'exact_hits' => [__('Exact'), __('Exact scores')],
+                        'diff_hits' => [__('Diff.'), __('Correct goal differences')],
+                    ] : [],
                 };
                 $partValue = fn (array $row, string $key) => match ($key) {
                     'place' => $row['place'] . '.',

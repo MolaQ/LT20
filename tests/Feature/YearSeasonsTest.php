@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\AwardRace;
 use App\Support\HallOfFame;
 use App\Support\YearSeasons;
 use Carbon\CarbonImmutable;
@@ -32,4 +33,12 @@ test('the four trophies have names in the trophy cabinet', function () {
     foreach (YearSeasons::TROPHIES as $key) {
         expect($names)->toHaveKey($key);
     }
+});
+
+test('the race for the awards has a tab for the current season of the year', function () {
+    $trophy = YearSeasons::current(CarbonImmutable::now())['trophy'];
+
+    expect(AwardRace::keys())->toContain($trophy)
+        ->and(AwardRace::meta())->toHaveKey($trophy)
+        ->and(YearSeasons::periodLabel(YearSeasons::period('winter', 2026)))->toBe(__('winter').' 2026/27');
 });
