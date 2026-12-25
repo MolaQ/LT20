@@ -1292,20 +1292,33 @@ new #[Layout('layouts::public')] class extends Component {
                             </div>
                         </div>
                     @endif
+                    @php
+                        // Kolumna miejsca tak wąska, jak się da (25.12.2026): miejsce na strzałkę zmiany tylko wtedy, gdy ktoś na tej
+                        // stronie tabeli ją ma (albo odpadł z Ligi Legend), a szersze numery dopiero od 100 zespołów.
+                        $tableRows = $this->tablePageRows();
+                        $hasMoves = $tableRows->contains(fn ($row) => ($this->tableMoves[$row['entry_id']] ?? 0) !== 0 || isset($this->legendsOut[$row['entry_id']]));
+                        $wideNumbers = $this->table->count() >= 100;
+                        $numberWidth = $wideNumbers ? 'w-8' : 'w-6';
+                        [$placeWidth, $teamStart] = match (true) {
+                            $wideNumbers && $hasMoves => ['w-16 min-w-16 max-w-16', 'start-16'],
+                            $wideNumbers => ['w-11 min-w-11 max-w-11', 'start-11'],
+                            $hasMoves => ['w-14 min-w-14 max-w-14', 'start-14'],
+                            default => ['w-9 min-w-9 max-w-9', 'start-9'],
+                        };
+                    @endphp
                     <div class="overflow-x-auto">
                         {{-- Odstępy zerowe: linie między wierszami rysują komórki (ciągłe na całą szerokość) --}}
                         <table class="w-full border-separate border-spacing-0 text-sm">
                             <thead class="text-[11px] font-semibold uppercase tracking-wide opacity-80">
                                 <tr>
                                     {{--
-                                        Miejsce, herb i nazwa stoją w miejscu przy przewijaniu w bok (24.12.2026). Kolumna miejsca ma stałą,
-                                        wąską szerokość, a „#” leży w takim samym układzie jak numery (numer, miejsce na strzałkę), więc stoi
-                                        dokładnie nad nimi.
+                                        Miejsce, herb i nazwa stoją w miejscu przy przewijaniu w bok (24.12.2026). „#” ma tę samą
+                                        szerokość i wyrównanie co numery, więc stoi dokładnie nad nimi.
                                     --}}
-                                    <th class="pin-cell pin-comp sticky start-0 z-10 w-16 min-w-16 max-w-16 py-1.5 ps-2 pe-1 text-right">
-                                        <span class="inline-flex items-center justify-end gap-0.5"><span class="w-7 text-right">#</span><span class="w-5"></span></span>
+                                    <th class="pin-cell pin-comp sticky start-0 z-10 {{ $placeWidth }} py-1.5 ps-2 pe-0 text-left">
+                                        <span class="block {{ $numberWidth }} text-right">#</span>
                                     </th>
-                                    <th class="pin-cell pin-comp award-sticky sticky start-16 z-10 px-2 py-1.5 text-left max-md:w-40 max-md:min-w-40 max-md:max-w-40">{{ __('Team') }}</th>
+                                    <th class="pin-cell pin-comp award-sticky sticky {{ $teamStart }} z-10 px-2 py-1.5 text-left max-md:w-40 max-md:min-w-40 max-md:max-w-40">{{ __('Team') }}</th>
                                     <th class="px-1.5 py-1.5 text-right" title="{{ __('Matches played') }}">{{ __('P') }}</th>
                                     <th class="px-1.5 py-1.5 text-right" title="{{ __('Won') }}">{{ __('W') }}</th>
                                     <th class="px-1.5 py-1.5 text-right" title="{{ __('Drawn') }}">{{ __('D') }}</th>
@@ -1317,7 +1330,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 </tr>
                             </thead>
                             <tbody class="bg-ui-surface text-ui-ink">
-                                @forelse ($this->tablePageRows() as $index => $row)
+                                @forelse ($tableRows as $index => $row)
                                     @php
                                         // Po ostatniej kolejce belki wynikają z faktycznych awansów i spadków (razem z zamianami za boty).
                                         $zone = $this->finalMoves !== []
@@ -1349,22 +1362,19 @@ new #[Layout('layouts::public')] class extends Component {
                                     <tr wire:key="row-{{ $row['entry_id'] }}"
                                         class="{{ $zoneClass }} transition-colors hover:bg-black/[.03] dark:hover:bg-white/[.04] [&>td]:border-b [&>td]:border-zinc-200/80 last:[&>td]:border-b-0 dark:[&>td]:border-white/10 {{ $this->highlighted($row['team']->id) ? 'bg-club/10 font-bold' : '' }}">
                                         {{-- Miejsce, a po prawej zmiana po kolejce: zielony trójkąt w górę, czerwony w dół (liczba miejsc w podpowiedzi) --}}
-                                        <td class="{{ $zoneBar }} pin-cell {{ $pinTone }} sticky start-0 z-10 w-16 min-w-16 max-w-16 py-1.5 ps-2 pe-1 text-right tabular-nums text-ui-muted">
-                                            <span class="inline-flex items-center justify-end gap-0.5">
-                                                <span class="w-7 text-right">{{ $index + 1 }}.</span>
+                                        <td class="{{ $zoneBar }} pin-cell {{ $pinTone }} sticky start-0 z-10 {{ $placeWidth }} py-1.5 ps-2 pe-0 text-left tabular-nums text-ui-muted">
+                                            <span class="flex items-center gap-0.5">
+                                                <span class="{{ $numberWidth }} shrink-0 text-right">{{ $index + 1 }}.</span>
                                                 @if ($outRound !== null)
                                                     <span title="{{ __('Knocked out after matchday :number', ['number' => $outRound]) }}" class="flex w-5 text-zinc-400"><x-ui.icon name="arrow-right-start-on-rectangle" variant="micro" class="size-3.5" /></span>
                                                 @elseif ($move > 0)
                                                     <span title="{{ __('Up :count places', ['count' => $move]) }}" class="flex w-5 items-center text-[10px] font-semibold text-green-700 dark:text-green-400"><svg class="size-2.5" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1 9.5 9h-9z" fill="currentColor" /></svg>{{ $move }}</span>
                                                 @elseif ($move < 0)
                                                     <span title="{{ __('Down :count places', ['count' => -$move]) }}" class="flex w-5 items-center text-[10px] font-semibold text-red-700 dark:text-red-400"><svg class="size-2.5" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9 .5 1h9z" fill="currentColor" /></svg>{{ -$move }}</span>
-                                                @else
-                                                    {{-- Puste miejsce o szerokości trójkąta, żeby numery stały w jednej kolumnie --}}
-                                                    <span class="w-5"></span>
                                                 @endif
                                             </span>
                                         </td>
-                                        <td class="pin-cell {{ $pinTone }} award-sticky sticky start-16 z-10 max-w-56 px-2 py-1.5 max-md:w-40 max-md:min-w-40 max-md:max-w-40">
+                                        <td class="pin-cell {{ $pinTone }} award-sticky sticky {{ $teamStart }} z-10 max-w-56 px-2 py-1.5 max-md:w-40 max-md:min-w-40 max-md:max-w-40">
                                             {{-- Herb, nazwa (ucinana dopiero, gdy brakuje miejsca) i trofea w jednej linii --}}
                                             <span class="flex min-w-0 items-center gap-1.5">
                                                 <x-crest :team="$row['team']" :size="18" />

@@ -339,6 +339,37 @@
     animation: ui-stamp 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
 }
 
+/* Logowanie przez Google i X (25.12.2026): karta i przyciski wjeżdżają lekko od dołu, kolejno (opóźnienie w style),
+   a znaczek potwierdzonego adresu rysuje się kreską. Bez ruchu przy prefers-reduced-motion. */
+@keyframes ui-rise {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+}
+
+@keyframes ui-draw {
+    from {
+        stroke-dashoffset: 24;
+    }
+}
+
+@utility animate-ui-rise {
+    animation: ui-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@utility animate-ui-draw {
+    stroke-dasharray: 24;
+    animation: ui-draw 0.35s 0.4s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-ui-rise,
+    .animate-ui-draw {
+        animation: none;
+    }
+}
+
 /* Płynne przejścia między stronami: reguła @view-transition siedzi w layouts/shell, więc działa tylko w nowej skorupie.
    Od 16.12.2026 także przy wire:navigate (wire:transition.navigate na <main>): nagłówek i dolne menu stoją,
    stara treść gaśnie, nowa wjeżdża lekko od dołu. */
