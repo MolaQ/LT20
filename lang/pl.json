@@ -5037,5 +5037,16 @@
     "Search graphics": "Szukaj grafik",
     "Search or pick a group, then load a page: each graphic has a title and a description. Copy and Post on X work right away.": "Wyszukaj albo wybierz grupę i wczytaj stronę: każda grafika ma tytuł i opis. Kopiuj i Opublikuj na X działają od razu.",
     "Search: graphic, competition, club, Lech rival, player…": "Szukaj: grafika, rozgrywki, klub, rywal :club_gen, zawodnik…",
-    "All graphics": "Wszystkie grafiki"
+    "All graphics": "Wszystkie grafiki",
+    "Bot in #LechTYPER": "Bot w :game_name",
+    ":competition, matchday :number · :season": ":competition, kolejka :number · :season",
+    "Table and matches": "Tabela i mecze",
+    "Lech match: :match.": "Mecz :club_gen: :match.",
+    "Next match: :match.": "Najbliższy mecz: :match.",
+    "Last match: :match.": "Ostatni mecz: :match.",
+    "Tip the score, pick your squad of Lech players and play in leagues and cups with other fans. Free.": "Wytypuj wynik, wybierz skład z piłkarzy :club_gen i graj w ligach i pucharach z innymi kibicami. Za darmo.",
+    ":team – club in the Lech Poznań predictor": ":team – klub w typerze :club_full_gen",
+    ":team – bot in the Lech Poznań predictor": ":team – bot w typerze :club_full_gen",
+    ":team – club in #LechTYPER, the Lech Poznań predictor. League: :league (:season). Trophies, Hall of Fame points and season history.": ":team – klub w :game_name, typerze :club_full_gen. Liga: :league (:season). Trofea, punkty Hall of Fame i historia sezonów.",
+    ":team – bot in #LechTYPER, the Lech Poznań predictor. League: :league (:season).": ":team – bot w :game_name, typerze :club_full_gen. Liga: :league (:season)."
 }

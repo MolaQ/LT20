@@ -5,6 +5,7 @@ namespace App\Support;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Once;
 use Throwable;
 
 /**
@@ -58,6 +59,13 @@ final class Modules
     /** @return array<string, bool> */
     public static function all(): array
     {
+        // Raz na żądanie (once): menu, stopka, wyszukiwarka i strony pytają o moduły kilkanaście razy (24.12.2026).
+        return once(fn (): array => self::load());
+    }
+
+    /** @return array<string, bool> */
+    private static function load(): array
+    {
         try {
             /** @var array<string, bool> $stored */
             $stored = Cache::rememberForever(self::CACHE, fn () => Schema::hasTable('modules')
@@ -106,6 +114,7 @@ final class Modules
         DB::table('modules')->upsert([['key' => $module, 'enabled' => $enabled, 'created_at' => now(), 'updated_at' => now()]], ['key'], ['enabled', 'updated_at']);
         Cache::forget(self::CACHE);
         Cache::forget('sitemap.xml');
+        Once::flush(); // nowa wartość widoczna jeszcze w tym samym żądaniu (panel „Moduły”)
     }
 
     /**

@@ -13,6 +13,10 @@ use App\Http\Controllers\RecapClickController;
 use App\Http\Controllers\SiteUpdateChunkController;
 use App\Http\Controllers\SponsorController;
 use App\Http\Controllers\VerifyLinkController;
+use App\Models\Bot;
+use App\Models\LechPlayer;
+use App\Models\News;
+use App\Models\User;
 use App\Support\Sitemap;
 use Illuminate\Support\Facades\Route;
 
@@ -42,13 +46,14 @@ Route::livewire('hall-of-fame', 'pages::hall-of-fame')->name('hall-of-fame');
 Route::livewire('history/{key_slug?}', 'pages::history')->name('history');
 Route::livewire('stars', 'pages::stars')->name('stars');
 // Strona zawodnika: „Gdzie gra najlepiej?”, ranking drużyn, które go wystawiają (adres: id-nazwisko).
-Route::livewire('stars/{slug}', 'pages::star-player')->where('slug', '[0-9]+(-[a-z0-9-]*)?')->name('stars.player');
+Route::livewire('stars/{slug}', 'pages::star-player')->where('slug', '[0-9]+(-[a-z0-9-]*)?')->middleware('canonical:slug,'.LechPlayer::class)->name('stars.player');
 // Wyścig o nagrody indywidualne sezonu na żywo (MVP, Złota Piłka, Złoty But, Złote Rękawice, królowie strzelców).
 // Nagrody z przyjaznym adresem: /nagrody/golden-boot zamiast ?nagroda=golden_boot (SEO 09.12.2026).
 Route::livewire('nagrody/{award_slug?}', 'pages::awards')->where('award_slug', '[a-z-]+')->name('awards');
 // Zakładki profilu w ścieżce (16.12.2026, przyjazne SEO): /teams/1-nazwa/nagrody zamiast ?widok=nagrody; stare linki przekierowuje mount.
-Route::livewire('teams/{user}/{widok?}', 'pages::team-profile')->where('widok', '[a-z]+')->name('team.show');
-Route::livewire('bots/{bot}', 'pages::bot-profile')->name('bot.show');
+// Adres bez nazwy albo ze starą nazwą (/teams/12, /bots/3) przenosi 301 na obecny „id-nazwa” (App\Http\Middleware\CanonicalSlug).
+Route::livewire('teams/{user}/{widok?}', 'pages::team-profile')->where('widok', '[a-z]+')->middleware('canonical:user,'.User::class)->name('team.show');
+Route::livewire('bots/{bot}', 'pages::bot-profile')->middleware('canonical:bot,'.Bot::class)->name('bot.show');
 
 // Premium i wsparcie (etap 15): cennik i płatność online, powiadomienia od Przelewy24 (bez CSRF, patrz bootstrap/app.php).
 Route::livewire('support', 'pages::support')->name('support');
@@ -62,7 +67,7 @@ Route::livewire('poradnik', 'pages::howto')->name('howto');
 // Strona opisowa pod wyszukiwarki: czym jest typer Lecha i jak w niego grać (03.12.2026).
 Route::livewire('typer-lecha-poznan', 'pages::typer')->name('typer');
 Route::livewire('system', 'pages::system-feed')->name('system');
-Route::livewire('news/{news}', 'pages::news-show')->name('news.show');
+Route::livewire('news/{news}', 'pages::news-show')->middleware('canonical:news,'.News::class)->name('news.show');
 // Wiadomości do administratora (02.12.2026) zamiast Biura skarg i wniosków (głosowanie nad nazwami botów usunięte).
 Route::livewire('wiadomosci', 'pages::messages')->middleware('auth')->name('messages');
 Route::redirect('office', 'wiadomosci', 301);
@@ -81,6 +86,9 @@ Route::get('media/ig/{name}', [FacebookController::class, 'instagramImage'])->wh
 Route::get('og/tabela/{competition}/{round}.png', [OgImageController::class, 'table'])->whereNumber('round')->name('og.table');
 Route::get('og/druzyna/{user}.png', [OgImageController::class, 'team'])->name('og.team');
 Route::get('og/herb/{user}.png', [OgImageController::class, 'crest'])->name('og.crest');
+// Profil bota i mecz Lecha z kolejki (zapowiedź z rywalem i datą albo wynik) jako podgląd linku (SEO 24.12.2026).
+Route::get('og/bot/{bot}.png', [OgImageController::class, 'bot'])->name('og.bot');
+Route::get('og/mecz/{matchday}.png', [OgImageController::class, 'match'])->whereNumber('matchday')->name('og.match');
 Route::view('offline', 'offline')->name('offline');
 
 // Wypisanie z maili przypominających o kolejce (podpisany link z maila, bez logowania).

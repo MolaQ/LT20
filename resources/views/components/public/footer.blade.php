@@ -53,7 +53,7 @@
             <div>
                 <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-white/50">{{ __('Contact') }}</p>
                 {{-- Kawka i wiadomości: przyciski tej samej szerokości i wysokości --}}
-                <div class="flex max-w-xs flex-col gap-3">
+                <div class="flex flex-col gap-3 md:max-w-xs">
                 <x-coffee-button class="h-11 w-full" />
                 <a href="{{ route('messages') }}" wire:navigate
                     class="inline-flex h-11 w-full items-center gap-2 rounded-full bg-white/10 px-3.5 font-medium text-white ring-1 ring-white/15 transition hover:bg-white/15">
@@ -73,7 +73,7 @@
                 Karta twórcy gry (10.12.2026): stała część stopki z App\Support\Engine (kod, nie ustawienia), ze zdjęciem (albo inicjałami),
                 podpisem „Twórca gry” i przyciskiem LinkedIn; klub nie może jej zmienić ani ukryć (test EngineFooterTest).
             --}}
-            <div data-engine-author class="flex shrink-0 items-center gap-3 self-start rounded-full bg-white/[0.06] py-1.5 ps-1.5 pe-2 ring-1 ring-white/[0.12] sm:self-auto">
+            <div data-engine-author class="flex shrink-0 items-center gap-3 self-stretch rounded-full bg-white/[0.06] py-1.5 ps-1.5 pe-2 ring-1 ring-white/[0.12] sm:self-auto">
                 @if (is_file(public_path(\App\Support\Engine::AUTHOR_PHOTO)))
                     <img src="{{ asset(\App\Support\Engine::AUTHOR_PHOTO) }}" alt="{{ \App\Support\Engine::AUTHOR }}" title="{{ \App\Support\Engine::AUTHOR }}" width="36" height="36" loading="lazy" class="size-9 rounded-full object-cover ring-2 ring-amber-400/70">
                 @else
@@ -85,7 +85,7 @@
                 </span>
                 @if (filled(\App\Support\Engine::AUTHOR_LINKEDIN))
                     <a href="{{ \App\Support\Engine::AUTHOR_LINKEDIN }}" target="_blank" rel="noopener author"
-                        class="inline-flex items-center gap-1.5 rounded-full bg-[#0a66c2] px-3 py-1.5 text-xs font-bold text-white transition hover:brightness-110"
+                        class="ms-auto inline-flex items-center gap-1.5 rounded-full bg-[#0a66c2] px-3 py-1.5 text-xs font-bold text-white transition hover:brightness-110"
                         aria-label="{{ __(':name on LinkedIn', ['name' => \App\Support\Engine::AUTHOR]) }}">
                         <svg viewBox="0 0 24 24" class="size-3.5" fill="currentColor" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.34V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>
                         LinkedIn

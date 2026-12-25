@@ -1,7 +1,7 @@
 {{--
     Zakładka „Odznaki” na stronie drużyny: wszystkie odznaki (App\Support\Badges) w grupach, zdobyty stopień
     (brąz, srebro, złoto) i postęp do następnego progu. Niezdobyte są szare.
-    Zmienne: $badges (Badges::forUser), $teamName.
+    Zmienne: $badges (Badges::forUser), $teamName, opcjonalnie $teamUser (oznaczenie na X).
 --}}
 @php
     $earned = collect($badges)->where('tier', '>', 0)->count();
@@ -12,6 +12,8 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
         <x-ui.text class="text-sm">{{ __(':team has :n of :total badges.', ['team' => $teamName, 'n' => $earned, 'total' => count($badges)]) }}</x-ui.text>
         <x-share-image :title="__('Badges')" class="text-ui-muted" />
+        {{-- Oznaczenie właściciela odznak w poście na X (2.4.132) --}}
+        <x-x-mention :team="$teamUser ?? null" />
     </div>
 
     @foreach (\App\Support\Badges::groups() as $group => $groupLabel)

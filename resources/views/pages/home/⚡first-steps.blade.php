@@ -94,9 +94,10 @@ new class extends Component
                     <p class="text-xs text-ui-muted" x-show="count < total">{{ __('Do these once and you know the whole game.') }}</p>
                     <p class="text-xs font-semibold text-good" x-show="count === total" x-cloak>{{ __('Done! You are in the game. Good luck!') }}</p>
                 </div>
-                <div class="flex items-center gap-2">
+                {{-- Telefon: postęp w osobnym rzędzie pod tytułem (tytuł i opis nie łamią się na wąskim pasku) --}}
+                <div class="flex w-full items-center gap-2 ps-12 sm:w-auto sm:ps-0">
                     <span class="text-sm font-bold tabular-nums" x-text="count + ' / ' + total"></span>
-                    <div class="h-2 w-16 overflow-hidden rounded-full bg-ui-raised sm:w-24">
+                    <div class="h-2 flex-1 overflow-hidden rounded-full bg-ui-raised sm:w-24 sm:flex-none">
                         <div class="h-full rounded-full bg-club transition-all" x-bind:style="'width: ' + Math.round(count * 100 / total) + '%'"></div>
                     </div>
                     <button type="button" wire:click="hide" class="rounded-lg px-2 py-1 text-xs text-ui-muted hover:bg-ui-raised hover:text-ui-ink">{{ __('Hide') }}</button>

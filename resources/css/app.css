@@ -1,5 +1,20 @@
 @import 'tailwindcss';
 
+/*
+ * Czcionki z paczek @fontsource (24.12.2026, szybkość): każda grubość to jedna reguła z woff2 i zapasowym woff w tym samym
+ * src oraz zakresem znaków, więc przeglądarka pobiera tylko woff2 i tylko potrzebne zakresy (łaciński i polskie znaki).
+ * Wcześniej wtyczka fontów Vite rozbijała woff2 i woff na osobne reguły: telefon pobierał oba pliki każdej grubości,
+ * a do tego wstępnie 16 plików na każdej stronie, także Anton z grafik w panelu.
+ */
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/600.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource/anton/400.css';
+
 @source '../views';
 @source '../../app/Enums';
 @source '../../app/Support/AwardRace.php';

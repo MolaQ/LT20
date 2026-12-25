@@ -7,6 +7,8 @@
 // post na X, Facebook, wiadomość na WhatsAppie. Obraz i tekst w jednym schowku nie działają (X i Facebook
 // wklejają z niego tylko jedno), stąd dwa przyciski. Biblioteka html-to-image ładuje się przy najechaniu na przycisk (osobny plik po npm run build).
 
+import { handlesIn, withMentions } from './x-mentions';
+
 const slug = (text) =>
     String(text)
         .normalize('NFD')
@@ -160,7 +162,10 @@ const showPreview = (blob, file, labels) => {
                     console.warn(e);
                 }
             }
-            window.open('https://x.com/intent/post?text=' + encodeURIComponent(textBox.textContent), '_blank', 'noopener');
+            // Oznaczenia graczy z grafiki (2.4.132, App\Support\XAccounts): tylko w poście na X, nie w tekście do skopiowania
+            // ani na Facebooku. Loginy ([data-x-handle]) strona dostaje tylko dla Admina, więc u graczy lista jest pusta.
+            const xText = labels.handles?.length ? withMentions(textBox.textContent, labels.handles, labels.maxMentions ?? 50) : textBox.textContent;
+            window.open('https://x.com/intent/post?text=' + encodeURIComponent(xText), '_blank', 'noopener');
             if (!copied) {
                 const a = document.createElement('a');
                 a.href = url;
@@ -425,7 +430,7 @@ document.addEventListener('alpine:init', () => {
 
             try {
                 const blob = await capture(target, brand);
-                showPreview(blob, new File([blob], slug(title) + '.png', { type: 'image/png' }), { ...labels, title });
+                showPreview(blob, new File([blob], slug(title) + '.png', { type: 'image/png' }), { ...labels, title, handles: handlesIn(target) });
             } catch (e) {
                 // Szczegóły błędu w konsoli (F12) i w dymku, żeby łatwiej było zgłosić problem.
                 console.error('share-image', e);
@@ -462,6 +467,14 @@ document.addEventListener('alpine:init', () => {
 
         target() {
             return document.querySelector(selector);
+        },
+
+        // Tekst posta z oznaczeniami graczy z grafiki (2.4.132; loginy strona ma tylko u Admina).
+        text() {
+            const target = this.target();
+            const handles = target ? handlesIn(target) : [];
+
+            return handles.length ? withMentions(labels.post, handles, labels.maxMentions ?? 50) : labels.post;
         },
 
         // Jedna grafika na wczytanie strony; kolejne wywołania czekają na tę samą.
@@ -507,7 +520,7 @@ document.addEventListener('alpine:init', () => {
                 const touch = window.matchMedia?.('(pointer: coarse)').matches;
                 if (touch && navigator.canShare?.({ files: [file] })) {
                     try {
-                        await navigator.share({ files: [file], text: labels.post });
+                        await navigator.share({ files: [file], text: this.text() });
                     } catch (e) {
                         if (e.name !== 'AbortError') {
                             console.error(e);
@@ -528,7 +541,7 @@ document.addEventListener('alpine:init', () => {
                         console.warn(e);
                     }
                 }
-                window.open('https://x.com/intent/post?text=' + encodeURIComponent(labels.post), '_blank', 'noopener');
+                window.open('https://x.com/intent/post?text=' + encodeURIComponent(this.text()), '_blank', 'noopener');
                 if (!copied) {
                     this.download(blob);
                 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Permission;
+use App\Http\Middleware\CanonicalSlug;
 use App\Http\Middleware\RememberVisitSource;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SiteMaintenance;
@@ -39,6 +40,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
+            // Stare adresy profili, newsów i zawodników (bez nazwy albo ze starą nazwą) przenoszą 301 na obecny (SEO 24.12.2026).
+            'canonical' => CanonicalSlug::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

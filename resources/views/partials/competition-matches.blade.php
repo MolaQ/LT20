@@ -1,6 +1,6 @@
 {{--
     Wyniki zespołu we wszystkich rozgrywkach sezonu (PlayerStats::competitions), wspólne dla Typuj → Rozgrywki
-    i zakładki Wyniki w profilu drużyny (16.12.2026). Zmienne: $competitions, $teamName.
+    i zakładki Wyniki w profilu drużyny (16.12.2026). Zmienne: $competitions, $teamName, opcjonalnie $teamUser (oznaczenie na X).
 --}}
 @php
     $trophyIcons = \App\Support\HallOfFame::iconUrls();
@@ -28,11 +28,11 @@
         $lastRound = max(1, (int) $byRound->keys()->max(), (int) ($row['eliminated_round'] ?? 0));
         $graphicRounds = collect(range(1, min(\App\Models\Matchday::PER_SEASON, $lastRound)))->map(fn ($round) => [
             'label' => $row['type']->stageLabel($round),
-            'matches' => $byRound->get($round, collect())->values()->map(fn ($m) => ['rival' => $m['rival'], 'score' => $m['score'], 'outcome' => $m['outcome']])->all(),
+            'matches' => $byRound->get($round, collect())->values()->map(fn ($m) => ['rival' => $m['rival'], 'score' => $m['score'], 'outcome' => $m['outcome'], 'rival_team' => $m['rival_team'] ?? null])->all(),
         ])->all();
     @endphp
     <x-matches-graphic :id="$graphicId" :title="$row['name']" :team="$teamName" :status="$row['status']"
-        :color-key="$row['trophy']" :rounds="$graphicRounds" :per-round="$perRound" />
+        :color-key="$row['trophy']" :rounds="$graphicRounds" :per-round="$perRound" :owner="$teamUser ?? null" />
     <section class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm" wire:key="comp-{{ $loop->index }}">
         <div class="flex flex-wrap items-center gap-3 px-4 py-3"
             style="{{ \App\Support\CompetitionColors::style($row['trophy']) }} background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.05) 0 14px, transparent 14px 28px), linear-gradient(140deg, var(--c-bg1), var(--c-bg2)); color: var(--c-ink); box-shadow: inset 0 -2px 0 var(--c-accent);">
