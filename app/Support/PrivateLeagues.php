@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Prywatne ligi znajomych (25.12.2026, moduł Modules::PRIVATE_LEAGUES, na start wyłączony):
- *  - każdy gracz z potwierdzonym mailem zakłada ligę (do MAX_OWNED) i wysyła znajomym link z kodem,
- *  - zaproszony dołącza jednym kliknięciem (do MAX_JOINED lig, liga do MAX_MEMBERS osób),
+ *  - ligę zakłada gracz premium (Premium::isActive, do MAX_OWNED) i wysyła znajomym link z kodem; premium, które
+ *    potem wygaśnie, nie zabiera ligi,
+ *  - zaproszony dołącza jednym kliknięciem, także bez premium (do MAX_JOINED lig, liga do MAX_MEMBERS osób),
  *  - tabela ligi liczy się z tych samych punktów co gra: typ i bonusy kolejki (jak „Twój sezon”, PremiumStats::compare),
  *    za cały sezon, także kolejki sprzed dołączenia, więc nic nie trzeba osobno rozliczać,
  *  - założyciel zmienia nazwę, wymienia kod (stary link przestaje działać), usuwa członków i ligę; gdy sam wychodzi,
@@ -46,7 +47,13 @@ final class PrivateLeagues
         return Modules::enabled(Modules::PRIVATE_LEAGUES);
     }
 
-    /** Czy gracz może zakładać ligi i do nich dołączać: potwierdzony mail, bez bana. */
+    /** Czy gracz może zakładać ligi: premium (25.12.2026, decyzja admina), do tego warunki z canPlay. */
+    public static function canFound(?User $user): bool
+    {
+        return self::canPlay($user) && Premium::isActive($user);
+    }
+
+    /** Czy gracz może dołączać do lig: potwierdzony mail, bez bana. */
     public static function canPlay(?User $user): bool
     {
         return $user !== null && $user->hasVerifiedEmail() && ! $user->hasRole(RoleName::Banned->value);
@@ -57,6 +64,9 @@ final class PrivateLeagues
     {
         $name = self::cleanName($name);
         self::guard($user);
+        if (! Premium::isActive($user)) {
+            throw new DomainException(__('Only premium players can found private leagues. Anyone can join one.'));
+        }
 
         if (PrivateLeague::where('owner_id', $user->id)->count() >= self::MAX_OWNED) {
             throw new DomainException(__('You can found at most :count private leagues.', ['count' => self::MAX_OWNED]));

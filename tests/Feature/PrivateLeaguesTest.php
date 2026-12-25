@@ -25,11 +25,13 @@ test('private leagues are off by default and their pages are not found', functio
 test('a player founds a league, a friend joins with the link and the table sums the game points', function () {
     Modules::set(Modules::PRIVATE_LEAGUES, true);
     $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
-    $owner = User::factory()->create(['team_name' => 'Biuro FC']);
+    $owner = User::factory()->create(['team_name' => 'Biuro FC', 'premium_until' => now()->addMonth()]);
     $friend = User::factory()->create(['team_name' => 'Kumple z osiedla']);
     $stranger = User::factory()->create(['team_name' => 'Obcy']);
 
     $league = PrivateLeagues::create($owner, '  Liga   z biura ');
+    // Bez premium nie można założyć ligi, ale można do niej dołączyć.
+    expect(fn () => PrivateLeagues::create($friend, 'Moja liga'))->toThrow(DomainException::class);
     expect($league->name)->toBe('Liga z biura')
         ->and($league->hasMember($owner->id))->toBeTrue()
         ->and(strlen($league->code))->toBe(8);
@@ -72,7 +74,7 @@ test('a player founds a league, a friend joins with the link and the table sums 
 
 test('only the founder manages the league and leaving hands it over', function () {
     Modules::set(Modules::PRIVATE_LEAGUES, true);
-    $owner = User::factory()->create();
+    $owner = User::factory()->create(['premium_until' => now()->addMonth()]);
     $friend = User::factory()->create();
     $league = PrivateLeagues::create($owner, 'Fanklub');
     PrivateLeagues::join($friend, $league);

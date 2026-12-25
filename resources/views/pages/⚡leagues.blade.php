@@ -87,7 +87,7 @@ new #[Layout('layouts::public')] class extends Component {
 
 <div class="flex flex-col gap-3.5">
     <x-page-banner :title="__('Private leagues')"
-        :subtitle="__('Your own table with friends, colleagues or your fan club, from the same points as the game. Found a league and send the link.')" />
+        :subtitle="__('Your own table with friends, colleagues or your fan club, from the same points as the game. Premium players found leagues, anyone can join.')" />
 
     <x-ui.section-title>{{ __('Your leagues') }}</x-ui.section-title>
     @if ($this->mine === [])
@@ -121,10 +121,15 @@ new #[Layout('layouts::public')] class extends Component {
         <x-ui.card class="space-y-3">
             <p class="font-display text-lg font-semibold uppercase">{{ __('Found a league') }}</p>
             <p class="text-sm text-ui-muted">{{ __('Give it a name, then send the invite link to your friends. Up to :count players.', ['count' => PrivateLeagues::MAX_MEMBERS]) }}</p>
-            <form wire:submit="create" class="space-y-3">
-                <x-ui.input wire:model="name" maxlength="{{ PrivateLeagues::NAME_MAX }}" :placeholder="__('e.g. Office league, Fan club Kórnik')" />
-                <x-ui.btn type="submit" variant="primary" icon="plus">{{ __('Found the league') }}</x-ui.btn>
-            </form>
+            @if (PrivateLeagues::canFound(auth()->user()))
+                <form wire:submit="create" class="space-y-3">
+                    <x-ui.input wire:model="name" maxlength="{{ PrivateLeagues::NAME_MAX }}" :placeholder="__('e.g. Office league, Fan club Kórnik')" />
+                    <x-ui.btn type="submit" variant="primary" icon="plus">{{ __('Found the league') }}</x-ui.btn>
+                </form>
+            @else
+                <p class="text-sm">{{ __('Founding a league is a premium feature. Joining one with a link or a code is free for everyone.') }}</p>
+                <x-ui.btn size="sm" variant="primary" icon="star" :href="route('support')" wire:navigate>{{ __('Get premium') }}</x-ui.btn>
+            @endif
         </x-ui.card>
 
         <x-ui.card class="space-y-3">
