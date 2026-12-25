@@ -90,6 +90,7 @@ new class extends Component {
 @endphp
 
 <div class="flex w-full flex-col gap-6" x-data="{ fmt: 'square' }">
+    <x-admin-graphics-tabs />
     {{-- Baner (2.12.2026): kolejki jako przyciski (na telefonie przewijane w bok) i przełącznik formatu --}}
     <x-admin-hero :title="__('Matchday summary')" icon="document-text" :subtitle="__('An article for the website and images for social media after a settled matchday.')"
         :eyebrow="$md ? __('Matchday :number', ['number' => $md->number]) . ($md->opponent ? ' · ' . $md->opponent : '') : null">

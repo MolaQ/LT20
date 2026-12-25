@@ -455,6 +455,7 @@ new class extends Component {
 @endphp
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
+    <x-admin-graphics-tabs />
     <x-admin-hero :title="__('Graphics and posts')" icon="megaphone"
         :subtitle="__('All graphics in one place: copy one for X, add it to the queue for Facebook and Instagram, set the fixed series after the matchday.')">
         <div class="grid grid-cols-2 gap-3 sm:max-w-md">
@@ -467,200 +468,245 @@ new class extends Component {
     <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div class="min-w-0">
         {{-- @js() nie działa w atrybutach komponentu (trafia na stronę dosłownie), stąd Js::from w {{ }}. --}}
-        {{-- Galeria: wszystkie grafiki do udostępnienia z miniaturami (App\Support\SocialGallery, resources/js/fb-gallery.js) --}}
-        @if ($account)
-            @php
-                $galleryConfig = [
-                    'token' => csrf_token(),
-                    'scheduleUrl' => route('dashboard.facebook.schedule'),
-                    'publishUrl' => route('dashboard.facebook.publish'),
-                    'defaultAt' => now()->addDay()->setTime(18, 0)->format('Y-m-d\TH:i'),
-                    'confirmNow' => __('Publish this post on Facebook now?'),
-                    'error' => __('Could not create the image. Try again.'),
-                    'progress' => __('Loading graphics: :page (:current of :total)…'),
-                    'max' => \App\Support\Instagram::CAROUSEL_MAX,
-                    'copied' => __('Image copied: paste it (Ctrl+V) into a post on X or Facebook or a WhatsApp message.'),
-                    'copyFailed' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post.'),
-                    // Publikacja na X z galerii (14.12.2026): oznaczenia graczy jak w kolejce X.
-                    'siteUrl' => rtrim((string) config('app.url'), '/'),
-                    'maxMentions' => \App\Support\XAccounts::maxMentions(),
-                    'xCopied' => __('Image copied and a new post on X opened: paste the image (Ctrl+V) and publish.'),
-                    'xDownloaded' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post on X.'),
-                ];
-            @endphp
-            <x-ui.card class="space-y-4" wire:ignore x-data="fbGallery({{ \Illuminate\Support\Js::from(\App\Support\SocialGallery::sources()) }}, {{ \Illuminate\Support\Js::from($galleryConfig) }})">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <x-ui.heading size="lg">{{ __('Graphics') }}</x-ui.heading>
-                        <x-ui.text class="text-xs">{{ __('Pick a group: Copy puts the graphic on the clipboard (for X), + Queue adds it to the publishing queue on the right.') }}</x-ui.text>
-                    </div>
-                    <x-ui.btn size="sm" variant="ghost" icon="arrow-path" x-on:click="load()" x-bind:disabled="loading">{{ __('Refresh') }}</x-ui.btn>
+        {{--
+            Galeria (24.12.2026): katalog wszystkich grafik serwisu z tytułem i opisem (App\Support\SocialGallery::catalog,
+            resources/js/fb-gallery.js). Szukanie od razu przeszukuje katalog (rodzaj grafiki, rozgrywki, rywal Lecha,
+            drużyny graczy), a po wczytaniu także tekst na grafikach (kluby, zawodnicy). Działa też bez Facebooka:
+            wtedy znikają tylko przyciski kolejki i planowania na Facebooku.
+        --}}
+        @php
+            $galleryConfig = [
+                'facebook' => (bool) $account,
+                'token' => csrf_token(),
+                'scheduleUrl' => route('dashboard.facebook.schedule'),
+                'publishUrl' => route('dashboard.facebook.publish'),
+                'defaultAt' => now()->addDay()->setTime(18, 0)->format('Y-m-d\TH:i'),
+                'confirmNow' => __('Publish this post on Facebook now?'),
+                'error' => __('Could not create the image. Try again.'),
+                'progress' => __('Loading graphics: :page (:current of :total)…'),
+                'max' => \App\Support\Instagram::CAROUSEL_MAX,
+                'copied' => __('Image copied: paste it (Ctrl+V) into a post on X or Facebook or a WhatsApp message.'),
+                'copyFailed' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post.'),
+                // Publikacja na X z galerii (14.12.2026): oznaczenia graczy jak w kolejce X.
+                'siteUrl' => rtrim((string) config('app.url'), '/'),
+                'maxMentions' => \App\Support\XAccounts::maxMentions(),
+                'xCopied' => __('Image copied and a new post on X opened: paste the image (Ctrl+V) and publish.'),
+                'xDownloaded' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post on X.'),
+            ];
+            $chip = 'shrink-0 rounded-full border px-3 py-1.5 text-sm transition';
+        @endphp
+        <x-ui.card class="space-y-4" wire:ignore x-data="fbGallery({{ \Illuminate\Support\Js::from(\App\Support\SocialGallery::catalog()) }}, {{ \Illuminate\Support\Js::from($galleryConfig) }})">
+            <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <x-ui.heading size="lg">{{ __('Graphics') }}</x-ui.heading>
+                    <x-ui.text class="text-xs">{{ __('Search or pick a group, then load a page: each graphic has a title and a description. Copy and Post on X work right away.') }}</x-ui.text>
                 </div>
+                <x-ui.btn size="sm" variant="ghost" icon="arrow-path" x-on:click="load()" x-bind:disabled="loading || loaded.length === 0" :aria-label="__('Refresh')">
+                    <span class="hidden sm:inline">{{ __('Refresh') }}</span>
+                </x-ui.btn>
+            </div>
 
-                <p x-show="loading" x-cloak class="flex items-center gap-2 text-sm text-ui-muted">
-                    <svg class="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25" />
-                        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-                    </svg>
-                    <span x-text="progress"></span>
-                </p>
-                <p x-show="!loading && items.length === 0" x-cloak class="text-sm text-ui-muted"
-                    x-text="loaded.length === 0 ? @js(__('Pick a group or a single page to load its graphics.')) : @js(__('No graphics found.'))"></p>
+            {{-- Szukanie w całym katalogu: działa przed wczytaniem (opisy stron) i po nim (tytuły i tekst grafik) --}}
+            <label class="relative block">
+                <span class="sr-only">{{ __('Search graphics') }}</span>
+                <svg class="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-ui-muted" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.45 4.39l3.08 3.08a.75.75 0 1 1-1.06 1.06l-3.08-3.08A7 7 0 0 1 2 9Z" clip-rule="evenodd" />
+                </svg>
+                <input type="search" x-model.debounce.200ms="query" enterkeyhint="search" autocomplete="off"
+                    placeholder="{{ __('Search: graphic, competition, club, Lech rival, player…') }}"
+                    class="h-11 w-full rounded-xl border border-ui-line bg-ui-surface ps-10 pe-3 text-base text-ui-ink focus:border-club focus:outline-none sm:text-sm" />
+            </label>
 
-                {{-- Miniatura mieści całą grafikę (size-full + object-contain), opublikowany plik to zawsze pełny obraz. --}}
-                {{-- Grupy tematyczne (Kolejka, Ligi, Puchary, Nagrody) i sekcje po stronie, z której pochodzi grafika --}}
-                {{-- Najpierw grupa (Kolejka, Ligi, Puchary…), potem jej strony jako przyciski; wczytują się tylko wybrane --}}
-                <div class="flex flex-wrap gap-2">
-                    <button type="button" x-on:click="group = ''" class="rounded-full border px-3 py-1 text-sm transition"
-                        x-bind:class="group === '' ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
-                        {{ __('All') }} <span class="tabular-nums opacity-70" x-text="count('')"></span>
+            {{-- Grupy (Kolejka, Ligi, Puchary…): na telefonie jeden pasek przewijany w bok --}}
+            <div x-show="words.length === 0" class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden">
+                <button type="button" x-on:click="group = ''" class="{{ $chip }}"
+                    x-bind:class="group === '' ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
+                    {{ __('Loaded') }} <span class="tabular-nums opacity-70" x-text="count('')"></span>
+                </button>
+                <template x-for="name in groups" :key="name">
+                    <button type="button" x-on:click="selectGroup(name)" class="{{ $chip }}"
+                        x-bind:class="group === name ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
+                        <span x-text="name"></span> <span class="tabular-nums opacity-70" x-text="countLabel(name)"></span>
                     </button>
-                    <template x-for="name in groups" :key="name">
-                        <button type="button" x-on:click="selectGroup(name)" class="rounded-full border px-3 py-1 text-sm transition"
-                            x-bind:class="group === name ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
-                            <span x-text="name"></span> <span class="tabular-nums opacity-70" x-text="countLabel(name)"></span>
-                        </button>
-                    </template>
-                </div>
-                <div x-show="pages(group).length > 1" x-cloak class="flex flex-wrap gap-1.5 rounded-xl bg-ui-raised/60 p-2">
-                    <template x-for="source in pages(group)" :key="source.url">
-                        <button type="button" x-on:click="pickPage(source.url)" class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition"
-                            x-bind:class="pageState(source.url) === 'done' ? 'border-club/50 bg-club/15 text-club' : 'border-ui-line bg-ui-surface hover:border-club/50'">
-                            <svg x-show="pageState(source.url) === 'busy'" class="size-3 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25" />
-                                <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-                            </svg>
-                            <span x-text="source.label"></span>
-                        </button>
-                    </template>
-                    <button type="button" x-on:click="loadGroup()" class="rounded-lg px-2.5 py-1 text-xs font-semibold text-club hover:bg-ui-surface">{{ __('Load all') }}</button>
-                </div>
+                </template>
+            </div>
 
-                {{-- Filtry (14.12.2026): szukanie po tytule i dopiski z tytułów (zakres: kolejka, sezon, wszystkie sezony…) --}}
-                <div x-show="groupItems.length > 0" x-cloak class="space-y-2 rounded-xl border border-ui-line p-2.5">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <label class="relative min-w-0 flex-1 sm:max-w-xs">
-                            <span class="sr-only">{{ __('Search') }}</span>
-                            <svg class="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-ui-muted" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                                <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.45 4.39l3.08 3.08a.75.75 0 1 1-1.06 1.06l-3.08-3.08A7 7 0 0 1 2 9Z" clip-rule="evenodd" />
-                            </svg>
-                            <input type="search" x-model.debounce.200ms="query" placeholder="{{ __('Search by name, player or club…') }}"
-                                class="h-9 w-full rounded-lg border border-ui-line bg-ui-surface ps-8 pe-2.5 text-sm text-ui-ink focus:border-club focus:outline-none" />
-                        </label>
-                        <span class="text-xs tabular-nums text-ui-muted" x-text="@js(__(':shown of :total graphics')).replace(':shown', shown).replace(':total', groupItems.length)"></span>
-                        <button type="button" x-show="filtering" x-on:click="clearFilters()" class="text-xs font-semibold text-club hover:underline">{{ __('Clear filters') }}</button>
-                    </div>
-                    <div x-show="tags.length > 0" class="flex flex-wrap items-center gap-1.5">
-                        <span class="text-xs font-semibold text-ui-muted">{{ __('Show:') }}</span>
-                        <button type="button" x-on:click="tag = ''" class="rounded-full border px-2.5 py-0.5 text-xs transition"
+            {{-- Katalog stron: tytuł, opis i stan; dotknięcie wczytuje grafiki strony --}}
+            <div x-show="catalog.length > 0" x-cloak class="space-y-2 rounded-xl bg-ui-raised/60 p-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                    <p class="text-xs font-semibold text-ui-muted"
+                        x-text="words.length > 0 ? @js(__('Matching pages: :n')).replace(':n', catalog.length) : @js(__('Pages in this group'))"></p>
+                    <button type="button" x-show="unloadedMatches.length > 1" x-on:click="loadMatches()" class="text-xs font-semibold text-club hover:underline"
+                        x-text="@js(__('Load all (:n)')).replace(':n', unloadedMatches.length)"></button>
+                </div>
+                <div class="grid gap-1.5 sm:grid-cols-2">
+                    <template x-for="source in catalog" :key="source.url">
+                        <button type="button" x-on:click="pickPage(source.url)"
+                            class="flex min-h-14 items-start gap-2.5 rounded-xl border bg-ui-surface p-2.5 text-left transition hover:border-club/50"
+                            x-bind:class="pageState(source.url) === 'done' ? 'border-club/40' : 'border-ui-line'">
+                            <span class="grid size-7 shrink-0 place-items-center rounded-lg"
+                                x-bind:class="pageState(source.url) === 'done' ? 'bg-club/15 text-club' : 'bg-ui-raised text-ui-muted'">
+                                <svg x-show="pageState(source.url) === 'busy'" class="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25" />
+                                    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                                </svg>
+                                <span x-show="pageState(source.url) === 'done'" class="text-xs font-bold tabular-nums" x-text="loadedCount(source.url)"></span>
+                                <svg x-show="pageState(source.url) === ''" class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                    <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z" />
+                                    <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" />
+                                </svg>
+                            </span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-sm font-semibold leading-snug">
+                                    <span x-text="source.label"></span>
+                                    <span x-show="words.length > 0" class="ms-1 rounded-full bg-ui-raised px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ui-muted" x-text="source.group"></span>
+                                </span>
+                                <span class="mt-0.5 block text-xs leading-snug text-ui-muted" x-text="source.description"></span>
+                            </span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+
+            <p x-show="loading" x-cloak class="flex items-center gap-2 text-sm text-ui-muted">
+                <svg class="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25" />
+                    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                </svg>
+                <span x-text="progress"></span>
+            </p>
+            <p x-show="!loading && items.length === 0 && catalog.length === 0" x-cloak class="text-sm text-ui-muted"
+                x-text="words.length > 0 ? @js(__('Nothing matches. Try another word, e.g. a club name or table.')) : @js(__('Pick a group or search to find a graphic.'))"></p>
+
+            {{-- Etykiety z tytułów (zakres: kolejka, sezon…) i pora publikacji („Przed meczem”) jako szybkie filtry --}}
+            <div x-show="groupItems.length > 0" x-cloak class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs tabular-nums text-ui-muted" x-text="@js(__(':shown of :total graphics')).replace(':shown', shown).replace(':total', groupItems.length)"></span>
+                <template x-if="tags.length > 0">
+                    <span class="contents">
+                        <button type="button" x-on:click="tag = ''" class="rounded-full border px-2.5 py-1 text-xs transition"
                             x-bind:class="tag === '' ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">{{ __('All') }}</button>
                         <template x-for="t in tags" :key="t.name">
-                            <button type="button" x-on:click="tag = tag === t.name ? '' : t.name" class="rounded-full border px-2.5 py-0.5 text-xs transition"
+                            <button type="button" x-on:click="tag = tag === t.name ? '' : t.name" class="rounded-full border px-2.5 py-1 text-xs transition"
                                 x-bind:class="tag === t.name ? 'border-club bg-club text-club-ink font-semibold' : 'border-ui-line hover:bg-ui-raised'">
                                 <span x-text="t.name"></span> <span class="tabular-nums opacity-70" x-text="t.n"></span>
                             </button>
                         </template>
-                    </div>
-                </div>
-                <p x-show="filtering && shown === 0" x-cloak class="text-sm text-ui-muted">{{ __('No graphics match the filters.') }}</p>
-
-                <template x-for="section in sections" :key="section.url">
-                    {{-- Sekcja zwinięta domyślnie: nagłówek z liczbą grafik rozwija i zwija listę --}}
-                    <section class="rounded-xl border border-ui-line">
-                        <button type="button" x-on:click="toggle(section.url)" x-bind:aria-expanded="isOpen(section.url)"
-                            class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-bold hover:bg-ui-raised">
-                            <svg class="size-4 shrink-0 transition" x-bind:class="isOpen(section.url) && 'rotate-90'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                                <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z" clip-rule="evenodd" />
-                            </svg>
-                            <span class="rounded-full bg-ui-raised px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ui-muted" x-text="section.group"></span>
-                            <span class="min-w-0 flex-1 break-words" x-text="section.label"></span>
-                            <span class="tabular-nums text-xs font-semibold text-ui-muted" x-text="section.items.length"></span>
-                        </button>
-                        {{-- Cała strona do zestawu na X (App\Support\XQueue::ALL): wszystkie grafiki strony, ile by ich nie było --}}
-                        <div x-show="isOpen(section.url)" class="mx-3 mb-2 flex flex-wrap items-center gap-1.5 text-xs">
-                            <span class="font-semibold text-ui-muted">{{ __('Whole page on X:') }}</span>
-                            <button type="button" x-on:click="$wire.addToX('summary', section.key, '*')" class="rounded-lg border border-ui-line px-2 py-1 font-semibold hover:bg-ui-raised">{{ __('X: after matchday') }}</button>
-                            <button type="button" x-on:click="$wire.addToX('promo', section.key, '*')" class="rounded-lg border border-ui-line px-2 py-1 font-semibold hover:bg-ui-raised">{{ __('X: promotion') }}</button>
-                        </div>
-                        {{-- Kilka grafik sekcji (np. 4 grupy Ligi Mistrzów) jako jeden wpis: album na Facebooku i karuzela na Instagramie --}}
-                        <div x-show="isOpen(section.url) && section.items.length > 1" class="mx-3 mb-2 flex flex-col gap-2 rounded-xl bg-ui-raised p-3 sm:flex-row sm:items-start">
-                            <div class="min-w-0 flex-1 space-y-2">
-                                <p class="text-xs font-semibold">{{ __('All graphics of this section in one post (album on Facebook, carousel on Instagram)') }}</p>
-                                <textarea x-model="album(section).message" rows="2" maxlength="2000"
-                                    class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2.5 py-1.5 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
-                            </div>
-                            <div class="flex flex-col gap-2">
-                                <input type="datetime-local" x-model="album(section).at"
-                                    class="h-9 rounded-lg border border-ui-line bg-ui-surface px-2.5 text-xs text-ui-ink focus:border-club focus:outline-none" />
-                                <div class="flex flex-wrap gap-1.5">
-                                    <x-ui.btn size="xs" variant="primary" icon="plus" x-on:click="queueAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Queue together') }}</x-ui.btn>
-                                    <x-ui.btn size="xs" icon="calendar" x-on:click="scheduleAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Schedule together') }}</x-ui.btn>
-                                    <x-ui.btn size="xs" icon="paper-airplane" x-on:click="publishAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Publish together') }}</x-ui.btn>
-                                </div>
-                            </div>
-                        </div>
-                        {{-- Kompaktowe miniatury: Kopiuj (schowek, pod X), Pobierz, + Kolejka; tekst i termin pod „Więcej” --}}
-                        <div x-show="isOpen(section.url)" class="grid grid-cols-2 gap-2.5 p-3 pt-1 sm:grid-cols-3 2xl:grid-cols-4">
-                            <template x-for="item in section.items" :key="item.key">
-                                <article class="flex flex-col overflow-hidden rounded-xl border border-ui-line" x-data="{ more: false }">
-                                    <a x-bind:href="item.thumb" target="_blank" rel="noopener" class="grid aspect-[4/5] place-items-center overflow-hidden bg-ui-raised">
-                                        <img x-show="item.thumb" x-bind:src="item.thumb" alt="" class="size-full object-contain" />
-                                        <span x-show="!item.thumb && !item.error" class="px-2 text-center text-xs text-ui-muted">{{ __('Creating the image…') }}</span>
-                                        <span x-show="item.error" class="px-2 text-center text-xs text-bad">{{ __('Could not create the image. Try again.') }}</span>
-                                    </a>
-                                    {{-- Pełny tytuł (do trzech linijek), dopiski z tytułu jako etykiety; klik w etykietę filtruje --}}
-                                    <div class="space-y-1 px-2 pt-1.5" x-bind:title="item.title">
-                                        <p class="line-clamp-3 break-words text-xs font-semibold leading-snug" x-text="item.name"></p>
-                                        <div x-show="item.tags.length > 0 || item.handles.length > 0" class="flex flex-wrap gap-1">
-                                            <template x-for="t in item.tags" :key="t">
-                                                <button type="button" x-on:click="tag = t" class="rounded-full bg-ui-raised px-1.5 py-0.5 text-[10px] font-semibold text-ui-muted hover:text-club" x-text="t"></button>
-                                            </template>
-                                            {{-- Ilu graczy z grafiki ma zweryfikowane konto X (oznaczenia w tekście na X) --}}
-                                            <span x-show="item.handles.length > 0" class="rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
-                                                x-bind:title="item.handles.map((h) => '@' + h.handle).join(' ')" x-text="'@ ' + item.handles.length"></span>
-                                        </div>
-                                    </div>
-                                    <div class="mt-1.5 grid grid-cols-3 border-t border-ui-line text-[11px] font-semibold">
-                                        <button type="button" x-on:click="copy(item)" x-bind:disabled="!item.blob" class="py-1.5 hover:bg-ui-raised disabled:opacity-40">{{ __('Copy') }}</button>
-                                        <a x-bind:href="item.thumb || '#'" x-bind:download="'lechtyper-' + item.key + '.png'" class="border-x border-ui-line py-1.5 text-center hover:bg-ui-raised">{{ __('Download') }}</a>
-                                        <button type="button" x-on:click="enqueue(item)" x-bind:disabled="!item.blob || item.busy" class="py-1.5 text-club hover:bg-ui-raised disabled:opacity-40">{{ __('+ Queue') }}</button>
-                                    </div>
-                                    {{-- Od razu na X: obrazek do schowka, nowy post z tekstem i oznaczeniami (14.12.2026) --}}
-                                    <button type="button" x-on:click="postX(item)" x-bind:disabled="!item.blob"
-                                        class="flex items-center justify-center gap-1 border-t border-ui-line bg-ui-ink py-1.5 text-[11px] font-bold text-ui-bg hover:opacity-90 disabled:opacity-40">
-                                        <svg class="size-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>
-                                        {{ __('Post on X') }}
-                                    </button>
-                                    {{-- Zestawy do ręcznej publikacji na X (App\Support\XQueue, strona Publikacja na X) --}}
-                                    <div class="grid grid-cols-2 border-t border-ui-line text-[11px] font-semibold">
-                                        <button type="button" x-on:click="$wire.addToX('summary', item.sourceKey, item.title)" x-bind:disabled="!item.sourceKey" class="py-1.5 hover:bg-ui-raised disabled:opacity-40" title="{{ __('Add to the set published on X after every matchday') }}">{{ __('X: after matchday') }}</button>
-                                        <button type="button" x-on:click="$wire.addToX('promo', item.sourceKey, item.title)" x-bind:disabled="!item.sourceKey" class="border-s border-ui-line py-1.5 hover:bg-ui-raised disabled:opacity-40" title="{{ __('Add to the rotating promotion set on X') }}">{{ __('X: promotion') }}</button>
-                                    </div>
-                                    <button type="button" x-on:click="more = !more" class="border-t border-ui-line py-1 text-[11px] text-ui-muted hover:bg-ui-raised" x-text="more ? @js(__('Less')) : @js(__('More'))"></button>
-                                    <div x-show="more" x-cloak class="space-y-1.5 border-t border-ui-line p-2">
-                                        <p class="text-[10px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Text on X') }}</p>
-                                        <textarea x-model="item.xText" rows="4" maxlength="2000"
-                                            class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
-                                        <p class="text-[10px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Text on Facebook and Instagram') }}</p>
-                                        <textarea x-model="item.message" rows="3" maxlength="2000"
-                                            class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
-                                        <input type="datetime-local" x-model="item.at"
-                                            class="h-8 w-full rounded-lg border border-ui-line bg-ui-surface px-2 text-xs text-ui-ink focus:border-club focus:outline-none" />
-                                        <div class="flex flex-wrap gap-1.5">
-                                            <x-ui.btn size="xs" icon="calendar" x-on:click="schedule(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Schedule') }}</x-ui.btn>
-                                            <x-ui.btn size="xs" icon="paper-airplane" x-on:click="publish(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Publish now') }}</x-ui.btn>
-                                        </div>
-                                    </div>
-                                </article>
-                            </template>
-                        </div>
-                    </section>
+                    </span>
                 </template>
-            </x-ui.card>
-        @endif
+                <button type="button" x-show="filtering" x-on:click="clearFilters()" class="text-xs font-semibold text-club hover:underline">{{ __('Clear filters') }}</button>
+            </div>
+            <p x-show="filtering && groupItems.length > 0 && shown === 0" x-cloak class="text-sm text-ui-muted">{{ __('No loaded graphics match the filters.') }}</p>
+
+            <template x-for="section in sections" :key="section.url">
+                {{-- Sekcja strony: tytuł, opis i liczba grafik; nagłówek rozwija i zwija listę --}}
+                <section class="rounded-xl border border-ui-line">
+                    <button type="button" x-on:click="toggle(section.url)" x-bind:aria-expanded="isOpen(section.url)"
+                        class="flex w-full items-start gap-2 rounded-xl px-3 py-2.5 text-left hover:bg-ui-raised">
+                        <svg class="mt-0.5 size-4 shrink-0 transition" x-bind:class="isOpen(section.url) && 'rotate-90'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z" clip-rule="evenodd" />
+                        </svg>
+                        <span class="min-w-0 flex-1">
+                            <span class="flex flex-wrap items-center gap-1.5 text-sm font-bold">
+                                <span class="rounded-full bg-ui-raised px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ui-muted" x-text="section.group"></span>
+                                <span class="break-words" x-text="section.label"></span>
+                            </span>
+                            <span class="mt-0.5 block text-xs text-ui-muted" x-text="section.description"></span>
+                        </span>
+                        <span class="tabular-nums text-xs font-semibold text-ui-muted" x-text="section.items.length"></span>
+                    </button>
+                    {{-- Cała strona do zestawu na X (App\Support\XQueue::ALL): wszystkie grafiki strony, ile by ich nie było --}}
+                    <div x-show="isOpen(section.url)" class="mx-3 mb-2 flex flex-wrap items-center gap-1.5 text-xs">
+                        <span class="font-semibold text-ui-muted">{{ __('Whole page on X:') }}</span>
+                        <button type="button" x-on:click="$wire.addToX('summary', section.key, '*')" class="rounded-lg border border-ui-line px-2.5 py-1.5 font-semibold hover:bg-ui-raised">{{ __('X: after matchday') }}</button>
+                        <button type="button" x-on:click="$wire.addToX('promo', section.key, '*')" class="rounded-lg border border-ui-line px-2.5 py-1.5 font-semibold hover:bg-ui-raised">{{ __('X: promotion') }}</button>
+                    </div>
+                    {{-- Kilka grafik sekcji (np. 4 grupy Ligi Mistrzów) jako jeden wpis: album na Facebooku i karuzela na Instagramie --}}
+                    <div x-show="facebook && isOpen(section.url) && section.items.length > 1" class="mx-3 mb-2 flex flex-col gap-2 rounded-xl bg-ui-raised p-3 sm:flex-row sm:items-start">
+                        <div class="min-w-0 flex-1 space-y-2">
+                            <p class="text-xs font-semibold">{{ __('All graphics of this section in one post (album on Facebook, carousel on Instagram)') }}</p>
+                            <textarea x-model="album(section).message" rows="2" maxlength="2000"
+                                class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2.5 py-1.5 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <input type="datetime-local" x-model="album(section).at"
+                                class="h-9 rounded-lg border border-ui-line bg-ui-surface px-2.5 text-xs text-ui-ink focus:border-club focus:outline-none" />
+                            <div class="flex flex-wrap gap-1.5">
+                                <x-ui.btn size="xs" variant="primary" icon="plus" x-on:click="queueAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Queue together') }}</x-ui.btn>
+                                <x-ui.btn size="xs" icon="calendar" x-on:click="scheduleAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Schedule together') }}</x-ui.btn>
+                                <x-ui.btn size="xs" icon="paper-airplane" x-on:click="publishAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Publish together') }}</x-ui.btn>
+                            </div>
+                        </div>
+                    </div>
+                    {{--
+                        Karta grafiki (24.12.2026): miniatura, tytuł, opis i etykiety; pod spodem trzy główne przyciski
+                        (Kopiuj, Pobierz, Opublikuj na X), reszta (kolejka Facebooka, zestawy X, teksty i termin) pod „Więcej”.
+                    --}}
+                    <div x-show="isOpen(section.url)" class="grid grid-cols-2 gap-2.5 p-3 pt-1 sm:grid-cols-3 2xl:grid-cols-4">
+                        <template x-for="item in section.items" :key="item.key">
+                            <article class="flex flex-col overflow-hidden rounded-xl border border-ui-line" x-data="{ more: false }">
+                                <a x-bind:href="item.thumb" target="_blank" rel="noopener" class="grid aspect-[4/5] place-items-center overflow-hidden bg-ui-raised" x-bind:aria-label="item.title">
+                                    <img x-show="item.thumb" x-bind:src="item.thumb" x-bind:alt="item.title" loading="lazy" class="size-full object-contain" />
+                                    <span x-show="!item.thumb && !item.error" class="px-2 text-center text-xs text-ui-muted">{{ __('Creating the image…') }}</span>
+                                    <span x-show="item.error" class="px-2 text-center text-xs text-bad">{{ __('Could not create the image. Try again.') }}</span>
+                                </a>
+                                {{-- Tytuł (do trzech linijek), opis, dopiski z tytułu i pora jako etykiety; klik w etykietę filtruje --}}
+                                <div class="flex-1 space-y-1 px-2 pt-1.5" x-bind:title="item.title">
+                                    <p class="line-clamp-3 break-words text-xs font-semibold leading-snug" x-text="item.name"></p>
+                                    <p x-show="item.desc" class="line-clamp-2 break-words text-[11px] leading-snug text-ui-muted" x-text="item.desc"></p>
+                                    <div x-show="item.tags.length > 0 || item.when || item.handles.length > 0" class="flex flex-wrap gap-1">
+                                        <template x-for="t in item.tags" :key="t">
+                                            <button type="button" x-on:click="tag = t" class="rounded-full bg-ui-raised px-1.5 py-0.5 text-[10px] font-semibold text-ui-muted hover:text-club" x-text="t"></button>
+                                        </template>
+                                        <button type="button" x-show="item.when" x-on:click="query = item.when" class="rounded-full bg-club/10 px-1.5 py-0.5 text-[10px] font-semibold text-club" x-text="item.when"></button>
+                                        {{-- Ilu graczy z grafiki ma zweryfikowane konto X (oznaczenia w tekście na X) --}}
+                                        <span x-show="item.handles.length > 0" class="rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+                                            x-bind:title="item.handles.map((h) => '@' + h.handle).join(' ')" x-text="'@ ' + item.handles.length"></span>
+                                    </div>
+                                </div>
+                                <div class="mt-1.5 grid grid-cols-2 border-t border-ui-line text-xs font-semibold">
+                                    <button type="button" x-on:click="copy(item)" x-bind:disabled="!item.blob" class="py-2 hover:bg-ui-raised disabled:opacity-40">{{ __('Copy') }}</button>
+                                    <a x-bind:href="item.thumb || '#'" x-bind:download="fileName(item.title)" class="border-s border-ui-line py-2 text-center hover:bg-ui-raised">{{ __('Download') }}</a>
+                                </div>
+                                {{-- Od razu na X: obrazek do schowka, nowy post z tekstem i oznaczeniami (14.12.2026) --}}
+                                <button type="button" x-on:click="postX(item)" x-bind:disabled="!item.blob"
+                                    class="flex items-center justify-center gap-1 border-t border-ui-line bg-ui-ink py-2 text-xs font-bold text-ui-bg hover:opacity-90 disabled:opacity-40">
+                                    <svg class="size-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>
+                                    {{ __('Post on X') }}
+                                </button>
+                                <button type="button" x-on:click="more = !more" x-bind:aria-expanded="more" class="border-t border-ui-line py-1.5 text-[11px] text-ui-muted hover:bg-ui-raised" x-text="more ? @js(__('Less')) : @js(__('More options'))"></button>
+                                <div x-show="more" x-cloak class="space-y-2 border-t border-ui-line p-2">
+                                    {{-- Zestawy do ręcznej publikacji na X (App\Support\XQueue, zakładka Publikacja na X) --}}
+                                    <div class="grid grid-cols-2 gap-1 text-[11px] font-semibold">
+                                        <button type="button" x-on:click="$wire.addToX('summary', item.sourceKey, item.title)" x-bind:disabled="!item.sourceKey" class="rounded-lg border border-ui-line py-1.5 hover:bg-ui-raised disabled:opacity-40" title="{{ __('Add to the set published on X after every matchday') }}">{{ __('X: after matchday') }}</button>
+                                        <button type="button" x-on:click="$wire.addToX('promo', item.sourceKey, item.title)" x-bind:disabled="!item.sourceKey" class="rounded-lg border border-ui-line py-1.5 hover:bg-ui-raised disabled:opacity-40" title="{{ __('Add to the rotating promotion set on X') }}">{{ __('X: promotion') }}</button>
+                                    </div>
+                                    <p class="text-[10px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Text on X') }}</p>
+                                    <textarea x-model="item.xText" rows="4" maxlength="2000"
+                                        class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
+                                    <template x-if="facebook">
+                                        <div class="space-y-1.5">
+                                            <p class="text-[10px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Text on Facebook and Instagram') }}</p>
+                                            <textarea x-model="item.message" rows="3" maxlength="2000"
+                                                class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
+                                            <input type="datetime-local" x-model="item.at"
+                                                class="h-8 w-full rounded-lg border border-ui-line bg-ui-surface px-2 text-xs text-ui-ink focus:border-club focus:outline-none" />
+                                            <div class="flex flex-wrap gap-1.5">
+                                                <x-ui.btn size="xs" variant="primary" icon="plus" x-on:click="enqueue(item)" x-bind:disabled="!item.blob || item.busy">{{ __('+ Queue') }}</x-ui.btn>
+                                                <x-ui.btn size="xs" icon="calendar" x-on:click="schedule(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Schedule') }}</x-ui.btn>
+                                                <x-ui.btn size="xs" icon="paper-airplane" x-on:click="publish(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Publish now') }}</x-ui.btn>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </article>
+                        </template>
+                    </div>
+                </section>
+            </template>
             @if (! $account)
-                <x-ui.card>{{ __('Connect the Facebook page in Settings below to load the graphics and the queue.') }}</x-ui.card>
+                <x-ui.text class="text-xs">{{ __('Facebook is not connected: the queue and scheduling buttons will appear after connecting the page in Settings below.') }}</x-ui.text>
             @endif
+        </x-ui.card>
         </div>
         {{--
             Kolejka publikacji (06.12.2026): u góry stała seria po kolejce (ten sam zestaw po każdej kolejce, kolejność
