@@ -1,5 +1,5 @@
 {{--
-    Gablota z trofeami drużyny (wydzielona 16.12.2026): w zakładkach „Przegląd” i „Nagrody” profilu. Parametry: $cabinet, $icons, opcjonalnie $standIn (false: właściciel ukrył trofeum zastępcze).
+    Gablota z trofeami drużyny (wydzielona 16.12.2026): w zakładkach „Przegląd” i „Nagrody” profilu. Parametry: $cabinet, $icons, opcjonalnie $standIn (false: właściciel ukrył trofeum zastępcze) i $teamUser (oznaczenie na X).
     Same trofea na półprzezroczystych kafelkach (x-trophy-cabinet). Drużyna bez trofeów dostaje trofeum zastępcze z panelu
     (CabinetPlaceholder, np. puszka „Zero tituli”, w pełnych kolorach); znika przy pierwszym prawdziwym trofeum.
 --}}
@@ -14,6 +14,8 @@
     <div class="flex items-center justify-between gap-2">
         <x-ui.heading size="lg">{{ __('Trophy cabinet') }}</x-ui.heading>
         <x-share-image :title="__('Trophy cabinet')" class="text-ui-muted" />
+        {{-- Oznaczenie właściciela gabloty w poście na X (2.4.132) --}}
+        <x-x-mention :team="$teamUser ?? null" />
     </div>
 
     @if (count($cabinet) === 0)

@@ -83,6 +83,7 @@ new class extends Component
 @endphp
 
 <div class="flex w-full flex-col gap-6" x-data="{ fmt: $wire.entangle('fmt').live }">
+    <x-admin-graphics-tabs />
     <x-admin-hero :title="__('Promo graphics')" icon="megaphone"
         :subtitle="__('Graphics that advertise the game to people who do not play yet, with live numbers from the game. Choose the format, download the image and copy the post text.')">
         <div class="inline-flex flex-wrap rounded-xl bg-white/10 p-1 text-sm font-semibold" role="group" aria-label="{{ __('Format') }}">

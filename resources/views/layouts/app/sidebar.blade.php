@@ -20,7 +20,8 @@
     $alerts = $canSeasons ? \App\Support\AdminAlerts::count() : 0;
 
     // Pozycja: [ikona, trasa, etykieta, aktywna dla tras, plakietka, kolor plakietki, widoczna].
-    $item = fn (string $icon, string $route, string $label, array $active = [], int $badge = 0, string $tone = 'amber', bool $show = true) => compact('icon', 'route', 'label', 'active', 'badge', 'tone', 'show');
+    // words: dodatkowe słowa do szukania w menu (np. nazwy zakładek działu „Grafiki”).
+    $item = fn (string $icon, string $route, string $label, array $active = [], int $badge = 0, string $tone = 'amber', bool $show = true, string $words = '') => compact('icon', 'route', 'label', 'active', 'badge', 'tone', 'show', 'words');
 
     // Grupy według tego, jak często się ich używa (02.12.2026): dzień meczowy, sezon, gracze, treści, ustawienia gry, system.
     $groups = [
@@ -54,16 +55,10 @@
         ]],
         ['content', __('Content and marketing'), $canNews || $canSeasons || $canRoles, [
             $item('newspaper', 'dashboard.news', __('News'), show: $canNews),
-            // Grafiki i publikacje (06.12.2026): jedno miejsce z galerią i kolejką; osobne strony grafik tylko dla tych,
-            // którzy nie widzą mediów (galeria wczytuje je w tle, więc trasy zostają).
-            $item('megaphone', 'dashboard.social', __('Graphics and posts'), show: $canRoles),
-            // Publikacja na X (11.12.2026): ręczna kolejka grafik po kolejce i promocji (App\Support\XQueue).
-            $item('paper-airplane', 'dashboard.x-queue', __('Publishing on X'), show: $canRoles),
-            $item('photo', 'dashboard.matchday-graphics', __('Matchday graphics'), show: $canSeasons && ! $canRoles),
-            $item('star', 'dashboard.player-graphics', __('Player graphics'), show: $canSeasons && ! $canRoles),
-            // Grafiki promocyjne (09.12.2026) dla wszystkich z sezonami: format (4:5, 1:1, 9:16, 1.91:1) wybiera się na stronie.
-            $item('sparkles', 'dashboard.promo-graphics', __('Promo graphics'), show: $canSeasons),
-            $item('document-text', 'dashboard.matchday-summary', __('Matchday summary'), show: $canSeasons),
+            // Grafiki w jednym miejscu (24.12.2026, App\Support\AdminGraphics): jedna pozycja, a strony grafik (galeria
+            // z publikacją, kolejka X, przed meczem, po meczu, zawodnicy, promocja) jako zakładki na górze każdej z nich.
+            $item('photo', $canRoles ? 'dashboard.social' : 'dashboard.matchday-graphics', __('Graphics'), \App\Support\AdminGraphics::routes(), show: $canRoles || $canSeasons,
+                words: implode(' ', array_column(\App\Support\AdminGraphics::tabs($user), 'label')).' '.__('Graphics and posts').' '.__('Matchday graphics').' '.__('Player graphics').' '.__('Promo graphics').' '.__('Matchday summary').' facebook instagram threads'),
             $item('megaphone', 'dashboard.sponsors', __('Sponsors'), show: $canSeasons),
             $item('photo', 'dashboard.banners', __('Partner banners'), show: $canSeasons),
             $item('book-open', 'dashboard.guide', __('Rules, FAQ and coffee'), show: $canNews),
@@ -155,7 +150,7 @@
                     @endphp
                     @continue($items === [])
                     {{-- Grupa zwijana; panel pamięta w przeglądarce, które grupy są otwarte. Grupa z bieżącą stroną zawsze otwarta. W trybie szukania widać tylko pasujące pozycje. --}}
-                    @php $groupWords = array_map(fn ($i) => mb_strtolower($i['label'].' '.$heading), array_values($items)); @endphp
+                    @php $groupWords = array_map(fn ($i) => mb_strtolower($i['label'].' '.$heading.' '.$i['words']), array_values($items)); @endphp
                     <div class="mt-1" x-data="{ key: @js($key), open: {{ $hasActive || $loop->first ? 'true' : 'false' }} }"
                         x-init="if (! {{ $hasActive ? 'true' : 'false' }}) { const saved = window.uiPanelGroups()[key]; if (saved !== undefined) open = saved }"
                         x-show="@js($groupWords).some((w) => hit(w))">
@@ -166,7 +161,7 @@
                         </button>
                         <div x-show="open || q" class="mt-0.5 flex flex-col gap-0.5">
                             @foreach ($items as $i)
-                                @php $words = mb_strtolower($i['label'].' '.$heading); @endphp
+                                @php $words = mb_strtolower($i['label'].' '.$heading.' '.$i['words']); @endphp
                                 <a href="{{ route($i['route']) }}" wire:navigate @class($link($isActive($i))) data-item x-show="hit(@js($words))">
                                     <x-ui.icon :name="$i['icon']" class="size-5" />
                                     <span class="flex-1">{{ $i['label'] }}</span>
@@ -176,7 +171,7 @@
                         </div>
                     </div>
                 @endforeach
-                @php $allWords = collect($groups)->filter(fn ($g) => $g[2])->flatMap(fn ($g) => collect($g[3])->filter(fn ($i) => $i['show'])->map(fn ($i) => mb_strtolower($i['label'].' '.$g[1])))->values()->all(); @endphp
+                @php $allWords = collect($groups)->filter(fn ($g) => $g[2])->flatMap(fn ($g) => collect($g[3])->filter(fn ($i) => $i['show'])->map(fn ($i) => mb_strtolower($i['label'].' '.$g[1].' '.$i['words'])))->values()->all(); @endphp
                 <p x-show="q && ! @js($allWords).some((w) => hit(w))" x-cloak class="px-2.5 py-2 text-sm text-white/55">{{ __('Nothing found in the panel.') }}</p>
             </nav>
 
