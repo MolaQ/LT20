@@ -5106,7 +5106,7 @@
     "Score map": "Mapa wyników",
     "Rows: goals of :club, columns: goals of :rival.": "Wiersze: gole :club, kolumny: gole rywala (:rival).",
     "Score map and players": "Mapa wyników i zawodnicy",
-    "With premium you see the map of all scores and which Lech players the others pick.": "Z premium widzisz mapę wszystkich wyników i zawodników Lecha, których wybierają inni.",
+    "With premium you see the map of all scores and which Lech players the others pick.": "Z premium widzisz mapę wszystkich wyników i zawodników :club_gen, których wybierają inni.",
     "Season :season": "Sezon :season",
     ":place. place · :league": ":place. miejsce · :league",
     "Best tip": "Najlepszy typ",
@@ -5125,5 +5125,5 @@
     "Image for X": "Grafika na X",
     "Instagram post (4:5)": "Post na Instagram (4:5)",
     "Story (9:16)": "Relacja (9:16)",
-    ":team in #LechTYPER: :points pts in :season": ":team w #LechTYPER: :points pkt w sezonie :season"
+    ":team in #LechTYPER: :points pts in :season": ":team w :game_name: :points pkt w sezonie :season"
 }
