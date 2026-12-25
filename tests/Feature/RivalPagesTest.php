@@ -6,6 +6,7 @@ use App\Models\Matchday;
 use App\Models\Season;
 use App\Models\Tip;
 use App\Models\User;
+use App\Support\Modules;
 use App\Support\RivalPages;
 
 // Strony rywali Lecha, typy kibiców przed meczem i widżet dla stron kibiców (25.12.2026).
@@ -99,7 +100,7 @@ test('the score map buckets goals above three into the last row and column', fun
 
 test('the fan tips image disappears when the module is turned off', function () {
     $next = Matchday::create(['season_id' => rivalSeason()->id, 'number' => 1, 'opponent' => 'Legia Warszawa', 'is_home' => true, 'kickoff_at' => now()->addDays(2)]);
-    \App\Support\Modules::set(\App\Support\Modules::FAN_TIPS, false);
+    Modules::set(Modules::FAN_TIPS, false);
 
     $this->get(route('og.crowd', $next))->assertNotFound();
 });
