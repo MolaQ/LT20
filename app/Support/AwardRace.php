@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\DB;
  *  - Boiskowi Chuligani (2.12.2026): punkty za kartki wystawionych zawodników ze wszystkich rozgrywek (cardPoints),
  *  - Ambasador (11.12.2026): najwięcej zaproszonych graczy (link zapraszający, users.referred_by) z potwierdzonym
  *    e-mailem, którzy w tym sezonie pierwszy raz dołączyli do gry (invites()),
+ *  - trofeum bieżącej pory roku (25.12.2026): najwięcej punktów z typów w porze roku (YearSeasons, yearSeason()),
  *  - Fair Play (11.12.2026): najmniej punktów za kartki na 1000 minut gry wystawionych zawodników (zawodnik, który nie
  *    gra, nie zmienia wyniku); w klasyfikacji drużyny z co najmniej HallOfFame::FAIR_PLAY_SHARE minut najbardziej
  *    zapracowanej drużyny; pozostałe na końcu tabeli z rank null („poza klasyfikacją”).
@@ -209,6 +210,8 @@ final class AwardRace
                 'short' => __('Correct answers to the matchday questions'),
                 'rule' => __('The highest share of correct answers to the matchday questions. Ranked are players with at least :share% of the answers of the most active player, and at least :min answers. On a tie more correct answers win.', ['share' => (int) round(Oracle::SHARE * 100), 'min' => Oracle::MIN_ANSWERS]),
                 'unit' => '%'],
+            // Trofeum bieżącej pory roku (25.12.2026): punkty z samych typów w porze roku (YearSeasons).
+            YearSeasons::current()['trophy'] => YearSeasons::raceMeta(),
         ];
     }
 
@@ -238,6 +241,7 @@ final class AwardRace
         return self::$memo['ranking:'.$season->id.':'.$award] ??= match ($award) {
             self::FRIENDLIES => self::friendlies($season),
             Oracle::KEY => self::oracle($season),
+            YearSeasons::current()['trophy'] => self::yearSeason($season),
             default => self::rank(self::data($season), $award),
         };
     }
@@ -255,7 +259,8 @@ final class AwardRace
         // Ambasador na końcu (17.12.2026): najpierw nagrody za grę.
         $awards = array_diff(array_keys(self::AWARDS), ['ambassador']);
 
-        return [...$awards, Oracle::KEY, ...(Friendlies::on() ? [self::FRIENDLIES] : []), 'ambassador'];
+        // Trofeum bieżącej pory roku (25.12.2026) po Wyroczni.
+        return [...$awards, Oracle::KEY, YearSeasons::current()['trophy'], ...(Friendlies::on() ? [self::FRIENDLIES] : []), 'ambassador'];
     }
 
     /**
@@ -310,6 +315,36 @@ final class AwardRace
         usort($outside, fn (array $a, array $b) => [$b['answered'], $a['tier'], $a['position']] <=> [$a['answered'], $b['tier'], $b['position']]);
 
         return [...$out, ...$outside];
+    }
+
+    /**
+     * Trofeum bieżącej pory roku (25.12.2026): klasyfikacja YearSeasons::ranking (tylko gracze, punkty z typów, remis:
+     * dokładne wyniki, potem różnice) w kształcie wierszy wyścigu. Pora roku może zacząć się w poprzednim sezonie gry,
+     * więc w tabeli są gracze z zespołem w tym sezonie, z miejscem z pełnej klasyfikacji. Bez zmiany miejsca (move null).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function yearSeason(Season $season): array
+    {
+        $period = YearSeasons::current();
+        $ranking = PageCache::remember('year-season:'.$period['trophy'].':'.$period['year'], fn () => YearSeasons::ranking($period));
+
+        $teams = [];
+        foreach (self::data($season)['rows'] as $row) {
+            if ($row['user_id'] !== null) {
+                $teams[(int) $row['user_id']] = $row;
+            }
+        }
+
+        $out = [];
+        foreach ($ranking as $row) {
+            if (isset($teams[$row['user_id']])) {
+                $out[] = ['rank' => $row['rank'], 'value' => $row['points'], 'move' => null,
+                    'exact_hits' => $row['exact'], 'diff_hits' => $row['diff'], 'tips' => $row['tips']] + $teams[$row['user_id']];
+            }
+        }
+
+        return $out;
     }
 
     /**

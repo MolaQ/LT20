@@ -88,6 +88,51 @@ final class YearSeasons
     }
 
     /**
+     * Bieżąca pora roku (wyścig o nagrody).
+     *
+     * @return array{season: string, year: int, trophy: string, start: CarbonImmutable, end: CarbonImmutable}
+     */
+    public static function current(?CarbonInterface $now = null): array
+    {
+        return self::periodAt($now ?? now());
+    }
+
+    /**
+     * Nazwa pory roku z rokiem, np. „zima 2026/27”, „wiosna 2027”.
+     *
+     * @param  array{season: string, year: int}  $period
+     */
+    public static function periodLabel(array $period): string
+    {
+        $names = ['spring' => __('spring'), 'summer' => __('summer'), 'autumn' => __('autumn'), 'winter' => __('winter')];
+        $year = $period['season'] === 'winter' ? $period['year'].'/'.substr((string) ($period['year'] + 1), -2) : (string) $period['year'];
+
+        return $names[$period['season']].' '.$year;
+    }
+
+    /**
+     * Opis zakładki bieżącej pory roku w wyścigu o nagrody (AwardRace::meta).
+     *
+     * @return array{label: string, icon: string, grad: string, short: string, rule: string, unit: string}
+     */
+    public static function raceMeta(?CarbonInterface $now = null): array
+    {
+        $period = self::current($now);
+        $grad = ['spring' => 'from-green-600 to-emerald-400', 'summer' => 'from-orange-500 to-yellow-400',
+            'autumn' => 'from-red-900 to-amber-700', 'winter' => 'from-sky-500 to-sky-200'][$period['season']];
+        $months = ['spring' => __('March – May'), 'summer' => __('June – August'), 'autumn' => __('September – November'), 'winter' => __('December – February')][$period['season']];
+
+        return [
+            'label' => self::labels()[$period['trophy']],
+            'icon' => 'calendar-days',
+            'grad' => $grad,
+            'short' => __('Points for the tip: :period', ['period' => self::periodLabel($period)]),
+            'rule' => __('The most points for the tip (0–3 per match: outcome, goal difference, exact score) in the matches of :period (:months). Every season of the year is counted from zero. On a tie more exact scores win, then more correct goal differences; if still level, everyone tied gets the trophy. Players only, without bots. The trophy goes to the trophy cabinet when the season of the year ends, without Hall of Fame points.', ['period' => self::periodLabel($period), 'months' => $months]),
+            'unit' => __('Pts'),
+        ];
+    }
+
+    /**
      * Klasyfikacja pory roku: rozegrane kolejki z meczem w tej porze, typy graczy (jeden wpis na kolejkę, choć gracz
      * ma wynik w kilku typach rozgrywek). Kolejność: punkty, dokładne wyniki, trafione różnice; rank wspólny przy
      * pełnym remisie.
