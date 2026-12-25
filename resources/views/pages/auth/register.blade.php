@@ -4,6 +4,8 @@
 
         <x-auth-session-status class="text-center" :status="session('status')" />
 
+        @include('partials.social-buttons')
+
         <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-5">
             @csrf
 

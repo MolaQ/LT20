@@ -150,10 +150,11 @@ final class Referrals
         return $until;
     }
 
-    /** Liczba zaproszonych z potwierdzonym adresem e-mail. */
+    /** Liczba zaproszonych z potwierdzonym adresem e-mail (bez graczy z X, którzy grają bez adresu). */
     public static function confirmed(User $referrer): int
     {
-        return User::where('referred_by', $referrer->id)->whereNotNull('email_verified_at')->count();
+        // Gracz z X bez e-maila nie liczy się do nagrody (decyzja z 25.12.2026, App\Support\SocialLogin).
+        return User::where('referred_by', $referrer->id)->whereNotNull('email_verified_at')->whereNotNull('email')->count();
     }
 
     /**
@@ -165,7 +166,7 @@ final class Referrals
     public static function leaders(int $limit = 10): array
     {
         return array_values(Cache::remember('referrals:leaders:'.$limit, 600, function () use ($limit) {
-            $counts = User::query()->whereNotNull('referred_by')->whereNotNull('email_verified_at')
+            $counts = User::query()->whereNotNull('referred_by')->whereNotNull('email_verified_at')->whereNotNull('email')
                 ->selectRaw('referred_by, count(*) as invited')->groupBy('referred_by')
                 ->orderByDesc('invited')->limit($limit)->pluck('invited', 'referred_by');
             $users = User::whereIn('id', $counts->keys())->get(['id', 'name', 'team_name'])->keyBy('id');

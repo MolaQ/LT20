@@ -11,6 +11,7 @@ use App\Http\Controllers\OgImageController;
 use App\Http\Controllers\Przelewy24Controller;
 use App\Http\Controllers\RecapClickController;
 use App\Http\Controllers\SiteUpdateChunkController;
+use App\Http\Controllers\SocialLoginController;
 use App\Http\Controllers\SponsorController;
 use App\Http\Controllers\VerifyLinkController;
 use App\Http\Controllers\WidgetController;
@@ -23,6 +24,11 @@ use Illuminate\Support\Facades\Route;
 
 // Strona publiczna
 Route::livewire('/', 'pages::home.welcome')->name('home');
+
+// Logowanie i rejestracja przez Google i X (App\Support\SocialLogin): wyjście do serwisu, powrót i „Ostatni krok” nowego gracza.
+Route::get('auth/{provider}/redirect', [SocialLoginController::class, 'redirect'])->whereIn('provider', ['google', 'x'])->middleware('throttle:20,1')->name('social.redirect');
+Route::get('auth/{provider}/callback', [SocialLoginController::class, 'callback'])->whereIn('provider', ['google', 'x'])->middleware('throttle:20,1')->name('social.callback');
+Route::livewire('auth/ostatni-krok', 'pages::auth.social-finish')->middleware('guest')->name('social.finish');
 
 // Strefa gracza na stronie głównej (bez panelu admina): typowanie i wyniki.
 // Typowanie z przyjaznym adresem: /tips/kolejka-3/statystyki (obie części opcjonalne).
