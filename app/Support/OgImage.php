@@ -392,7 +392,7 @@ final class OgImage
     {
         $crest = Crests::enabled() ? Crests::of($user) : null;
         $team = (string) ($user->team_name ?: $user->name);
-        $place = $wrap['league'] ? __(':place. place · :league', ['place' => $wrap['league']['place'], 'league' => $wrap['league']['name']]) : null;
+        $place = $wrap['league'] ? (string) __(':place. place · :league', ['place' => $wrap['league']['place'], 'league' => $wrap['league']['name']]) : null;
         $tiles = [
             [$wrap['outcome'].'%', __('correct outcomes')],
             [(string) $wrap['exact'], __('exact scores')],

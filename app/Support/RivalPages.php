@@ -215,10 +215,10 @@ final class RivalPages
         $grid = array_fill(0, 4, array_fill(0, 4, 0));
         foreach ($scores as $key => $n) {
             [$lech, $opponent] = array_map('intval', explode(':', (string) $key));
-            $grid[min(3, $lech)][min(3, $opponent)] += $n;
+            $grid[max(0, min(3, $lech))][max(0, min(3, $opponent))] += $n;
         }
 
-        return array_map(fn (array $row) => array_map(fn (int $n) => $count > 0 ? (int) round($n * 100 / $count) : 0, $row), $grid);
+        return array_values(array_map(fn (array $row) => array_values(array_map(fn (int $n) => $count > 0 ? (int) round($n * 100 / $count) : 0, $row)), $grid));
     }
 
     /**
