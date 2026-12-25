@@ -59,7 +59,7 @@ test('the place column keeps room for the change arrow only when someone has mov
     Fixture::create(['competition_id' => $league->id, 'round' => 1, 'home_entry_id' => $entries[0]->id, 'away_entry_id' => $entries[1]->id, 'home_goals' => 1, 'away_goals' => 0]);
     Fixture::create(['competition_id' => $league->id, 'round' => 2, 'home_entry_id' => $entries[1]->id, 'away_entry_id' => $entries[0]->id, 'home_goals' => 4, 'away_goals' => 0]);
 
-    $page = fn (int $round) => Livewire::test('pages::results', ['season_slug' => 'sezon-1', 'competition_slug' => $league->slug(), 'round_slug' => 'kolejka-' . $round]);
+    $page = fn (int $round) => Livewire::test('pages::results', ['season_slug' => 'sezon-1', 'competition_slug' => $league->slug(), 'round_slug' => 'kolejka-'.$round]);
 
     $page(1)->assertOk()->assertSeeHtml('w-9 min-w-9 max-w-9')->assertDontSeeHtml('w-14 min-w-14 max-w-14');
     $page(2)->assertOk()->assertSeeHtml('w-14 min-w-14 max-w-14')->assertDontSeeHtml('w-9 min-w-9 max-w-9');
