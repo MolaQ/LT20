@@ -73,4 +73,21 @@ return [
         'bing' => env('BING_SITE_VERIFICATION'),
     ],
 
+    // Logowanie i rejestracja przez Google i X (Laravel Socialite, App\Support\SocialLogin, 25.12.2026). Przycisk
+    // pokazuje się dopiero z wpisaną parą kluczy i po włączeniu modułu „Logowanie przez Google” / „Logowanie przez X”
+    // (każde logowanie przez X to płatny odczyt API). Adresy zwrotne: /auth/google/callback i /auth/x/callback.
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => '/auth/google/callback',
+    ],
+
+    'x' => [
+        'client_id' => env('X_CLIENT_ID'),
+        'client_secret' => env('X_CLIENT_SECRET'),
+        'redirect' => '/auth/x/callback',
+        // false: bez zakresu users.email (gdy aplikacja w X nie ma włączonego pobierania e-maila, X odrzuca logowanie).
+        'email' => (bool) env('X_REQUEST_EMAIL', true),
+    ],
+
 ];

@@ -173,6 +173,13 @@ new #[Layout('layouts::public')] class extends Component {
             return;
         }
 
+        // Przelewy24 wymaga adresu e-mail; gracz z X może go nie mieć (App\Support\SocialLogin).
+        if (blank($user->email)) {
+            $this->dispatch('ui-toast', variant: 'warning', text: __('Add your email in the profile settings to pay online.'));
+
+            return;
+        }
+
         $payment = Payment::create([
             'user_id' => $user->id,
             'kind' => $kind,

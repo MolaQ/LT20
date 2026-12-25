@@ -37,11 +37,14 @@ new class extends Component {
      */
     public function updatePassword(): void
     {
+        // Konto założone przez Google lub X nie ma hasła (App\Support\SocialLogin): ustawia je bez obecnego hasła.
+        $hasPassword = filled(Auth::user()->password);
+
         try {
-            $validated = $this->validate([
-                'current_password' => $this->currentPasswordRules(),
+            $validated = $this->validate(array_filter([
+                'current_password' => $hasPassword ? $this->currentPasswordRules() : null,
                 'password' => $this->passwordRules(),
-            ]);
+            ]));
         } catch (ValidationException $e) {
             $this->reset('current_password', 'password', 'password_confirmation');
 
@@ -54,7 +57,7 @@ new class extends Component {
 
         $this->reset('current_password', 'password', 'password_confirmation');
 
-        $this->dispatch('ui-toast', text: __('Password updated.'), variant: 'success');
+        $this->dispatch('ui-toast', text: $hasPassword ? __('Password updated.') : __('Password set. You can also log in with your email now.'), variant: 'success');
     }
 
 
@@ -63,9 +66,25 @@ new class extends Component {
 <section class="w-full">
     @include('partials.settings-heading')
 
-    <x-pages::settings.layout :panel="$inPanel" :heading="__('Update password')" :subheading="__('Ensure your account is using a long, random password to stay secure')">
+    @php $hasPassword = filled(auth()->user()->password); @endphp
+
+    <x-pages::settings.layout :panel="$inPanel" :heading="__('Security')" :subheading="__('How you log in to your account')">
+        {{-- Google i X (App\Support\SocialLogin, 25.12.2026) --}}
+        <livewire:pages::settings.login-methods />
+
+        <x-ui.heading size="md">{{ $hasPassword ? __('Update password') : __('Set a password') }}</x-ui.heading>
+        <x-ui.text class="mb-4 mt-1">
+            {{ $hasPassword
+                ? __('Ensure your account is using a long, random password to stay secure')
+                : (auth()->user()->email
+                    ? __('Your account was created with Google or X. Set a password to also log in with your email.')
+                    : __('Your account was created with X and has no email. Add an email in your profile, then set a password, so you do not depend on X alone.')) }}
+        </x-ui.text>
+
         <form method="POST" wire:submit="updatePassword" class="space-y-5">
-            <x-ui.input wire:model="current_password" :label="__('Current password')" type="password" required autocomplete="current-password" viewable />
+            @if ($hasPassword)
+                <x-ui.input wire:model="current_password" :label="__('Current password')" type="password" required autocomplete="current-password" viewable />
+            @endif
             <x-ui.input wire:model="password" :label="__('New password')" type="password" required autocomplete="new-password"
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}" viewable />
             <x-ui.input wire:model="password_confirmation" :label="__('Confirm password')" type="password" required autocomplete="new-password"

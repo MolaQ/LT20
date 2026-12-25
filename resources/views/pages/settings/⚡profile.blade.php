@@ -34,7 +34,7 @@ new class extends Component {
     public function mount(): void
     {
         $this->name = Auth::user()->name;
-        $this->email = Auth::user()->email;
+        $this->email = (string) Auth::user()->email;
         $this->xMentions = (bool) Auth::user()->x_mentions;
     }
 
@@ -51,7 +51,14 @@ new class extends Component {
     {
         $user = Auth::user();
 
-        $validated = $this->validate($this->profileRules($user->id));
+        $rules = $this->profileRules($user->id);
+        // Gracz z X bez e-maila (App\Support\SocialLogin) może zapisać profil, nie wpisując adresu.
+        if (blank($user->email) && blank($this->email)) {
+            $rules['email'] = ['nullable'];
+        }
+
+        $validated = $this->validate($rules);
+        $validated['email'] = filled($validated['email'] ?? null) ? $validated['email'] : null;
 
         $user->fill($validated);
 
@@ -119,7 +126,10 @@ new class extends Component {
                 <x-ui.input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
 
                 <div>
-                    <x-ui.input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
+                    <x-ui.input wire:model="email" :label="__('Email')" type="email" :required="filled(auth()->user()->email)" autocomplete="email" />
+                    @if (blank(auth()->user()->email))
+                        <x-ui.text class="mt-2 text-sm">{{ __('Add an email to get reminders before the matchday and to recover your account. We will send a code to confirm it.') }}</x-ui.text>
+                    @endif
 
                     @if ($this->hasUnverifiedEmail)
                         <x-ui.text class="mt-3">

@@ -28,9 +28,9 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $crest_by_user_at kiedy gracz sam zmienił herb (null: przydzielony albo zmieniony przez administratora)
  * @property bool $friendly_pool_opt_out sam wypisał się z puli sparingów: nie wraca do niej na nowy sezon (17.12.2026)
  * @property bool $friendly_pool w puli sparingów: sam akceptuje wyzwania i dostaje sparing z automatem (App\Support\FriendlyPairing)
- * @property string $email
+ * @property string|null $email null tylko u gracza z X, który nie podał adresu (App\Support\SocialLogin)
  * @property Carbon|null $email_verified_at
- * @property string $password
+ * @property string|null $password null u konta założonego przez Google lub X, dopóki gracz nie ustawi hasła
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -205,5 +205,15 @@ class User extends Authenticatable implements MustVerifyEmail
     public function conversations(): HasMany
     {
         return $this->hasMany(Conversation::class);
+    }
+
+    /**
+     * Konta Google i X, którymi gracz się loguje (App\Support\SocialLogin).
+     *
+     * @return HasMany<LoginAccount, $this>
+     */
+    public function loginAccounts(): HasMany
+    {
+        return $this->hasMany(LoginAccount::class);
     }
 }
