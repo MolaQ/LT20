@@ -25,6 +25,7 @@ final class AdminGraphics
         return array_values(array_filter([
             $admin ? ['route' => 'dashboard.social', 'label' => __('All graphics'), 'icon' => 'squares-2x2'] : null,
             $admin ? ['route' => 'dashboard.x-queue', 'label' => __('Publishing on X'), 'icon' => 'paper-airplane'] : null,
+            $admin && WhatsAppQueue::on() ? ['route' => 'dashboard.whatsapp', 'label' => __('Publishing on WhatsApp'), 'icon' => 'share'] : null,
             $seasons ? ['route' => 'dashboard.matchday-graphics', 'label' => __('Before the match'), 'icon' => 'photo'] : null,
             $seasons ? ['route' => 'dashboard.matchday-summary', 'label' => __('After the match'), 'icon' => 'document-text'] : null,
             $seasons ? ['route' => 'dashboard.player-graphics', 'label' => __('Footballers'), 'icon' => 'star'] : null,
@@ -35,6 +36,6 @@ final class AdminGraphics
     /** @return list<string> */
     public static function routes(): array
     {
-        return ['dashboard.social', 'dashboard.x-queue', 'dashboard.matchday-graphics', 'dashboard.matchday-summary', 'dashboard.player-graphics', 'dashboard.promo-graphics'];
+        return ['dashboard.social', 'dashboard.x-queue', 'dashboard.whatsapp', 'dashboard.matchday-graphics', 'dashboard.matchday-summary', 'dashboard.player-graphics', 'dashboard.promo-graphics'];
     }
 }

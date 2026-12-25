@@ -100,7 +100,7 @@ new class extends Component {
         'brand' => [__('Game brand'), __('Any name you like, e.g. Widzew + Tip or Legia + Bet. The second part is highlighted and can stay empty.')],
         'socials' => [__('Social profiles'), __('Links in the footer and in the data for Google. Leave empty what you do not use.')],
     ];
-    $hints = ['social_facebook' => 'https://facebook.com/…', 'social_instagram' => 'https://instagram.com/…', 'social_x' => 'https://x.com/…', 'social_youtube' => 'https://youtube.com/@…', 'social_tiktok' => 'https://tiktok.com/@…', 'social_linkedin' => 'https://linkedin.com/…', 'site_url' => 'https://typer-klubu.pl'];
+    $hints = ['social_facebook' => 'https://facebook.com/…', 'social_instagram' => 'https://instagram.com/…', 'social_x' => 'https://x.com/…', 'social_youtube' => 'https://youtube.com/@…', 'social_tiktok' => 'https://tiktok.com/@…', 'social_linkedin' => 'https://linkedin.com/…', 'social_whatsapp' => 'https://whatsapp.com/channel/…', 'site_url' => 'https://typer-klubu.pl'];
 @endphp
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">

@@ -65,6 +65,8 @@ return [
         'youtube' => env('CLUB_YOUTUBE_URL'),
         'tiktok' => env('CLUB_TIKTOK_URL'),
         'linkedin' => env('CLUB_LINKEDIN_URL'),
+        // Kanał na WhatsAppie (https://whatsapp.com/channel/…), 25.12.2026.
+        'whatsapp' => env('CLUB_WHATSAPP_URL'),
     ],
 
     // Hashtag gry w postach na X.
