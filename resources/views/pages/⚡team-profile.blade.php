@@ -640,14 +640,14 @@ new #[Layout('layouts::public')] class extends Component {
             @endif
         </div>
     @elseif ($tab === 'wyniki')
-        @include('partials.competition-matches', ['competitions' => $this->teamCompetitions, 'teamName' => $user->team_name ?: $user->name])
+        @include('partials.competition-matches', ['competitions' => $this->teamCompetitions, 'teamName' => $user->team_name ?: $user->name, 'teamUser' => $user])
     @elseif ($tab === 'statystyki')
         @include('partials.team-stats', ['stats' => $this->teamStats, 'teamName' => $user->team_name ?: $user->name])
     @elseif ($tab === 'odznaki')
-        @include('partials.team-badges', ['badges' => $this->badges, 'teamName' => $user->team_name ?: $user->name])
+        @include('partials.team-badges', ['badges' => $this->badges, 'teamName' => $user->team_name ?: $user->name, 'teamUser' => $user])
     @elseif ($tab === 'nagrody' && \App\Support\Modules::enabled(\App\Support\Modules::AWARDS))
         {{-- Trofea drużyny nad wyścigiem o nagrody sezonu (16.12.2026) --}}
-        @include('partials.team-cabinet', ['cabinet' => $this->cabinet, 'icons' => $this->icons, 'standIn' => ! $user->hide_stand_in])
+        @include('partials.team-cabinet', ['cabinet' => $this->cabinet, 'icons' => $this->icons, 'standIn' => ! $user->hide_stand_in, 'teamUser' => $user])
         @include('partials.team-awards', ['race' => $this->awardRace, 'teamName' => $user->team_name ?: $user->name, 'mine' => auth()->id() === $user->id])
     @elseif ($tab !== 'przeglad')
         @if ($this->teamSquad)
@@ -729,7 +729,7 @@ new #[Layout('layouts::public')] class extends Component {
     @endif
 
     {{-- Gablota --}}
-    @include('partials.team-cabinet', ['cabinet' => $this->cabinet, 'icons' => $this->icons, 'standIn' => ! $user->hide_stand_in])
+    @include('partials.team-cabinet', ['cabinet' => $this->cabinet, 'icons' => $this->icons, 'standIn' => ! $user->hide_stand_in, 'teamUser' => $user])
 
     {{-- Statystyki sezonu (jak zakładka Statystyki na /tips): swoje dla każdego, cudze w premium --}}
     @if ($this->currentSeason)

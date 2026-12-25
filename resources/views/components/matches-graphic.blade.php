@@ -5,8 +5,10 @@
     Props: id, title (rozgrywki), team (nazwa zespołu), status (miejsce albo etap), colorKey (CompetitionColors),
     rounds: list<array{label: string, matches: list<array{rival: string, score: ?string, outcome: ?string}|null>}>
     (outcome: W, D, L albo null przed meczem; null zamiast meczu = puste miejsce), perRound (1 albo 2).
+    owner (2.4.132): drużyna z grafiki (SeasonTeam albo User), a w meczach opcjonalnie rival_team: z nich ukryte oznaczenia
+    graczy na X (x-x-mention), bo grafika nie ma herbów.
 --}}
-@props(['id', 'title', 'team', 'status' => '', 'colorKey' => 'league_1', 'rounds' => [], 'perRound' => 1])
+@props(['id', 'title', 'team', 'status' => '', 'colorKey' => 'league_1', 'rounds' => [], 'perRound' => 1, 'owner' => null])
 
 @php
     $c = \App\Support\CompetitionColors::for($colorKey);
@@ -56,6 +58,17 @@
             <span>{{ config('club.hashtag') ? '#' . config('club.hashtag') : '' }}</span>
             <span class="pg-site">{{ parse_url((string) config('app.url'), PHP_URL_HOST) ?: config('app.name') }}</span>
         </div>
+        {{-- Oznaczenia na X: drużyna z grafiki i rywale (bez powtórzeń, zbiera je resources/js/x-mentions.js) --}}
+        @if ($owner)
+            <x-x-mention :team="$owner" />
+        @endif
+        @foreach ($rounds as $round)
+            @foreach ($round['matches'] as $m)
+                @if (! empty($m['rival_team']))
+                    <x-x-mention :team="$m['rival_team']" />
+                @endif
+            @endforeach
+        @endforeach
         <div data-share-hide>{{ $slot }}</div>
     </div>
 </div>

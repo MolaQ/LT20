@@ -4,7 +4,7 @@
 @endphp
 
 @if ($tab === 'competitions')
-    @include('partials.competition-matches', ['competitions' => $this->myCompetitions, 'teamName' => auth()->user()->team_name ?: auth()->user()->name])
+    @include('partials.competition-matches', ['competitions' => $this->myCompetitions, 'teamName' => auth()->user()->team_name ?: auth()->user()->name, 'teamUser' => auth()->user()])
 @elseif ($tab === 'stats')
     @php
         $data = $this->myStats;

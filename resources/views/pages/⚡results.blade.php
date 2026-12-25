@@ -1632,7 +1632,7 @@ new #[Layout('layouts::public')] class extends Component {
                             @endphp
                             <button type="button" wire:click="showFixture({{ $fixture->id }})" title="{{ __('Match details') }}" wire:key="fx-{{ $fixture->id }}"
                                 class="{{ $mine ? 'ring-2 ring-amber-400' : '' }} grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-black/20 px-2 py-1.5 text-sm transition hover:bg-black/30">
-                                <span class="flex min-w-0 items-center justify-end gap-1 {{ $homeWon ? 'font-bold' : 'opacity-85' }}"><x-champion-trophies :team="$fixture->home?->seasonTeam" :size="14" /><span class="truncate {{ $fixture->home?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $fixture->home?->seasonTeam->name ?? __('Seat :number', ['number' => $fixture->home_seat]) }}</span></span>
+                                <span class="flex min-w-0 items-center justify-end gap-1 {{ $homeWon ? 'font-bold' : 'opacity-85' }}"><x-champion-trophies :team="$fixture->home?->seasonTeam" :size="14" /><span class="truncate {{ $fixture->home?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $fixture->home?->seasonTeam->name ?? __('Seat :number', ['number' => $fixture->home_seat]) }}</span>@if ($fixture->home?->seasonTeam)<x-crest :team="$fixture->home->seasonTeam" :size="18" />@endif</span>
                                 @if ($fixture->isPlayed())
                                     <span class="comp-badge {{ $fixture->is_live ? 'live-dash' : '' }} min-w-14 rounded-md px-2 py-0.5 text-center text-base font-black tabular-nums shadow" @if ($fixture->is_live) title="{{ __('Live: can still change') }}" @endif>{{ $fixture->home_goals }}:{{ $fixture->away_goals }}</span>
                                 @else
@@ -1640,6 +1640,8 @@ new #[Layout('layouts::public')] class extends Component {
                                 @endif
                                 <span class="flex min-w-0 items-center gap-1 text-left {{ $awayWon ? 'font-bold' : 'opacity-85' }}">
                                     @if ($fixture->away)
+                                        {{-- Herb przy nazwie (2.4.132): jak w pucharach europejskich; z panelu daje też oznaczenie gracza na X (App\Support\XAccounts). --}}
+                                        <x-crest :team="$fixture->away->seasonTeam" :size="18" />
                                         <span class="truncate {{ $fixture->away->seasonTeam->is_bot ? 'italic' : '' }}">{{ $fixture->away->seasonTeam->name }}</span>
                                         <x-champion-trophies :team="$fixture->away->seasonTeam" :size="14" />
                                     @elseif ($fixture->away_seat)
