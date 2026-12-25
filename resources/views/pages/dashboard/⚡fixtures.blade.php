@@ -500,7 +500,8 @@ new class extends Component {
             $cs = $this->competitionStats;
             $decided = max(1, $cs['played']);
         @endphp
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {{-- Telefon (24.12.2026): cztery kafelki w dwóch kolumnach zamiast czterech pełnych ekranów jeden pod drugim. --}}
+        <div class="grid grid-cols-2 gap-3 xl:grid-cols-4 max-sm:[&>section]:p-3">
             <x-ui.card class="space-y-2">
                 <x-ui.text size="sm">{{ __('Played matches') }}</x-ui.text>
                 <div class="font-display text-3xl font-bold tabular-nums">{{ $cs['played'] }}<span class="text-base text-ui-muted"> / {{ $cs['total'] }}</span></div>

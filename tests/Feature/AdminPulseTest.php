@@ -7,6 +7,7 @@ use App\Models\Matchday;
 use App\Models\Season;
 use App\Models\Tip;
 use App\Models\User;
+use App\Support\AdminAlerts;
 use App\Support\AdminPulse;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission as PermissionModel;
@@ -78,4 +79,18 @@ test('the dashboard shows today, week to week and the live tips card', function 
     Livewire::actingAs($admin)->test('pages::dashboard.tips-live', ['matchdayId' => Matchday::first()->id])
         ->assertViewHas('live', fn (array $live) => $live['tips'] === 0)
         ->assertViewHas('curve', fn (array $curve) => $curve['total'] === 0);
+});
+
+test('only the nearest draft matchday gets an alert, with the number of other drafts and a link to it', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    foreach ([1, 2, 3] as $number) {
+        Matchday::create(['season_id' => $season->id, 'number' => $number, 'status' => MatchdayStatus::Planned->value,
+            'opponent' => 'Rywal '.$number, 'kickoff_at' => now()->addDays($number), 'is_draft' => true]);
+    }
+
+    $drafts = collect(AdminAlerts::all())->where('route', 'dashboard.matchday-wizard')->values();
+
+    expect($drafts)->toHaveCount(1)
+        ->and($drafts[0]['params'])->toBe(['kolejka' => 1])
+        ->and($drafts[0]['detail'])->toContain('2');
 });

@@ -743,7 +743,7 @@ new class extends Component {
     {{-- Wyszukiwarka, filtr i sortowanie --}}
     <div class="flex flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3 sm:p-4">
         <div class="flex flex-wrap items-center gap-2">
-            <div class="min-w-0 flex-1 sm:max-w-80">
+            <div class="min-w-0 basis-full sm:max-w-80 sm:flex-1 sm:basis-auto">
                 <x-ui.input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Search by number, slogan or sponsor...')" clearable />
             </div>
             <div class="ms-auto flex gap-1 rounded-xl bg-ui-raised p-1 text-xs font-semibold">
