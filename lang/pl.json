@@ -5144,5 +5144,7 @@
     "DELETE": "USUŃ",
     "Confirmation": "Potwierdzenie",
     "Type :word to confirm.": "Wpisz :word, żeby potwierdzić.",
-    "Once your account is deleted, all of its resources and data will be permanently deleted. Type :word to confirm.": "Po usunięciu konta wszystkie jego dane znikną na zawsze. Wpisz :word, żeby potwierdzić."
+    "Once your account is deleted, all of its resources and data will be permanently deleted. Type :word to confirm.": "Po usunięciu konta wszystkie jego dane znikną na zawsze. Wpisz :word, żeby potwierdzić.",
+    "Log in with Google": "Logowanie przez Google",
+    "Players can sign up and log in with their Google account in one tap and connect it in the settings. Free of charge. Works only with the Google keys in the server settings. Turned off: the Google button disappears; players who joined with Google log in by setting a password with “Forgot your password?”.": "Gracze zakładają konto i logują się kontem Google jednym dotknięciem, mogą też połączyć je w ustawieniach. Bezpłatne. Działa tylko z kluczami Google w ustawieniach serwera. Wyłączone: przycisk Google znika, a gracze, którzy dołączyli przez Google, logują się, ustawiając hasło przez „Nie pamiętasz hasła?”."
 }

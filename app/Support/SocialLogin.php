@@ -13,8 +13,8 @@ use Laravel\Socialite\Facades\Socialite;
 
 /**
  * Logowanie i rejestracja przez Google i X (25.12.2026, Laravel Socialite). Przycisk serwisu pokazuje się, gdy w .env
- * są jego klucze (config/services.php); X dodatkowo tylko przy włączonym module Modules::X_LOGIN, bo każde logowanie
- * to płatny odczyt API X. Z serwisu zapisujemy tylko identyfikator, @login i potwierdzony e-mail (LoginAccount).
+ * są jego klucze (config/services.php) i włączony jest jego moduł w panelu (Modules::GOOGLE_LOGIN, Modules::X_LOGIN,
+ * oba na start wyłączone; każde logowanie przez X to płatny odczyt API X). Z serwisu zapisujemy tylko identyfikator, @login i potwierdzony e-mail (LoginAccount).
  *
  * Po powrocie z serwisu (App\Http\Controllers\SocialLoginController):
  * - konto już połączone: logowanie,
@@ -46,10 +46,11 @@ final class SocialLogin
             && filled(config("services.$provider.client_secret"));
     }
 
-    /** Czy przycisk serwisu jest widoczny (klucze, a dla X także włączony moduł). */
+    /** Czy przycisk serwisu jest widoczny: klucze i włączony moduł (Modules::GOOGLE_LOGIN, Modules::X_LOGIN). */
     public static function enabled(string $provider): bool
     {
-        return self::configured($provider) && ($provider !== self::X || Modules::enabled(Modules::X_LOGIN));
+        return self::configured($provider)
+            && Modules::enabled($provider === self::X ? Modules::X_LOGIN : Modules::GOOGLE_LOGIN);
     }
 
     /** @return list<string> */
