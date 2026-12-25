@@ -135,12 +135,12 @@ final class MatchdayCalendar
             ? Tip::where('user_id', $user->id)->whereIn('matchday_id', $matchdays->pluck('id'))->pluck('matchday_id')->flip()
             : collect();
 
-        $events = $matchdays->map(fn (Matchday $matchday) => self::vevent(
+        $events = array_values($matchdays->map(fn (Matchday $matchday) => self::vevent(
             $matchday,
             $prefs['alarm'],
             $prefs['done'] ? $tipped->has($matchday->id) : null,
             $prefs['extra'] && $matchday->isUpcoming() ? self::squads($user, $matchday) : [],
-        ))->all();
+        ))->all());
 
         return self::calendar($events, true);
     }
