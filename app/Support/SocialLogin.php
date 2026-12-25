@@ -99,11 +99,17 @@ final class SocialLogin
         return mb_strtolower($email);
     }
 
-    /** Dane do zapamiętania w sesji przed stroną „Ostatni krok”. */
+    /**
+     * Dane do zapamiętania w sesji przed stroną „Ostatni krok”.
+     *
+     * @return array{provider: string, id: string, name: string, nickname: ?string, email: ?string, email_verified: bool, link_user_id: ?int}
+     */
     public static function pending(string $provider, RemoteUser $remote): array
     {
         $verified = self::verifiedEmail($provider, $remote);
         $email = $verified ?? (filled($remote->getEmail()) ? mb_strtolower(trim((string) $remote->getEmail())) : null);
+
+        $linkUserId = $email ? User::whereRaw('lower(email) = ?', [$email])->value('id') : null;
 
         return [
             'provider' => $provider,
@@ -113,7 +119,7 @@ final class SocialLogin
             'email' => $email,
             'email_verified' => $verified !== null,
             // Adres należy do drużyny, ale serwis go nie potwierdził: najpierw hasło do tej drużyny.
-            'link_user_id' => $email ? User::whereRaw('lower(email) = ?', [$email])->value('id') : null,
+            'link_user_id' => $linkUserId !== null ? (int) $linkUserId : null,
         ];
     }
 
