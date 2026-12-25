@@ -67,6 +67,11 @@ final class AdminAlerts
             $alerts[] = self::alert(self::WARNING, 'flag', trans_choice(':count reported player message|:count reported player messages', $reports, ['count' => $reports]), __('Remove the message or dismiss the report.'), 'dashboard.messages', ['filter' => 'reports']);
         }
 
+        // Kanał WhatsApp (25.12.2026): wpis czeka na ręczne udostępnienie (App\Support\WhatsAppQueue).
+        if (WhatsAppQueue::enabled() && ($waiting = count(WhatsAppQueue::due())) > 0) {
+            $alerts[] = self::alert(self::INFO, 'share', trans_choice(':count post for the WhatsApp channel is waiting|:count posts for the WhatsApp channel are waiting', $waiting, ['count' => $waiting]), __('Share it from your phone: the graphic and the text are ready.'), 'dashboard.whatsapp');
+        }
+
         $unverified = User::whereNull('email_verified_at')->where('created_at', '<', now()->subDay())->count();
         if ($unverified > 0) {
             $alerts[] = self::alert(self::INFO, 'envelope', trans_choice(':count user has not confirmed the email for a day|:count users have not confirmed the email for a day', $unverified, ['count' => $unverified]), __('A reminder with a new code goes out after a day, abandoned sign-ups are deleted after :days days. Codes are on the Users page.', ['days' => Unverified::DELETE_AFTER_DAYS]), 'dashboard.users', ['roleFilter' => '__unverified']);

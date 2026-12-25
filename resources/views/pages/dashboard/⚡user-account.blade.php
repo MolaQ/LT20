@@ -34,7 +34,7 @@ new class extends Component {
         $this->accountId = $user->id;
         $this->accountName = $user->name;
         $this->accountTeam = (string) $user->team_name;
-        $this->accountEmail = $user->email;
+        $this->accountEmail = (string) $user->email;
         $this->accountPassword = '';
         $this->accountVerified = $user->hasVerifiedEmail();
         $this->resetValidation();
@@ -57,10 +57,16 @@ new class extends Component {
             $teamRules[0] = 'nullable';
         }
 
+        // Gracz z X bez e-maila (App\Support\SocialLogin) może dalej go nie mieć.
+        $emailRules = ['required', 'string', 'email', 'max:255', Rule::unique(User::class, 'email')->ignore($user->id)];
+        if (blank($user->email) && $this->accountEmail === '') {
+            $emailRules = ['nullable'];
+        }
+
         $this->validate([
             'accountName' => ['required', 'string', 'max:255'],
             'accountTeam' => $teamRules,
-            'accountEmail' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class, 'email')->ignore($user->id)],
+            'accountEmail' => $emailRules,
             'accountPassword' => ['nullable', 'string', Password::default()],
         ], [], [
             'accountName' => __('Name'),
@@ -75,7 +81,7 @@ new class extends Component {
         $user->fill([
             'name' => $this->accountName,
             'team_name' => $this->accountTeam !== '' ? $this->accountTeam : null,
-            'email' => $this->accountEmail,
+            'email' => $this->accountEmail !== '' ? $this->accountEmail : null,
         ]);
 
         // Potwierdzenie adresu: przełącznik w oknie (nowy adres bez potwierdzenia wymaga kodu przy logowaniu).

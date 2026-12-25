@@ -17,6 +17,7 @@ use App\Support\SocialSchedules;
 use App\Support\Squad;
 use App\Support\Threads;
 use App\Support\Unverified;
+use App\Support\WhatsAppQueue;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -73,6 +74,13 @@ Artisan::command('push:matchdays', function () {
 })->purpose('Send matchday push notifications (tipping open, last call)');
 
 Schedule::command('push:matchdays')->everyFiveMinutes()->withoutOverlapping();
+
+// Kanał WhatsApp (App\Support\WhatsAppQueue, 25.12.2026): push do admina, gdy wpis czeka na udostępnienie.
+Artisan::command('whatsapp:notify', function () {
+    $this->info('WhatsApp reminders sent: '.WhatsAppQueue::tick());
+})->purpose('Tell admins that a WhatsApp channel post is waiting to be shared');
+
+Schedule::command('whatsapp:notify')->everyFiveMinutes()->withoutOverlapping();
 
 // Przypomnienie e-mailem przed meczem (App\Support\EveMail): termin wybiera gracz, tylko gdy nie dociera do niego push.
 Artisan::command('mail:matchdays', function () {

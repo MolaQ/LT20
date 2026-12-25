@@ -2,6 +2,7 @@
 
 use App\Enums\Permission;
 use App\Http\Controllers\BannerController;
+use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\EmailRemindersController;
 use App\Http\Controllers\FacebookController;
 use App\Http\Controllers\LiveFeedController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\OgImageController;
 use App\Http\Controllers\Przelewy24Controller;
 use App\Http\Controllers\RecapClickController;
 use App\Http\Controllers\SiteUpdateChunkController;
+use App\Http\Controllers\SocialLoginController;
 use App\Http\Controllers\SponsorController;
 use App\Http\Controllers\VerifyLinkController;
 use App\Http\Controllers\WidgetController;
@@ -23,6 +25,11 @@ use Illuminate\Support\Facades\Route;
 
 // Strona publiczna
 Route::livewire('/', 'pages::home.welcome')->name('home');
+
+// Logowanie i rejestracja przez Google i X (App\Support\SocialLogin): wyjście do serwisu, powrót i „Ostatni krok” nowego gracza.
+Route::get('auth/{provider}/redirect', [SocialLoginController::class, 'redirect'])->whereIn('provider', ['google', 'x'])->middleware('throttle:20,1')->name('social.redirect');
+Route::get('auth/{provider}/callback', [SocialLoginController::class, 'callback'])->whereIn('provider', ['google', 'x'])->middleware('throttle:20,1')->name('social.callback');
+Route::livewire('auth/ostatni-krok', 'pages::auth.social-finish')->middleware('guest')->name('social.finish');
 
 // Strefa gracza na stronie głównej (bez panelu admina): typowanie i wyniki.
 // Typowanie z przyjaznym adresem: /tips/kolejka-3/statystyki (obie części opcjonalne).
@@ -60,6 +67,9 @@ Route::livewire('rywale/{slug?}', 'pages::rivals')->where('slug', '[a-z0-9-]+')-
 // Widżet dla stron kibiców (25.12.2026): strona z kodem do wklejenia i sam widżet w ramce (iframe).
 Route::livewire('widzet', 'pages::widget')->name('widget');
 Route::get('widzet/ramka', WidgetController::class)->name('widget.frame');
+// Kolejki w kalendarzu telefonu (25.12.2026, App\Support\MatchdayCalendar): osobisty link do subskrypcji i plik jednej kolejki.
+Route::get('kalendarz/{token}.ics', [CalendarController::class, 'feed'])->where('token', '[A-Za-z0-9]{40}')->name('calendar.feed');
+Route::get('kalendarz/kolejka/{matchday}.ics', [CalendarController::class, 'matchday'])->whereNumber('matchday')->name('calendar.matchday');
 
 // Premium i wsparcie (etap 15): cennik i płatność online, powiadomienia od Przelewy24 (bez CSRF, patrz bootstrap/app.php).
 Route::livewire('support', 'pages::support')->name('support');
@@ -256,6 +266,10 @@ Route::middleware(['auth', 'verified', 'permission:'.Permission::DashboardAccess
     Route::livewire('panel/x', 'pages::dashboard.x-queue')
         ->middleware('role:Admin')
         ->name('dashboard.x-queue');
+    // Kanał WhatsApp (App\Support\WhatsAppQueue, 25.12.2026): wpisy do ręcznego udostępnienia na kanale.
+    Route::livewire('panel/whatsapp', 'pages::dashboard.whatsapp')
+        ->middleware('role:Admin')
+        ->name('dashboard.whatsapp');
     Route::get('panel/facebook/polacz', [FacebookController::class, 'connect'])
         ->middleware('role:Admin')
         ->name('dashboard.facebook.connect');

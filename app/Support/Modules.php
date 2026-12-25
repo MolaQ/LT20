@@ -43,6 +43,24 @@ final class Modules
     public const LIVE_STUDIO = 'live_studio';
 
     /**
+     * Logowanie i rejestracja przez Google (25.12.2026, App\Support\SocialLogin): bezpłatne, ale na start wyłączone,
+     * żeby admin sam zdecydował, kiedy ruszyć. Działa dopiero z kluczami Google w .env.
+     */
+    public const GOOGLE_LOGIN = 'google_login';
+
+    /**
+     * Logowanie i rejestracja przez X (25.12.2026, App\Support\SocialLogin). Każde logowanie to płatny odczyt API X,
+     * więc na start wyłączone; działa dopiero z kluczami X w .env. Wyłączone: przycisk X znika z logowania i profilu.
+     */
+    public const X_LOGIN = 'x_login';
+
+    /** Kolejki w kalendarzu telefonu: link do subskrypcji i plik kolejki (App\Support\MatchdayCalendar, 25.12.2026). */
+    public const CALENDAR = 'calendar';
+
+    /** Kanał gry na WhatsAppie: karta, link i kolejka wpisów w panelu (App\Support\WhatsAppQueue, 25.12.2026). */
+    public const WHATSAPP = 'whatsapp';
+
+    /**
      * Jak typują kibice dla każdego (25.12.2026, App\Support\RivalPages::crowdFor): karta na stronie głównej, rozkład
      * typów przy typowaniu bez premium i grafika do pobrania. Strona rywala pokazuje procenty niezależnie od modułu.
      */
@@ -53,7 +71,8 @@ final class Modules
 
     /** Wartości domyślne: moduł => włączony. */
     public const DEFAULTS = [self::FRIENDLIES => true, self::RECAP_MAIL => true, self::MATCH_PREVIEWS => true, self::MATCH_RECAPS => true, self::COMEBACK_MAIL => true, self::CRESTS => false,
-        self::AWARDS => true, self::HALL_OF_FAME => true, self::LIVE_STUDIO => true, self::FAN_TIPS => true, self::SEASON_CARDS => true];
+        self::AWARDS => true, self::HALL_OF_FAME => true, self::LIVE_STUDIO => true, self::GOOGLE_LOGIN => false, self::X_LOGIN => false,
+        self::CALENDAR => true, self::WHATSAPP => true, self::FAN_TIPS => true, self::SEASON_CARDS => true];
 
     /** Moduły ze stroną: moduł => nazwa trasy. Wyłączony moduł = 404 i brak linków w menu, stopce i wyszukiwarce. */
     public const PAGES = [self::AWARDS => 'awards', self::HALL_OF_FAME => 'hall-of-fame', self::LIVE_STUDIO => 'live-studio'];
@@ -142,6 +161,10 @@ final class Modules
             self::AWARDS => [__('Race for the awards'), __('The live race for the individual awards of the season (MVP, Golden Ball, Golden Boot, Golden Gloves and top scorers): the page, the Awards tab on the team page and the links. Turned off: they disappear, the awards at the end of the season are still given.')],
             self::HALL_OF_FAME => [__('Hall of Fame'), __('The all-time table of teams by trophies and points. Turned off: the page and the links disappear, the points are still counted and come back when you turn it on again.')],
             self::LIVE_STUDIO => [__('Live studio'), __('A full-screen view of the match and all duels changing live, with links from the live bar and notifications. Turned off: the page and its links disappear, live scores on the other pages stay.')],
+            self::GOOGLE_LOGIN => [__('Log in with Google'), __('Players can sign up and log in with their Google account in one tap and connect it in the settings. Free of charge. Works only with the Google keys in the server settings. Turned off: the Google button disappears; players who joined with Google log in by setting a password with “Forgot your password?”.')],
+            self::X_LOGIN => [__('Log in with X'), __('Players can sign up and log in with their X account and connect it in the settings, which also confirms their @handle for tagging. Every login is a paid X API read (about 0.01 USD), billed to the X developer account. Works only with the X keys in the server settings. Turned off: the X button disappears and players who joined only with X, with no password and no email, cannot log in until you turn it on again.')],
+            self::CALENDAR => [__('Matchdays in the phone calendar'), __('Players add the matches of the season to their phone calendar (iPhone, Google, Outlook) with the end of tipping and a reminder, in the notification settings, and a single matchday from the match card. Turned off: the option and the button disappear and calendar links stop working until you turn it on again.')],
+            self::WHATSAPP => [__('WhatsApp channel'), __('Works once you enter the channel address in Club and brand. Players see the Follow the channel card and a link in the settings and the footer, you get pushes and the Publishing on WhatsApp page with ready posts. Turned off: all of it disappears, the address stays.')],
             self::FAN_TIPS => [__('How the fans tip'), __('The split of the fans’ tips for everyone: a card on the home page (also for guests), the split on the tips page without premium and an image to download for X, Instagram or WhatsApp. The most common score shows before kick-off only to those who already tipped (and to premium). Turned off: the split on the tips page is premium only again, the card and the image disappear. The rival pages keep the percentages.')],
             self::SEASON_CARDS => [__('Your season'), __('Extra parts of the season summary: the best tip of the season, the favourite player, the comparison with the other players and ready images for X, an Instagram post and a story, with a link that shows the season card in the link preview. Turned off: the summary shows only the numbers it had before.')],
             self::RECAP_MAIL => [__('Matchday summary by email'), __('The morning after the match players get an email with the score, their results in every competition, the squad players who scored and a reminder about an empty squad. Turned off: nobody gets it and the option disappears from the settings.')],

@@ -151,6 +151,10 @@ final class Seo
     public static function socials(): array
     {
         $socials = array_filter(array_map(fn ($url) => is_string($url) ? trim($url) : '', (array) config('club.socials', [])));
+        // Kanał WhatsApp tylko z włączonym modułem (25.12.2026, App\Support\WhatsAppQueue).
+        if (! Modules::enabled(Modules::WHATSAPP)) {
+            unset($socials['whatsapp']);
+        }
         $handle = ltrim(trim((string) config('club.x_handle')), '@');
         if (! isset($socials['x']) && $handle !== '') {
             $socials['x'] = 'https://x.com/'.$handle;

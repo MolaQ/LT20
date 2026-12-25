@@ -36,7 +36,7 @@
                     @if ($socials = \App\Support\Seo::socials())
                         <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold">
                             @foreach ($socials as $network => $url)
-                                <li><a href="{{ $url }}" target="_blank" rel="noopener me" class="text-white/80 underline-offset-2 hover:text-white hover:underline">{{ ['facebook' => 'Facebook', 'instagram' => 'Instagram', 'x' => 'X', 'youtube' => 'YouTube', 'tiktok' => 'TikTok', 'linkedin' => 'LinkedIn'][$network] ?? ucfirst($network) }}</a></li>
+                                <li><a href="{{ $url }}" target="_blank" rel="noopener me" class="text-white/80 underline-offset-2 hover:text-white hover:underline">{{ ['facebook' => 'Facebook', 'instagram' => 'Instagram', 'x' => 'X', 'youtube' => 'YouTube', 'tiktok' => 'TikTok', 'linkedin' => 'LinkedIn', 'whatsapp' => 'WhatsApp'][$network] ?? ucfirst($network) }}</a></li>
                             @endforeach
                         </ul>
                     @endif
