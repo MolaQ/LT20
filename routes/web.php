@@ -13,6 +13,7 @@ use App\Http\Controllers\RecapClickController;
 use App\Http\Controllers\SiteUpdateChunkController;
 use App\Http\Controllers\SponsorController;
 use App\Http\Controllers\VerifyLinkController;
+use App\Http\Controllers\WidgetController;
 use App\Support\Sitemap;
 use Illuminate\Support\Facades\Route;
 
@@ -49,6 +50,11 @@ Route::livewire('nagrody/{award_slug?}', 'pages::awards')->where('award_slug', '
 // Zakładki profilu w ścieżce (16.12.2026, przyjazne SEO): /teams/1-nazwa/nagrody zamiast ?widok=nagrody; stare linki przekierowuje mount.
 Route::livewire('teams/{user}/{widok?}', 'pages::team-profile')->where('widok', '[a-z]+')->name('team.show');
 Route::livewire('bots/{bot}', 'pages::bot-profile')->name('bot.show');
+// Rywale Lecha (25.12.2026): lista i strona rywala z typami kibiców przed meczem, bilansem i najlepszymi typerami.
+Route::livewire('rywale/{slug?}', 'pages::rivals')->where('slug', '[a-z0-9-]+')->name('rivals');
+// Widżet dla stron kibiców (25.12.2026): strona z kodem do wklejenia i sam widżet w ramce (iframe).
+Route::livewire('widzet', 'pages::widget')->name('widget');
+Route::get('widzet/ramka', WidgetController::class)->name('widget.frame');
 
 // Premium i wsparcie (etap 15): cennik i płatność online, powiadomienia od Przelewy24 (bez CSRF, patrz bootstrap/app.php).
 Route::livewire('support', 'pages::support')->name('support');
@@ -81,6 +87,7 @@ Route::get('media/ig/{name}', [FacebookController::class, 'instagramImage'])->wh
 Route::get('og/tabela/{competition}/{round}.png', [OgImageController::class, 'table'])->whereNumber('round')->name('og.table');
 Route::get('og/druzyna/{user}.png', [OgImageController::class, 'team'])->name('og.team');
 Route::get('og/herb/{user}.png', [OgImageController::class, 'crest'])->name('og.crest');
+Route::get('og/rywal/{slug}.png', [OgImageController::class, 'rival'])->where('slug', '[a-z0-9-]+')->name('og.rival');
 Route::view('offline', 'offline')->name('offline');
 
 // Wypisanie z maili przypominających o kolejce (podpisany link z maila, bez logowania).

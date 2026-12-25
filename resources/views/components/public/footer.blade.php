@@ -15,6 +15,8 @@
         [route('hall-of-fame'), __('Hall of Fame')],
         [route('history'), __('History')],
         [route('stars'), __('Stars')],
+        [route('rivals'), __('Rivals of :club', ['club' => config('club.short_name', 'Lech')])],
+        [route('widget'), __('Widget for fan websites')],
         [route('system'), __('System information')],
     ];
     $links = \App\Support\Modules::links($links);
