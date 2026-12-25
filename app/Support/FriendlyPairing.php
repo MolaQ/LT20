@@ -12,6 +12,7 @@ use App\Models\Friendly;
 use App\Models\Matchday;
 use App\Models\SeasonTeam;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -314,6 +315,18 @@ final class FriendlyPairing
      * @return array<int, int>
      */
     public static function rank(int $seasonId): array
+    {
+        // Szybkość (24.12.2026): kolejność z tabel wszystkich lig (w Lidze podwórkowej kilkadziesiąt) leży w PageCache razem
+        // z tabelami i odświeża się z nimi. W transakcji (losowania, rozliczenie) liczymy od nowa, jak Standings::for.
+        if (DB::transactionLevel() > 0) {
+            return self::computeRank($seasonId);
+        }
+
+        return PageCache::remember('friendlies:rank:'.$seasonId, fn (): array => self::computeRank($seasonId));
+    }
+
+    /** @return array<int, int> */
+    private static function computeRank(int $seasonId): array
     {
         $order = [];
         foreach (self::teams($seasonId) as $team) {

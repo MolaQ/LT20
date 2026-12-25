@@ -1005,11 +1005,12 @@ final class PlayerStats
             return collect();
         }
 
-        return SeasonTeam::where($column, $id)->pluck('id')
+        // Raz na żądanie dla tego samego właściciela (once): panel rywali liczy bilans z każdym rywalem osobno (24.12.2026).
+        return once(fn (): Collection => SeasonTeam::where($column, $id)->pluck('id')
             ->merge(TeamScore::where($column, $id)->distinct()->pluck('season_team_id'))
             ->map(fn ($id) => (int) $id)
             ->unique()
-            ->values();
+            ->values());
     }
 
     /** Obecna i najdłuższa seria wartości true. @param array<int, bool> $values @return array{0: int, 1: int} */
