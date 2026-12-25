@@ -218,7 +218,7 @@ final class RivalPages
             $grid[max(0, min(3, $lech))][max(0, min(3, $opponent))] += $n;
         }
 
-        return array_values(array_map(fn (array $row) => array_values(array_map(fn (int $n) => $count > 0 ? (int) round($n * 100 / $count) : 0, $row)), $grid));
+        return array_map(fn (array $row) => array_map(fn (int $n) => $count > 0 ? (int) round($n * 100 / $count) : 0, $row), $grid);
     }
 
     /**
