@@ -42,6 +42,8 @@ final class Sitemap
             'Disallow: /sparing/',
             'Disallow: /sparingi$',
             'Disallow: /wiadomosci',
+            // Prywatne ligi znajomych i ich zaproszenia (25.12.2026).
+            'Disallow: /ligi',
             'Disallow: /partner/',
             'Disallow: /payments/',
             'Disallow: /locale/',
