@@ -36,6 +36,12 @@ final class MatchdayCalendar
     /** Początek liczenia numeru wersji wydarzenia (1.01.2026). */
     private const EPOCH = 1767225600;
 
+    /** Moduł „Kolejki w kalendarzu telefonu” (panel → Moduły). */
+    public static function on(): bool
+    {
+        return Modules::enabled(Modules::CALENDAR);
+    }
+
     /**
      * @return array{alarm: int, done: bool, extra: bool}
      */
@@ -77,7 +83,7 @@ final class MatchdayCalendar
 
     public static function userFor(string $token): ?User
     {
-        return strlen($token) === 40 ? User::where('calendar_token', $token)->first() : null;
+        return self::on() && strlen($token) === 40 ? User::where('calendar_token', $token)->first() : null;
     }
 
     /**
@@ -298,7 +304,7 @@ final class MatchdayCalendar
     /** Czy kolejkę można dodać do kalendarza (karta meczu). */
     public static function addable(Matchday $matchday): bool
     {
-        return ! $matchday->is_draft && $matchday->kickoff_at !== null && filled($matchday->opponent)
+        return self::on() && ! $matchday->is_draft && $matchday->kickoff_at !== null && filled($matchday->opponent)
             && $matchday->status === MatchdayStatus::Planned;
     }
 }

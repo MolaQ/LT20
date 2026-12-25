@@ -34,9 +34,18 @@ final class WhatsAppQueue
 
     public const KINDS = [self::EVE, self::REMINDER, self::RESULTS];
 
-    /** Adres kanału z panelu „Klub i marka” albo null. */
+    /** Moduł „Kanał WhatsApp” (panel → Moduły). */
+    public static function on(): bool
+    {
+        return Modules::enabled(Modules::WHATSAPP);
+    }
+
+    /** Adres kanału z panelu „Klub i marka” albo null (także przy wyłączonym module). */
     public static function channelUrl(): ?string
     {
+        if (! self::on()) {
+            return null;
+        }
         $url = trim((string) config('club.socials.whatsapp'));
 
         return str_starts_with($url, 'https://') ? $url : null;

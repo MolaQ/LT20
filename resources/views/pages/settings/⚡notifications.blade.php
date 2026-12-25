@@ -101,12 +101,15 @@ new class extends Component {
     #[Computed]
     public function calendarLinks(): array
     {
+        abort_unless(MatchdayCalendar::on(), 404);
+
         return MatchdayCalendar::links(auth()->user());
     }
 
     /** Nowy link: stary przestaje działać we wszystkich kalendarzach. */
     public function resetCalendar(): void
     {
+        abort_unless(MatchdayCalendar::on(), 404);
         MatchdayCalendar::resetToken(auth()->user());
         unset($this->calendarLinks);
         $this->dispatch('ui-toast', variant: 'success', text: __('New calendar link created. The old one no longer works: add the calendar again.'));
@@ -242,6 +245,7 @@ new class extends Component {
             @endif
         </div>
         {{-- Kolejki w kalendarzu telefonu (25.12.2026, App\Support\MatchdayCalendar): osobisty link do subskrypcji --}}
+        @if (\App\Support\MatchdayCalendar::on())
         @php
             $calendar = $this->calendarLinks;
             $alarms = collect(\App\Support\MatchdayCalendar::ALARMS)->mapWithKeys(fn (int $m) => [$m => match (true) {
@@ -307,6 +311,7 @@ new class extends Component {
             </ul>
             <p class="text-xs text-ui-muted">{{ __('The link is personal: do not share it. If it leaks, create a new one.') }}</p>
         </x-ui.sheet>
+        @endif
 
         {{-- Kanał WhatsApp gry (25.12.2026): tylko gdy admin wpisał adres w panelu „Klub i marka” --}}
         @if ($whatsapp = \App\Support\WhatsAppQueue::channelUrl())

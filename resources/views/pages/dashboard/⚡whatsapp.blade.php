@@ -72,12 +72,17 @@ new class extends Component
         </div>
     </x-admin-hero>
 
-    @unless ($channel)
+    @if (! WhatsAppQueue::on())
+        <x-ui.callout variant="warning" icon="exclamation-triangle">
+            {{ __('The WhatsApp channel module is turned off. Turn it on in Modules.') }}
+            <a href="{{ route('dashboard.modules') }}" wire:navigate class="font-semibold text-club hover:underline">{{ __('Modules') }} →</a>
+        </x-ui.callout>
+    @elseif (! $channel)
         <x-ui.callout variant="warning" icon="exclamation-triangle">
             {{ __('Enter the channel address (https://whatsapp.com/channel/…) in Club and brand, Social profiles. Until then players do not see the channel and you get no pushes.') }}
             <a href="{{ route('dashboard.club-settings') }}" wire:navigate class="font-semibold text-club hover:underline">{{ __('Club and brand') }} →</a>
         </x-ui.callout>
-    @endunless
+    @endif
 
     <section class="space-y-3">
         <x-ui.heading size="lg" level="2">{{ __('To share now') }} <span class="tabular-nums text-ui-muted">({{ count($this->due) }})</span></x-ui.heading>

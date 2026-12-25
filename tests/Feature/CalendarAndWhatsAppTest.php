@@ -6,6 +6,8 @@ use App\Models\Season;
 use App\Models\Tip;
 use App\Models\User;
 use App\Support\MatchdayCalendar;
+use App\Support\Modules;
+use App\Support\Seo;
 use App\Support\WhatsAppQueue;
 
 // Kolejki w kalendarzu telefonu i kanał WhatsApp (25.12.2026).
@@ -81,4 +83,19 @@ test('the WhatsApp queue offers the reminder before tipping closes once a channe
 
     WhatsAppQueue::restore($soon->fresh(), WhatsAppQueue::REMINDER);
     expect(WhatsAppQueue::due())->toHaveCount(1);
+});
+
+test('turned off modules hide the calendar links and the WhatsApp channel', function () {
+    $user = User::factory()->create();
+    $token = MatchdayCalendar::token($user);
+    $matchday = calendarMatchday();
+    config(['club.socials.whatsapp' => 'https://whatsapp.com/channel/test']);
+
+    Modules::set(Modules::CALENDAR, false);
+    Modules::set(Modules::WHATSAPP, false);
+
+    $this->get(route('calendar.feed', ['token' => $token]))->assertNotFound();
+    $this->get(route('calendar.matchday', $matchday))->assertNotFound();
+    expect(WhatsAppQueue::channelUrl())->toBeNull()
+        ->and(Seo::socials())->not->toHaveKey('whatsapp');
 });

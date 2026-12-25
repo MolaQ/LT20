@@ -5161,5 +5161,9 @@
     "A reminder before tipping closes and the graphic after the matchday. No spam: 2 or 3 posts per matchday.": "Przypomnienie przed końcem typowania i grafika po kolejce. Bez spamu: 2–3 wpisy na kolejkę.",
     "Follow the channel": "Obserwuj kanał",
     "Later": "Później",
-    "Do not show again": "Nie pokazuj więcej"
+    "Do not show again": "Nie pokazuj więcej",
+    "Matchdays in the phone calendar": "Kolejki w kalendarzu telefonu",
+    "Players add the matches of the season to their phone calendar (iPhone, Google, Outlook) with the end of tipping and a reminder, in the notification settings, and a single matchday from the match card. Turned off: the option and the button disappear and calendar links stop working until you turn it on again.": "Gracze dodają mecze sezonu do kalendarza w telefonie (iPhone, Google, Outlook) z godziną końca typowania i przypomnieniem: w ustawieniach powiadomień, a pojedynczą kolejkę z karty meczu. Wyłączony: opcja i przycisk znikają, a linki do kalendarza przestają działać do ponownego włączenia.",
+    "Works once you enter the channel address in Club and brand. Players see the Follow the channel card and a link in the settings and the footer, you get pushes and the Publishing on WhatsApp page with ready posts. Turned off: all of it disappears, the address stays.": "Działa po wpisaniu adresu kanału w „Klub i marka”. Gracze widzą kartę „Obserwuj kanał” oraz link w ustawieniach i stopce, a Ty dostajesz powiadomienia i stronę „Publikacja na WhatsApp” z gotowymi wpisami. Wyłączony: wszystko to znika, adres zostaje.",
+    "The WhatsApp channel module is turned off. Turn it on in Modules.": "Moduł „Kanał WhatsApp” jest wyłączony. Włącz go w Modułach."
 }
