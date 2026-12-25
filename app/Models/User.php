@@ -9,6 +9,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -198,6 +199,16 @@ class User extends Authenticatable implements MustVerifyEmail
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    /**
+     * Prywatne ligi znajomych, do których gracz należy (App\Support\PrivateLeagues).
+     *
+     * @return BelongsToMany<PrivateLeague, $this>
+     */
+    public function privateLeagues(): BelongsToMany
+    {
+        return $this->belongsToMany(PrivateLeague::class, 'private_league_members')->withPivot('joined_at');
     }
 
     /**

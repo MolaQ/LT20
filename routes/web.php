@@ -50,6 +50,10 @@ Route::livewire('na-zywo/mecz/{fixture}', 'pages::my-live')->whereNumber('fixtur
 Route::livewire('sparingi/tabela/{season_slug?}', 'pages::friendlies-table')->where('season_slug', 'sezon-[0-9]+')->name('friendlies.table');
 Route::livewire('sparingi', 'pages::friendlies')->middleware(['auth', 'verified'])->name('friendlies');
 Route::livewire('sparing/{token}', 'pages::friendly-invite')->name('friendly.invite');
+// Prywatne ligi znajomych (25.12.2026, moduł Modules::PRIVATE_LEAGUES): lista z zakładaniem, tabela ligi i link zaproszenia.
+Route::livewire('ligi', 'pages::leagues')->middleware(['auth', 'verified'])->name('leagues');
+Route::livewire('ligi/zaproszenie/{code}', 'pages::league-invite')->where('code', '[A-Za-z0-9]{4,12}')->name('leagues.invite');
+Route::livewire('ligi/{league}', 'pages::league')->whereNumber('league')->middleware(['auth', 'verified'])->name('leagues.show');
 Route::livewire('hall-of-fame', 'pages::hall-of-fame')->name('hall-of-fame');
 Route::livewire('history/{key_slug?}', 'pages::history')->name('history');
 Route::livewire('stars', 'pages::stars')->name('stars');

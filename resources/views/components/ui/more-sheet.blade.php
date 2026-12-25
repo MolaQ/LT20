@@ -8,6 +8,7 @@
 @php
     $links = [
         [route('my-stats'), 'chart-bar', __('My stats')],
+        [route('leagues'), 'user-group', __('Private leagues')],
         [route('awards'), 'sparkles', __('Race for the awards')],
         [route('hall-of-fame'), 'trophy', __('Hall of Fame')],
         [route('history'), 'clock', __('History')],
