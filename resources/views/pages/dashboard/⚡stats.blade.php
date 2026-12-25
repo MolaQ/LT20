@@ -174,6 +174,7 @@ new class extends Component {
     }
 }; ?>
 
+{{-- Telefon (24.12.2026): po karcie „Dziś” najpierw „Do zrobienia” i typy na żywo, statystyki tygodnia i postęp sezonu niżej (order). --}}
 <div class="flex h-full w-full flex-1 flex-col gap-6">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -190,7 +191,7 @@ new class extends Component {
                 <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-club font-display text-xl font-bold text-club-ink tabular-nums">{{ $md->number }}</span>
                 <div class="min-w-0 flex-1">
                     <div class="text-xs font-semibold uppercase tracking-wider text-ui-muted">{{ __('Today') }} · {{ __('Matchday :number', ['number' => $md->number]) }} · {{ $this->season?->title }}</div>
-                    <div class="truncate text-lg font-bold">{{ $md->isFilled() ? $md->fixture : __('No rival or date') }}</div>
+                    <div class="text-lg font-bold leading-tight">{{ $md->isFilled() ? $md->fixture : __('No rival or date') }}</div>
                 </div>
                 @if ($md->kickoff_at && $md->kickoff_at->isFuture())
                     <div class="text-end">
@@ -228,30 +229,32 @@ new class extends Component {
     @endif
 
     {{-- Tydzień do tygodnia: wartość bieżącego tygodnia, zmiana i słupki 4 tygodni --}}
-    <section class="space-y-3">
+    <section class="space-y-3 max-lg:order-1">
         <div>
             <x-ui.heading size="lg">{{ __('Week to week') }}</x-ui.heading>
             <x-ui.text size="sm">{{ __('Last 4 weeks · change against the previous week') }}</x-ui.text>
         </div>
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
             @foreach ($this->kpis as $kpi)
                 @php
                     $up = ($kpi['change'] ?? $kpi['diff']) >= 0;
                     $peak = max(1, ...$kpi['values']);
                 @endphp
-                <x-ui.card class="flex items-end justify-between gap-3" wire:key="kpi-{{ $loop->index }}">
+                <x-ui.card class="max-sm:p-3" wire:key="kpi-{{ $loop->index }}">
+                  <div class="flex items-end justify-between gap-2">
                     <div class="min-w-0">
                         <x-ui.text size="sm">{{ $kpi['label'] }}</x-ui.text>
-                        <div class="font-display text-3xl font-bold tabular-nums">{{ number_format(end($kpi['values']), 0, ',', ' ') }}</div>
+                        <div class="font-display text-2xl font-bold tabular-nums sm:text-3xl">{{ number_format(end($kpi['values']), 0, ',', ' ') }}</div>
                         <span class="{{ $up ? 'bg-green-500/10 text-green-700 dark:text-green-400' : 'bg-red-500/10 text-red-700 dark:text-red-400' }} inline-block rounded-md px-1.5 py-0.5 text-xs font-bold tabular-nums">
                             {{ $up ? '▲' : '▼' }} {{ $kpi['change'] !== null ? abs($kpi['change']).'%' : abs($kpi['diff']) }}
                         </span>
                     </div>
                     <div class="flex h-12 shrink-0 items-end gap-1" aria-hidden="true">
                         @foreach ($kpi['values'] as $value)
-                            <span class="{{ $loop->last ? 'bg-club' : 'bg-club/25' }} w-3 rounded-sm" style="height: {{ max(8, (int) round($value / $peak * 48)) }}px" title="{{ $value }}"></span>
+                            <span class="{{ $loop->last ? 'bg-club' : 'bg-club/25' }} w-2 rounded-sm sm:w-3" style="height: {{ max(8, (int) round($value / $peak * 48)) }}px" title="{{ $value }}"></span>
                         @endforeach
                     </div>
+                  </div>
                 </x-ui.card>
             @endforeach
         </div>
@@ -269,7 +272,9 @@ new class extends Component {
         </x-ui.card>
 
         {{-- Do zrobienia: powiadomienia z szybkimi akcjami --}}
-        <x-ui.card class="space-y-2">
+        <x-ui.card class="max-lg:order-first">
+          {{-- Karta opakowuje treść w jeden blok, więc odstępy między powiadomieniami daje ten kontener. --}}
+          <div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
                 <x-ui.heading size="lg">{{ __('Things to do') }}</x-ui.heading>
                 <x-ui.btn size="sm" variant="ghost" icon="arrow-path" wire:click="$refresh" :aria-label="__('Check again')" />
@@ -299,13 +304,14 @@ new class extends Component {
                     <x-ui.text size="sm">{{ __('Everything is in place. Nothing needs your attention.') }}</x-ui.text>
                 </div>
             @endforelse
+          </div>
         </x-ui.card>
     </div>
 
     {{-- Postęp sezonu: kroki od utworzenia do zakończenia, pełna lista kontrolna pod linkiem --}}
     @php($progress = $this->seasonProgress)
     @if ($progress['season'])
-        <x-ui.card class="space-y-4">
+        <x-ui.card class="space-y-4 max-lg:order-2">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2">
                     <x-ui.heading size="lg">{{ $progress['season']->title }}</x-ui.heading>
@@ -315,7 +321,7 @@ new class extends Component {
                     {{ __('Full checklist') }}
                 </x-ui.btn>
             </div>
-            <ol class="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <ol class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
                 @foreach ($progress['steps'] as $item)
                     <li class="flex items-center gap-2 rounded-xl border p-3 {{ $item['done'] ? 'border-green-200 bg-green-50 dark:border-green-500/30 dark:bg-green-500/10' : 'border-ui-line' }}">
                         <x-ui.icon :name="$item['done'] ? 'check-circle' : 'minus-circle'" class="{{ $item['done'] ? 'text-green-600' : 'text-zinc-400' }} size-5 shrink-0" />

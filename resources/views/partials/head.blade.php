@@ -35,10 +35,10 @@
 <meta property="og:url" content="{{ url()->current() }}">
 <meta property="og:image" content="{{ $seo['image'] }}">
 <meta property="og:image:alt" content="{{ $seoTitle }}">
-@if ($seo['image_default'])
-    {{-- Wymiary obrazka domyślnego (public/images/og-default.jpg albo z panelu, przycięty do 1200×630): Facebook pokaże podgląd już przy pierwszym udostępnieniu. --}}
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
+@if ($seo['image_size'])
+    {{-- Wymiary obrazka domyślnego (public/images/og-default.jpg albo z panelu, przycięty do 1200×630) i rysowanych na serwerze: Facebook pokaże podgląd już przy pierwszym udostępnieniu. --}}
+    <meta property="og:image:width" content="{{ $seo['image_size'][0] }}">
+    <meta property="og:image:height" content="{{ $seo['image_size'][1] }}">
 @endif
 @if ($seo['published'])
     <meta property="article:published_time" content="{{ $seo['published']->toIso8601String() }}">

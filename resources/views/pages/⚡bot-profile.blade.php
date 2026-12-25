@@ -31,10 +31,14 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function render(): View
     {
-        // Opis dla wyszukiwarek i podglądu linku (App\Support\Seo).
-        \App\Support\Seo::description($this->bot->name.' · '.__('Bots always play: they tip a random score.'));
+        // Opis, obrazek i tytuł dla wyszukiwarek i podglądu linku (App\Support\Seo, SEO 24.12.2026): nazwa bota, liga i sezon.
+        $league = $this->currentLeague;
+        \App\Support\Seo::description($league !== null && $this->currentSeason
+            ? __(':team – bot in #LechTYPER, the Lech Poznań predictor. League: :league (:season).', ['team' => $this->bot->name, 'league' => $league['label'], 'season' => $this->currentSeason->title]).' '.__('Bots always play: they tip a random score.')
+            : $this->bot->name.' · '.__('Bots always play: they tip a random score.'));
+        \App\Support\Seo::ogImage(route('og.bot', $this->bot));
 
-        return $this->view()->title($this->bot->name);
+        return $this->view()->title(__(':team – bot in the Lech Poznań predictor', ['team' => $this->bot->name]));
     }
 
     /** Sezon aktywny albo zatwierdzony, a bez nich ostatnio zakończony (jak na profilu gracza). */

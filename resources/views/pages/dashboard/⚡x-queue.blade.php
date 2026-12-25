@@ -149,6 +149,7 @@ new class extends Component
 @endphp
 
 <div class="flex w-full flex-col gap-6" x-data="xQueue({{ \Illuminate\Support\Js::from($sources) }}, {{ \Illuminate\Support\Js::from($config) }})">
+    <x-admin-graphics-tabs />
     <x-admin-hero :title="__('Publishing on X')" icon="paper-airplane"
         :subtitle="__('Post on X copies the image and opens a new post in a new tab: paste the image (Ctrl+V) and publish. The graphic then leaves the queue until it is due again.')">
         <div class="flex flex-wrap items-center gap-2 text-sm">

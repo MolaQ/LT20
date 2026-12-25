@@ -6,6 +6,23 @@
 import { openFrame } from './gallery-frame';
 import { bestWithMentions, handlesIn, postOnX } from './x-mentions';
 
+// Szukanie bez polskich znaków i wielkości liter: „zapowiedz poznan” znajdzie „Zapowiedź … Poznań”.
+const fold = (text) =>
+    String(text || '')
+        .toLowerCase()
+        .replace(/ł/g, 'l')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+
+// Nazwa pliku z tytułu grafiki: „lechtyper-tabela-ekstraklasy-kolejka-12.png”.
+const fileName = (title) =>
+    'lechtyper-' +
+    (fold(title)
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 80) || 'grafika') +
+    '.png';
+
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('fbGallery', (sources, config) => ({
         sources,
@@ -21,8 +38,53 @@ document.addEventListener('alpine:init', () => {
         // Wpis z całą sekcją naraz (album i karuzela): tekst, termin i stan wysyłki po adresie sekcji.
         albums: {},
         // Filtry galerii (14.12.2026): szukanie po tytule i dopisek z tytułu (część po „ · ”, np. „Wszystkie sezony”).
+        // Od 24.12.2026 szukanie obejmuje też katalog stron (opis, rywal Lecha, drużyny graczy) i tekst na grafice.
         query: '',
         tag: '',
+        // Bez podłączonego Facebooka galeria działa (kopiowanie, pobieranie, X), znikają tylko przyciski kolejki FB.
+        facebook: !!config.facebook,
+        fileName,
+
+        // Słowa z pola szukania (wszystkie muszą pasować).
+        get words() {
+            return fold(this.query).split(/\s+/).filter(Boolean);
+        },
+
+        hits(text) {
+            const hay = fold(text);
+
+            return this.words.every((w) => hay.includes(w));
+        },
+
+        // Strona z katalogu pasuje po nazwie, opisie, grupie albo słowach kluczowych (rywal, drużyny graczy).
+        sourceMatches(source) {
+            return this.hits([source.group, source.label, source.description, source.keywords].join(' '));
+        },
+
+        // Strony do wyboru: przy szukaniu wszystkie pasujące (z każdej grupy), bez szukania strony wybranej grupy.
+        get catalog() {
+            if (this.words.length > 0) {
+                return sources.filter((s) => this.sourceMatches(s));
+            }
+
+            return this.group ? sources.filter((s) => s.group === this.group) : [];
+        },
+
+        // Strony z katalogu, które pasują, a nie są jeszcze wczytane.
+        get unloadedMatches() {
+            return this.catalog.filter((s) => !this.loaded.includes(s.url));
+        },
+
+        loadMatches() {
+            const list = this.unloadedMatches;
+            list.forEach((s) => !this.isOpen(s.url) && this.open.push(s.url));
+            this.run(list);
+        },
+
+        // Ile grafik strony jest już wczytanych (przy karcie w katalogu).
+        loadedCount(url) {
+            return this.items.filter((i) => i.url === url).length;
+        },
 
         get filtering() {
             return this.query.trim() !== '' || this.tag !== '';
@@ -34,8 +96,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         matches(item) {
-            const q = this.query.trim().toLowerCase();
-            if (q && !(item.title + ' ' + item.source).toLowerCase().includes(q)) {
+            if (this.words.length > 0 && !this.hits(item.search)) {
                 return false;
             }
 
@@ -44,7 +105,7 @@ document.addEventListener('alpine:init', () => {
 
         // Grafiki wczytane w wybranej grupie (przed filtrami).
         get groupItems() {
-            const urls = sources.filter((s) => !this.group || s.group === this.group).map((s) => s.url);
+            const urls = sources.filter((s) => !this.group || this.words.length > 0 || s.group === this.group).map((s) => s.url);
 
             return this.items.filter((i) => urls.includes(i.url));
         },
@@ -88,7 +149,7 @@ document.addEventListener('alpine:init', () => {
         // Grafiki pogrupowane po stronie, z której pochodzą (nagłówek sekcji), w wybranej grupie.
         get sections() {
             return sources
-                .filter((s) => !this.group || s.group === this.group)
+                .filter((s) => !this.group || this.words.length > 0 || s.group === this.group)
                 .map((s) => ({ ...s, items: this.items.filter((i) => i.url === s.url && this.matches(i)) }))
                 .filter((s) => s.items.length > 0);
         },
@@ -208,11 +269,19 @@ document.addEventListener('alpine:init', () => {
                         const link = source.url.includes('/panel/') ? config.siteUrl : source.url;
                         // Oznaczenia graczy na X (App\Support\XAccounts): tylko w tekście na X, nie na Facebooku.
                         const handles = handlesIn(target);
+                        // Opis grafiki: pierwsza linijka gotowego tekstu posta (gdy inna niż tytuł), inaczej opis strony.
+                        const firstLine = (target.dataset.shareText || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
+                        const desc = firstLine && fold(firstLine) !== fold(title) ? firstLine : source.description || '';
+                        // Tekst widoczny na grafice (kluby, zawodnicy, rywal): po nim też da się znaleźć grafikę.
+                        const text = (target.innerText || '').replace(/\s+/g, ' ').slice(0, 3000);
                         const item = {
                             key: this.items.length + 1,
                             title,
                             name: name || title,
                             tags,
+                            when: target.dataset.shareWhen || '',
+                            desc,
+                            search: [title, desc, source.group, source.label, target.dataset.shareWhen, text, handles.map((h) => h.handle).join(' ')].join(' '),
                             source: source.label,
                             // Stały klucz strony (App\Support\SocialGallery): po nim grafika trafia do zestawu na X.
                             sourceKey: source.key,
@@ -282,7 +351,7 @@ document.addEventListener('alpine:init', () => {
                 console.warn(e);
                 const a = document.createElement('a');
                 a.href = item.thumb;
-                a.download = 'lechtyper-' + item.key + '.png';
+                a.download = fileName(item.title);
                 document.body.appendChild(a);
                 a.click();
                 a.remove();

@@ -19,6 +19,10 @@
             'copied' => __('Image copied and a new post on X opened: paste the image (Ctrl+V) and publish.'),
             'downloaded' => __('The browser does not allow copying images, so the image was downloaded: attach it to the post.'),
         ];
+        // Oznaczenia graczy z grafiki w poście (2.4.132, tylko Admin dostaje loginy: App\Support\XAccounts).
+        if (\App\Support\XAccounts::forViewer()) {
+            $labels['maxMentions'] = \App\Support\XAccounts::maxMentions();
+        }
     @endphp
     <button type="button" data-share-hide x-data="shareOnX(@js($for), @js($brand), @js($labels))"
         @mouseenter.once="prepare()" @touchstart.passive.once="prepare()" @click="share()" :disabled="busy"

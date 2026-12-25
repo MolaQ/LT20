@@ -2,11 +2,14 @@
 
 namespace App\Support;
 
+use App\Enums\League;
+use App\Models\Bot;
 use App\Models\Competition;
 use App\Models\HallOfFameAward;
 use App\Models\Matchday;
 use App\Models\News;
 use App\Models\Rival;
+use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\TeamLike;
 use App\Models\User;
@@ -99,21 +102,45 @@ final class OgImage
     /** Profil drużyny: nazwa, sezony, punkty Hall of Fame, trofea i polubienia. */
     public static function team(User $user): string
     {
-        $name = $user->team_name ?: $user->name;
         $awards = HallOfFameAward::where('user_id', $user->id)->get(['points', 'trophy']);
-        $stats = [
+
+        return self::profile(__('Team in #LechTYPER'), $user->team_name ?: $user->name, Crests::enabled() ? Crests::of($user) : null, [
             [__('Seasons'), (string) SeasonTeam::where('user_id', $user->id)->count()],
             [__('Hall of Fame points'), HallOfFame::format((float) $awards->sum('points'))],
             [__('Trophies'), (string) $awards->whereNotNull('trophy')->count()],
             [__('Likes'), (string) TeamLike::where('user_id', $user->id)->count()],
-        ];
+        ]);
+    }
 
+    /** Profil bota (podgląd linku, SEO 24.12.2026): nazwa, liga w obecnym sezonie, sezony, punkty Hall of Fame i trofea. */
+    public static function bot(Bot $bot): string
+    {
+        $awards = HallOfFameAward::where('bot_id', $bot->id)->get(['points', 'trophy']);
+        $season = Season::current();
+        $entry = $season ? SeasonTeam::where('season_id', $season->id)->where('bot_id', $bot->id)->first(['position']) : null;
+
+        return self::profile(__('Bot in #LechTYPER'), $bot->name, Crests::enabled() ? Crests::of($bot) : null, [
+            [__('League'), $entry ? League::forPosition((int) $entry->position)->label() : '–'],
+            [__('Seasons'), (string) SeasonTeam::where('bot_id', $bot->id)->count()],
+            [__('Hall of Fame points'), HallOfFame::format((float) $awards->sum('points'))],
+            [__('Trophies'), (string) $awards->whereNotNull('trophy')->count()],
+        ]);
+    }
+
+    /**
+     * Wspólny układ podglądu profilu: nadtytuł, duża nazwa, herb po prawej i cztery kafelki z liczbami (drugi złoty).
+     *
+     * @param  array<string, mixed>|null  $crest
+     * @param  list<array{0: string, 1: string}>  $stats
+     */
+    private static function profile(string $eyebrow, string $name, ?array $crest, array $stats): string
+    {
         $g = self::canvas(self::WIDTH, self::HEIGHT, 700);
         self::brand($g, 56, 52, '#ffffff');
-        if (Crests::enabled() && ($crest = Crests::of($user)) !== null) {
+        if ($crest !== null) {
             $g->crest($crest, 1004, 40, 140);
         }
-        $g->text(56, 214, mb_strtoupper(__('Team in #LechTYPER')), 20, '#bfdbfe', 'Bold');
+        $g->text(56, 214, mb_strtoupper($eyebrow), 20, '#bfdbfe', 'Bold');
         $size = $g->fitSize($name, 76, 'Black', 1088, 36);
         $g->text(56, 214 + 22 + $size, $name, $size, '#ffffff', 'Black', maxWidth: 1088);
 
@@ -121,7 +148,8 @@ final class OgImage
         foreach ($stats as $i => [$label, $value]) {
             $tx = 56 + $i * ($tileW + 24);
             $g->rect($tx, 392, $tileW, 132, 22, '#ffffff', 0.12);
-            $g->text($tx + 24, 462, $value, 46, $i === 1 ? self::GOLD : '#ffffff', 'Black', maxWidth: $tileW - 40);
+            $valueSize = $g->fitSize($value, 46, 'Black', $tileW - 40, 24);
+            $g->text($tx + 24, 462, $value, $valueSize, $i === 1 ? self::GOLD : '#ffffff', 'Black', maxWidth: $tileW - 40);
             $g->text($tx + 24, 500, $label, 18, '#dbeafe', 'SemiBold', maxWidth: $tileW - 40);
         }
         $g->text(1144, 592, ClubText::domain(), 22, '#bfdbfe', 'Bold', 'right');

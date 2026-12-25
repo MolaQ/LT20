@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bot;
 use App\Models\Competition;
 use App\Models\Matchday;
+use App\Models\News;
 use App\Models\User;
 use App\Support\CrestRaster;
 use App\Support\Crests;
@@ -35,6 +37,27 @@ class OgImageController extends Controller
     public function team(User $user): Response|RedirectResponse
     {
         return $this->png('team-'.$user->id, fn () => OgImage::team($user));
+    }
+
+    /** Podgląd linku do profilu bota (SEO 24.12.2026). */
+    public function bot(Bot $bot): Response|RedirectResponse
+    {
+        return $this->png('bot-'.$bot->id, fn () => OgImage::bot($bot));
+    }
+
+    /**
+     * Mecz Lecha w kolejce jako podgląd linku (SEO 24.12.2026): strona główna i wyniki kolejki pokazują rywala
+     * (okładka zapowiedzi z datą albo podsumowania z wynikiem, OgImage::newsCover). Kolejka w szkicu albo bez
+     * rywala nie ma obrazka (404), żeby nie zdradzić planu przed publikacją. Nazwa pliku w pamięci zawiera
+     * skrót danych meczu, więc zmiana daty, rywala albo wynik od razu dają nowy obrazek.
+     */
+    public function match(Matchday $matchday): Response|RedirectResponse
+    {
+        abort_unless($matchday->season_id && $matchday->isReady(), 404);
+        $recap = $matchday->lech_goals !== null && $matchday->opponent_goals !== null;
+        $hash = substr(md5(implode('|', [$matchday->opponent, (int) $matchday->is_home, $matchday->competition, $matchday->kickoff_at?->getTimestamp(), $matchday->lech_goals, $matchday->opponent_goals])), 0, 8);
+
+        return $this->png('match-'.$matchday->id.'-'.$hash, fn () => OgImage::newsCover($matchday, $recap ? News::RECAP : News::PREVIEW));
     }
 
     /**

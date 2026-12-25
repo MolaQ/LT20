@@ -2,6 +2,7 @@
     Grafika kolejki w panelu (Promocja → Grafiki kolejki): obrazek w klubowym stylu do mediów społecznościowych.
     Zdjęcie robi przycisk x-share-image z data-share-size (1080 px szerokości, bez stopki). Format pochodzi z Alpine `fmt`
     na stronie: square (1:1), story (9:16), a od 09.12.2026 także post (4:5) i wide (1.91:1, link i Facebook). „Tekst” kopiuje gotowy opis posta.
+    data-share-when (24.12.2026): pora publikacji („Przed meczem”) jako etykieta i słowo do szukania w galerii panelu.
     Użycie: <x-graphic-card :title="…" :when="…" :text="…" :badge="…"> treść grafiki </x-graphic-card>
 --}}
 @props(['title', 'when', 'text' => '', 'badge' => '', 'background' => null])
@@ -19,7 +20,7 @@
         (09.12.2026: w jasnym motywie grafiki były białe na białym).
     --}}
     <div x-data="graphicScale" class="relative w-full overflow-hidden rounded-lg" :style="{ height: `${height}px` }">
-        <div data-share-target data-share-size="1080" data-share-text="{{ $text }}" data-fit-more="{{ __('and :n more') }}"
+        <div data-share-target data-share-size="1080" data-share-text="{{ $text }}" data-share-when="{{ $when }}" data-fit-more="{{ __('and :n more') }}"
             class="relative w-[360px] origin-top-left overflow-hidden rounded-lg text-white"
             :class="{ story: 'aspect-[9/16]', post: 'aspect-[4/5]', wide: 'aspect-[1200/630]' }[fmt] ?? 'aspect-square'"
             :style="{ transform: `scale(${scale})` }"

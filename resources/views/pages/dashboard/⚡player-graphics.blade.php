@@ -157,6 +157,7 @@ new class extends Component
 @endphp
 
 <div class="flex w-full flex-col gap-6">
+    <x-admin-graphics-tabs />
     <x-admin-hero :title="__('Player graphics')" icon="star"
         :subtitle="__('Cards of the best players in the game: one row is a team and its player. Choose the range, position and criterion, or one player to see where he plays best.')" />
 

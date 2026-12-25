@@ -830,7 +830,7 @@ new class extends Component {
                             <div class="flex flex-wrap gap-2 border-t border-ui-line pt-4 ">
                                 @if ($fixed)
                                     <x-ui.btn size="sm" icon="trash"
-                                        x-on:click="$dispatch('confirm-action', { message: @js(__('All fixtures of this competition will be deleted.')), confirm: @js(__('Clear the fixtures')), danger: true, run: () => $wire.clearFixtures() })">
+                                        x-on:click="$dispatch('confirm-action', { message: {{ \Illuminate\Support\Js::from(__('All fixtures of this competition will be deleted.')) }}, confirm: {{ \Illuminate\Support\Js::from(__('Clear the fixtures')) }}, danger: true, run: () => $wire.clearFixtures() })">
                                         {{ __('Clear the fixtures') }}</x-ui.btn>
                                 @else
                                     <x-ui.btn size="sm" variant="primary" icon="bolt"

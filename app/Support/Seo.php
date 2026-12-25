@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Matchday;
 use Carbon\CarbonInterface;
 
 /**
@@ -44,10 +45,21 @@ final class Seo
         self::$description = self::clip($text);
     }
 
-    public static function image(?string $url): void
+    /** @var array{0: int, 1: int}|null wymiary obrazka strony, gdy są znane (obrazki rysowane na serwerze: 1200×630) */
+    private static ?array $imageSize = null;
+
+    public static function image(?string $url, ?int $width = null, ?int $height = null): void
     {
         // Facebook i X wymagają pełnego adresu, a obrazki z treści newsa bywają względne (/storage/news/…).
         self::$image = filled($url) ? url($url) : null;
+        // Znane wymiary: Facebook pokaże duży podgląd już przy pierwszym udostępnieniu (SEO 24.12.2026).
+        self::$imageSize = self::$image !== null && $width && $height ? [$width, $height] : null;
+    }
+
+    /** Obrazek rysowany na serwerze w rozmiarze podglądu linku (OgImage, 1200×630). */
+    public static function ogImage(string $url): void
+    {
+        self::image($url, OgImage::WIDTH, OgImage::HEIGHT);
     }
 
     /** Strona poza wyszukiwarkami (panel, ustawienia, logowanie). */
@@ -70,13 +82,14 @@ final class Seo
         self::$schema[] = $node;
     }
 
-    /** @return array{description: string, image: string, image_default: bool, noindex: bool, type: string, published: ?CarbonInterface, modified: ?CarbonInterface} */
+    /** @return array{description: string, image: string, image_default: bool, image_size: ?array{0: int, 1: int}, noindex: bool, type: string, published: ?CarbonInterface, modified: ?CarbonInterface} */
     public static function current(): array
     {
         return [
             'description' => self::$description ?? self::defaultDescription(),
             'image' => self::$image ?? asset(self::defaultImage()),
             'image_default' => self::$image === null,
+            'image_size' => self::$image === null ? [1200, 630] : self::$imageSize,
             'noindex' => self::$noindex,
             'type' => self::$type,
             'published' => self::$published,
@@ -146,6 +159,23 @@ final class Seo
         return $socials;
     }
 
+    /**
+     * Mecz Lecha z kolejki do opisu strony i podglądu linku (SEO 24.12.2026, nazwy rywali w wyszukiwarkach):
+     * „Lech Poznań – Legia Warszawa 2:1” po meczu, przed meczem z dniem i godziną. Szkic i kolejka bez rywala: null.
+     */
+    public static function match(?Matchday $matchday): ?string
+    {
+        if ($matchday === null || ! $matchday->isReady()) {
+            return null;
+        }
+        $line = $matchday->fixture;
+        if ($matchday->lech_goals !== null && $matchday->opponent_goals !== null) {
+            return $line.' '.$matchday->orderScore((int) $matchday->lech_goals, (int) $matchday->opponent_goals);
+        }
+
+        return $matchday->kickoff_at ? $line.' ('.$matchday->kickoff_at->translatedFormat('j F, H:i').')' : $line;
+    }
+
     public static function defaultDescription(): string
     {
         return __('Tip the score of every Lech Poznań match, build your squad and play in leagues and cups with other fans. Free, a few minutes per matchday.');
@@ -198,7 +228,7 @@ final class Seo
     /** Między żądaniami (testy, kolejka) wartości się nie przenoszą. */
     public static function reset(): void
     {
-        self::$description = self::$image = null;
+        self::$description = self::$image = self::$imageSize = null;
         self::$noindex = false;
         self::$type = 'website';
         self::$published = self::$modified = null;
