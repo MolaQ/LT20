@@ -116,14 +116,15 @@ final class RivalPages
     /**
      * Typy kibiców na mecz: liczba typów, procenty wygranej Lecha, remisu i wygranej rywala, a po pierwszym gwizdku
      * także najczęstszy wynik (gospodarz:gość) i po meczu liczba dokładnych trafień. Procenty null przy mniej niż
-     * MIN_TIPS typach.
+     * MIN_TIPS typach. scores: liczba typów na każdy wynik z perspektywy Lecha („gole Lecha:gole rywala”), od
+     * najczęstszego; z niej crowdFor() pokazuje najczęstszy wynik graczowi, który już zatypował (25.12.2026).
      *
-     * @return array{count: int, lech: ?int, draw: ?int, opponent: ?int, popular: ?string, popular_count: int, exact: ?int, started: bool}
+     * @return array{count: int, lech: ?int, draw: ?int, opponent: ?int, popular: ?string, popular_count: int, exact: ?int, started: bool, scores: array<string, int>}
      */
     public static function crowd(Matchday $matchday): array
     {
         $started = $matchday->kickoff_at !== null && $matchday->kickoff_at->isPast();
-        $compute = function () use ($matchday, $started): array {
+        $compute = function () use ($matchday): array {
             $tips = Tip::where('matchday_id', $matchday->id)->get(['lech_goals', 'opponent_goals']);
             $count = $tips->count();
             $enough = $count >= self::MIN_TIPS;
@@ -131,9 +132,6 @@ final class RivalPages
             $draw = $tips->filter(fn (Tip $t) => $t->lech_goals === $t->opponent_goals)->count();
             $lechPct = $enough ? (int) round($lech * 100 / $count) : null;
             $drawPct = $enough ? (int) round($draw * 100 / $count) : null;
-            $popular = $started && $enough
-                ? $tips->countBy(fn (Tip $t) => $matchday->orderScore($t->lech_goals, $t->opponent_goals))->sortDesc()
-                : collect();
             $exact = null;
             if (self::isPlayed($matchday) && $count > 0) {
                 $exact = $tips->filter(fn (Tip $t) => $t->lech_goals === (int) $matchday->lech_goals && $t->opponent_goals === (int) $matchday->opponent_goals)->count();
@@ -145,19 +143,82 @@ final class RivalPages
                 'draw' => $drawPct,
                 // Reszta do 100, żeby trzy liczby zawsze się sumowały.
                 'opponent' => $enough ? max(0, 100 - (int) $lechPct - (int) $drawPct) : null,
-                'popular' => $popular->isEmpty() ? null : (string) $popular->keys()->first(),
-                'popular_count' => (int) $popular->first(),
                 'exact' => $exact,
-                'started' => $started,
+                'scores' => $tips->countBy(fn (Tip $t) => (int) $t->lech_goals.':'.(int) $t->opponent_goals)->sortDesc()->all(),
             ];
         };
 
         // Rozegrany mecz: typy już się nie zmieniają, pamięć z tabelami (PageCache). Przed meczem: krótka pamięć.
-        $key = 'rival-crowd:'.$matchday->id.':'.($started ? 'after' : 'before');
-
-        return self::isPlayed($matchday)
+        $key = 'rival-crowd:v2:'.$matchday->id.':'.($started ? 'after' : 'before');
+        $data = self::isPlayed($matchday)
             ? PageCache::remember($key, $compute)
             : PageCache::remember($key, $compute, self::CROWD_TTL);
+        $top = $started && $data['lech'] !== null ? self::topScore($matchday, $data['scores']) : null;
+
+        return $data + ['popular' => $top[0] ?? null, 'popular_count' => $top[1] ?? 0, 'started' => $started];
+    }
+
+    /**
+     * Typy kibiców oglądane przez gracza (25.12.2026): jak crowd(), a gdy gracz już zatypował ten mecz, także przed
+     * pierwszym gwizdkiem najczęstszy wynik i mine: jego typ (gospodarz:gość) i ilu kibiców postawiło to samo (procent).
+     * Gość i gracz bez typu widzą przed meczem tylko procenty, żeby gotowy wynik nie podpowiadał typu.
+     *
+     * @return array{count: int, lech: ?int, draw: ?int, opponent: ?int, popular: ?string, popular_count: int, exact: ?int, started: bool, scores: array<string, int>, mine: array{score: string, percent: int}|null}
+     */
+    public static function crowdFor(Matchday $matchday, ?Tip $tip): array
+    {
+        $crowd = self::crowd($matchday);
+        $crowd['mine'] = null;
+        if ($tip === null) {
+            return $crowd;
+        }
+        if ($crowd['popular'] === null && $crowd['lech'] !== null) {
+            [$crowd['popular'], $crowd['popular_count']] = self::topScore($matchday, $crowd['scores']) ?? [null, 0];
+        }
+        // Typy są w krótkiej pamięci, więc świeżo zapisany typ może jeszcze nie być policzony: wtedy liczymy go sami.
+        $same = $crowd['scores'][(int) $tip->lech_goals.':'.(int) $tip->opponent_goals] ?? 0;
+        $total = $crowd['count'] + ($same === 0 ? 1 : 0);
+        $crowd['mine'] = [
+            'score' => $matchday->orderScore($tip->lech_goals, $tip->opponent_goals),
+            'percent' => (int) round(max(1, $same) * 100 / $total),
+        ];
+
+        return $crowd;
+    }
+
+    /**
+     * Najczęstszy wynik (gospodarz:gość) i liczba jego typów.
+     *
+     * @param  array<string, int>  $scores
+     * @return array{0: string, 1: int}|null
+     */
+    private static function topScore(Matchday $matchday, array $scores): ?array
+    {
+        if ($scores === []) {
+            return null;
+        }
+        $key = (string) array_key_first($scores);
+        [$lech, $opponent] = explode(':', $key);
+
+        return [$matchday->orderScore((int) $lech, (int) $opponent), (int) $scores[$key]];
+    }
+
+    /**
+     * Mapa wyników (premium, 25.12.2026): procent typów na każdy wynik od 0:0 do 3:3 z perspektywy Lecha, a gole
+     * powyżej trzech w ostatnim wierszu i kolumnie („3+”). Wiersze to gole Lecha, kolumny gole rywala.
+     *
+     * @param  array<string, int>  $scores
+     * @return list<list<int>>
+     */
+    public static function grid(array $scores, int $count): array
+    {
+        $grid = array_fill(0, 4, array_fill(0, 4, 0));
+        foreach ($scores as $key => $n) {
+            [$lech, $opponent] = array_map('intval', explode(':', (string) $key));
+            $grid[min(3, $lech)][min(3, $opponent)] += $n;
+        }
+
+        return array_map(fn (array $row) => array_map(fn (int $n) => $count > 0 ? (int) round($n * 100 / $count) : 0, $row), $grid);
     }
 
     /**

@@ -75,3 +75,24 @@ test('the widget can be framed on other sites and links to the game with its own
 
     $this->get(route('widget'))->assertOk()->assertSee(route('widget.frame'), false);
 });
+
+test('before kick-off a player who tipped sees the most common score and his share, others only the split', function () {
+    $next = Matchday::create(['season_id' => rivalSeason()->id, 'number' => 1, 'opponent' => 'Pogoń Szczecin', 'is_home' => false, 'kickoff_at' => now()->addDays(2)]);
+    $me = User::factory()->create();
+    rivalTip($next, 2, 1, $me);
+    rivalTip($next, 2, 1);
+    rivalTip($next, 2, 1);
+    rivalTip($next, 0, 0);
+
+    expect(RivalPages::crowdFor($next, null))->toMatchArray(['popular' => null, 'mine' => null]);
+
+    $mine = RivalPages::crowdFor($next, Tip::where('user_id', $me->id)->first());
+    // Wyjazd: wynik w kolejności gospodarz:gość.
+    expect($mine['popular'])->toBe('1:2')
+        ->and($mine['mine'])->toBe(['score' => '1:2', 'percent' => 75]);
+});
+
+test('the score map buckets goals above three into the last row and column', function () {
+    expect(RivalPages::grid(['2:1' => 2, '5:0' => 1, '0:4' => 1], 4))
+        ->toBe([[0, 0, 0, 25], [0, 0, 0, 0], [0, 50, 0, 0], [25, 0, 0, 0]]);
+});

@@ -8,8 +8,10 @@ use App\Enums\SeasonStatus;
 use App\Models\BotTip;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
+use App\Models\DesignatedPlayer;
 use App\Models\Fixture;
 use App\Models\HallOfFameAward;
+use App\Models\LechPlayer;
 use App\Models\Matchday;
 use App\Models\Season;
 use App\Models\SeasonTeam;
@@ -234,7 +236,10 @@ final class PremiumStats
      * Od 2.4.122 (podsumowanie sezonu do udostępnienia) także trofea zdobyte w sezonie i wynik w pucharach
      * (Puchar Polski, puchary europejskie, Liga Legend), a przy zakończonym sezonie flaga finished.
      *
-     * @return array{played: int, points: int, tip_points: int, bonus: int, best: array{number: int, points: int}|null, exact: int, outcome: int, favourite: array{0: int, 1: int, 2: int}|null, league: array{name: string, place: int, of: int}|null, win: array{rival: string, score: string, competition: string}|null, trophies: list<array{key: string, label: string}>, cups: list<array{name: string, key: string, status: string, won: bool}>, finished: bool}|null
+     * Od 25.12.2026 („Twój sezon”) także najlepszy typ sezonu (best_tip), ulubiony zawodnik (player) i porównanie
+     * z innymi graczami (compare).
+     *
+     * @return array{played: int, points: int, tip_points: int, bonus: int, best: array{number: int, points: int}|null, exact: int, outcome: int, favourite: array{0: int, 1: int, 2: int}|null, league: array{name: string, place: int, of: int}|null, win: array{rival: string, score: string, competition: string}|null, trophies: list<array{key: string, label: string}>, cups: list<array{name: string, key: string, status: string, won: bool}>, finished: bool, best_tip: array{score: string, fixture: string, number: int, percent: int}|null, player: array{name: string, number: int|null, matchdays: int, points: int}|null, compare: array{average: int, best: int, better_than: int, players: int}|null}|null
      */
     public static function wrap(User $user, Season $season): ?array
     {
@@ -269,10 +274,11 @@ final class PremiumStats
         }
 
         $entries = CompetitionEntry::where('season_team_id', $team->id)->with('competition')->get();
+        $points = array_sum(array_column($rows, 'points')) + array_sum(array_column($rows, 'bonus'));
 
         return [
             'played' => count($rows),
-            'points' => array_sum(array_column($rows, 'points')) + array_sum(array_column($rows, 'bonus')),
+            'points' => $points,
             'tip_points' => array_sum(array_column($rows, 'points')),
             'bonus' => array_sum(array_column($rows, 'bonus')),
             'best' => $best,
@@ -284,6 +290,130 @@ final class PremiumStats
             'trophies' => self::seasonTrophies($user, $season),
             'cups' => self::cupRuns($user, $season),
             'finished' => $season->status === SeasonStatus::Finished,
+            'best_tip' => self::bestTip($user, $season),
+            'player' => self::favouritePlayer($user, $season),
+            'compare' => self::compare($user, $season, $points),
+        ];
+    }
+
+    /**
+     * Najlepszy typ sezonu (25.12.2026): dokładnie trafiony wynik, który trafiło najmniej graczy (procent wszystkich
+     * typów na ten mecz). Przy równym procencie późniejsza kolejka. Null, gdy gracz nie trafił żadnego wyniku.
+     *
+     * @return array{score: string, fixture: string, number: int, percent: int}|null
+     */
+    private static function bestTip(User $user, Season $season): ?array
+    {
+        $hits = Tip::query()
+            ->join('matchdays', 'matchdays.id', '=', 'tips.matchday_id')
+            ->where('tips.user_id', $user->id)
+            ->where('matchdays.season_id', $season->id)
+            ->where('matchdays.status', MatchdayStatus::Played->value)
+            ->whereColumn('tips.lech_goals', 'matchdays.lech_goals')
+            ->whereColumn('tips.opponent_goals', 'matchdays.opponent_goals')
+            ->pluck('tips.matchday_id');
+        if ($hits->isEmpty()) {
+            return null;
+        }
+
+        $totals = Tip::whereIn('matchday_id', $hits)->selectRaw('matchday_id, count(*) as n')->groupBy('matchday_id')->pluck('n', 'matchday_id');
+        $exact = Tip::query()
+            ->join('matchdays', 'matchdays.id', '=', 'tips.matchday_id')
+            ->whereIn('tips.matchday_id', $hits)
+            ->whereColumn('tips.lech_goals', 'matchdays.lech_goals')
+            ->whereColumn('tips.opponent_goals', 'matchdays.opponent_goals')
+            ->selectRaw('tips.matchday_id, count(*) as n')->groupBy('tips.matchday_id')->pluck('n', 'tips.matchday_id');
+
+        $best = null;
+        foreach (Matchday::whereIn('id', $hits)->get() as $matchday) {
+            $percent = (int) round((int) ($exact[$matchday->id] ?? 1) * 100 / max(1, (int) ($totals[$matchday->id] ?? 1)));
+            if ($best === null || [$percent, -$matchday->number] < [$best['percent'], -$best['number']]) {
+                $best = [
+                    'score' => $matchday->orderScore($matchday->lech_goals, $matchday->opponent_goals),
+                    'fixture' => (string) $matchday->fixture,
+                    'number' => (int) $matchday->number,
+                    'percent' => max(1, $percent),
+                ];
+            }
+        }
+
+        return $best;
+    }
+
+    /**
+     * Ulubiony zawodnik sezonu (25.12.2026): najczęściej wystawiany przez gracza (liczba kolejek), przy remisie ten,
+     * który dał więcej punktów ataku i obrony w rozliczonych meczach.
+     *
+     * @return array{name: string, number: int|null, matchdays: int, points: int}|null
+     */
+    private static function favouritePlayer(User $user, Season $season): ?array
+    {
+        $picks = DesignatedPlayer::where('user_id', $user->id)
+            ->whereIn('matchday_id', Matchday::where('season_id', $season->id)->select('id'))
+            ->get(['matchday_id', 'lech_player_id', 'counted', 'attack', 'defense']);
+        if ($picks->isEmpty()) {
+            return null;
+        }
+
+        $top = $picks->groupBy('lech_player_id')
+            ->map(fn ($group, $id) => [
+                'id' => (int) $id,
+                'matchdays' => $group->pluck('matchday_id')->unique()->count(),
+                'points' => (int) $group->where('counted', true)->sum(fn (DesignatedPlayer $p) => (int) $p->attack + (int) $p->defense),
+            ])
+            ->sortBy([['matchdays', 'desc'], ['points', 'desc']])
+            ->first();
+        $player = $top ? LechPlayer::find($top['id']) : null;
+
+        return $player ? ['name' => (string) $player->name, 'number' => $player->number, 'matchdays' => $top['matchdays'], 'points' => $top['points']] : null;
+    }
+
+    /**
+     * Na tle innych graczy (25.12.2026): średnia punktów graczy w sezonie (typy i bonusy, jak w rows), najlepszy wynik
+     * i procent graczy z mniejszą liczbą punktów niż $mine. W pamięci do kolejnej rozegranej kolejki. Null przy
+     * mniej niż dwóch graczach.
+     *
+     * @return array{average: int, best: int, better_than: int, players: int}|null
+     */
+    private static function compare(User $user, Season $season, int $mine): ?array
+    {
+        $played = Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played->value)->count();
+        /** @var array<int, int> $totals */
+        $totals = PageCache::remember('season-compare:'.$season->id.':'.$played, function () use ($season): array {
+            $sums = [];
+            $seen = [];
+            TeamScore::query()
+                ->join('matchdays', 'matchdays.id', '=', 'team_scores.matchday_id')
+                ->where('matchdays.season_id', $season->id)
+                ->where('matchdays.status', MatchdayStatus::Played->value)
+                ->whereNotNull('team_scores.user_id')
+                ->orderBy('team_scores.id')
+                ->toBase()
+                ->select('team_scores.user_id', 'team_scores.matchday_id', 'team_scores.tip_points', 'team_scores.offense_bonus', 'team_scores.defense_bonus')
+                ->get()
+                ->each(function (object $row) use (&$sums, &$seen): void {
+                    // Jedna kolejka liczy się raz (jak w rows: pierwszy wiersz kolejki).
+                    $key = $row->user_id.':'.$row->matchday_id;
+                    if (isset($seen[$key])) {
+                        return;
+                    }
+                    $seen[$key] = true;
+                    $sums[(int) $row->user_id] = ($sums[(int) $row->user_id] ?? 0) + (int) $row->tip_points + (int) $row->offense_bonus + (int) $row->defense_bonus;
+                });
+
+            return $sums;
+        });
+        if (count($totals) < 2) {
+            return null;
+        }
+        $others = array_diff_key($totals, [$user->id => true]);
+        $below = count(array_filter($others, fn (int $points) => $points < $mine));
+
+        return [
+            'average' => (int) round(array_sum($totals) / count($totals)),
+            'best' => max(max($totals), $mine),
+            'better_than' => $others === [] ? 0 : (int) round($below * 100 / count($others)),
+            'players' => count($totals),
         ];
     }
 

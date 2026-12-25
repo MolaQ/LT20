@@ -143,7 +143,7 @@ new #[Layout('layouts::public')] class extends Component {
         $this->revealed = false;
         $this->syncUrl();
 
-        unset($this->matchday, $this->tip, $this->isOpen, $this->scores, $this->crowd, $this->setStatus, $this->questions, $this->allQuestions, $this->myAnswers, $this->questionSets);
+        unset($this->matchday, $this->tip, $this->isOpen, $this->scores, $this->fanTips, $this->setStatus, $this->questions, $this->allQuestions, $this->myAnswers, $this->questionSets);
         $this->loadTip();
 
         // Panel rywali po prawej pokazuje tę samą kolejkę.
@@ -377,11 +377,14 @@ new #[Layout('layouts::public')] class extends Component {
         return \App\Support\Premium::isActive(auth()->user());
     }
 
-    /** Premium: jak typują inni gracze (rozkład Lech / remis / rywal, najczęstsze typy), także przed pierwszym gwizdkiem. */
+    /**
+     * Jak typują kibice (25.12.2026) dla każdego: rozkład typów, a po zapisaniu typu także „Twój typ” i najczęstszy wynik
+     * (RivalPages::crowdFor). Null bez kolejki albo bez rywala.
+     */
     #[Computed]
-    public function crowd(): ?array
+    public function fanTips(): ?array
     {
-        return $this->premium && $this->matchday ? \App\Support\MatchdayInsights::tips($this->matchday) : null;
+        return $this->matchday && filled($this->matchday->opponent) ? \App\Support\RivalPages::crowdFor($this->matchday, $this->tip) : null;
     }
 
     /** Rozliczenie kolejki po wpisaniu wyniku: typ rozgrywek (score_set) => TeamScore. */
@@ -859,7 +862,7 @@ new #[Layout('layouts::public')] class extends Component {
         }
 
         // Odświeżamy wyliczone dane (typ, statystyki premium), ale nie pola formularza.
-        unset($this->tip, $this->crowd);
+        unset($this->tip, $this->fanTips);
         $this->savedTime = now()->format('H:i:s');
     }
 }; ?>
@@ -1185,51 +1188,53 @@ new #[Layout('layouts::public')] class extends Component {
 
     @if ($md->isReady())
     <div @class(['flex flex-col gap-6', 'hidden lg:flex' => $step !== 'score'])>
-        {{-- Premium: jak typują inni gracze (na żywo, także przed pierwszym gwizdkiem) --}}
-        @if ($this->premium && $this->crowd)
+        {{--
+            Jak typują kibice (25.12.2026): rozkład typów dla każdego (RivalPages::crowdFor), po zapisaniu typu także „Twój typ”
+            i najczęstszy wynik. Premium dokłada mapę wyników (od 0:0 do 3+:3+) i najczęściej wybieranych zawodników.
+        --}}
+        @if ($this->fanTips)
             @php
-                $crowd = $this->crowd;
-                $crowdPct = fn (int $part) => $crowd['count'] > 0 ? (int) round($part / $crowd['count'] * 100) : 0;
-                $crowdPlayers = \App\Support\MatchdayInsights::players($this->matchday);
-                $crowdColors = ['league' => 'league_1', 'cup' => 'cup', 'champions' => 'champions', 'legends' => 'legends'];
+                $fanTips = $this->fanTips;
             @endphp
-            <div class="space-y-2 rounded-2xl border border-ui-line bg-ui-raised/50 p-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-ui-muted">
-                    <span class="flex items-center gap-1"><x-ui.icon name="sparkles" variant="micro" />{{ __('How the others tip') }}</span>
-                    <span class="tabular-nums">{{ trans_choice(':count tip|:count tips', $crowd['count'], ['count' => $crowd['count']]) }}</span>
-                </div>
-                @if ($crowd['count'] > 0)
-                    <div class="flex h-6 overflow-hidden rounded-full text-[11px] font-bold text-white">
-                        @php
-                            // Gospodarz – remis – gość, jak w meczu.
-                            $crowdParts = [['lech', 'bg-lech-700', 'Lech'], ['draw', 'bg-zinc-400', __('Draw result')], ['opponent', 'bg-zinc-700', $this->matchday->opponent]];
-                            if (! $this->matchday->is_home) {
-                                $crowdParts = array_reverse($crowdParts);
-                            }
-                        @endphp
-                        @foreach ($crowdParts as [$crowdPart, $crowdColor, $crowdLabel])
-                            @if ($crowd[$crowdPart] > 0)
-                                <span class="{{ $crowdColor }} flex items-center justify-center" style="width: {{ $crowdPct($crowd[$crowdPart]) }}%" title="{{ $crowdLabel }}: {{ $crowd[$crowdPart] }}">{{ $crowdPct($crowd[$crowdPart]) }}%</span>
-                            @endif
-                        @endforeach
-                    </div>
-                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ui-muted">
-                        @if ($this->matchday->is_home)
-                            <span>{{ config('club.short_name') }} {{ $crowdPct($crowd['lech']) }}% · {{ __('Draw result') }} {{ $crowdPct($crowd['draw']) }}% · {{ $this->matchday->opponent }} {{ $crowdPct($crowd['opponent']) }}%</span>
-                        @else
-                            <span>{{ $this->matchday->opponent }} {{ $crowdPct($crowd['opponent']) }}% · {{ __('Draw result') }} {{ $crowdPct($crowd['draw']) }}% · {{ config('club.short_name') }} {{ $crowdPct($crowd['lech']) }}%</span>
-                        @endif
-                        <span class="flex flex-wrap gap-1">
-                            {{ __('Most popular') }}:
-                            @foreach ($crowd['popular'] as $popular)
-                                <span class="rounded bg-ui-surface px-1.5 font-bold tabular-nums">{{ $popular['score'] }} ×{{ $popular['count'] }}</span>
-                            @endforeach
-                        </span>
-                    </div>
-                @endif
+            <div class="space-y-4 rounded-2xl border border-ui-line bg-ui-surface p-4 shadow-sm sm:p-5">
+                @include('partials.rival-crowd', ['crowd' => $fanTips, 'name' => (string) $this->matchday->opponent, 'colors' => \App\Models\Rival::colorsFor((string) $this->matchday->opponent), 'clubShort' => (string) config('club.short_name', 'Lech'), 'home' => (bool) $this->matchday->is_home, 'title' => __('How the others tip')])
 
-                {{-- Najczęściej wybierani zawodnicy: cztery bloki typów rozgrywek, po trzech zawodników --}}
-                <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                @if ($this->premium && $fanTips['count'] > 0)
+                    @php
+                        $grid = \App\Support\RivalPages::grid($fanTips['scores'], $fanTips['count']);
+                        $gridMax = max(1, max(array_map('max', $grid)));
+                        $myCell = $this->tip ? [min(3, (int) $this->tip->lech_goals), min(3, (int) $this->tip->opponent_goals)] : null;
+                        $crowdPlayers = \App\Support\MatchdayInsights::players($this->matchday);
+                        $crowdColors = ['league' => 'league_1', 'cup' => 'cup', 'champions' => 'champions', 'legends' => 'legends'];
+                    @endphp
+                    {{-- Mapa wyników: wiersze to gole Lecha, kolumny gole rywala, im ciemniej, tym więcej typów; własny typ w złotej ramce --}}
+                    <div>
+                        <p class="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ui-muted">
+                            {{ __('Score map') }} <x-premium-badge />
+                        </p>
+                        <div class="grid grid-cols-[auto_repeat(4,minmax(0,1fr))] gap-1 text-center text-xs tabular-nums">
+                            <span class="self-end pe-1 text-[10px] leading-tight text-ui-muted">{{ config('club.short_name') }}↓</span>
+                            @foreach (['0', '1', '2', '3+'] as $col)
+                                <span class="text-ui-muted">{{ $col }}</span>
+                            @endforeach
+                            @foreach ($grid as $row => $cells)
+                                <span class="pe-1 text-ui-muted">{{ $row === 3 ? '3+' : $row }}</span>
+                                @foreach ($cells as $col => $percent)
+                                    @php
+                                        $share = $percent / $gridMax;
+                                        $isMine = $myCell === [$row, $col];
+                                    @endphp
+                                    <span @class(['ui-rise rounded-md py-1.5', 'font-bold ring-2 ring-gold' => $isMine, 'text-white' => $share > 0.5])
+                                        style="--i: {{ $row * 4 + $col }}; background: color-mix(in srgb, var(--ui-club) {{ (int) round($share * 85) + 5 }}%, transparent)"
+                                        title="{{ config('club.short_name') }} {{ $row === 3 ? '3+' : $row }}:{{ $col === 3 ? '3+' : $col }} {{ $this->matchday->opponent }}">{{ $percent }}%</span>
+                                @endforeach
+                            @endforeach
+                        </div>
+                        <p class="mt-1 text-[11px] text-ui-muted">{{ __('Rows: goals of :club, columns: goals of :rival.', ['club' => config('club.short_name'), 'rival' => $this->matchday->opponent]) }}</p>
+                    </div>
+
+                    {{-- Najczęściej wybierani zawodnicy: cztery bloki typów rozgrywek, po trzech zawodników --}}
+                    <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                     @foreach ($crowdPlayers as $crowdSet => $crowdBlock)
                         <div class="comp-banner rounded-lg p-2" style="{{ \App\Support\CompetitionColors::style($crowdColors[$crowdSet]) }}">
                             <div class="relative z-10 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide">
@@ -1250,10 +1255,11 @@ new #[Layout('layouts::public')] class extends Component {
                         </div>
                     @endforeach
                 </div>
+                @elseif (!$this->premium)
+                    <x-premium-lock :title="__('Score map and players')"
+                        :text="__('With premium you see the map of all scores and which Lech players the others pick.')" />
+                @endif
             </div>
-        @elseif (!$this->premium)
-            <x-premium-lock :title="__('How the others tip')"
-                :text="__('With premium you see live how the other players tip this match.')" />
         @endif
     </div>
     @endif

@@ -149,6 +149,12 @@ new #[Layout('layouts::public')] class extends Component {
         }
         \App\Support\Seo::description($text);
         \App\Support\Seo::ogImage(route('og.team', $user));
+
+        // Link „Mój sezon” (25.12.2026, partials/season-wrap): przegląd klubu z ?sezon=ID ma w podglądzie kartę podsumowania sezonu.
+        $seasonId = request()->query('sezon');
+        if ($this->tab === 'przeglad' && is_numeric($seasonId) && ($season = Season::find((int) $seasonId))) {
+            \App\Support\Seo::ogImage(route('og.season', ['user' => $user, 'season' => $season, 'format' => 'x']));
+        }
     }
 
     /** Sezon do sekcji „Rozgrywki w sezonie”: aktywny albo zatwierdzony (przed startem), a bez nich ostatnio zakończony. */
@@ -669,12 +675,12 @@ new #[Layout('layouts::public')] class extends Component {
 
     {{-- Sezon w liczbach (dla każdego, 09.12.2026) --}}
     @if (($wrap = $this->seasonWrap) && $wrap['played'] > 0)
-        @include('partials.season-wrap', ['wrap' => $wrap, 'team' => $user, 'seasonTitle' => $this->currentSeason?->title, 'title' => $wrap['finished'] ? __('Season summary') : __('Season in numbers')])
+        @include('partials.season-wrap', ['wrap' => $wrap, 'team' => $user, 'season' => $this->currentSeason, 'seasonTitle' => $this->currentSeason?->title, 'title' => $wrap['finished'] ? __('Season summary') : __('Season in numbers')])
     @endif
 
     {{-- Podsumowanie zakończonego sezonu (2.4.122), dopóki nowy sezon się rozkręca --}}
     @if (($summary = $this->summaryWrap) && $summary['played'] > 0)
-        @include('partials.season-wrap', ['wrap' => $summary, 'team' => $user, 'seasonTitle' => $this->summarySeason?->title, 'title' => __('Season summary')])
+        @include('partials.season-wrap', ['wrap' => $summary, 'team' => $user, 'season' => $this->summarySeason, 'seasonTitle' => $this->summarySeason?->title, 'title' => __('Season summary')])
     @endif
 
     {{-- Rozgrywki w bieżącym sezonie: miejsce albo odpadnięcie, kliknięcie otwiera wyniki z wyróżnionym zespołem --}}

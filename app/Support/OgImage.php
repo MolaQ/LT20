@@ -263,7 +263,7 @@ final class OgImage
      * Podgląd linku do strony rywala (25.12.2026, App\Support\RivalPages): mecz z tym rywalem (najbliższy albo ostatni)
      * z drużynami po bokach, a pod nimi typy kibiców: udział typów na wygraną klubu, remis i wygraną rywala z paskiem.
      *
-     * @param  array{count: int, lech: ?int, draw: ?int, opponent: ?int, popular: ?string, popular_count: int, exact: ?int, started: bool}  $crowd
+     * @param  array{count: int, lech: ?int, draw: ?int, opponent: ?int, popular: ?string, popular_count: int, exact: ?int, started: bool, scores: array<string, int>}  $crowd
      */
     public static function rival(Matchday $matchday, array $crowd): string
     {
@@ -292,6 +292,196 @@ final class OgImage
             $crowd['lech'] === null ? [] : $parts,
             trans_choice(':count tip|:count tips', $crowd['count'], ['count' => $crowd['count']]),
         );
+    }
+
+    /**
+     * Typy kibiców jako post 1080×1350 (25.12.2026, X, Instagram, WhatsApp): drużyny jedna pod drugą z paskami barw,
+     * trzy procenty z paskiem w kolejności meczu i liczba typów. Najczęstszy wynik tylko po pierwszym gwizdku
+     * (grafika krąży publicznie, a przed meczem wynik widzą tylko gracze z oddanym typem), po meczu wynik meczu.
+     *
+     * @param  array{count: int, lech: ?int, draw: ?int, opponent: ?int, popular: ?string, popular_count: int, exact: ?int, started: bool, scores: array<string, int>}  $crowd
+     */
+    public static function crowdPost(Matchday $matchday, array $crowd): string
+    {
+        [$w, $h] = [1080, 1350];
+        $g = self::canvas($w, $h, 620);
+        $club = (string) config('club.short_name', 'Lech');
+        $lech = (string) config('club.name', 'Lech Poznań');
+        $rival = (string) ($matchday->opponent ?: __('Rival'));
+        $rivalColors = Rival::colorsFor($rival);
+        $sides = $matchday->is_home ? [[$lech, Rival::LECH_COLORS], [$rival, $rivalColors]] : [[$rival, $rivalColors], [$lech, Rival::LECH_COLORS]];
+        $played = RivalPages::isPlayed($matchday);
+
+        self::brand($g, 80, 80, '#ffffff', 92);
+        $y = 290;
+        $g->text(540, $y, mb_strtoupper(__('How the fans tip')), 34, self::GOLD, 'Black', 'center');
+        $when = $matchday->kickoff_at?->translatedFormat('l, d.m · H:i');
+        $tag = trim(($matchday->competitionLabel() ? $matchday->competitionLabel().' · ' : '').($when ?? ''), ' ·');
+        if ($tag !== '') {
+            $g->text(540, $y + 48, $tag, 28, '#bfdbfe', 'SemiBold', 'center', 920);
+        }
+
+        // Drużyny jedna pod drugą, między nimi wynik meczu albo „vs”.
+        $y += 180;
+        foreach ($sides as $i => [$team, $colors]) {
+            $size = $g->fitSize(mb_strtoupper($team), 80, 'Black', 920, 40);
+            $g->text(540, $y, mb_strtoupper($team), $size, '#ffffff', 'Black', 'center');
+            self::colorBar($g, 540, $y + 20, 180, $colors);
+            if ($i === 0) {
+                if ($played) {
+                    $g->rect(540 - 95, $y + 56, 190, 92, 20, '#0b1020', 0.75);
+                    $g->text(540, $y + 128, $matchday->orderScore($matchday->lech_goals, $matchday->opponent_goals), 64, '#ffffff', 'Black', 'center');
+                } else {
+                    $g->text(540, $y + 118, 'vs', 44, self::SKY, 'Black', 'center');
+                }
+                $y += 220;
+            }
+        }
+
+        // Procenty i pasek (gospodarz z lewej).
+        $y += 120;
+        $rivalBar = $rivalColors[0] ?? '#94a3b8';
+        if (in_array(strtolower($rivalBar), ['#ffffff', '#fff'], true)) {
+            $rivalBar = $rivalColors[1] ?? '#cbd5e1';
+        }
+        $parts = [[$club, $crowd['lech'], Rival::LECH_COLORS[0]], [__('Drawn result'), $crowd['draw'], '#cbd5e1'], [$rival, $crowd['opponent'], $rivalBar]];
+        if (! $matchday->is_home) {
+            $parts = array_reverse($parts);
+        }
+        if ($crowd['lech'] === null) {
+            $g->text(540, $y + 40, __('Make your tip and be among the first!'), 40, '#ffffff', 'Black', 'center', 920);
+        } else {
+            foreach ($parts as $i => [$label, $percent]) {
+                $cx = [220, 540, 860][$i];
+                $g->text($cx, $y, ((int) $percent).'%', 76, '#ffffff', 'Black', 'center');
+                $g->text($cx, $y + 42, mb_strtoupper($label), 22, '#bfdbfe', 'Bold', 'center', 300);
+            }
+            $x = 90;
+            $barY = $y + 76;
+            $g->rect(86, $barY - 4, 908, 32, 16, '#ffffff', 0.25);
+            foreach ($parts as $i => [, $percent, $color]) {
+                $width = $i === count($parts) - 1 ? 990 - $x : (int) round(900 * ((int) $percent) / 100);
+                if ($width > 0) {
+                    $g->rect($x, $barY, $width, 24, 0, $color);
+                }
+                $x += $width;
+            }
+            if ($crowd['popular'] !== null) {
+                $y += 170;
+                $g->text(540, $y, mb_strtoupper(__('most common score')), 24, '#bfdbfe', 'Bold', 'center');
+                $g->text(540, $y + 84, $crowd['popular'], 84, self::GOLD, 'Black', 'center');
+            }
+        }
+        $g->text(540, $h - 250, trans_choice(':count tip|:count tips', $crowd['count'], ['count' => $crowd['count']]), 26, '#dbeafe', 'SemiBold', 'center', 900);
+
+        self::cta($g, 80, $h - 190, 1.0);
+        $g->text($w - 80, $h - 120, '#LECHTYPER', 30, self::GOLD, 'Black', 'right');
+
+        return $g->png();
+    }
+
+    /**
+     * Podsumowanie sezonu gracza (25.12.2026, „Twój sezon”): poziomo na X i do podglądu linku (1200×630), post 4:5
+     * (1080×1350) albo relacja 9:16 (1080×1920). Herb i nazwa klubu, duża liczba punktów z miejscem w lidze, trzy
+     * kafelki (trafione rozstrzygnięcia, dokładne wyniki, najlepsza kolejka), a niżej najlepszy typ, ulubiony zawodnik,
+     * porównanie z innymi graczami i trofea (ile się zmieści w danym formacie).
+     *
+     * @param  array<string, mixed>  $wrap  PremiumStats::wrap
+     */
+    public static function seasonCard(User $user, Season $season, array $wrap, string $format): string
+    {
+        $crest = Crests::enabled() ? Crests::of($user) : null;
+        $team = (string) ($user->team_name ?: $user->name);
+        $place = $wrap['league'] ? __(':place. place · :league', ['place' => $wrap['league']['place'], 'league' => $wrap['league']['name']]) : null;
+        $tiles = [
+            [$wrap['outcome'].'%', __('correct outcomes')],
+            [(string) $wrap['exact'], __('exact scores')],
+            [$wrap['best'] ? (string) $wrap['best']['points'] : '–', __('best matchday')],
+        ];
+        $lines = [];
+        if ($wrap['best_tip']) {
+            $lines[] = [__('Best tip'), __(':score in :fixture, only :percent% of the players', ['score' => $wrap['best_tip']['score'], 'fixture' => $wrap['best_tip']['fixture'], 'percent' => $wrap['best_tip']['percent']])];
+        }
+        if ($wrap['player']) {
+            $lines[] = [__('Favourite player'), __(':name · :count matchdays · :points pts', ['name' => $wrap['player']['name'], 'count' => $wrap['player']['matchdays'], 'points' => $wrap['player']['points']])];
+        }
+        if ($wrap['compare']) {
+            $lines[] = [__('Against the others'), __('Better than :percent% of the players', ['percent' => $wrap['compare']['better_than']])];
+        }
+        if ($wrap['trophies'] !== []) {
+            $lines[] = [trans_choice('trophy of the season|trophies of the season', count($wrap['trophies'])), implode(' · ', array_column($wrap['trophies'], 'label'))];
+        }
+
+        if ($format === 'x') {
+            [$w, $h] = [self::WIDTH, self::HEIGHT];
+            $g = self::canvas($w, $h, 700);
+            self::brand($g, 56, 44, '#ffffff', 56);
+            $g->text($w - 56, 82, mb_strtoupper(__('Season :season', ['season' => $season->title])), 24, self::GOLD, 'Black', 'right', 560);
+            $x = 56;
+            if ($crest !== null) {
+                $g->crest($crest, 56, 150, 84);
+                $x = 160;
+            }
+            $g->text($x, 214, $team, $g->fitSize($team, 44, 'Black', 520 - $x, 24), '#ffffff', 'Black', maxWidth: 520 - $x);
+            $g->text(56, 390, (string) $wrap['points'], 150, '#ffffff', 'Black');
+            $g->text(56, 436, mb_strtoupper(__('points')).($place ? ' · '.$place : ''), 22, '#bfdbfe', 'Bold', maxWidth: 520);
+            // Prawa kolumna: kafelki i najważniejsze linie.
+            foreach ($tiles as $i => [$value, $label]) {
+                $tx = 600 + $i * 184;
+                $g->rect($tx, 150, 170, 120, 20, '#ffffff', 0.12);
+                $g->text($tx + 85, 218, $value, $g->fitSize($value, 48, 'Black', 150, 24), '#ffffff', 'Black', 'center');
+                $g->text($tx + 85, 252, $label, 16, '#dbeafe', 'SemiBold', 'center', 156);
+            }
+            $y = 300;
+            foreach (array_slice($lines, 0, 3) as [$label, $text]) {
+                $g->rect(600, $y, 536, 70, 16, '#ffffff', 0.08);
+                $g->text(620, $y + 28, mb_strtoupper($label), 15, self::GOLD, 'Bold', maxWidth: 500);
+                $g->text(620, $y + 56, $text, 20, '#ffffff', 'SemiBold', maxWidth: 500);
+                $y += 82;
+            }
+            self::cta($g, 56, $h - 120, 0.7);
+            $g->text($w - 56, $h - 40, '#LECHTYPER', 26, self::GOLD, 'Black', 'right');
+
+            return $g->png();
+        }
+
+        $story = $format === 'story';
+        [$w, $h] = [1080, $story ? 1920 : 1350];
+        $g = self::canvas($w, $h, 620);
+        $top = $story ? 180 : 70;
+        self::brand($g, 80, $top, '#ffffff', 84);
+        $y = $top + ($story ? 260 : 200);
+        $g->text(540, $y, mb_strtoupper(__('Season :season', ['season' => $season->title])), 30, self::GOLD, 'Black', 'center', 920);
+        $y += 40;
+        if ($crest !== null) {
+            $g->crest($crest, 540 - 60, $y, 120);
+            $y += 175;
+        } else {
+            $y += 30;
+        }
+        $g->text(540, $y + 40, $team, $g->fitSize($team, 60, 'Black', 920, 30), '#ffffff', 'Black', 'center', 920);
+        $y += 230;
+        $g->text(540, $y, (string) $wrap['points'], 190, '#ffffff', 'Black', 'center');
+        $g->text(540, $y + 56, mb_strtoupper(__('points')).($place ? ' · '.mb_strtoupper($place) : ''), 26, '#bfdbfe', 'Bold', 'center', 920);
+        $y += 110;
+        foreach ($tiles as $i => [$value, $label]) {
+            $tx = 80 + $i * 312;
+            $g->rect($tx, $y, 296, 150, 24, '#ffffff', 0.12);
+            $g->text($tx + 148, $y + 80, $value, $g->fitSize($value, 64, 'Black', 260, 30), '#ffffff', 'Black', 'center');
+            $g->text($tx + 148, $y + 122, $label, 22, '#dbeafe', 'SemiBold', 'center', 270);
+        }
+        $y += 180;
+        $room = (int) floor(($h - ($story ? 360 : 230) - $y) / 112);
+        foreach (array_slice($lines, 0, max(0, $room)) as [$label, $text]) {
+            $g->rect(80, $y, 920, 96, 22, '#ffffff', 0.08);
+            $g->text(112, $y + 38, mb_strtoupper($label), 20, self::GOLD, 'Bold', maxWidth: 860);
+            $g->text(112, $y + 76, $text, 28, '#ffffff', 'SemiBold', maxWidth: 860);
+            $y += 112;
+        }
+        self::cta($g, 80, $h - ($story ? 330 : 190), 1.0);
+        $g->text($w - 80, $h - ($story ? 260 : 120), '#LECHTYPER', 30, self::GOLD, 'Black', 'right');
+
+        return $g->png();
     }
 
     /**
