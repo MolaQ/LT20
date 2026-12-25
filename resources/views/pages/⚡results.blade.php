@@ -84,11 +84,7 @@ new #[Layout('layouts::public')] class extends Component {
         // Panel partnera w prawej kolumnie pokazuje wybrane rozgrywki.
         $this->dispatch('results-competition', id: (int) $this->competition?->id);
 
-        // Podgląd linku (Facebook, X): obrazek tabeli po wybranej kolejce rysowany na serwerze.
-        if ($this->hasTable && $this->competition && $this->season) {
-            \App\Support\Seo::image(route('og.table', ['competition' => $this->competition->id, 'round' => max(1, $this->round)]));
-            \App\Support\Seo::description(__('Table').' · '.($this->competition->name ?: $this->competition->type->label()).' · '.$this->season->title.' · '.__('After matchday :number', ['number' => max(1, $this->round)]));
-        }
+        $this->describeForSearch();
 
         $team = (int) request()->query('team', '0');
         if ($team > 0) {
@@ -204,7 +200,56 @@ new #[Layout('layouts::public')] class extends Component {
 
     public function render(): View
     {
-        return $this->view()->title(__('Results and tables'));
+        return $this->view()->title($this->seoTitle());
+    }
+
+    /** Nazwa wybranych rozgrywek do tytułu i opisu strony (sparingi albo nazwa z rozgrywek). */
+    private function seoCompetition(): ?string
+    {
+        if ($this->key === self::FRIENDLIES) {
+            return __('Friendlies');
+        }
+
+        return $this->competition ? ($this->competition->name ?: $this->competition->type->label()) : null;
+    }
+
+    /**
+     * Tytuł strony (SEO 24.12.2026): każdy adres wyników ma własny tytuł z rozgrywkami, kolejką i sezonem
+     * („Ekstraklasa, kolejka 9 · Sezon 2”) zamiast jednego „Wyniki i tabele” dla wszystkich.
+     */
+    private function seoTitle(): string
+    {
+        $name = $this->seoCompetition();
+        if ($name === null || !$this->season) {
+            return __('Results and tables');
+        }
+
+        return __(':competition, matchday :number · :season', ['competition' => $name, 'number' => max(1, $this->round), 'season' => $this->season->title]);
+    }
+
+    /**
+     * Opis i obrazek podglądu linku: rozgrywki, sezon i kolejka oraz mecz Lecha z tej kolejki z rywalem i wynikiem
+     * („Lech Poznań – Legia Warszawa 2:1”), bo kibice szukają po nazwach rywali. Obrazek: tabela po kolejce
+     * (ligi), a w pucharach i sparingach mecz Lecha z kolejki (OgImageController::match).
+     */
+    private function describeForSearch(): void
+    {
+        $name = $this->seoCompetition();
+        if ($name === null || !$this->season) {
+            return;
+        }
+        $round = max(1, $this->round);
+        $text = ($this->hasTable ? __('Table and matches') : __('Matches')).': '.$name.' · '.$this->season->title.' · '.__('Matchday :number', ['number' => $round]).'.';
+        if ($match = \App\Support\Seo::match($this->matchday)) {
+            $text .= ' '.__('Lech match: :match.', ['match' => $match]);
+        }
+        \App\Support\Seo::description($text);
+
+        if ($this->hasTable && $this->competition) {
+            \App\Support\Seo::ogImage(route('og.table', ['competition' => $this->competition->id, 'round' => $round]));
+        } elseif ($this->matchday?->isReady()) {
+            \App\Support\Seo::ogImage(route('og.match', $this->matchday));
+        }
     }
 
     public function updatedKey(): void
@@ -1004,9 +1049,10 @@ new #[Layout('layouts::public')] class extends Component {
                     </div>
                 </div>
 
-                <div class="flex flex-wrap gap-2">
+                {{-- Telefon: rozgrywki na całą szerokość, kolejka i sezon pół na pół (bez dziury w pierwszym rzędzie) --}}
+                <div class="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
                     @foreach ($navs as [$navLabel, $navMethod, $canBack, $canForward])
-                        <div class="flex items-center gap-1.5 rounded-full bg-black/15 px-1.5 py-1">
+                        <div @class(['flex items-center justify-between gap-1.5 rounded-full bg-black/15 px-1.5 py-1 md:justify-start', 'col-span-2' => $loop->first])>
                             <button type="button" wire:click="{{ $navMethod }}(-1)" @disabled(!$canBack) class="{{ $arrowClass }}"
                                 aria-label="{{ $navLabel }}: {{ __('Previous') }}" title="{{ __('Previous') }}">
                                 <x-ui.icon name="chevron-left" variant="mini" />

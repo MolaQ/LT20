@@ -19,6 +19,15 @@ use Livewire\Component;
 new #[Layout('layouts::public')] class extends Component {
     public function render(): View
     {
+        // Podgląd linku do strony głównej (SEO 24.12.2026): najbliższy mecz Lecha z rywalem i datą (albo ostatni z wynikiem)
+        // w opisie i na obrazku, więc każde udostępnienie promuje mecz i nazwę rywala.
+        if ($match = \App\Support\Seo::match($this->matchday)) {
+            $next = $this->matchday->status !== MatchdayStatus::Played;
+            \App\Support\Seo::description(($next ? __('Next match: :match.', ['match' => $match]) : __('Last match: :match.', ['match' => $match]))
+                . ' ' . __('Tip the score, pick your squad of Lech players and play in leagues and cups with other fans. Free.'));
+            \App\Support\Seo::ogImage(route('og.match', $this->matchday));
+        }
+
         // Tytuł z frazą, której szukają kibice; nazwa gry dochodzi w partials/head.
         return $this->view()->title(__('Lech Poznań match predictor'));
     }
