@@ -127,7 +127,12 @@ new #[Layout('layouts::public')] class extends Component {
 
         {{-- Najbliższy mecz i typy kibiców --}}
         @if ($next)
-            @php $crowd = \App\Support\RivalPages::crowd($next); @endphp
+            @php
+                $myNextTip = auth()->check() ? \App\Models\Tip::where('matchday_id', $next->id)->where('user_id', auth()->id())->first() : null;
+                // Moduł „Jak typują kibice” wyłączony: same procenty, jak przed 25.12.2026.
+                $fanTipsOn = \App\Support\Modules::enabled(\App\Support\Modules::FAN_TIPS);
+                $crowd = $fanTipsOn ? \App\Support\RivalPages::crowdFor($next, $myNextTip, \App\Support\Premium::isActive(auth()->user())) : \App\Support\RivalPages::crowd($next);
+            @endphp
             <section class="{{ $card }} p-5" aria-labelledby="rival-next">
                 <p class="{{ $eyebrow }}">{{ __('Next match') }}</p>
                 <h2 id="rival-next" class="mt-1 font-display text-xl font-bold">{{ $next->fixture }}</h2>
@@ -138,8 +143,15 @@ new #[Layout('layouts::public')] class extends Component {
                     @endif
                     · <time datetime="{{ $next->kickoff_at?->toIso8601String() }}">{{ $next->kickoff_at?->translatedFormat('l j F, H:i') }}</time>
                 </p>
-                @include('partials.rival-crowd', ['crowd' => $crowd, 'name' => $name, 'colors' => $colors, 'clubShort' => $clubShort])
-                <a href="{{ $cta[0] }}" wire:navigate class="mt-4 inline-flex rounded-full bg-club px-4 py-2 text-sm font-semibold text-club-ink">{{ $cta[1] }}</a>
+                <div class="mt-4">
+                    @include('partials.rival-crowd', ['crowd' => $crowd, 'name' => $name, 'colors' => $colors, 'clubShort' => $clubShort, 'home' => (bool) $next->is_home])
+                </div>
+                <div class="mt-4 flex flex-wrap items-center gap-2">
+                    <a href="{{ $cta[0] }}" wire:navigate class="inline-flex rounded-full bg-club px-4 py-2 text-sm font-semibold text-club-ink">{{ $cta[1] }}</a>
+                    @if ($fanTipsOn)
+                        @include('partials.crowd-graphic-link', ['matchday' => $next])
+                    @endif
+                </div>
             </section>
         @endif
 
@@ -174,7 +186,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 </p>
                             </div>
                             <div class="text-sm sm:w-72 sm:shrink-0">
-                                @include('partials.rival-crowd', ['crowd' => $matchCrowd, 'name' => $name, 'colors' => $colors, 'clubShort' => $clubShort, 'compact' => true])
+                                @include('partials.rival-crowd', ['crowd' => $matchCrowd, 'name' => $name, 'colors' => $colors, 'clubShort' => $clubShort, 'compact' => true, 'home' => (bool) $match->is_home])
                             </div>
                         </li>
                     @endforeach

@@ -514,6 +514,36 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    // Liczba odliczana w górę przy pierwszym pokazaniu (25.12.2026, typy kibiców i podsumowanie sezonu): od zera do
+    // wartości w ok. 0,9 s, gdy element wjedzie na ekran. Bez ruchu przy prefers-reduced-motion. Tekst w HTML to
+    // gotowa liczba, więc bez JavaScriptu i dla czytników ekranu wszystko się zgadza.
+    Alpine.data('uiCountUp', (to = 0, duration = 900) => ({
+        init() {
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window) || to <= 0) {
+                return;
+            }
+            const el = this.$el;
+            const format = (n) => n.toLocaleString(document.documentElement.lang || 'pl');
+            el.textContent = format(0);
+            const observer = new IntersectionObserver((entries) => {
+                if (!entries.some((e) => e.isIntersecting)) {
+                    return;
+                }
+                observer.disconnect();
+                const start = performance.now();
+                const step = (now) => {
+                    const p = Math.min(1, (now - start) / duration);
+                    el.textContent = format(Math.round(to * (1 - Math.pow(1 - p, 3))));
+                    if (p < 1) {
+                        requestAnimationFrame(step);
+                    }
+                };
+                requestAnimationFrame(step);
+            });
+            observer.observe(el);
+        },
+    }));
+
     Alpine.data('uiCounter', (min = 0, max = 9) => ({
         value: min,
         bump: false,

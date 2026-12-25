@@ -105,6 +105,8 @@ Route::get('og/herb/{user}.png', [OgImageController::class, 'crest'])->name('og.
 Route::get('og/rywal/{slug}.png', [OgImageController::class, 'rival'])->where('slug', '[a-z0-9-]+')->name('og.rival');
 // Profil bota i mecz Lecha z kolejki (zapowiedź z rywalem i datą albo wynik) jako podgląd linku (SEO 24.12.2026).
 Route::get('og/bot/{bot}.png', [OgImageController::class, 'bot'])->name('og.bot');
+Route::get('og/kibice/{matchday}.png', [OgImageController::class, 'crowd'])->whereNumber('matchday')->name('og.crowd');
+Route::get('og/sezon/{user}/{season}/{format}.png', [OgImageController::class, 'season'])->whereNumber('season')->whereIn('format', ['x', 'post', 'story'])->name('og.season');
 Route::get('og/mecz/{matchday}.png', [OgImageController::class, 'match'])->whereNumber('matchday')->name('og.match');
 Route::view('offline', 'offline')->name('offline');
 

@@ -763,6 +763,34 @@ new #[Layout('layouts::public')] class extends Component {
                 </div>
             </section>
 
+            {{--
+                Jak typują kibice (25.12.2026): rozkład typów na najbliższy mecz dla każdego, także dla gości. Najczęstszy
+                wynik przed meczem tylko po oddaniu własnego typu (RivalPages::crowdFor). Grafika do udostępnienia i link
+                do strony rywala.
+            --}}
+            @if (! $played && $matchday->isReady() && filled($matchday->opponent) && \App\Support\Modules::enabled(\App\Support\Modules::FAN_TIPS))
+                @php
+                    $homeCrowd = \App\Support\RivalPages::crowdFor($matchday, $this->myTip, \App\Support\Premium::isActive(auth()->user()));
+                    $homeRivalColors = \App\Models\Rival::colorsFor((string) $matchday->opponent);
+                    $homeTipUrl = auth()->check() ? route('tips', ['matchday_slug' => 'kolejka-' . $matchday->number]) : route('register');
+                @endphp
+                <section class="rounded-2xl border border-ui-line bg-ui-surface p-4 shadow-sm sm:p-5" aria-label="{{ __('How the fans tip') }}">
+                    @include('partials.rival-crowd', ['crowd' => $homeCrowd, 'name' => (string) $matchday->opponent, 'colors' => $homeRivalColors, 'clubShort' => (string) config('club.short_name', 'Lech'), 'home' => (bool) $matchday->is_home])
+                    <div class="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                        @if (! $this->myTip && $matchday->isOpenForTips())
+                            <a href="{{ $homeTipUrl }}" wire:navigate class="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-club px-5 text-sm font-bold text-club-ink transition hover:brightness-110 sm:col-span-1">
+                                <x-ui.icon name="pencil-square" variant="micro" class="size-4" />{{ auth()->check() ? __('Tip this match') : __('Join and tip') }}
+                            </a>
+                        @endif
+                        @include('partials.crowd-graphic-link', ['matchday' => $matchday, 'class' => 'inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-ui-line px-4 text-sm font-semibold transition hover:bg-ui-raised'])
+                        <a href="{{ route('rivals', ['slug' => \App\Support\RivalPages::slug($matchday->opponent)]) }}" wire:navigate class="inline-flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full border border-ui-line px-4 text-sm font-semibold transition hover:bg-ui-raised">
+                            <span class="truncate">{{ __('About :rival', ['rival' => $matchday->opponent]) }}</span>
+                            <x-ui.icon name="arrow-right" variant="micro" class="size-4 shrink-0" />
+                        </a>
+                    </div>
+                </section>
+            @endif
+
             {{-- Puls kolejki na żywo: ilu graczy już typuje, składy, pytania, pojedynki --}}
             @unless ($played)
                 <livewire:pages::home.live-pulse :matchday-id="$matchday->id" :key="'live-' . $matchday->id" />

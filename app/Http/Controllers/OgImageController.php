@@ -6,11 +6,14 @@ use App\Models\Bot;
 use App\Models\Competition;
 use App\Models\Matchday;
 use App\Models\News;
+use App\Models\Season;
 use App\Models\User;
 use App\Support\CrestRaster;
 use App\Support\Crests;
 use App\Support\Graphic;
+use App\Support\Modules;
 use App\Support\OgImage;
+use App\Support\PremiumStats;
 use App\Support\RivalPages;
 use App\Support\Seo;
 use Closure;
@@ -75,6 +78,44 @@ class OgImageController extends Controller
         $crowd = RivalPages::crowd($match);
 
         return $this->png('rival-'.$match->id.'-'.$crowd['count'].'-'.(int) RivalPages::isPlayed($match), fn () => OgImage::rival($match, $crowd));
+    }
+
+    /**
+     * Typy kibiców na mecz jako post 1080×1350 do pobrania i udostępnienia (25.12.2026, OgImage::crowdPost). Kolejka
+     * w szkicu albo bez rywala: 404. Nazwa pliku w pamięci zawiera liczbę typów i stan meczu, więc nowe typy dają nowy
+     * obrazek. ?pobierz: nagłówek pobierania z czytelną nazwą pliku.
+     */
+    public function crowd(Matchday $matchday): Response|RedirectResponse
+    {
+        abort_unless(Modules::enabled(Modules::FAN_TIPS) && $matchday->season_id && $matchday->isReady() && filled($matchday->opponent), 404);
+        $crowd = RivalPages::crowd($matchday);
+        $key = 'crowd-'.$matchday->id.'-'.$crowd['count'].'-'.(int) $crowd['started'].'-'.(int) RivalPages::isPlayed($matchday);
+        $response = $this->png($key, fn () => OgImage::crowdPost($matchday, $crowd));
+        if (request()->has('pobierz') && ! $response instanceof RedirectResponse) {
+            $response->headers->set('Content-Disposition', 'attachment; filename="'.Str::slug('typy-kibicow-lech-'.$matchday->opponent).'.png"');
+        }
+
+        return $response;
+    }
+
+    /**
+     * Podsumowanie sezonu gracza jako obrazek (25.12.2026, OgImage::seasonCard): x (1200×630, też podgląd linku),
+     * post (1080×1350) albo story (1080×1920). Te same liczby są publicznie na profilu klubu. Bez rozegranych kolejek: 404.
+     * Nazwa pliku w pamięci zawiera punkty, kolejki i trofea, więc nowa kolejka daje nowy obrazek. ?pobierz: plik do zapisania.
+     */
+    public function season(User $user, Season $season, string $format): Response|RedirectResponse
+    {
+        abort_unless(Modules::enabled(Modules::SEASON_CARDS), 404);
+        $format = in_array($format, ['x', 'post', 'story'], true) ? $format : 'x';
+        $wrap = PremiumStats::wrap($user, $season);
+        abort_unless($wrap !== null && $wrap['played'] > 0, 404);
+        $key = 'season-'.$user->id.'-'.$season->id.'-'.$format.'-'.substr(md5((string) json_encode([$wrap['points'], $wrap['played'], $wrap['trophies'], $wrap['league'], $user->team_name])), 0, 10);
+        $response = $this->png($key, fn () => OgImage::seasonCard($user, $season, $wrap, $format));
+        if (request()->has('pobierz') && ! $response instanceof RedirectResponse) {
+            $response->headers->set('Content-Disposition', 'attachment; filename="'.Str::slug('lechtyper-'.$season->title.'-'.$format).'.png"');
+        }
+
+        return $response;
     }
 
     /**

@@ -71,3 +71,25 @@ test('the season wrap sums the season of a player', function () {
         ->assertSee(__('in progress'))
         ->assertDontSee(__('Your history appears here after your first finished season.'));
 });
+
+test('the season wrap shows the rarest exact tip and compares the points with other players', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $me = User::factory()->create();
+    $other = User::factory()->create();
+    $mine = SeasonTeam::create(['season_id' => $season->id, 'position' => 1, 'user_id' => $me->id]);
+    $theirs = SeasonTeam::create(['season_id' => $season->id, 'position' => 2, 'user_id' => $other->id]);
+    $matchday = Matchday::create(['season_id' => $season->id, 'number' => 1, 'opponent' => 'Legia', 'is_home' => true,
+        'kickoff_at' => now()->subWeek(), 'status' => MatchdayStatus::Played->value, 'lech_goals' => 3, 'opponent_goals' => 1]);
+    Tip::create(['matchday_id' => $matchday->id, 'user_id' => $me->id, 'lech_goals' => 3, 'opponent_goals' => 1, 'saved_at' => now()->subWeek()]);
+    Tip::create(['matchday_id' => $matchday->id, 'user_id' => $other->id, 'lech_goals' => 1, 'opponent_goals' => 1, 'saved_at' => now()->subWeek()]);
+    TeamScore::create(['matchday_id' => $matchday->id, 'season_team_id' => $mine->id, 'user_id' => $me->id, 'score_set' => 'league',
+        'has_tip' => true, 'tip_points' => 3, 'outcome_hit' => true, 'exact_hit' => true]);
+    TeamScore::create(['matchday_id' => $matchday->id, 'season_team_id' => $theirs->id, 'user_id' => $other->id, 'score_set' => 'league',
+        'has_tip' => true, 'tip_points' => 0]);
+
+    $wrap = PremiumStats::wrap($me, $season);
+
+    expect($wrap['best_tip'])->toBe(['score' => '3:1', 'fixture' => $matchday->fixture, 'number' => 1, 'percent' => 50])
+        ->and($wrap['compare'])->toBe(['average' => 2, 'best' => 3, 'better_than' => 100, 'players' => 2])
+        ->and($wrap['player'])->toBeNull();
+});

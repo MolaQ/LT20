@@ -1958,6 +1958,62 @@
     }
 }
 
+/*
+ * Typy kibiców i podsumowanie sezonu (25.12.2026): pasek odsłania się od lewej (clip-path, więc napisy w pasku
+ * się nie ściskają), trofea wskakują po kolei (--i). Bez ruchu przy prefers-reduced-motion.
+ */
+@keyframes ui-reveal {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+
+    to {
+        clip-path: inset(0 0 0 0);
+    }
+}
+
+.ui-reveal {
+    animation: ui-reveal 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 120ms);
+}
+
+@keyframes ui-trophy-in {
+    0% {
+        opacity: 0;
+        transform: translateY(10px) scale(0.6);
+    }
+
+    65% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+
+    100% {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.ui-trophy-in {
+    animation: ui-trophy-in 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+    animation-delay: calc(300ms + var(--i, 0) * 120ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-reveal,
+    .ui-trophy-in,
+    .ui-rise {
+        animation: none;
+    }
+}
+
+/* Kopia do obrazka (share-image.js) od razu w stanie końcowym, bez wjazdów i odsłaniania. */
+.is-sharing .ui-reveal,
+.is-sharing .ui-trophy-in,
+.is-sharing .ui-rise {
+    animation: none !important;
+}
+
 .ui-shine {
     position: relative;
     isolation: isolate;
