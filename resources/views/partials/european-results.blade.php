@@ -109,7 +109,7 @@
                                 $awayWon = $fixture->isPlayed() && $fixture->away_goals > $fixture->home_goals;
                             @endphp
                             <button type="button" wire:click="showFixture({{ $fixture->id }})" title="{{ __('Match details') }}" wire:key="gfx-{{ $fixture->id }}"
-                                class="{{ $mine ? 'ring-2 ring-amber-400' : '' }} grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-black/20 px-2 py-1.5 text-sm transition hover:bg-black/30">
+                                class="{{ $mine ? 'ring-2 ring-amber-400' : '' }} {{ \App\Support\Pennant::stakeClass($fixture->id) }} grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-black/20 px-2 py-1.5 text-sm transition hover:bg-black/30">
                                 <span class="flex min-w-0 items-center justify-end gap-1.5 {{ $homeWon ? 'font-bold' : 'opacity-85' }}"><x-champion-trophies :team="$fixture->home?->seasonTeam" :size="14" /><span class="truncate {{ $fixture->home?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $fixture->home?->seasonTeam->name }}</span><x-crest :team="$fixture->home?->seasonTeam" :size="18" /></span>
                                 @if ($fixture->isPlayed())
                                     <span class="comp-badge min-w-14 rounded-md px-2 py-0.5 text-center text-base font-black tabular-nums shadow">{{ $fixture->home_goals }}:{{ $fixture->away_goals }}</span>

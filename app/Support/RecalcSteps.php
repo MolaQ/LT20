@@ -22,8 +22,8 @@ use Throwable;
  */
 final class RecalcSteps
 {
-    /** Kolejność ma znaczenie: odznaki czytają trofea z Hall of Fame i gole z Gwiazd gry. */
-    public const STEPS = ['hall_of_fame', 'stars', 'stats', 'badges', 'check'];
+    /** Kolejność ma znaczenie: odznaki czytają trofea z Hall of Fame i gole z Gwiazd gry. Proporzec: App\Support\Pennant (27.12.2026). */
+    public const STEPS = ['hall_of_fame', 'stars', 'stats', 'badges', 'pennant', 'check'];
 
     /** Tyle razy próbujemy sami, potem czekamy na admina. */
     public const MAX_ATTEMPTS = 5;
@@ -175,6 +175,7 @@ final class RecalcSteps
             'stars' => __('Updating Game stars'),
             'stats' => __('Updating player statistics'),
             'badges' => __('Updating badges'),
+            'pennant' => __('Updating the Blue pennant'),
             default => __('Checking the results'),
         };
     }
@@ -188,6 +189,7 @@ final class RecalcSteps
             'stars' => GameStars::rebuild($seasonId),
             'stats' => self::stats($seasonId),
             'badges' => DB::transaction(fn () => Badges::rebuild($matchday)),
+            'pennant' => Pennant::rebuild(Season::findOrFail($seasonId)),
             default => null,
         };
     }

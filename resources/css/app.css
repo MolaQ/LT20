@@ -2331,3 +2331,59 @@
     background-color: color-mix(in srgb, var(--c-bg1) 75%, var(--c-bg2));
     background-image: none;
 }
+
+/*
+ * Niebieski proporzec (27.12.2026, App\Support\Pennant). Posiadacz: delikatnie pulsująca niebieska poświata herbu
+ * i fana na wietrze zachodząca na prawy dolny róg (x-crest). Mecz o proporzec: blada krata w barwach fany w środku
+ * karty, bez podpisu (--pennant-1/--pennant-2 z Pennant::cssVars w <head>).
+ */
+.pennant-holder {
+    position: relative;
+}
+.pennant-holder > svg.crest {
+    animation: pennant-glow 3.6s ease-in-out infinite;
+}
+@keyframes pennant-glow {
+    0%, 100% { filter: drop-shadow(0 0 1.5px rgb(96 165 250 / 0.9)) drop-shadow(0 0 6px rgb(59 130 246 / 0.45)); }
+    50% { filter: drop-shadow(0 0 1px rgb(96 165 250 / 0.55)) drop-shadow(0 0 3px rgb(59 130 246 / 0.2)); }
+}
+.pennant-flag {
+    position: absolute;
+    z-index: 1;
+    left: 42%;
+    top: 52%;
+    width: 78%;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
+}
+.pennant-flag svg,
+.pennant-mini svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+.pennant-stake {
+    position: relative;
+    isolation: isolate;
+}
+.pennant-stake::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0.09;
+    background: conic-gradient(var(--pennant-1, #0b4ea2) 25%, var(--pennant-2, #ffffff) 0 50%, var(--pennant-1, #0b4ea2) 0 75%, var(--pennant-2, #ffffff) 0) 0 0 / 22px 22px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
+}
+.dark .pennant-stake::before {
+    opacity: 0.14;
+}
+@media (prefers-reduced-motion: reduce) {
+    .pennant-holder > svg.crest {
+        animation: none;
+    }
+}

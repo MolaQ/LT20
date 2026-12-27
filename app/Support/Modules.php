@@ -75,10 +75,16 @@ final class Modules
      */
     public const PRIVATE_LEAGUES = 'private_leagues';
 
+    /**
+     * Niebieski proporzec (27.12.2026, App\Support\Pennant): fana wędruje między drużynami, posiadacz broni jej
+     * w wylosowanym meczu kolejki. Na start wyłączony, historia liczy się w tle i po włączeniu jest od razu gotowa.
+     */
+    public const PENNANT = 'pennant';
+
     /** Wartości domyślne: moduł => włączony. */
     public const DEFAULTS = [self::FRIENDLIES => true, self::RECAP_MAIL => true, self::MATCH_PREVIEWS => true, self::MATCH_RECAPS => true, self::COMEBACK_MAIL => true, self::CRESTS => false,
         self::AWARDS => true, self::HALL_OF_FAME => true, self::LIVE_STUDIO => true, self::GOOGLE_LOGIN => false, self::X_LOGIN => false,
-        self::CALENDAR => true, self::WHATSAPP => true, self::FAN_TIPS => true, self::SEASON_CARDS => true, self::PRIVATE_LEAGUES => false];
+        self::CALENDAR => true, self::WHATSAPP => true, self::FAN_TIPS => true, self::SEASON_CARDS => true, self::PRIVATE_LEAGUES => false, self::PENNANT => false];
 
     /** Moduły ze stroną: moduł => nazwa trasy. Wyłączony moduł = 404 i brak linków w menu, stopce i wyszukiwarce. */
     public const PAGES = [self::AWARDS => 'awards', self::HALL_OF_FAME => 'hall-of-fame', self::LIVE_STUDIO => 'live-studio', self::PRIVATE_LEAGUES => 'leagues'];
@@ -174,6 +180,7 @@ final class Modules
             self::FAN_TIPS => [__('How the fans tip'), __('The split of the fans’ tips for everyone: a card on the home page (also for guests), the split on the tips page without premium and an image to download for X, Instagram or WhatsApp. The most common score shows before kick-off only to those who already tipped (and to premium). Turned off: the split on the tips page is premium only again, the card and the image disappear. The rival pages keep the percentages.')],
             self::SEASON_CARDS => [__('Your season'), __('Extra parts of the season summary: the best tip of the season, the favourite player, the comparison with the other players and ready images for X, an Instagram post and a story, with a link that shows the season card in the link preview. Turned off: the summary shows only the numbers it had before.')],
             self::PRIVATE_LEAGUES => [__('Private leagues'), __('Premium players found leagues for friends, work or a fan club and invite others with a link or a code, anyone can join. Each league has its own table from the same points as the game (tips and bonuses of the season), up to :members players, :owned leagues founded and :joined joined per player. Turned off: the pages and the menu link disappear, the leagues and their members stay and come back when you turn it on again.', ['members' => PrivateLeagues::MAX_MEMBERS, 'owned' => PrivateLeagues::MAX_OWNED, 'joined' => PrivateLeagues::MAX_JOINED])],
+            self::PENNANT => [__('Blue pennant'), __('A checkered fan flag travels between the teams. The holder defends it in one drawn match of every matchday (never against a bot): a win or a draw keeps it, a defeat hands it to the winner. The holder’s crest gets a waving flag and the match at stake a checkered background. The team with the most matchdays with the pennant in the season holds the challenge trophy. Turned off: the markings disappear, the history is still counted.')],
             self::RECAP_MAIL => [__('Matchday summary by email'), __('The morning after the match players get an email with the score, their results in every competition, the squad players who scored and a reminder about an empty squad. Turned off: nobody gets it and the option disappears from the settings.')],
         ];
     }

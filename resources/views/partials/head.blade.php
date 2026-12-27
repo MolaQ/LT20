@@ -69,6 +69,10 @@
 @endif
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
+{{-- Barwy fany Niebieskiego proporca z panelu (App\Support\Pennant, 27.12.2026): krata w tle meczu o proporzec --}}
+@if (\App\Support\Pennant::enabled())
+    <style>:root { {{ \App\Support\Pennant::cssVars() }} }</style>
+@endif
 {{-- Motyw przed pierwszym malowaniem (bez mrugnięcia): zapisany wybór albo ustawienie telefonu, ten sam klucz co w app.js. --}}
 <script>
     (() => {

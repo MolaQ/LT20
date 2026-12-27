@@ -1641,7 +1641,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 $awayWon = $fixture->isPlayed() && $fixture->away_goals > $fixture->home_goals;
                             @endphp
                             <button type="button" wire:click="showFixture({{ $fixture->id }})" title="{{ __('Match details') }}" wire:key="fx-{{ $fixture->id }}"
-                                class="{{ $mine ? 'ring-2 ring-amber-400' : '' }} grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-black/20 px-2 py-1.5 text-sm transition hover:bg-black/30">
+                                class="{{ $mine ? 'ring-2 ring-amber-400' : '' }} {{ \App\Support\Pennant::stakeClass($fixture->id) }} grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-black/20 px-2 py-1.5 text-sm transition hover:bg-black/30">
                                 <span class="flex min-w-0 items-center justify-end gap-1 {{ $homeWon ? 'font-bold' : 'opacity-85' }}"><x-champion-trophies :team="$fixture->home?->seasonTeam" :size="14" /><span class="truncate {{ $fixture->home?->seasonTeam?->is_bot ? 'italic' : '' }}">{{ $fixture->home?->seasonTeam->name ?? __('Seat :number', ['number' => $fixture->home_seat]) }}</span>@if ($fixture->home?->seasonTeam)<x-crest :team="$fixture->home->seasonTeam" :size="18" />@endif</span>
                                 @if ($fixture->isPlayed())
                                     <span class="comp-badge {{ $fixture->is_live ? 'live-dash' : '' }} min-w-14 rounded-md px-2 py-0.5 text-center text-base font-black tabular-nums shadow" @if ($fixture->is_live) title="{{ __('Live: can still change') }}" @endif>{{ $fixture->home_goals }}:{{ $fixture->away_goals }}</span>

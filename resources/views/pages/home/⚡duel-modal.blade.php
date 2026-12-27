@@ -42,6 +42,7 @@ new class extends Component {
 
         return Rivals::fixture($fixture, $matchday, auth()->user()) + [
             'round' => $fixture->round,
+            'stake_fixture_id' => $fixture->id,
             'matchday' => $matchday,
             'competition_name' => $competition->name ?: $competition->type->label(),
             'round_label' => $competition->type->stageLabel($fixture->round),

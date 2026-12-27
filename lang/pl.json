@@ -5375,5 +5375,13 @@
     "Best tipster of the spring": "Najlepszy typer wiosny",
     "Best tipster of the summer": "Najlepszy typer lata",
     "Best tipster of the autumn": "Najlepszy typer jesieni",
-    "Best tipster of the winter": "Najlepszy typer zimy"
+    "Best tipster of the winter": "Najlepszy typer zimy",
+    "Blue pennant": "Niebieski proporzec",
+    "A checkered fan flag travels between the teams. The holder defends it in one drawn match of every matchday (never against a bot): a win or a draw keeps it, a defeat hands it to the winner. The holder’s crest gets a waving flag and the match at stake a checkered background. The team with the most matchdays with the pennant in the season holds the challenge trophy. Turned off: the markings disappear, the history is still counted.": "Kibicowska fana w kratę wędruje między drużynami. Posiadacz broni jej w jednym wylosowanym meczu każdej kolejki (nigdy z botem): wygrana albo remis to obrona, porażka oddaje proporzec zwycięzcy. Herb posiadacza dostaje falującą fanę, a mecz o proporzec kratę w tle. Drużyna z największą liczbą kolejek z proporcem w sezonie ma trofeum przechodnie. Wyłączony: oznaczenia znikają, historia liczy się dalej.",
+    "Updating the Blue pennant": "Przeliczanie Niebieskiego proporca",
+    "Blue pennant holder": "Posiadacz Niebieskiego proporca",
+    "Blue pennant colours": "Barwy Niebieskiego proporca",
+    "1st and 2nd colour: the checks (with one colour the second is its lighter shade), 3rd: stripes along the top and bottom edge, 4th: the edging.": "1. i 2. barwa: krata (przy jednej barwie druga to jej jaśniejszy odcień), 3.: pasy wzdłuż górnej i dolnej krawędzi, 4.: obwódka.",
+    "Number of colours": "Liczba barw",
+    "Colour :number": "Barwa :number"
 }
