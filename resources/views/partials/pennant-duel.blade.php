@@ -6,8 +6,8 @@
 @php
     $played = $match['holder_goals'] !== null && $match['rival_goals'] !== null;
     $sides = [
-        ['team' => $match['holder'], 'goals' => $match['holder_goals'], 'note' => $played ? __('Holder') : __('Defends the pennant'), 'align' => 'items-end text-right'],
-        ['team' => $match['rival'], 'goals' => $match['rival_goals'], 'note' => __('Rival'), 'align' => 'items-start text-left'],
+        ['team' => $match['holder'], 'goals' => $match['holder_goals'], 'align' => 'items-end text-right'],
+        ['team' => $match['rival'], 'goals' => $match['rival_goals'], 'align' => 'items-start text-left'],
     ];
     $verdict = match ($match['outcome']) {
         \App\Support\Pennant::DEFENDED => __(':team defended the pennant', ['team' => $match['holder']?->name]),
@@ -35,8 +35,6 @@
                 @endif
                 <div class="flex min-w-0 flex-col gap-1.5 {{ $side['align'] }}">
                     <x-crest :team="$side['team']" :size="56" class="drop-shadow-lg sm:my-1" />
-                    {{-- Podpis pod herbem, przed nazwą: oba stoją na tej samej wysokości, nawet gdy nazwa ma dwie linie --}}
-                    <span class="text-[11px] font-semibold uppercase tracking-wider opacity-80">{{ $side['note'] }}</span>
                     <span class="line-clamp-2 w-full break-words font-display text-sm font-bold leading-tight {{ $compact ? 'sm:text-xl' : 'sm:text-2xl' }}">{{ $side['team']?->name }}</span>
                 </div>
             @endforeach
