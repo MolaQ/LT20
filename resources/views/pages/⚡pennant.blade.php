@@ -184,7 +184,8 @@ new #[Layout('layouts::public')] class extends Component
                         [$label, $tone] = $outcomes[$m['outcome']] ?? [$m['outcome'], ''];
                         $played = $m['holder_goals'] !== null && $m['rival_goals'] !== null;
                     @endphp
-                    <li wire:key="pm-{{ $m['number'] }}" @class(['grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[2.5rem_minmax(0,1fr)_8rem]', 'pennant-stake' => in_array($m['outcome'], [Pennant::DEFENDED, Pennant::CAPTURED, Pennant::PENDING], true)])>
+                    {{-- Bez kraty w tle (28.12.2026): wiersze jak reszta strony, co drugi lekko przyciemniony --}}
+                    <li wire:key="pm-{{ $m['number'] }}" class="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors even:bg-ui-raised/30 hover:bg-ui-raised/60 sm:grid-cols-[2.5rem_minmax(0,1fr)_8rem]">
                         <span class="grid size-9 place-items-center rounded-full bg-ui-raised font-display text-sm font-black tabular-nums ring-1 ring-ui-line" title="{{ __('Matchday :number', ['number' => $m['number']]) }}">{{ $m['number'] }}</span>
                         <div class="min-w-0">
                             <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-sm">
