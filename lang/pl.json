@@ -5383,5 +5383,8 @@
     "Blue pennant colours": "Barwy Niebieskiego proporca",
     "1st and 2nd colour: the checks (with one colour the second is its lighter shade), 3rd: stripes along the top and bottom edge, 4th: the edging.": "1. i 2. barwa: krata (przy jednej barwie druga to jej jaśniejszy odcień), 3.: pasy wzdłuż górnej i dolnej krawędzi, 4.: obwódka.",
     "Number of colours": "Liczba barw",
-    "Colour :number": "Barwa :number"
+    "Colour :number": "Barwa :number",
+    "Blue pennant: match draw": "Niebieski proporzec: losowanie meczu",
+    "Every matchday one match of the holder against a human is drawn. A higher weight makes a competition come up more often (2 = twice as often as 1), 0 = only when there is no other match. A new setting changes only the draw of the next matchday.": "W każdej kolejce losujemy jeden mecz posiadacza z człowiekiem. Większa waga = te rozgrywki wypadają częściej (2 = dwa razy częściej niż 1), 0 = tylko gdy nie ma innego meczu. Nowe ustawienie zmienia tylko losowanie najbliższej kolejki.",
+    "Example: a holder with one match in every competition has these chances: :chances.": "Przykład: posiadacz z jednym meczem w każdych rozgrywkach ma takie szanse: :chances."
 }

@@ -20,12 +20,28 @@ new class extends Component {
     /** @var list<string> */
     public array $pennantColors = [];
 
+    /** @var array<string, int> wagi losowania meczu o proporzec: league, cup, european, legends */
+    public array $pennantWeights = [];
+
     public function mount(): void
     {
         $this->enabled = Modules::all();
         $colors = Pennant::colors();
         $this->pennantCount = count($colors);
         $this->pennantColors = array_values(array_replace(['#0b4ea2', '#ffffff', '#0b2f74', '#f0c45a'], $colors));
+        $this->pennantWeights = Pennant::weights();
+    }
+
+    public function savePennantWeights(): void
+    {
+        abort_unless(auth()->user()?->can(Permission::SeasonEdit->value), 403);
+        $this->validate(['pennantWeights.*' => ['required', 'integer', 'between:0,5']]);
+
+        $before = Pennant::weights();
+        Pennant::saveWeights(array_map('intval', $this->pennantWeights));
+        $this->pennantWeights = Pennant::weights();
+        Audit::log('pennant.weights', null, ['weights' => $before], ['weights' => $this->pennantWeights], __('Blue pennant'));
+        $this->dispatch('ui-toast', variant: 'success', text: __('Settings saved.'));
     }
 
     public function savePennantColors(): void
@@ -116,6 +132,34 @@ new class extends Component {
             </div>
             @if ($canEdit)
                 <x-ui.button wire:click="savePennantColors" variant="primary">{{ __('Save') }}</x-ui.button>
+            @endif
+        </x-ui.card>
+
+        {{-- Wagi losowania meczu o proporzec (27.12.2026): większa waga = częściej, 0 = tylko gdy nie ma innych meczów --}}
+        <x-ui.card class="max-w-2xl space-y-4">
+            <div>
+                <h3 class="font-semibold">{{ __('Blue pennant: match draw') }}</h3>
+                <p class="text-sm text-ui-muted">{{ __('Every matchday one match of the holder against a human is drawn. A higher weight makes a competition come up more often (2 = twice as often as 1), 0 = only when there is no other match. A new setting changes only the draw of the next matchday.') }}</p>
+            </div>
+            @php
+                $weightLabels = ['league' => __('League'), 'cup' => __('Polish Cup'), 'european' => __('European cups'), 'legends' => \App\Enums\CompetitionType::Legends->label()];
+                $weightTotal = max(1, array_sum(array_map('intval', $pennantWeights)));
+            @endphp
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                @foreach ($weightLabels as $key => $weightLabel)
+                    <label class="flex flex-col gap-1 text-sm" wire:key="pennant-weight-{{ $key }}">
+                        <span class="text-ui-muted">{{ $weightLabel }}</span>
+                        <select wire:model.live="pennantWeights.{{ $key }}" class="h-10 rounded-lg border border-ui-line bg-ui-surface px-2" @disabled(! $canEdit)>
+                            @foreach ([0, 1, 2, 3, 4, 5] as $w)
+                                <option value="{{ $w }}">× {{ $w }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                @endforeach
+            </div>
+            <p class="text-xs text-ui-muted">{{ __('Example: a holder with one match in every competition has these chances: :chances.', ['chances' => collect($weightLabels)->map(fn ($l, $k) => $l . ' ' . round(100 * (int) ($pennantWeights[$k] ?? 0) / $weightTotal) . '%')->implode(', ')]) }}</p>
+            @if ($canEdit)
+                <x-ui.button wire:click="savePennantWeights" variant="primary">{{ __('Save') }}</x-ui.button>
             @endif
         </x-ui.card>
     @endif
