@@ -33,6 +33,8 @@ Bez flagi z sumą tej samej paczki cron niczego nie rozpakuje, więc niepełna a
 2. Wgraj `typer-kod.zip` do `domains/DOMENA/typer` i rozpakuj z nadpisaniem. Nie importuj `typer.sql`, bo nadpisałby typy i wyniki graczy.
 3. Cron w ciągu minuty zauważy nową paczkę (numer w `bootstrap/wersja-paczki.txt`) i sam uruchomi migracje oraz `optimize`.
 
+Ta droga nie włącza przerwy technicznej: gracze wchodzący w trakcie rozpakowywania mogą trafić na błąd 500, a w `laravel.log` zostaje wpis w rodzaju „Target class [translator] does not exist” albo „During class fetch”. To jednorazowe i znika po rozpakowaniu. Aktualizacja z panelu tego nie robi, bo na czas podmiany plików pokazuje gotową planszę przerwy bez uruchamiania Laravela.
+
 Zmiana w `.env` też uruchamia instalację przy następnej minucie, więc nie trzeba już ręcznie czyścić cache.
 
 ## Gdy coś nie działa
