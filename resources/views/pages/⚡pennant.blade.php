@@ -211,7 +211,7 @@ new #[Layout('layouts::public')] class extends Component
                             </p>
                         </div>
                         <span class="col-start-2 justify-self-center sm:col-start-3 sm:justify-self-end">
-                            <span class="inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider ring-1 {{ $tone }}">{{ $label }}</span>
+                            <span class="inline-flex w-28 justify-center whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1 {{ $tone }}">{{ $label }}</span>
                         </span>
                     </li>
                 @endforeach
