@@ -26,8 +26,8 @@ use Throwable;
  *  - Start: proporzec ma drużyna gracza o id 1 (albo ostatni posiadacz z poprzedniego sezonu, bo proporzec przechodzi
  *    z sezonu na sezon). W 1. kolejce sezonu broni go w meczu ligowym, jeśli gra w lidze z człowiekiem.
  *  - Każda kolejka: losujemy jeden mecz posiadacza z tej kolejki ze wszystkich rozgrywek (liga, puchary, Liga Legend),
- *    bez meczów z botami i bez wolnego losu, z wagami rozgrywek z panelu (domyślnie puchary europejskie i Liga Legend
- *    ×2). W Lidze Legend tylko mecz z rywalem bezpośrednio niżej w tabeli, ostatni gra z liderem. Losowanie jest powtarzalne (ziarno: sezon, kolejka, posiadacz, mecz Lecha w kolejce) i zapisane, więc
+ *    bez meczów z botami i bez wolnego losu, z wagami rozgrywek z panelu (domyślnie puchary i Liga Legend
+ *    ×4, liga ×1). W Lidze Legend tylko mecz z rywalem bezpośrednio niżej w tabeli, ostatni gra z liderem. Losowanie jest powtarzalne (ziarno: sezon, kolejka, posiadacz, mecz Lecha w kolejce) i zapisane, więc
  *    przeliczenie wstecz nie zmienia meczów rozegranych kolejek. Zmiana w kalendarzu gry (inny mecz Lecha w kolejce)
  *    losuje mecz najbliższej kolejki od nowa. Bez meczu z człowiekiem: kolejka bez obrony (rest).
  *  - Wygrana albo remis = obrona (defended), porażka = proporzec bierze zwycięzca (captured). W pucharze rozstrzygniętym
@@ -61,8 +61,8 @@ final class Pennant
     /** Gracz, który ma proporzec na start pierwszego sezonu. */
     public const FIRST_HOLDER_USER_ID = 1;
 
-    /** Domyślne wagi losowania meczu o proporzec (MolaQ, 27.12.2026: puchary europejskie i Liga Legend częściej). */
-    public const DEFAULT_WEIGHTS = ['league' => 1, 'cup' => 1, 'european' => 2, 'legends' => 2];
+    /** Domyślne wagi losowania meczu o proporzec (MolaQ, 27.12.2026: liga ×1, puchary i Liga Legend ×4). */
+    public const DEFAULT_WEIGHTS = ['league' => 1, 'cup' => 4, 'european' => 4, 'legends' => 4];
 
     /** Domyślne barwy fany: niebieski klubu i biały. */
     public const DEFAULT_COLORS = ['#0b4ea2', '#ffffff'];
