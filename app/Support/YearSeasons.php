@@ -437,7 +437,7 @@ final class YearSeasons
      * Okładka artykułu rysowana na serwerze (27.12.2026): granat, nazwa trofeum, pora roku, zdobywca i grafika trofeum
      * z panelu bez białego tła. Bez GD albo przy błędzie brak okładki.
      *
-     * @param  array{trophy: string, name: string, label: string, winners: list<array{name: string, points: int, tips: int}>}  $honour
+     * @param  array{period: array{season: string}, trophy: string, name: string, label: string, winners: list<array{name: string, points: int, tips: int}>}  $honour
      */
     private static function articleCover(array $honour): ?string
     {
@@ -448,7 +448,11 @@ final class YearSeasons
         $icon = $path ? Storage::disk('public')->path((string) $path) : null;
         $winner = $honour['winners'][0];
         try {
-            $png = OgImage::seasonTrophyCover($honour['name'], $honour['label'], implode(', ', array_column($honour['winners'], 'name')),
+            $title = [
+                'spring' => __('Best tipster of the spring'), 'summer' => __('Best tipster of the summer'),
+                'autumn' => __('Best tipster of the autumn'), 'winter' => __('Best tipster of the winter'),
+            ][$honour['period']['season']] ?? $honour['name'];
+            $png = OgImage::seasonTrophyCover($honour['name'], $title, $honour['label'], implode(', ', array_column($honour['winners'], 'name')),
                 __(':points pts in :tips tips', ['points' => $winner['points'], 'tips' => $winner['tips']]), $icon && is_file($icon) ? $icon : null);
         } catch (\Throwable $e) {
             report($e);

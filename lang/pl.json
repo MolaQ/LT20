@@ -5371,6 +5371,9 @@
     "Outcome · 1": "Rozstrz. · 1",
     "Only the outcome right, 1 pt each": "Tylko trafione rozstrzygnięcie, po 1 pkt",
     ":tips tips · 3×:exact 2×:diff 1×:outcome": ":tips typów · 3×:exact 2×:diff 1×:outcome",
-    "Season of the year trophy": "Trofeum pory roku",
-    ":points pts in :tips tips": ":points pkt w :tips typach"
+    ":points pts in :tips tips": ":points pkt w :tips typach",
+    "Best tipster of the spring": "Najlepszy typer wiosny",
+    "Best tipster of the summer": "Najlepszy typer lata",
+    "Best tipster of the autumn": "Najlepszy typer jesieni",
+    "Best tipster of the winter": "Najlepszy typer zimy"
 }

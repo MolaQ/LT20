@@ -599,19 +599,19 @@ final class OgImage
     }
 
     /**
-     * Okładka artykułu o zdobywcy trofeum pory roku (27.12.2026): granat jak „Nowości w grze”, po lewej nadtytuł, nazwa
-     * trofeum, pora roku i zdobywca, po prawej grafika trofeum z panelu w całości, bez białego tła.
+     * Okładka artykułu o zdobywcy trofeum pory roku (27.12.2026): granat jak „Nowości w grze”, po lewej nazwa trofeum jako
+     * nadtytuł, tytuł „Najlepszy typer jesieni”, pora roku i zdobywca, po prawej grafika trofeum z panelu w całości, bez białego tła.
      */
-    public static function seasonTrophyCover(string $trophy, string $period, string $team, string $score, ?string $icon): string
+    public static function seasonTrophyCover(string $trophy, string $title, string $period, string $team, string $score, ?string $icon): string
     {
         [$w, $h] = [self::WIDTH, self::HEIGHT];
         $g = self::canvas($w, $h, 760);
 
         self::brand($g, 56, 44, '#ffffff', 64);
-        $g->text(56, 196, mb_strtoupper(__('Season of the year trophy')), 26, self::GOLD, 'Black');
+        $g->text(56, 196, mb_strtoupper($trophy), 26, self::GOLD, 'Black');
 
-        $size = $g->fitSize($trophy, 64, 'Black', 620, 40);
-        $g->text(56, 272, $trophy, $size, '#ffffff', 'Black', maxWidth: 620);
+        $size = $g->fitSize($title, 64, 'Black', 620, 36);
+        $g->text(56, 272, $title, $size, '#ffffff', 'Black', maxWidth: 620);
         $g->text(56, 318, mb_strtoupper($period), 28, '#bfdbfe', 'Black', maxWidth: 620);
         $y = 384;
         foreach (self::wrap($g, $team, 38, 'Black', 620, 2) as $line) {
