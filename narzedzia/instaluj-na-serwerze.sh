@@ -77,6 +77,15 @@ if [ -z "$PHPBIN" ]; then
     exit 1
 fi
 
+# Przerwa techniczna na czas podmiany plików. Z --render plansza jest gotowym HTML-em podawanym przez
+# storage/framework/maintenance.php jeszcze przed załadowaniem vendor: bez niej każde żądanie w trakcie kopiowania
+# uruchamiało Laravela z w połowie podmienionym vendor („Target class [translator] does not exist”, „During class fetch”).
+# Starszy kod bez tej planszy: zwykła przerwa, jak dotąd.
+przerwa_na_podmiane() {
+    "$PHPBIN" artisan down --render=przerwa-aktualizacja --retry=60 --refresh=30 >>"$LOG" 2>&1 \
+        || "$PHPBIN" artisan down --retry=60 --refresh=30 >>"$LOG" 2>&1
+}
+
 # Aktualizacja wgrana przez panel (Panel → Aktualizacja strony). Rusza tylko z plikiem flagą, który admin
 # zatwierdził hasłem; flaga niesie sumę SHA-256 paczki, więc niepełna albo podmieniona paczka nie zostanie rozpakowana.
 # Po podmianie plików zmienia się numer w bootstrap/wersja-paczki.txt, więc dalszą instalację (migracje, optimize)
@@ -100,7 +109,7 @@ if [ -f "$AKT/flaga.json" ]; then
     rm -rf "$AKT/nowa"
     if grep -q '"typ":"cofnij"' "$AKT/flaga.json"; then
         if [ -f "$KOPIA_KODU" ]; then
-            "$PHPBIN" artisan down --retry=60 --refresh=30 >>"$LOG" 2>&1
+            przerwa_na_podmiane
             if tar -xzf "$KOPIA_KODU" -C "$APP" >>"$LOG" 2>&1; then
                 echo "Przywrócono poprzednią wersję kodu z $KOPIA_KODU." >>"$LOG"
                 rm -f "$ZNACZNIK"
@@ -124,7 +133,7 @@ if [ -f "$AKT/flaga.json" ]; then
             rm -f "$KOPIA_KODU.nowa"
             echo "UWAGA: nie udało się zachować poprzedniej wersji kodu (brak miejsca?). Aktualizacja idzie dalej." >>"$LOG"
         fi
-        "$PHPBIN" artisan down --retry=60 --refresh=30 >>"$LOG" 2>&1
+        przerwa_na_podmiane
         if cp -a "$AKT/nowa/." "$APP/" 2>>"$LOG"; then
             echo "Pliki nowej paczki są na miejscu." >>"$LOG"
             rm -f "$ZNACZNIK"
