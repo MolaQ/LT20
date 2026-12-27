@@ -1379,10 +1379,11 @@ new #[Layout('layouts::public')] class extends Component {
                                         <td class="pin-cell {{ $pinTone }} award-sticky sticky {{ $teamStart }} z-10 max-w-56 px-2 py-1.5 max-md:w-40 max-md:min-w-40 max-md:max-w-40">
                                             {{-- Herb, nazwa (ucinana dopiero, gdy brakuje miejsca) i trofea w jednej linii --}}
                                             <span class="flex min-w-0 items-center gap-1.5">
-                                                <x-crest :team="$row['team']" :size="18" />
+                                                <x-crest :team="$row['team']" :size="18" :pennant="!$pennantRow" />
                                                 <button type="button" wire:click="showTeam({{ $row['team']->id }})" class="min-w-0 truncate text-left hover:text-club hover:underline {{ $row['team']->is_bot ? 'italic' : '' }}"><x-supporter-name :user-id="$row['team']->user_id">{{ $row['team']->name }}</x-supporter-name></button>
                                                 @if ($pennantRow)
-                                                    <a href="{{ route('pennant') }}" wire:navigate class="pennant-chip" title="{{ __('Blue pennant holder') }}">{!! \App\Support\Pennant::flag(false) !!}<span class="hidden sm:inline">{{ __('Pennant') }}</span></a>
+                                                    {{-- 28.12.2026: sama falująca fana obok nazwy, bez napisu --}}
+                                                    <a href="{{ route('pennant') }}" wire:navigate class="pennant-name-flag" title="{{ __('Blue pennant holder') }}" aria-label="{{ __('Blue pennant holder') }}">{!! \App\Support\Pennant::flag(true, true) !!}</a>
                                                 @endif
                                                 <x-champion-trophies :team="$row['team']" />
                                             </span>
