@@ -38,6 +38,8 @@ use Throwable;
  *
  * Historia leży w pennant_rounds i liczy się od nowa w całości (rebuild) po każdym przeliczeniu kolejki
  * (RecalcSteps), poleceniem pennant:rebuild albo sama przy pierwszym odczycie (np. zaraz po wdrożeniu).
+ *
+ * @phpstan-type PennantState array{season_id: int, holder_team_id: int, holder_user_id: int, since: int, rounds: int, stake_fixture_id: int|null, stake_number: int|null, record_user_id: int|null, record_rounds: int}
  */
 final class Pennant
 {
@@ -62,7 +64,7 @@ final class Pennant
 
     private const CACHE = 'pennant.state';
 
-    /** @var array<string, mixed>|false|null stan w pamięci na czas żądania (false = brak) */
+    /** @var PennantState|false|null stan w pamięci na czas żądania (false = brak) */
     private static array|false|null $state = null;
 
     /** @var list<string>|null */
@@ -83,7 +85,7 @@ final class Pennant
     /**
      * Stan bieżącego sezonu albo null (moduł wyłączony, brak sezonu albo posiadacza).
      *
-     * @return array{season_id: int, holder_team_id: int, holder_user_id: int, since: int, rounds: int, stake_fixture_id: int|null, stake_number: int|null, record_user_id: int|null, record_rounds: int}|null
+     * @return PennantState|null
      */
     public static function state(): ?array
     {
@@ -92,7 +94,9 @@ final class Pennant
         }
         if (self::$state === null) {
             try {
-                self::$state = Cache::remember(self::CACHE, 600, fn () => self::compute() ?? false);
+                /** @var PennantState|false $value */
+                $value = Cache::remember(self::CACHE, 600, fn () => self::compute() ?? false);
+                self::$state = $value;
             } catch (Throwable $e) {
                 report($e);
                 self::$state = false;
@@ -143,7 +147,7 @@ final class Pennant
     /**
      * Historia sezonu po kolejkach (do strony proporca i profilu drużyny).
      *
-     * @return Collection<int, object>
+     * @return Collection<int, \stdClass>
      */
     public static function history(int $seasonId): Collection
     {
@@ -164,7 +168,11 @@ final class Pennant
      | Przeliczenie
      * ----------------------------------------------------------------*/
 
-    /** Stan z bazy; brakujące losowanie najbliższej kolejki (albo brak historii po wdrożeniu) liczy przy okazji. */
+    /**
+     * Stan z bazy; brakujące losowanie najbliższej kolejki (albo brak historii po wdrożeniu) liczy przy okazji.
+     *
+     * @return PennantState|null
+     */
     private static function compute(): ?array
     {
         if (! Schema::hasTable('pennant_rounds')) {
@@ -270,6 +278,7 @@ final class Pennant
         $competitions = Competition::where('season_id', $season->id)->get(['id', 'type'])->keyBy('id');
         /** @var array<int, int> $entryTeam wpis w rozgrywkach => miejsce na liście */
         $entryTeam = CompetitionEntry::whereIn('competition_id', $competitions->keys())->pluck('season_team_id', 'id')->map(fn ($v) => (int) $v)->all();
+        /** @var array<int, list<int>> $teamEntries */
         $teamEntries = [];
         foreach ($entryTeam as $entryId => $teamId) {
             $teamEntries[$teamId][] = (int) $entryId;
@@ -425,7 +434,7 @@ final class Pennant
     /**
      * Kolejki z proporcem i rekordzista (trofeum przechodnie) z historii sezonu.
      *
-     * @param  Collection<int, object>  $rows
+     * @param  Collection<int, \stdClass>  $rows
      * @param  array<int, true>  $banned
      * @return array{counts: array<int, int>, record_user_id: int|null, record_rounds: int}
      */
@@ -456,7 +465,9 @@ final class Pennant
     /** @return array<int, true> */
     private static function bannedIds(): array
     {
-        return User::whereHas('roles', fn ($q) => $q->where('name', RoleName::Banned->value))->pluck('id')->mapWithKeys(fn ($id) => [(int) $id => true])->all();
+        $ids = User::whereHas('roles', fn ($q) => $q->where('name', RoleName::Banned->value))->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return array_fill_keys($ids, true);
     }
 
     /* ------------------------------------------------------------------
@@ -487,7 +498,7 @@ final class Pennant
     /** @param  list<string>  $colors */
     public static function saveColors(array $colors): void
     {
-        $clean = array_values(array_filter($colors, fn ($c) => is_string($c) && preg_match('/^#[0-9a-f]{6}$/i', $c)));
+        $clean = array_values(array_filter($colors, fn (string $c) => preg_match('/^#[0-9a-f]{6}$/i', $c) === 1));
         DB::table('pennant_settings')->updateOrInsert(['key' => 'colors'], ['value' => json_encode(array_slice($clean, 0, 4)), 'updated_at' => now(), 'created_at' => now()]);
         self::$colors = null;
         self::$svg = [];
