@@ -259,6 +259,28 @@ new class extends Component {
         $this->dispatch('ui-toast', variant: 'success', text: __('Hall of Fame recalculated: :seasons seasons.', ['seasons' => $this->finishedSeasons->count()]));
     }
 
+    /**
+     * Trofea pór roku (27.12.2026): to samo co polecenie „trophies:year-seasons” (przyznanie zaległych trofeów, wpis
+     * w aktualnościach, push i mail do zdobywcy) dla serwerów bez dostępu do konsoli. Tabela niżej to YearSeasons::report.
+     */
+    public function settleYearSeasons(): void
+    {
+        $this->authorizeAbility(Permission::SeasonEdit);
+
+        $seasons = \App\Support\YearSeasons::settleEnded();
+        unset($this->summary, $this->yearSeasons);
+        Audit::log('hall_of_fame.year_seasons', null, [], ['seasons' => $seasons], __('Hall of Fame'));
+
+        $this->dispatch('ui-toast', variant: 'success', text: __('Seasons of the year settled.'));
+    }
+
+    /** @return list<array{period: string, matchdays: int, ended: bool, winners: string, saved: bool}> */
+    #[Computed]
+    public function yearSeasons(): array
+    {
+        return \App\Support\YearSeasons::report();
+    }
+
     public function openIcon(string $key): void
     {
         $this->authorizeAbility(Permission::SeasonEdit);
@@ -343,7 +365,10 @@ new class extends Component {
     }
 }; ?>
 
-<div class="flex h-full w-full flex-1 flex-col gap-6">
+{{-- Zakładki (27.12.2026): ikony trofeów, gablota, punktacja i pory roku zamiast jednej długiej strony; zakładka w adresie (#gablota). --}}
+<div class="flex h-full w-full flex-1 flex-col gap-6"
+    x-data="{ tabs: ['trofea', 'gablota', 'punktacja', 'pory-roku'], tab: 'trofea', go(t) { this.tab = t; history.replaceState(null, '', '#' + t) } }"
+    x-init="const h = location.hash.slice(1); if (tabs.includes(h)) tab = h">
     @php
         $summary = $this->summary;
         $trophyCount = count(\App\Support\HallOfFame::trophies());
@@ -370,6 +395,68 @@ new class extends Component {
         </div>
     </x-admin-hero>
 
+    <div class="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist">
+        @foreach (['trofea' => [__('Trophy icons'), 'trophy'], 'gablota' => [__('Trophy cabinet'), 'archive-box'], 'punktacja' => [__('Point values'), 'calculator'], 'pory-roku' => [__('Seasons of the year trophies'), 'calendar-days']] as $tabKey => [$tabLabel, $tabIcon])
+            <button type="button" role="tab" x-on:click="go('{{ $tabKey }}')" :aria-selected="tab === '{{ $tabKey }}'"
+                :class="tab === '{{ $tabKey }}' ? 'bg-club text-club-ink shadow-sm' : 'bg-ui-surface text-ui-ink ring-1 ring-ui-line hover:ring-club/50'"
+                class="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-bold whitespace-nowrap transition">
+                <x-ui.icon :name="$tabIcon" variant="mini" class="size-4" />{{ $tabLabel }}
+            </button>
+        @endforeach
+    </div>
+
+    <div x-show="tab === 'pory-roku'" x-cloak class="flex flex-col gap-6">
+    {{-- Trofea pór roku (27.12.2026): stan każdej pory roku i ręczne rozliczenie (bez konsoli na serwerze) --}}
+    <x-ui.card class="space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="space-y-1">
+                <x-ui.heading size="lg">{{ __('Seasons of the year trophies') }}</x-ui.heading>
+                <x-ui.text>{{ __('The most points for the tips in a season of the year. Settling awards the trophies of the seasons that ended, posts them in the game news and notifies the winners (push and e-mail). The schedule does it every night at 0:30.') }}</x-ui.text>
+            </div>
+            @can(\App\Enums\Permission::SeasonEdit->value)
+                <x-ui.btn variant="primary" icon="arrow-path" wire:click="settleYearSeasons" wire:loading.attr="disabled">{{ __('Settle seasons of the year') }}</x-ui.btn>
+            @endcan
+        </div>
+        @if ($this->yearSeasons === [])
+            <x-ui.text>{{ __('No settled matchdays yet.') }}</x-ui.text>
+        @else
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="text-left text-[11px] font-bold uppercase tracking-wider text-ui-muted">
+                        <tr>
+                            <th class="py-2 pe-3">{{ __('Season of the year') }}</th>
+                            <th class="px-3 py-2 text-end">{{ __('Matchdays') }}</th>
+                            <th class="px-3 py-2">{{ __('Leader / winner') }}</th>
+                            <th class="px-3 py-2">{{ __('Status') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (array_reverse($this->yearSeasons) as $row)
+                            <tr class="border-t border-ui-line" wire:key="year-season-{{ $loop->index }}">
+                                <td class="py-2 pe-3 font-semibold">{{ $row['period'] }}</td>
+                                <td class="px-3 py-2 text-end tabular-nums">{{ $row['matchdays'] }}</td>
+                                <td class="px-3 py-2">{{ $row['winners'] }}</td>
+                                <td class="px-3 py-2">
+                                    @if (! $row['ended'])
+                                        <span class="text-ui-muted">{{ __('In progress') }}</span>
+                                    @elseif ($row['saved'])
+                                        <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ __('Trophy awarded') }}</span>
+                                    @elseif ($row['winners'] === '–')
+                                        <span class="text-ui-muted">{{ __('No winner') }}</span>
+                                    @else
+                                        <span class="font-semibold text-amber-600 dark:text-amber-400">{{ __('Waiting for settling') }}</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </x-ui.card>
+    </div>
+
+    <div x-show="tab === 'punktacja'" x-cloak class="flex flex-col gap-6">
     {{-- Punktacja --}}
     <x-ui.card class="space-y-6">
         <div class="space-y-1">
@@ -401,7 +488,9 @@ new class extends Component {
             </div>
         @endcan
     </x-ui.card>
+    </div>
 
+    <div x-show="tab === 'trofea'" x-cloak class="flex flex-col gap-6">
     {{-- Ikony trofeów (wyszukiwarka po nazwie po stronie przeglądarki) --}}
     <x-ui.card class="space-y-4" x-data="{ tq: '' }">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -476,7 +565,9 @@ new class extends Component {
             </div>
         @endcan
     </x-ui.card>
+    </div>
 
+    <div x-show="tab === 'gablota'" x-cloak class="flex flex-col gap-6">
     {{-- Gablota (16.12.2026, wcześniej osobna strona): trofeum zastępcze i podgląd gabloty w trzech stanach na telefonie
          i komputerze, z wielkościami pucharów z formularza powyżej (przed zapisem). --}}
     @php($cabStates = $this->cabinetStates())
@@ -548,6 +639,7 @@ new class extends Component {
                 @endforeach
             </div>
         </x-ui.card>
+    </div>
     </div>
 
     <x-ui.modal name="confirm-recalculate" class="w-full md:w-[28rem]">

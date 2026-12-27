@@ -5341,5 +5341,14 @@
     "The :trophy trophy is already in your trophy cabinet.": "Trofeum :trophy jest już w Twojej gablocie.",
     "See your trophy cabinet": "Zobacz swoją gablotę",
     "Four seasons": "Cztery pory roku",
-    "Different seasons of the year trophies (Spring Bud, Summer Sun, Golden Leaf, Winter Crystal)": "Różne trofea pór roku (Wiosenny Pąk, Letnie Słońce, Złoty Liść, Zimowy Kryształ)"
+    "Different seasons of the year trophies (Spring Bud, Summer Sun, Golden Leaf, Winter Crystal)": "Różne trofea pór roku (Wiosenny Pąk, Letnie Słońce, Złoty Liść, Zimowy Kryształ)",
+    "Seasons of the year settled.": "Pory roku rozliczone.",
+    "Seasons of the year trophies": "Trofea pór roku",
+    "The most points for the tips in a season of the year. Settling awards the trophies of the seasons that ended, posts them in the game news and notifies the winners (push and e-mail). The schedule does it every night at 0:30.": "Najwięcej punktów za typy w porze roku. Rozliczenie przyznaje trofea za zakończone pory roku, dodaje wpis w aktualnościach i powiadamia zdobywców (push i e-mail). Harmonogram robi to co noc o 0:30.",
+    "Settle seasons of the year": "Rozlicz pory roku",
+    "Season of the year": "Pora roku",
+    "Leader / winner": "Lider / zdobywca",
+    "Trophy awarded": "Trofeum przyznane",
+    "No winner": "Bez zdobywcy",
+    "Waiting for settling": "Czeka na rozliczenie"
 }
