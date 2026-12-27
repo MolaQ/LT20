@@ -9,6 +9,7 @@ use App\Models\Matchday;
 use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\SystemEvent;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -269,7 +270,8 @@ final class YearSeasons
         $awards = HallOfFameAward::with('user')->whereIn('trophy', array_values(self::TROPHIES))->whereNotNull('user_id')->orderBy('id')->get();
         foreach ($awards as $award) {
             [$season, $year] = array_pad(explode(' ', (string) ($award->meta['period'] ?? '')), 2, null);
-            if (! isset(self::START_MONTH[$season]) || $year === null || ! $award->user) {
+            $user = $award->user;
+            if (! isset(self::START_MONTH[$season]) || $year === null || ! $user instanceof User) {
                 continue;
             }
             $key = $season.' '.$year;
@@ -279,7 +281,7 @@ final class YearSeasons
             }
             $out[$key]['winners'][] = [
                 'user_id' => (int) $award->user_id,
-                'name' => (string) ($award->user->team_name ?: $award->user->name),
+                'name' => (string) ($user->team_name ?: $user->name),
                 'points' => (int) ($award->meta['points'] ?? 0), 'exact' => (int) ($award->meta['exact'] ?? 0),
                 'diff' => (int) ($award->meta['diff'] ?? 0), 'tips' => (int) ($award->meta['tips'] ?? 0),
             ];
@@ -287,7 +289,7 @@ final class YearSeasons
 
         usort($out, fn (array $a, array $b) => $b['period']['start'] <=> $a['period']['start']);
 
-        return array_values($out);
+        return $out;
     }
 
     /**
