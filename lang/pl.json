@@ -5408,7 +5408,7 @@
     "Walkover": "Walkower",
     "No match": "Bez meczu",
     "To be played": "Do rozegrania",
-    "A fan flag in Lech colours travels between teams. Every matchday the holder defends it in one drawn match: a win or a draw keeps it, a defeat hands it to the rival.": "Kibicowska fana w barwach Lecha wędruje między drużynami. W każdej kolejce posiadacz broni jej w jednym wylosowanym meczu: wygrana albo remis to obrona, porażka oddaje proporzec rywalowi.",
+    "A fan flag in Lech colours travels between teams. Every matchday the holder defends it in one drawn match: a win or a draw keeps it, a defeat hands it to the rival.": "Kibicowska fana w barwach :club_gen wędruje między drużynami. W każdej kolejce posiadacz broni jej w jednym wylosowanym meczu: wygrana albo remis to obrona, porażka oddaje proporzec rywalowi.",
     "Holds the pennant now": "Teraz ma proporzec",
     "Since matchday :number": "Od :number. kolejki",
     ":count matchday in this season|:count matchdays in this season": ":count kolejka w tym sezonie|:count kolejki w tym sezonie|:count kolejek w tym sezonie",
