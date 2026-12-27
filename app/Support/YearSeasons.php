@@ -328,6 +328,42 @@ final class YearSeasons
         return count($done);
     }
 
+    /**
+     * Stan wszystkich pór roku od pierwszej rozegranej kolejki (polecenie „trophies:year-seasons --report”): pora, liczba
+     * rozegranych kolejek, czy się skończyła, zdobywcy z klasyfikacji i czy trofeum jest zapisane w Hall of Fame.
+     *
+     * @return list<array{period: string, matchdays: int, ended: bool, winners: string, saved: bool}>
+     */
+    public static function report(?CarbonInterface $now = null): array
+    {
+        $now = CarbonImmutable::instance($now ?? now());
+        $first = Matchday::whereNotNull('season_id')->where('status', MatchdayStatus::Played)->whereNotNull('kickoff_at')->min('kickoff_at');
+        if ($first === null) {
+            return [];
+        }
+
+        $saved = collect(self::honours())->keyBy(fn (array $h) => self::periodKey($h['period']));
+        $out = [];
+        $period = self::periodAt(CarbonImmutable::parse((string) $first, config('app.timezone')));
+        while ($period['start']->lessThanOrEqualTo($now)) {
+            $matchdays = Matchday::whereNotNull('season_id')->where('status', MatchdayStatus::Played)
+                ->where('kickoff_at', '>=', $period['start'])->where('kickoff_at', '<', $period['end'])->count();
+            $names = User::whereIn('id', array_column(self::winners($period), 'user_id'))->get()
+                ->map(fn (User $u) => (string) ($u->team_name ?: $u->name))->implode(', ');
+            $points = self::winners($period)[0]['points'] ?? null;
+            $out[] = [
+                'period' => self::labels()[$period['trophy']].' · '.self::periodLabel($period),
+                'matchdays' => $matchdays,
+                'ended' => $period['end']->lessThanOrEqualTo($now),
+                'winners' => $names === '' ? '–' : $names.' ('.$points.' pkt)',
+                'saved' => $saved->has(self::periodKey($period)),
+            ];
+            $period = self::periodAt($period['end']);
+        }
+
+        return $out;
+    }
+
     /** Wpis w aktualnościach: „:team zdobywa trofeum :trophy (:period)”. */
     public const FEED_MESSAGE = ':team won the :trophy trophy (:period)';
 

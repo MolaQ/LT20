@@ -52,8 +52,12 @@ Schedule::command('squad:return-due')->hourly()->withoutOverlapping();
 
 // Trofea pór roku (25.12.2026): po końcu pory roku przelicza Hall of Fame sezonu jej ostatniej kolejki, jeśli trofeum
 // nie zostało jeszcze zapisane (np. pora skończyła się już po zakończeniu sezonu albo w przerwie między kolejkami).
-Artisan::command('trophies:year-seasons', function () {
+Artisan::command('trophies:year-seasons {--report : Show every season of the year with its matchdays and winners}', function () {
     $this->info('Seasons recalculated: '.YearSeasons::settleEnded());
+    if ($this->option('report')) {
+        $this->table(['Season of the year', 'Matchdays', 'Ended', 'Leader / winner', 'In Hall of Fame'],
+            array_map(fn (array $r) => [$r['period'], $r['matchdays'], $r['ended'] ? 'yes' : 'no', $r['winners'], $r['saved'] ? 'yes' : 'no'], YearSeasons::report()));
+    }
 })->purpose('Award the seasons of the year trophies after a season of the year ends');
 
 Schedule::command('trophies:year-seasons')->dailyAt('00:30')->withoutOverlapping();
