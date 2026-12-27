@@ -5358,5 +5358,22 @@
     "Top of :period": "Czołówka: :period",
     ":points pts (exact: :exact, differences: :diff)": ":points pkt (dokładne: :exact, różnice: :diff)",
     "Every season of the year has its own trophy and is counted from zero: only the points for the tip (0–3 per match) count. On a tie more exact scores win, then more correct goal differences.": "Każda pora roku ma własne trofeum i liczy się od zera: liczą się tylko punkty za typ (0–3 za mecz). Przy remisie decyduje więcej dokładnych wyników, potem więcej trafionych różnic bramek.",
-    "The race for the :trophy is on: see the table": "Trwa walka o :trophy: zobacz tabelę"
+    "The race for the :trophy is on: see the table": "Trwa walka o :trophy: zobacz tabelę",
+    "The most points for the tip (0–3 per match: outcome, goal difference, exact score) in the matches of :period (:months). Every season of the year is counted from zero. On a tie more exact scores win, then more goal differences, then fewer tips; if still level, everyone tied gets the trophy. Players only, without bots. The trophy goes to the trophy cabinet when the season of the year ends, without Hall of Fame points.": "Najwięcej punktów za typy w meczach pory roku: :period (:months). Dokładny wynik to 3 pkt, trafiona różnica bramek 2 pkt, samo rozstrzygnięcie 1 pkt. Każda pora roku liczy się od zera. Przy remisie wygrywa więcej dokładnych wyników, potem więcej różnic bramek, potem mniej typów, a jeśli dalej jest remis, trofeum dostają wszyscy ex aequo. Tylko gracze, bez botów. Trofeum trafia do gabloty po końcu pory roku, bez punktów Hall of Fame.",
+    "Every season of the year has its own trophy and is counted from zero: only the points for the tip (0–3 per match) count. On a tie more exact scores win, then more goal differences, then fewer tips; if still level, everyone tied gets the trophy.": "Każda pora roku ma własne trofeum i liczy się od zera: liczą się tylko punkty za typ (dokładny wynik 3, różnica bramek 2, rozstrzygnięcie 1). Przy remisie wygrywa więcej dokładnych wyników, potem więcej różnic bramek, potem mniej typów, a jeśli dalej jest remis, trofeum dostają wszyscy ex aequo.",
+    ":team: :points pts in :tips tips: exact score (3 pts) :exact, goal difference (2 pts) :diff, outcome (1 pt) :outcome.": ":team: :points pkt w :tips typach: dokładny wynik (3 pkt) :exact, różnica bramek (2 pkt) :diff, rozstrzygnięcie (1 pkt) :outcome.",
+    ":points pts in :tips tips (3 pts × :exact, 2 pts × :diff, 1 pt × :outcome)": ":points pkt w :tips typach (3 pkt × :exact, 2 pkt × :diff, 1 pkt × :outcome)",
+    "Settled tips in this season of the year. On a tie more exact scores win, then more goal differences, then fewer tips.": "Rozliczone typy w tej porze roku. Przy remisie wygrywa więcej dokładnych wyników, potem więcej różnic bramek, potem mniej typów.",
+    "Exact · 3": "Dokładne · 3",
+    "Exact scores, 3 pts each": "Dokładne wyniki, po 3 pkt",
+    "Diff. · 2": "Różnica · 2",
+    "Correct goal differences (not exact), 2 pts each": "Trafiona różnica bramek (bez dokładnego wyniku), po 2 pkt",
+    "Outcome · 1": "Rozstrz. · 1",
+    "Only the outcome right, 1 pt each": "Tylko trafione rozstrzygnięcie, po 1 pkt",
+    ":tips tips · 3×:exact 2×:diff 1×:outcome": ":tips typów · 3×:exact 2×:diff 1×:outcome",
+    ":points pts in :tips tips": ":points pkt w :tips typach",
+    "Best tipster of the spring": "Najlepszy typer wiosny",
+    "Best tipster of the summer": "Najlepszy typer lata",
+    "Best tipster of the autumn": "Najlepszy typer jesieni",
+    "Best tipster of the winter": "Najlepszy typer zimy"
 }

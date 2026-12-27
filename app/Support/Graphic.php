@@ -180,6 +180,84 @@ final class Graphic
     }
 
     /**
+     * Obrazek z pliku wpisany w prostokąt x, y, w, h bez przycinania (wyśrodkowany). $knockout usuwa jasne tło
+     * połączone z brzegami (np. białe tło grafiki trofeum), żeby obrazek leżał na granacie okładki.
+     */
+    public function picture(string $path, int $x, int $y, int $w, int $h, bool $knockout = false): self
+    {
+        $source = is_file($path) ? @imagecreatefromstring((string) file_get_contents($path)) : false;
+        if ($source === false) {
+            return $this;
+        }
+        $sw = imagesx($source);
+        $sh = imagesy($source);
+        $scale = min(($w * self::SCALE) / max(1, $sw), ($h * self::SCALE) / max(1, $sh));
+        $tw = max(1, (int) round($sw * $scale));
+        $th = max(1, (int) round($sh * $scale));
+
+        $copy = imagecreatetruecolor($tw, $th);
+        if ($copy === false) {
+            return $this;
+        }
+        imagealphablending($copy, false);
+        imagesavealpha($copy, true);
+        imagefill($copy, 0, 0, (int) imagecolorallocatealpha($copy, 0, 0, 0, 127));
+        imagecopyresampled($copy, $source, 0, 0, 0, 0, $tw, $th, $sw, $sh);
+        if ($knockout) {
+            self::knockout($copy, $tw, $th);
+        }
+
+        $left = $x * self::SCALE + intdiv($w * self::SCALE - $tw, 2);
+        $top = $y * self::SCALE + intdiv($h * self::SCALE - $th, 2);
+        imagecopy($this->image, $copy, $left, $top, 0, 0, $tw, $th);
+
+        return $this;
+    }
+
+    /** Jasne piksele połączone z brzegiem obrazka stają się przezroczyste (wypełnianie od krawędzi). */
+    private static function knockout(GdImage $image, int $w, int $h): void
+    {
+        $light = function (int $px, int $py) use ($image): bool {
+            $c = imagecolorat($image, $px, $py);
+            if ((($c >> 24) & 0x7F) > 100) {
+                return true;
+            }
+
+            return min(($c >> 16) & 0xFF, ($c >> 8) & 0xFF, $c & 0xFF) >= 232;
+        };
+        $clear = (int) imagecolorallocatealpha($image, 0, 0, 0, 127);
+        $seen = [];
+        $stack = [];
+        for ($i = 0; $i < $w; $i++) {
+            $stack[] = [$i, 0];
+            $stack[] = [$i, $h - 1];
+        }
+        for ($i = 0; $i < $h; $i++) {
+            $stack[] = [0, $i];
+            $stack[] = [$w - 1, $i];
+        }
+        while ($stack !== []) {
+            [$px, $py] = array_pop($stack);
+            $key = $py * $w + $px;
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            if (! $light($px, $py)) {
+                continue;
+            }
+            imagesetpixel($image, $px, $py, $clear);
+            foreach ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [$dx, $dy]) {
+                $nx = $px + $dx;
+                $ny = $py + $dy;
+                if ($nx >= 0 && $ny >= 0 && $nx < $w && $ny < $h && ! isset($seen[$ny * $w + $nx])) {
+                    $stack[] = [$nx, $ny];
+                }
+            }
+        }
+    }
+
+    /**
      * Herb drużyny (App\Support\CrestRaster) w lewym górnym rogu x, y, szerokości $size.
      *
      * @param  array<string, mixed>  $spec

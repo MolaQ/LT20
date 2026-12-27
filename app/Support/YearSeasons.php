@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Trofea pór roku (25.12.2026): kto w danej porze roku zbierze najwięcej punktów z samych typów (0–3 za mecz: rezultat,
@@ -24,7 +25,8 @@ use Illuminate\Support\Facades\DB;
  * Złoty Liść albo Zimowy Kryształ. Pory roku to pełne miesiące: wiosna marzec–maj, lato czerwiec–sierpień,
  * jesień wrzesień–listopad, zima grudzień–luty (zima 2026 = grudzień 2026 – luty 2027). O porze decyduje data meczu
  * kolejki (kickoff_at), więc pora roku może obejmować kolejki z dwóch sezonów gry.
- * Remis: więcej dokładnych wyników, potem więcej trafionych różnic bramek, a dalej trofeum dostają wszyscy ex aequo.
+ * Remis (od 27.12.2026): mniej typów, a dalej trofeum dostają wszyscy ex aequo. Kolumny: dokładne (3 pkt), różnice (2 pkt),
+ * rozstrzygnięcia (1 pkt).
  * Tylko gracze (bez botów), trofeum do gabloty bez punktów Hall of Fame.
  * Trofeum należy do sezonu gry, w którym rozegrano ostatnią kolejkę tej pory roku (homeSeasonId), i pojawia się
  * dopiero po końcu pory roku: AwardHallOfFame dopisuje je przy przeliczeniu tego sezonu, a polecenie
@@ -42,6 +44,9 @@ final class YearSeasons
 
     /** Pierwszy miesiąc pory roku. */
     private const START_MONTH = ['spring' => 3, 'summer' => 6, 'autumn' => 9, 'winter' => 12];
+
+    /** Początek nazwy pliku rysowanej okładki artykułu (po nim artykuły rozpoznają, że okładka jest już nowa). */
+    private const COVER_NAME = 'trofeum-pory-roku';
 
     /** @return array<string, string> klucz trofeum => nazwa */
     public static function labels(): array
@@ -133,7 +138,7 @@ final class YearSeasons
             'icon' => 'calendar-days',
             'grad' => $grad,
             'short' => __('Points for the tip: :period', ['period' => self::periodLabel($period)]),
-            'rule' => __('The most points for the tip (0–3 per match: outcome, goal difference, exact score) in the matches of :period (:months). Every season of the year is counted from zero. On a tie more exact scores win, then more correct goal differences; if still level, everyone tied gets the trophy. Players only, without bots. The trophy goes to the trophy cabinet when the season of the year ends, without Hall of Fame points.', ['period' => self::periodLabel($period), 'months' => $months]),
+            'rule' => __('The most points for the tip (0–3 per match: outcome, goal difference, exact score) in the matches of :period (:months). Every season of the year is counted from zero. On a tie more exact scores win, then more goal differences, then fewer tips; if still level, everyone tied gets the trophy. Players only, without bots. The trophy goes to the trophy cabinet when the season of the year ends, without Hall of Fame points.', ['period' => self::periodLabel($period), 'months' => $months]),
             'unit' => __('Pts'),
         ];
     }
@@ -144,7 +149,7 @@ final class YearSeasons
      * pełnym remisie.
      *
      * @param  array{start: CarbonInterface, end: CarbonInterface}  $period
-     * @return list<array{user_id: int, points: int, exact: int, diff: int, tips: int, rank: int}>
+     * @return list<array{user_id: int, points: int, exact: int, diff: int, outcome: int, tips: int, rank: int}>
      */
     public static function ranking(array $period): array
     {
@@ -157,27 +162,30 @@ final class YearSeasons
             ->whereNotNull('team_scores.user_id')
             ->where('team_scores.has_tip', true)
             ->groupBy('team_scores.matchday_id', 'team_scores.user_id')
-            ->selectRaw('team_scores.user_id as user_id, max(team_scores.tip_points) as points,
-                max(case when team_scores.exact_hit then 1 else 0 end) as exact,
-                max(case when team_scores.diff_hit then 1 else 0 end) as diff')
+            ->selectRaw('team_scores.user_id as user_id, max(team_scores.tip_points) as points')
             ->get();
 
         $users = [];
         foreach ($perMatchday as $row) {
             $id = (int) $row->user_id;
-            $users[$id] ??= ['user_id' => $id, 'points' => 0, 'exact' => 0, 'diff' => 0, 'tips' => 0, 'rank' => 0];
-            $users[$id]['points'] += (int) $row->points;
-            $users[$id]['exact'] += (int) $row->exact;
-            $users[$id]['diff'] += (int) $row->diff;
+            $users[$id] ??= ['user_id' => $id, 'points' => 0, 'exact' => 0, 'diff' => 0, 'outcome' => 0, 'tips' => 0, 'rank' => 0];
+            $points = (int) $row->points;
+            $users[$id]['points'] += $points;
+            // Rozbicie punktów (27.12.2026): dokładny wynik 3, różnica bramek 2, samo rozstrzygnięcie 1, więc kolumny się sumują.
+            $part = [3 => 'exact', 2 => 'diff', 1 => 'outcome'][$points] ?? null;
+            if ($part !== null) {
+                $users[$id][$part]++;
+            }
             $users[$id]['tips']++;
         }
 
         $rows = array_values($users);
-        usort($rows, fn ($a, $b) => [$b['points'], $b['exact'], $b['diff'], $a['user_id']] <=> [$a['points'], $a['exact'], $a['diff'], $b['user_id']]);
+        // Remis (27.12.2026, MolaQ): więcej dokładnych, potem więcej różnic, potem mniej typów, dalej wspólne miejsce.
+        usort($rows, fn ($a, $b) => [$b['points'], $b['exact'], $b['diff'], $a['tips'], $a['user_id']] <=> [$a['points'], $a['exact'], $a['diff'], $b['tips'], $b['user_id']]);
 
         $previous = null;
         foreach ($rows as $i => &$row) {
-            $key = [$row['points'], $row['exact'], $row['diff']];
+            $key = [$row['points'], $row['exact'], $row['diff'], $row['tips']];
             $row['rank'] = $key === $previous ? $rows[$i - 1]['rank'] : $i + 1;
             $previous = $key;
         }
@@ -190,7 +198,7 @@ final class YearSeasons
      * Zdobywcy trofeum pory roku: wszyscy z 1. miejsca klasyfikacji, o ile mają jakiekolwiek punkty.
      *
      * @param  array{start: CarbonInterface, end: CarbonInterface}  $period
-     * @return list<array{user_id: int, points: int, exact: int, diff: int, tips: int, rank: int}>
+     * @return list<array{user_id: int, points: int, exact: int, diff: int, outcome: int, tips: int, rank: int}>
      */
     public static function winners(array $period): array
     {
@@ -244,7 +252,7 @@ final class YearSeasons
                     'team_id' => $teamId === null ? null : (int) $teamId,
                     'meta' => [
                         'period' => self::periodKey($period),
-                        'points' => $winner['points'], 'exact' => $winner['exact'], 'diff' => $winner['diff'], 'tips' => $winner['tips'],
+                        'points' => $winner['points'], 'exact' => $winner['exact'], 'diff' => $winner['diff'], 'outcome' => $winner['outcome'], 'tips' => $winner['tips'],
                     ],
                 ];
             }
@@ -266,7 +274,7 @@ final class YearSeasons
     /**
      * Zdobywcy trofeów pór roku zapisani w Hall of Fame, od najnowszej pory (sekcja na stronie nagród i grafika).
      *
-     * @return list<array{period: array{season: string, year: int, trophy: string, start: CarbonImmutable, end: CarbonImmutable}, label: string, trophy: string, name: string, winners: list<array{user_id: int, name: string, points: int, exact: int, diff: int, tips: int}>}>
+     * @return list<array{period: array{season: string, year: int, trophy: string, start: CarbonImmutable, end: CarbonImmutable}, label: string, trophy: string, name: string, winners: list<array{user_id: int, name: string, points: int, exact: int, diff: int, outcome: int, tips: int}>}>
      */
     public static function honours(): array
     {
@@ -287,7 +295,7 @@ final class YearSeasons
                 'user_id' => (int) $award->user_id,
                 'name' => (string) ($user->team_name ?: $user->name),
                 'points' => (int) ($award->meta['points'] ?? 0), 'exact' => (int) ($award->meta['exact'] ?? 0),
-                'diff' => (int) ($award->meta['diff'] ?? 0), 'tips' => (int) ($award->meta['tips'] ?? 0),
+                'diff' => (int) ($award->meta['diff'] ?? 0), 'outcome' => (int) ($award->meta['outcome'] ?? 0), 'tips' => (int) ($award->meta['tips'] ?? 0),
             ];
         }
 
@@ -335,7 +343,7 @@ final class YearSeasons
 
     /**
      * Artykuł o zdobywcy (27.12.2026): news na stronie głównej dla każdej zapisanej pory roku, raz na porę (news.kind
-     * SEASON_TROPHY i tytuł z porą roku). Okładka z ikony trofeum z panelu, jeśli jest. Pisany w głównym języku serwisu.
+     * SEASON_TROPHY i tytuł z porą roku). Okładka rysowana (granat, grafika trofeum z panelu bez białego tła). Pisany w głównym języku serwisu.
      *
      * @return int liczba nowych artykułów
      */
@@ -350,16 +358,22 @@ final class YearSeasons
                 $title = __(':trophy for :period goes to :team', ['trophy' => $honour['name'], 'period' => $honour['label'],
                     'team' => implode(', ', array_column($honour['winners'], 'name'))]);
                 $marker = self::periodKey($honour['period']);
-                $exists = News::where('kind', News::SEASON_TROPHY)->get(['body'])
-                    ->contains(fn (News $news) => str_contains((string) $news->body, 'data-season="'.$marker.'"'));
-                if ($exists) {
+                $existing = News::where('kind', News::SEASON_TROPHY)->get()
+                    ->first(fn (News $news) => str_contains((string) $news->body, 'data-season="'.$marker.'"'));
+                if ($existing) {
+                    // Stara okładka z samej ikony trofeum (przycięta, białe tło): raz na nową, rysowaną.
+                    if (! str_contains((string) $existing->cover, self::COVER_NAME) && ($cover = self::articleCover($honour))) {
+                        NewsCover::delete($existing->cover);
+                        $existing->update(['cover' => $cover]);
+                    }
+
                     continue;
                 }
                 News::create([
                     'kind' => News::SEASON_TROPHY,
                     'title' => $title,
                     'lead' => self::articleLead($honour),
-                    'cover' => self::articleCover($honour['trophy']),
+                    'cover' => self::articleCover($honour),
                     'body' => self::articleBody($honour, $marker),
                     'published_at' => now(),
                 ]);
@@ -389,15 +403,15 @@ final class YearSeasons
     /**
      * Treść: zdobywca z dokładnymi wynikami i różnicami, podium klasyfikacji pory roku, zasady i odsyłacz do wyścigu.
      *
-     * @param  array{period: array{season: string, year: int, trophy: string, start: CarbonImmutable, end: CarbonImmutable}, name: string, label: string, winners: list<array{user_id: int, name: string, points: int, exact: int, diff: int, tips: int}>}  $honour
+     * @param  array{period: array{season: string, year: int, trophy: string, start: CarbonImmutable, end: CarbonImmutable}, name: string, label: string, winners: list<array{user_id: int, name: string, points: int, exact: int, diff: int, outcome: int, tips: int}>}  $honour
      */
     private static function articleBody(array $honour, string $marker): string
     {
         $e = fn (string $text) => e($text);
         $html = '<p data-season="'.$e($marker).'">';
         foreach ($honour['winners'] as $winner) {
-            $html .= $e(__(':team: :points pts, exact scores: :exact, correct goal differences: :diff, tips: :tips.', [
-                'team' => $winner['name'], 'points' => $winner['points'], 'exact' => $winner['exact'], 'diff' => $winner['diff'], 'tips' => $winner['tips']])).' ';
+            $html .= $e(__(':team: :points pts in :tips tips: exact score (3 pts) :exact, goal difference (2 pts) :diff, outcome (1 pt) :outcome.', [
+                'team' => $winner['name'], 'points' => $winner['points'], 'exact' => $winner['exact'], 'diff' => $winner['diff'], 'outcome' => $winner['outcome'], 'tips' => $winner['tips']])).' ';
         }
         $html .= '</p>';
 
@@ -406,12 +420,12 @@ final class YearSeasons
         if ($ranking !== []) {
             $html .= '<h3>'.$e(__('Top of :period', ['period' => $honour['label']])).'</h3><ol>';
             foreach ($ranking as $row) {
-                $html .= '<li>'.$e(($names[$row['user_id']] ?? '?').' · '.__(':points pts (exact: :exact, differences: :diff)', ['points' => $row['points'], 'exact' => $row['exact'], 'diff' => $row['diff']])).'</li>';
+                $html .= '<li>'.$e(($names[$row['user_id']] ?? '?').' · '.__(':points pts in :tips tips (3 pts × :exact, 2 pts × :diff, 1 pt × :outcome)', ['points' => $row['points'], 'tips' => $row['tips'], 'exact' => $row['exact'], 'diff' => $row['diff'], 'outcome' => $row['outcome']])).'</li>';
             }
             $html .= '</ol>';
         }
 
-        $html .= '<p>'.$e(__('Every season of the year has its own trophy and is counted from zero: only the points for the tip (0–3 per match) count. On a tie more exact scores win, then more correct goal differences.')).'</p>';
+        $html .= '<p>'.$e(__('Every season of the year has its own trophy and is counted from zero: only the points for the tip (0–3 per match) count. On a tie more exact scores win, then more goal differences, then fewer tips; if still level, everyone tied gets the trophy.')).'</p>';
         $next = self::current();
         $html .= '<p><a href="'.e(route('awards', ['award_slug' => str_replace('_', '-', $next['trophy'])])).'">'
             .$e(__('The race for the :trophy is on: see the table', ['trophy' => self::labels()[$next['trophy']]])).'</a></p>';
@@ -419,19 +433,41 @@ final class YearSeasons
         return $html;
     }
 
-    /** Okładka artykułu z ikony trofeum wgranej w panelu (bez ikony brak okładki). */
-    private static function articleCover(string $trophy): ?string
+    /**
+     * Okładka artykułu rysowana na serwerze (27.12.2026): granat, nazwa trofeum, pora roku, zdobywca i grafika trofeum
+     * z panelu bez białego tła. Bez GD albo przy błędzie brak okładki.
+     *
+     * @param  array{period: array{season: string}, trophy: string, name: string, label: string, winners: list<array{name: string, points: int, tips: int}>}  $honour
+     */
+    private static function articleCover(array $honour): ?string
     {
-        $path = TrophyIcon::where('key', $trophy)->value('path');
+        if (! Graphic::available()) {
+            return null;
+        }
+        $path = TrophyIcon::where('key', $honour['trophy'])->value('path');
+        $icon = $path ? Storage::disk('public')->path((string) $path) : null;
+        $winner = $honour['winners'][0];
+        try {
+            $title = [
+                'spring' => __('Best tipster of the spring'), 'summer' => __('Best tipster of the summer'),
+                'autumn' => __('Best tipster of the autumn'), 'winter' => __('Best tipster of the winter'),
+            ][$honour['period']['season']] ?? $honour['name'];
+            $png = OgImage::seasonTrophyCover($honour['name'], $title, $honour['label'], implode(', ', array_column($honour['winners'], 'name')),
+                __(':points pts in :tips tips', ['points' => $winner['points'], 'tips' => $winner['tips']]), $icon && is_file($icon) ? $icon : null);
+        } catch (\Throwable $e) {
+            report($e);
 
-        return $path ? NewsCover::fromStored((string) $path) : null;
+            return null;
+        }
+
+        return NewsCover::fromPng($png, self::COVER_NAME);
     }
 
     /**
      * Powiadomienie zdobywcy (27.12.2026): push, jeśli go włączył, i mail na potwierdzony adres. Błąd wysyłki tylko do logów,
      * żeby nie zatrzymał ogłoszeń pozostałych pór roku.
      *
-     * @param  array{user_id: int, name: string, points: int, exact: int, diff: int, tips: int}  $winner
+     * @param  array{user_id: int, name: string, points: int, exact: int, diff: int, outcome: int, tips: int}  $winner
      * @param  array{name: string, label: string}  $honour
      */
     private static function notifyWinner(array $winner, array $honour, string $key): void
