@@ -259,6 +259,28 @@ new class extends Component {
         $this->dispatch('ui-toast', variant: 'success', text: __('Hall of Fame recalculated: :seasons seasons.', ['seasons' => $this->finishedSeasons->count()]));
     }
 
+    /**
+     * Trofea pór roku (27.12.2026): to samo co polecenie „trophies:year-seasons” (przyznanie zaległych trofeów, wpis
+     * w aktualnościach, push i mail do zdobywcy) dla serwerów bez dostępu do konsoli. Tabela niżej to YearSeasons::report.
+     */
+    public function settleYearSeasons(): void
+    {
+        $this->authorizeAbility(Permission::SeasonEdit);
+
+        $seasons = \App\Support\YearSeasons::settleEnded();
+        unset($this->summary, $this->yearSeasons);
+        Audit::log('hall_of_fame.year_seasons', null, [], ['seasons' => $seasons], __('Hall of Fame'));
+
+        $this->dispatch('ui-toast', variant: 'success', text: __('Seasons of the year settled.'));
+    }
+
+    /** @return list<array{period: string, matchdays: int, ended: bool, winners: string, saved: bool}> */
+    #[Computed]
+    public function yearSeasons(): array
+    {
+        return \App\Support\YearSeasons::report();
+    }
+
     public function openIcon(string $key): void
     {
         $this->authorizeAbility(Permission::SeasonEdit);
@@ -369,6 +391,55 @@ new class extends Component {
             @endcan
         </div>
     </x-admin-hero>
+
+    {{-- Trofea pór roku (27.12.2026): stan każdej pory roku i ręczne rozliczenie (bez konsoli na serwerze) --}}
+    <x-ui.card class="space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="space-y-1">
+                <x-ui.heading size="lg">{{ __('Seasons of the year trophies') }}</x-ui.heading>
+                <x-ui.text>{{ __('The most points for the tips in a season of the year. Settling awards the trophies of the seasons that ended, posts them in the game news and notifies the winners (push and e-mail). The schedule does it every night at 0:30.') }}</x-ui.text>
+            </div>
+            @can(\App\Enums\Permission::SeasonEdit->value)
+                <x-ui.btn variant="primary" icon="arrow-path" wire:click="settleYearSeasons" wire:loading.attr="disabled">{{ __('Settle seasons of the year') }}</x-ui.btn>
+            @endcan
+        </div>
+        @if ($this->yearSeasons === [])
+            <x-ui.text>{{ __('No settled matchdays yet.') }}</x-ui.text>
+        @else
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="text-left text-[11px] font-bold uppercase tracking-wider text-ui-muted">
+                        <tr>
+                            <th class="py-2 pe-3">{{ __('Season of the year') }}</th>
+                            <th class="px-3 py-2 text-end">{{ __('Matchdays') }}</th>
+                            <th class="px-3 py-2">{{ __('Leader / winner') }}</th>
+                            <th class="px-3 py-2">{{ __('Status') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (array_reverse($this->yearSeasons) as $row)
+                            <tr class="border-t border-ui-line" wire:key="year-season-{{ $loop->index }}">
+                                <td class="py-2 pe-3 font-semibold">{{ $row['period'] }}</td>
+                                <td class="px-3 py-2 text-end tabular-nums">{{ $row['matchdays'] }}</td>
+                                <td class="px-3 py-2">{{ $row['winners'] }}</td>
+                                <td class="px-3 py-2">
+                                    @if (! $row['ended'])
+                                        <span class="text-ui-muted">{{ __('In progress') }}</span>
+                                    @elseif ($row['saved'])
+                                        <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ __('Trophy awarded') }}</span>
+                                    @elseif ($row['winners'] === '–')
+                                        <span class="text-ui-muted">{{ __('No winner') }}</span>
+                                    @else
+                                        <span class="font-semibold text-amber-600 dark:text-amber-400">{{ __('Waiting for settling') }}</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </x-ui.card>
 
     {{-- Punktacja --}}
     <x-ui.card class="space-y-6">
