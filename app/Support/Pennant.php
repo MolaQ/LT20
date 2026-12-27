@@ -278,11 +278,6 @@ final class Pennant
         $competitions = Competition::where('season_id', $season->id)->get(['id', 'type'])->keyBy('id');
         /** @var array<int, int> $entryTeam wpis w rozgrywkach => miejsce na liście */
         $entryTeam = CompetitionEntry::whereIn('competition_id', $competitions->keys())->pluck('season_team_id', 'id')->map(fn ($v) => (int) $v)->all();
-        /** @var array<int, list<int>> $teamEntries */
-        $teamEntries = [];
-        foreach ($entryTeam as $entryId => $teamId) {
-            $teamEntries[$teamId][] = (int) $entryId;
-        }
         $teams = SeasonTeam::where('season_id', $season->id)->get(['id', 'user_id'])->keyBy('id');
         $previous = [];
         $rows = [];
@@ -304,7 +299,7 @@ final class Pennant
                 ? ($owners[$teamId] ? (int) $owners[$teamId] : null)
                 : (($u = $teams[$teamId]->user_id ?? null) ? (int) $u : null);
 
-            $entries = $teamEntries[$holderTeam] ?? [];
+            $entries = array_map('intval', array_keys($entryTeam, $holderTeam, true));
             $fixtures = $entries === [] ? collect() : Fixture::whereIn('competition_id', $competitions->keys())
                 ->where('round', $matchday->number)
                 ->where(fn ($q) => $q->whereIn('home_entry_id', $entries)->orWhereIn('away_entry_id', $entries))
