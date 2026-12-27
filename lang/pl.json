@@ -5333,5 +5333,11 @@
     "Seasons of the year winners": "Zdobywcy pór roku",
     "Trophy winner|Trophy winners": "Zdobywca trofeum|Zdobywcy trofeum",
     ":exact exact, :diff differences": "dokładne: :exact, różnice: :diff",
-    ":team won the :trophy trophy (:period)": ":team zdobywa trofeum :trophy (:period)"
+    ":team won the :trophy trophy (:period)": ":team zdobywa trofeum :trophy (:period)",
+    "You won the :trophy trophy!": "Zdobywasz trofeum :trophy!",
+    "The most points for your tips in :period: :points pts. The trophy is in your trophy cabinet.": "Najwięcej punktów za typy w porze roku: :period, :points pkt. Trofeum jest już w Twojej gablocie.",
+    "Congratulations!": "Gratulacje!",
+    "You scored the most points for your tips in :period: :points pts (exact scores: :exact, correct goal differences: :diff).": "Zdobyłeś najwięcej punktów za typy w porze roku: :period, :points pkt (dokładne wyniki: :exact, trafione różnice bramek: :diff).",
+    "The :trophy trophy is already in your trophy cabinet.": "Trofeum :trophy jest już w Twojej gablocie.",
+    "See your trophy cabinet": "Zobacz swoją gablotę"
 }

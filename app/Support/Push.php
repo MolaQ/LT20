@@ -293,6 +293,24 @@ final class Push
         ));
     }
 
+    /** Trofeum pory roku (27.12.2026): zdobywca dostaje sygnał z linkiem do swojej gabloty (YearSeasons::announce). */
+    public static function seasonTrophy(User $user, string $trophy, string $period, int $points, string $key): int
+    {
+        if (! self::enabled() || ! $user->pushSubscriptions()->exists()) {
+            return 0;
+        }
+
+        return self::send(collect([$user]), fn () => new PushMessage(
+            'You won the :trophy trophy!',
+            'The most points for your tips in :period: :points pts. The trophy is in your trophy cabinet.',
+            route('team.show', ['user' => $user->id]),
+            'season-trophy-'.str_replace(' ', '-', $key),
+            ['trophy' => $trophy],
+            ['period' => $period, 'points' => $points],
+            $user->id,
+        ));
+    }
+
     /**
      * Gracze z listy sezonu kolejki, z subskrypcją push.
      *
