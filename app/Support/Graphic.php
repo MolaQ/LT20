@@ -225,34 +225,51 @@ final class Graphic
 
             return min(($c >> 16) & 0xFF, ($c >> 8) & 0xFF, $c & 0xFF) >= 232;
         };
+        // Grafika z przezroczystym tłem (wszystkie rogi przezroczyste) nie potrzebuje wycinania.
+        $transparent = fn (int $px, int $py): bool => ((imagecolorat($image, $px, $py) >> 24) & 0x7F) > 100;
+        if ($transparent(0, 0) && $transparent($w - 1, 0) && $transparent(0, $h - 1) && $transparent($w - 1, $h - 1)) {
+            return;
+        }
+
+        // 28.12.2026: odwiedzone piksele w jednym napisie (bajt na piksel), a na stosie pojedyncze liczby, każdy piksel
+        // najwyżej raz. Tablice par [x, y] dla dużej grafiki (np. 1254 × 1254) zjadały ponad 128 MB pamięci.
         $clear = (int) imagecolorallocatealpha($image, 0, 0, 0, 127);
-        $seen = [];
+        $seen = str_repeat("\0", $w * $h);
         $stack = [];
+        $push = function (int $px, int $py) use (&$seen, &$stack, $w): void {
+            $key = $py * $w + $px;
+            if ($seen[$key] === "\0") {
+                $seen[$key] = "\1";
+                $stack[] = $key;
+            }
+        };
         for ($i = 0; $i < $w; $i++) {
-            $stack[] = [$i, 0];
-            $stack[] = [$i, $h - 1];
+            $push($i, 0);
+            $push($i, $h - 1);
         }
         for ($i = 0; $i < $h; $i++) {
-            $stack[] = [0, $i];
-            $stack[] = [$w - 1, $i];
+            $push(0, $i);
+            $push($w - 1, $i);
         }
         while ($stack !== []) {
-            [$px, $py] = array_pop($stack);
-            $key = $py * $w + $px;
-            if (isset($seen[$key])) {
-                continue;
-            }
-            $seen[$key] = true;
+            $key = array_pop($stack);
+            $px = $key % $w;
+            $py = intdiv($key, $w);
             if (! $light($px, $py)) {
                 continue;
             }
             imagesetpixel($image, $px, $py, $clear);
-            foreach ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [$dx, $dy]) {
-                $nx = $px + $dx;
-                $ny = $py + $dy;
-                if ($nx >= 0 && $ny >= 0 && $nx < $w && $ny < $h && ! isset($seen[$ny * $w + $nx])) {
-                    $stack[] = [$nx, $ny];
-                }
+            if ($px + 1 < $w) {
+                $push($px + 1, $py);
+            }
+            if ($px > 0) {
+                $push($px - 1, $py);
+            }
+            if ($py + 1 < $h) {
+                $push($px, $py + 1);
+            }
+            if ($py > 0) {
+                $push($px, $py - 1);
             }
         }
     }
