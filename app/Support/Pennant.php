@@ -652,9 +652,11 @@ final class Pennant
         foreach ($rows as $row) {
             $fixture = $row->fixture_id ? $fixtures->get((int) $row->fixture_id) : null;
             $competition = $fixture?->competition;
+            $competition = $competition instanceof Competition ? $competition : null;
             $goals = [null, null];
             if ($fixture !== null && $fixture->isPlayed()) {
-                $holderHome = (int) $fixture->home?->season_team_id === (int) $row->holder_team_id;
+                $home = $fixture->home;
+                $holderHome = $home instanceof CompetitionEntry && (int) $home->season_team_id === (int) $row->holder_team_id;
                 $goals = $holderHome ? [$fixture->home_goals, $fixture->away_goals] : [$fixture->away_goals, $fixture->home_goals];
             }
             $out[] = [
