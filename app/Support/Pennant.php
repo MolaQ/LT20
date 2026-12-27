@@ -300,7 +300,7 @@ final class Pennant
                 : (($u = $teams[$teamId]->user_id ?? null) ? (int) $u : null);
 
             $entries = array_map('intval', array_keys($entryTeam, $holderTeam, true));
-            $fixtures = $entries === [] ? collect() : Fixture::whereIn('competition_id', $competitions->keys())
+            $fixtures = Fixture::whereIn('competition_id', $competitions->keys())
                 ->where('round', $matchday->number)
                 ->where(fn ($q) => $q->whereIn('home_entry_id', $entries)->orWhereIn('away_entry_id', $entries))
                 ->orderBy('id')
