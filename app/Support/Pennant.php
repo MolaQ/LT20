@@ -27,7 +27,7 @@ use Throwable;
  *    z sezonu na sezon). W 1. kolejce sezonu broni go w meczu ligowym, jeśli gra w lidze z człowiekiem.
  *  - Każda kolejka: losujemy jeden mecz posiadacza z tej kolejki ze wszystkich rozgrywek (liga, puchary, Liga Legend),
  *    bez meczów z botami i bez wolnego losu, z wagami rozgrywek z panelu (domyślnie puchary europejskie i Liga Legend
- *    ×2). Losowanie jest powtarzalne (ziarno: sezon, kolejka, posiadacz, mecz Lecha w kolejce) i zapisane, więc
+ *    ×2). W Lidze Legend tylko mecz z rywalem bezpośrednio niżej w tabeli, ostatni gra z liderem. Losowanie jest powtarzalne (ziarno: sezon, kolejka, posiadacz, mecz Lecha w kolejce) i zapisane, więc
  *    przeliczenie wstecz nie zmienia meczów rozegranych kolejek. Zmiana w kalendarzu gry (inny mecz Lecha w kolejce)
  *    losuje mecz najbliższej kolejki od nowa. Bez meczu z człowiekiem: kolejka bez obrony (rest).
  *  - Wygrana albo remis = obrona (defended), porażka = proporzec bierze zwycięzca (captured). W pucharze rozstrzygniętym
@@ -328,6 +328,29 @@ final class Pennant
                     continue;
                 }
                 $candidates[] = ['fixture' => $fixture, 'mine' => (int) ($mine ? $fixture->home_entry_id : $fixture->away_entry_id), 'rival_entry' => $rivalEntry, 'rival_team' => $rivalTeam, 'rival_user' => $rivalUser];
+            }
+            // Liga Legend (MolaQ, 27.12.2026): tylko mecz z rywalem bezpośrednio niżej w tabeli (1-2, 4-5, 8-9).
+            // Gospodarz to zespół wyżej, pary idą w kolejności 1-2, 2-3, …, (N-1)-N, 1-N (LegendsLeague::pairs),
+            // więc bierzemy pierwszy mecz, w którym posiadacz jest gospodarzem (lider: z 2., nie z ostatnim).
+            // Ostatni w tabeli nie jest nigdzie gospodarzem: gra o proporzec z liderem (mecz 1-N, ostatni w kolejności).
+            $legendIds = [];
+            $legendHome = [];
+            foreach ($candidates as $i => $c) {
+                if (($competitions[$c['fixture']->competition_id]->type ?? null) === CompetitionType::Legends) {
+                    $legendIds[$i] = (int) $c['fixture']->id;
+                    if ($c['mine'] === (int) $c['fixture']->home_entry_id) {
+                        $legendHome[$i] = (int) $c['fixture']->id;
+                    }
+                }
+            }
+            if (count($legendIds) > 1) {
+                $keep = $legendHome !== [] ? array_search(min($legendHome), $legendHome, true) : array_search(max($legendIds), $legendIds, true);
+                foreach (array_keys($legendIds) as $i) {
+                    if ($i !== $keep) {
+                        unset($candidates[$i]);
+                    }
+                }
+                $candidates = array_values($candidates);
             }
             // 1. kolejka sezonu: mecz ligowy, jeśli posiadacz gra w lidze z człowiekiem.
             if ($first) {
