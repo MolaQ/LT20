@@ -153,9 +153,36 @@ final class Pennant
     /** Czy to mecz o proporzec (wylosowany mecz posiadacza w najbliższej kolejce)? */
     public static function isStake(?int $fixtureId): bool
     {
-        $stake = self::state()['stake_fixture_id'] ?? null;
+        // Od 27.12.2026 krata zostaje też na rozegranych meczach o proporzec (obroniony albo przejęty), nie tylko na najbliższym.
+        return $fixtureId !== null && isset(self::stakes()[$fixtureId]);
+    }
 
-        return $fixtureId !== null && $stake !== null && $fixtureId === $stake;
+    /** @var array<int, true>|null */
+    private static ?array $stakes = null;
+
+    /**
+     * Id meczów o proporzec ze wszystkich sezonów: rozegrane (obrona albo przejęcie) i najbliższy do rozegrania.
+     *
+     * @return array<int, true>
+     */
+    private static function stakes(): array
+    {
+        if (self::$stakes === null) {
+            self::$stakes = [];
+            if (self::state() !== null) {
+                try {
+                    /** @var list<int> $ids */
+                    $ids = Cache::remember(self::CACHE.'.stakes', 600, fn () => DB::table('pennant_rounds')
+                        ->whereIn('outcome', [self::PENDING, self::DEFENDED, self::CAPTURED])->whereNotNull('fixture_id')
+                        ->pluck('fixture_id')->map(fn ($id) => (int) $id)->values()->all());
+                    self::$stakes = array_fill_keys($ids, true);
+                } catch (Throwable $e) {
+                    report($e);
+                }
+            }
+        }
+
+        return self::$stakes;
     }
 
     /** Klasa CSS meczu o proporzec (krata w tle) albo pusty tekst. */
@@ -269,6 +296,9 @@ final class Pennant
         } finally {
             $lock->release();
         }
+        Cache::forget(self::CACHE.'.stakes');
+        self::$stakes = null;
+        self::$days = null;
 
         if ($flush) {
             self::forget();
@@ -281,7 +311,10 @@ final class Pennant
     public static function forget(): void
     {
         Cache::forget(self::CACHE);
+        Cache::forget(self::CACHE.'.stakes');
         self::$state = null;
+        self::$stakes = null;
+        self::$days = null;
         PageCache::flush();
     }
 
@@ -594,6 +627,82 @@ final class Pennant
     }
 
     /* ------------------------------------------------------------------
+     | Mecze o proporzec: karta na stronie głównej i historia na stronie proporca
+     * ----------------------------------------------------------------*/
+
+    /**
+     * Mecze o proporzec sezonu z drużynami, rozgrywkami i wynikiem, od 1. kolejki (strona „Niebieski proporzec”).
+     * Posiadacz zawsze po lewej (holder), pretendent po prawej (rival).
+     *
+     * @return list<array{number: int, outcome: string, fixture_id: int|null, competition: string, key: string|null,
+     *     holder: SeasonTeam|null, rival: SeasonTeam|null, new_holder: SeasonTeam|null, holder_goals: int|null, rival_goals: int|null,
+     *     holder_user: int|null, rival_user: int|null, played_at: string|null, decided_by_time: bool}>
+     */
+    public static function matches(int $seasonId): array
+    {
+        if (! self::enabled() || ! Schema::hasTable('pennant_rounds')) {
+            return [];
+        }
+        $rows = self::history($seasonId);
+        $teamIds = $rows->flatMap(fn ($r) => [$r->holder_team_id, $r->challenger_team_id, $r->new_holder_team_id])->filter()->unique()->values();
+        $teams = SeasonTeam::with(['user', 'bot'])->whereIn('id', $teamIds)->get()->keyBy('id');
+        $fixtures = Fixture::with(['competition', 'home', 'away'])->whereIn('id', $rows->pluck('fixture_id')->filter()->all())->get()->keyBy('id');
+
+        $out = [];
+        foreach ($rows as $row) {
+            $fixture = $row->fixture_id ? $fixtures->get((int) $row->fixture_id) : null;
+            $competition = $fixture?->competition;
+            $competition = $competition instanceof Competition ? $competition : null;
+            $goals = [null, null];
+            if ($fixture !== null && $fixture->isPlayed()) {
+                $home = $fixture->home;
+                $holderHome = $home instanceof CompetitionEntry && (int) $home->season_team_id === (int) $row->holder_team_id;
+                $goals = $holderHome ? [$fixture->home_goals, $fixture->away_goals] : [$fixture->away_goals, $fixture->home_goals];
+            }
+            $out[] = [
+                'number' => (int) $row->number,
+                'outcome' => (string) $row->outcome,
+                'fixture_id' => $fixture !== null ? (int) $fixture->id : null,
+                'competition' => $competition !== null ? ($competition->name ?: $competition->type->label()) : '',
+                'key' => $competition?->trophyKey(),
+                'holder' => $row->holder_team_id ? $teams->get((int) $row->holder_team_id) : null,
+                'rival' => $row->challenger_team_id ? $teams->get((int) $row->challenger_team_id) : null,
+                'new_holder' => $row->new_holder_team_id ? $teams->get((int) $row->new_holder_team_id) : null,
+                'holder_goals' => $goals[0],
+                'rival_goals' => $goals[1],
+                'holder_user' => $row->holder_user_id ? (int) $row->holder_user_id : null,
+                'rival_user' => $row->challenger_user_id ? (int) $row->challenger_user_id : null,
+                'played_at' => $row->played_at ? (string) $row->played_at : null,
+                'decided_by_time' => (bool) $fixture?->decided_by_time,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Mecz o proporzec danej kolejki bieżącego sezonu do karty „Pojedynek o proporzec” na stronie głównej, albo null
+     * (moduł wyłączony, w tej kolejce nie ma meczu o proporzec).
+     *
+     * @return array{number: int, outcome: string, fixture_id: int|null, competition: string, key: string|null,
+     *     holder: SeasonTeam|null, rival: SeasonTeam|null, new_holder: SeasonTeam|null, holder_goals: int|null, rival_goals: int|null,
+     *     holder_user: int|null, rival_user: int|null, played_at: string|null, decided_by_time: bool}|null
+     */
+    public static function matchOf(Matchday $matchday): ?array
+    {
+        if (self::state() === null) {
+            return null;
+        }
+        foreach (self::matches((int) $matchday->season_id) as $match) {
+            if ($match['number'] === (int) $matchday->number) {
+                return $match['fixture_id'] !== null && $match['rival'] !== null ? $match : null;
+            }
+        }
+
+        return null;
+    }
+
+    /* ------------------------------------------------------------------
      | Gablota: trofeum przechodnie i pamiątka
      * ----------------------------------------------------------------*/
 
@@ -602,7 +711,7 @@ final class Pennant
      * a po zakończonym sezonie na stałe) z liczbą kolejek i pamiątka z liczbą dni z proporcem (także w przerwie
      * między sezonami; u obecnego posiadacza licznik rośnie). Zbanowany nie ma ani jednego, ani drugiego.
      *
-     * @return list<array{key: string, label: string, count: int, seasons: list<string>, note?: string, display: int}>
+     * @return list<array{key: string, label: string, count: int, seasons: list<string>, note?: string, display: int, hint: string, url: string}>
      */
     public static function cabinet(int $userId): array
     {
@@ -635,7 +744,8 @@ final class Pennant
             }
         }
         if ($current !== null) {
-            $item = ['key' => self::TROPHY, 'label' => $names[self::TROPHY] ?? self::TROPHY, 'count' => count($won), 'seasons' => $won, 'display' => $current['rounds']];
+            $item = ['key' => self::TROPHY, 'label' => $names[self::TROPHY] ?? self::TROPHY, 'count' => count($won), 'seasons' => $won, 'display' => $current['rounds'],
+                'hint' => __('Most matchdays with the Blue pennant in a season'), 'url' => route('pennant')];
             if ($current['active']) {
                 $item['note'] = trans_choice('Challenge trophy · :count matchday|Challenge trophy · :count matchdays', $current['rounds'], ['count' => $current['rounds']]);
             }
@@ -643,13 +753,54 @@ final class Pennant
         }
 
         // Pamiątka: dni z proporcem ze wszystkich panowań (od meczu zdobycia do meczu utraty albo do dziś).
-        $days = 0;
-        $seasons = [];
+        $held = self::daysHeld();
+        $days = $held['days'][$userId] ?? 0;
+        $live = $held['live'] === $userId;
+        if ($days > 0 || $live) {
+            $item = ['key' => self::KEEPSAKE, 'label' => $names[self::KEEPSAKE] ?? self::KEEPSAKE, 'count' => 1,
+                'seasons' => array_values($held['seasons'][$userId] ?? []), 'display' => min(999, $days),
+                'hint' => __('One day on the display for every day with the Blue pennant'), 'url' => route('pennant')];
+            if ($live) {
+                $item['note'] = __('The counter is running');
+            }
+            $items[] = $item;
+        }
+
+        return $items;
+    }
+
+    /** @var array{days: array<int, int>, seasons: array<int, array<int, string>>, live: int|null}|null */
+    private static ?array $days = null;
+
+    /**
+     * Dni z proporcem każdego gracza ze wszystkich sezonów: panowanie trwa od meczu zdobycia do meczu utraty, także
+     * w przerwie między sezonami, a obecnemu posiadaczowi liczy się do dziś (live). Zbanowani pominięci.
+     *
+     * @return array{days: array<int, int>, seasons: array<int, array<int, string>>, live: int|null}
+     */
+    public static function daysHeld(): array
+    {
+        if (self::$days !== null) {
+            return self::$days;
+        }
+        $result = ['days' => [], 'seasons' => [], 'live' => null];
+        if (! self::enabled() || ! Schema::hasTable('pennant_rounds')) {
+            return self::$days = $result;
+        }
+
+        $rows = DB::table('pennant_rounds')->join('seasons', 'seasons.id', '=', 'pennant_rounds.season_id')
+            ->orderBy('seasons.number')->orderBy('pennant_rounds.number')
+            ->get(['pennant_rounds.holder_user_id', 'pennant_rounds.new_holder_user_id', 'pennant_rounds.outcome', 'pennant_rounds.played_at', 'seasons.number as season_number']);
         $holder = null;
         $since = null;
-        $close = function (?int $who, ?string $from, ?string $to) use ($userId, &$days): void {
-            if ($who === $userId && $from !== null) {
-                $days += max(0, (int) floor((strtotime($to ?? 'now') - strtotime($from)) / 86400));
+        $close = function (?int $who, ?string $from, ?string $to) use (&$result): void {
+            if ($who !== null && $from !== null) {
+                $result['days'][$who] = ($result['days'][$who] ?? 0) + max(0, (int) floor((strtotime($to ?? 'now') - strtotime($from)) / 86400));
+            }
+        };
+        $mark = function (?int $who, int $season) use (&$result): void {
+            if ($who !== null) {
+                $result['seasons'][$who][$season] = Roman::toRoman($season);
             }
         };
         foreach ($rows as $row) {
@@ -659,29 +810,25 @@ final class Pennant
                 $holder = (int) $row->holder_user_id;
                 $since = $at;
             }
-            if ($holder === $userId) {
-                $seasons[(int) $row->season_number] = Roman::toRoman((int) $row->season_number);
-            }
+            $mark($holder, (int) $row->season_number);
             if ($row->outcome !== self::PENDING && $row->new_holder_user_id && (int) $row->new_holder_user_id !== $holder) {
                 $close($holder, $since, $at);
                 $holder = (int) $row->new_holder_user_id;
                 $since = $at;
-                if ($holder === $userId) {
-                    $seasons[(int) $row->season_number] = Roman::toRoman((int) $row->season_number);
-                }
+                $mark($holder, (int) $row->season_number);
             }
         }
-        $live = $holder === $userId;
         $close($holder, $since, null);
-        if ($days > 0 || $live) {
-            $item = ['key' => self::KEEPSAKE, 'label' => $names[self::KEEPSAKE] ?? self::KEEPSAKE, 'count' => 1, 'seasons' => array_values($seasons), 'display' => min(999, $days)];
-            if ($live) {
-                $item['note'] = __('The counter is running');
+        $result['live'] = $holder;
+        foreach (array_keys(self::bannedIds()) as $banned) {
+            unset($result['days'][$banned], $result['seasons'][$banned]);
+            if ($result['live'] === $banned) {
+                $result['live'] = null;
             }
-            $items[] = $item;
         }
+        arsort($result['days']);
 
-        return $items;
+        return self::$days = $result;
     }
 
     /**

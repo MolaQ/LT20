@@ -87,7 +87,7 @@ final class Modules
         self::CALENDAR => true, self::WHATSAPP => true, self::FAN_TIPS => true, self::SEASON_CARDS => true, self::PRIVATE_LEAGUES => false, self::PENNANT => false];
 
     /** Moduły ze stroną: moduł => nazwa trasy. Wyłączony moduł = 404 i brak linków w menu, stopce i wyszukiwarce. */
-    public const PAGES = [self::AWARDS => 'awards', self::HALL_OF_FAME => 'hall-of-fame', self::LIVE_STUDIO => 'live-studio', self::PRIVATE_LEAGUES => 'leagues'];
+    public const PAGES = [self::AWARDS => 'awards', self::HALL_OF_FAME => 'hall-of-fame', self::LIVE_STUDIO => 'live-studio', self::PRIVATE_LEAGUES => 'leagues', self::PENNANT => 'pennant'];
 
     private const CACHE = 'modules';
 

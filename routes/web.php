@@ -56,6 +56,7 @@ Route::livewire('ligi/zaproszenie/{code}', 'pages::league-invite')->where('code'
 Route::livewire('ligi/{league}', 'pages::league')->whereNumber('league')->middleware(['auth', 'verified'])->name('leagues.show');
 Route::livewire('hall-of-fame', 'pages::hall-of-fame')->name('hall-of-fame');
 Route::livewire('history/{key_slug?}', 'pages::history')->name('history');
+Route::livewire('proporzec/{season_slug?}', 'pages::pennant')->where('season_slug', 'sezon-[0-9]+')->name('pennant');
 Route::livewire('stars', 'pages::stars')->name('stars');
 // Strona zawodnika: „Gdzie gra najlepiej?”, ranking drużyn, które go wystawiają (adres: id-nazwisko).
 Route::livewire('stars/{slug}', 'pages::star-player')->where('slug', '[0-9]+(-[a-z0-9-]*)?')->middleware('canonical:slug,'.LechPlayer::class)->name('stars.player');

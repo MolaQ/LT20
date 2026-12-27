@@ -64,7 +64,7 @@ final class Sitemap
     {
         return Cache::remember('sitemap.xml', 3600, function () {
             $urls = [];
-            foreach (['home' => 'daily', 'typer' => 'weekly', 'results' => 'daily', 'awards' => 'daily', 'hall-of-fame' => 'weekly', 'history' => 'weekly', 'stars' => 'weekly',
+            foreach (['home' => 'daily', 'typer' => 'weekly', 'results' => 'daily', 'awards' => 'daily', 'hall-of-fame' => 'weekly', 'history' => 'weekly', 'pennant' => 'weekly', 'stars' => 'weekly',
                 'howto' => 'monthly', 'rules' => 'monthly', 'faq' => 'monthly', 'support' => 'monthly', 'system' => 'daily'] as $route => $freq) {
                 // Strona wyłączonego modułu (Modules::PAGES) zwraca 404, więc nie trafia do mapy.
                 $module = array_search($route, Modules::PAGES, true);

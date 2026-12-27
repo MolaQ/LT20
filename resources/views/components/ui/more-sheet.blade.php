@@ -12,6 +12,7 @@
         [route('awards'), 'sparkles', __('Race for the awards')],
         [route('hall-of-fame'), 'trophy', __('Hall of Fame')],
         [route('history'), 'clock', __('History')],
+        [route('pennant'), 'flag', __('Blue pennant')],
         [route('stars'), 'star', __('Stars')],
         [route('support'), 'heart', __('Support and premium')],
         [route('howto'), 'academic-cap', __('Guide for beginners')],

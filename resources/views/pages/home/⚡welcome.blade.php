@@ -74,6 +74,17 @@ new #[Layout('layouts::public')] class extends Component {
     }
 
     /**
+     * Pojedynek o Niebieski proporzec w tej kolejce (27.12.2026, App\Support\Pennant::matchOf), karta obok Pojedynku kolejki.
+     *
+     * @return array<string, mixed>|null
+     */
+    #[Computed]
+    public function pennantMatch(): ?array
+    {
+        return $this->matchday ? \App\Support\Pennant::matchOf($this->matchday) : null;
+    }
+
+    /**
      * Pasek meczów nad tablicą: wszystkie kolejki sezonu (1–9) w równych kafelkach, do przewijania w bok.
      * Kolejka bez wpisanego meczu (brak rywala albo godziny, albo szkic) ma wartość null i wychodzi jako wyszarzony kafelek.
      *
@@ -829,11 +840,23 @@ new #[Layout('layouts::public')] class extends Component {
             @endif
         @endif
 
-        {{-- Pojedynek kolejki (09.12.2026): hit ligowy kolejki z herbami, miejscami i wynikiem; klik otwiera okno pojedynku --}}
-        @if ($duel = $this->duel)
+        {{--
+            Pojedynek kolejki (09.12.2026): hit ligowy kolejki z herbami, miejscami i wynikiem; klik otwiera okno pojedynku.
+            Od 27.12.2026 obok niego (na telefonie pod nim) Pojedynek o Niebieski proporzec, gdy to inny mecz.
+        --}}
+        @php
+            $pennantMatch = $this->pennantMatch;
+            $duel = $this->duel;
+            if ($duel && $pennantMatch && (int) $duel['fixture_id'] === (int) $pennantMatch['fixture_id']) {
+                $duel = null;
+            }
+        @endphp
+        @if ($duel || $pennantMatch)
+        <div @class(['grid gap-4', 'lg:grid-cols-2' => $duel && $pennantMatch])>
+        @if ($duel)
             @php $duelPlayed = $duel['home_goals'] !== null && $duel['away_goals'] !== null; @endphp
             <button type="button" wire:click="$dispatch('show-duel', { id: {{ $duel['fixture_id'] }} })" title="{{ __('Match details') }}"
-                class="comp-banner {{ \App\Support\Pennant::stakeClass((int) $duel['fixture_id']) }} group relative block w-full overflow-hidden rounded-2xl px-4 py-4 text-left shadow-md transition hover:-translate-y-px hover:shadow-lg sm:px-6 sm:py-5"
+                class="comp-banner group relative block h-full w-full overflow-hidden rounded-2xl px-4 py-4 text-left shadow-md transition hover:-translate-y-px hover:shadow-lg sm:px-6 sm:py-5"
                 style="{{ \App\Support\CompetitionColors::style($duel['key']) }}">
                 {{-- Duże herby w tle po bokach, jak w kafelkach meczów (18.12.2026) --}}
                 <x-crest :user-id="$duel['home_user']" :bot="$duel['home_bot']" :size="200" class="pointer-events-none absolute -bottom-12 -left-8 -rotate-12 opacity-20 sm:-bottom-20 sm:left-[3%] sm:origin-bottom-left sm:scale-150" />
@@ -863,6 +886,11 @@ new #[Layout('layouts::public')] class extends Component {
                     @endforeach
                 </div>
             </button>
+        @endif
+        @if ($pennantMatch)
+            @include('partials.pennant-duel', ['match' => $pennantMatch, 'compact' => (bool) $duel])
+        @endif
+        </div>
         @endif
 
         {{-- Liga gracza (gość: czołówka Ekstraklasy) obok ciekawostek sezonu albo skrótu zasad przed pierwszą kolejką --}}

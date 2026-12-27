@@ -3,7 +3,8 @@
     na półprzezroczystych kafelkach (wyrównane do dołu), a ich wysokość idzie za hierarchią (HallOfFame::trophyScale):
     Liga Legend, mistrz Ekstraklasy i Liga Mistrzów największe, nagrody indywidualne najmniejsze. Wielkości (procent)
     ustawia się w panelu Hall of Fame.
-    $items: lista {key, label, count, seasons, note?, faded?}; $icons: klucz => adres ikony;
+    $items: lista {key, label, count, seasons, note?, faded?, hint?, url?} (hint: krótkie wyjaśnienie pod nazwą, url: cały kafelek
+    prowadzi do strony z zasadami, np. Niebieski proporzec od 27.12.2026); $icons: klucz => adres ikony;
     $scales: opcjonalnie klucz => procent (podgląd w panelu przed zapisem).
     Od 16.12.2026: sezony rzymskimi cyframi jako „SEZON I” albo „SEZONY: I, III”; note zamiast sezonów (np. „od zawsze”
     pod trofeum zastępczym), faded = dawniej przygaszony puchar; od 16.12.2026 trofeum zastępcze stoi w pełnych kolorach (30% krycia było słabo widoczne na telefonie).
@@ -45,7 +46,16 @@
                 @endif
             </div>
             {{-- Nazwa w polu na dwie linie, sezony przy dolnej krawędzi: kafelki w rzędzie mają równe wysokości i wyrównane napisy --}}
-            <span @class(['relative mt-1 flex min-h-[2.5rem] items-center text-sm font-semibold leading-tight'])><span class="line-clamp-2">{{ $item['label'] }}</span></span>
+            <span @class(['mt-1 flex min-h-[2.5rem] items-center text-sm font-semibold leading-tight', 'relative' => blank($item['url'] ?? null)])>
+                @if (filled($item['url'] ?? null))
+                    <a href="{{ $item['url'] }}" wire:navigate class="line-clamp-2 after:absolute after:inset-0 after:content-[''] hover:text-club">{{ $item['label'] }}</a>
+                @else
+                    <span class="line-clamp-2">{{ $item['label'] }}</span>
+                @endif
+            </span>
+            @if (filled($item['hint'] ?? null))
+                <span class="relative -mt-0.5 text-xs leading-snug text-ui-muted">{{ $item['hint'] }}</span>
+            @endif
             @if (filled($item['note'] ?? null))
                 <span class="relative mt-auto text-[11px] font-semibold uppercase tracking-wider text-ui-muted">{{ $item['note'] }}</span>
             @elseif ($seasons !== [])
