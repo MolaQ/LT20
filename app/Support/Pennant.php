@@ -924,10 +924,13 @@ final class Pennant
         return [$c1, $colors[1] ?? self::mix($c1, '#ffffff', 0.55)];
     }
 
-    /** SVG fany: siatka 6 × 4 pól odkształcana falą biegnącą. */
-    public static function flag(bool $animate = true): string
+    /**
+     * SVG fany: siatka 6 × 4 pól odkształcana falą biegnącą. $bold (28.12.2026, fana obok nazwy w tabeli): większa krata
+     * 4 × 3 i wyraźniejsze falowanie.
+     */
+    public static function flag(bool $animate = true, bool $bold = false): string
     {
-        $key = $animate ? 'a' : 's';
+        $key = ($animate ? 'a' : 's').($bold ? 'b' : '');
         if (isset(self::$svg[$key])) {
             return self::$svg[$key];
         }
@@ -939,25 +942,36 @@ final class Pennant
 
         $fw = 60;
         $fh = 40;
-        $nx = 6;
-        $ny = 4;
-        $frames = $animate ? 8 : 1;
-        $dur = '1.8s';
+        $nx = $bold ? 4 : 6;
+        $ny = $bold ? 3 : 4;
+        $sub = $bold ? 3 : 1; // odcinki krawędzi pola: przy dużej kracie fala zostaje gładka
+        $amp = $bold ? 8.5 : 5.5;
+        $frames = $animate ? ($bold ? 12 : 8) : 1;
+        $dur = $bold ? '1.5s' : '1.8s';
         $k = 2 * M_PI / ($fw * 0.95);
         $phases = [];
         for ($i = 0; $i <= $frames; $i++) {
             $phases[] = $frames === 1 ? 0.9 : $i / $frames * 2 * M_PI;
         }
 
-        $pt = function (float $x, float $y, float $ph) use ($fw, $fh, $k): string {
+        $pt = function (float $x, float $y, float $ph) use ($fw, $fh, $k, $amp): string {
             $t = $x / $fw;
             $e = $t ** 1.15;
-            $dy = 5.5 * $e * sin($k * $x - $ph) + 1.6 * $t * $t;
+            $dy = $amp * $e * sin($k * $x - $ph) + 1.6 * $t * $t;
             $dx = -2.2 * $t * (0.5 + 0.5 * cos($k * $x - $ph));
 
             return round($x + $dx, 1).' '.round($y + $dy * (0.85 + 0.3 * $y / $fh), 1);
         };
-        $quad = fn (float $x0, float $y0, float $x1, float $y1, float $ph): string => 'M'.$pt($x0, $y0, $ph).'L'.$pt($x1, $y0, $ph).'L'.$pt($x1, $y1, $ph).'L'.$pt($x0, $y1, $ph).'Z';
+        $quad = function (float $x0, float $y0, float $x1, float $y1, float $ph) use ($pt, $sub): string {
+            $top = [];
+            $bottom = [];
+            for ($s = 0; $s <= $sub; $s++) {
+                $top[] = $pt($x0 + ($x1 - $x0) * $s / $sub, $y0, $ph);
+                $bottom[] = $pt($x1 - ($x1 - $x0) * $s / $sub, $y1, $ph);
+            }
+
+            return 'M'.implode('L', $top).'L'.implode('L', $bottom).'Z';
+        };
         $path = function (callable $shape, string $attrs, string $extra = '') use ($phases, $dur, $animate): string {
             $values = array_map($shape, $phases);
             $anim = $animate ? '<animate attributeName="d" dur="'.$dur.'" repeatCount="indefinite" values="'.implode(';', $values).'"/>' : '';
@@ -995,19 +1009,19 @@ final class Pennant
             $out .= $path(fn ($ph) => $quad($x0, 0, $x1, $fh, $ph), 'fill="'.$fills[0].'" fill-opacity="'.$ops[0].'"', $extra);
         }
         // Obrys całej fany (krawędzie z punktów kolumn, żeby szły za falą).
-        $outline = function (float $ph) use ($pt, $fw, $fh, $nx): string {
+        $outline = function (float $ph) use ($pt, $fw, $fh, $nx, $sub): string {
             $top = [];
             $bottom = [];
-            for ($i = 0; $i <= $nx; $i++) {
-                $top[] = $pt($i * $fw / $nx, 0, $ph);
-                $bottom[] = $pt(($nx - $i) * $fw / $nx, $fh, $ph);
+            for ($i = 0; $i <= $nx * $sub; $i++) {
+                $top[] = $pt($i * $fw / ($nx * $sub), 0, $ph);
+                $bottom[] = $pt(($nx * $sub - $i) * $fw / ($nx * $sub), $fh, $ph);
             }
 
             return 'M'.implode('L', $top).'L'.implode('L', $bottom).'Z';
         };
         $out .= $path($outline, 'fill="none" stroke="'.$edge.'" stroke-width="'.(isset($colors[3]) ? '1.6' : '1').'"');
 
-        return self::$svg[$key] = '<svg viewBox="-3 -8 66 56" overflow="visible" aria-hidden="true">'.$out.'</svg>';
+        return self::$svg[$key] = '<svg viewBox="'.($bold ? '-3 -12 66 64' : '-3 -8 66 56').'" overflow="visible" aria-hidden="true">'.$out.'</svg>';
     }
 
     private static function mix(string $hex, string $to, float $t): string

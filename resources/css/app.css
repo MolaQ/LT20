@@ -2413,6 +2413,19 @@
 .dark .pennant-row > td.pin-cell {
     --pin-tint: color-mix(in srgb, #60a5fa 18%, transparent);
 }
+/* Fana posiadacza obok nazwy w tabeli rozgrywek (28.12.2026): sama flaga, bez napisu. */
+.pennant-name-flag {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 26px;
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3));
+}
+.pennant-name-flag svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
 .pennant-chip {
     display: inline-flex;
     flex-shrink: 0;

@@ -3,7 +3,7 @@
     albo id gracza z zestawień na tablicach (user-id, bot). Nic nie rysuje, gdy moduł herbów jest wyłączony.
     Symbol rysujemy w każdym rozmiarze, także w tabelach (płaskie symbole są czytelne od 16 px, 10.12.2026).
 --}}
-@props(['team' => null, 'size' => 24, 'spec' => null, 'userId' => null, 'bot' => false])
+@props(['team' => null, 'size' => 24, 'spec' => null, 'userId' => null, 'bot' => false, 'pennant' => true])
 @php
     $crestSpec = null;
     if (\App\Support\Crests::enabled()) {
@@ -18,7 +18,8 @@
 @php
     // Niebieski proporzec (27.12.2026, App\Support\Pennant): posiadacz ma poświatę herbu i falującą fanę w prawym dolnym rogu.
     // Herby w tle (absolute, np. przygaszone w kafelkach meczów) zostają bez oznaczenia.
-    $pennant = $crestSpec && ! str_contains((string) $attributes->get('class'), 'absolute')
+    // :pennant="false": bez fany na herbie, gdy stoi ona obok nazwy (tabela rozgrywek, 28.12.2026).
+    $pennant = $pennant && $crestSpec && ! str_contains((string) $attributes->get('class'), 'absolute')
         && \App\Support\Pennant::holds($team, $userId ? (int) $userId : null, (bool) $bot);
 @endphp
 @if ($crestSpec)
