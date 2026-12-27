@@ -599,6 +599,42 @@ final class OgImage
     }
 
     /**
+     * Okładka artykułu o zdobywcy trofeum pory roku (27.12.2026): granat jak „Nowości w grze”, po lewej nadtytuł, nazwa
+     * trofeum, pora roku i zdobywca, po prawej grafika trofeum z panelu w całości, bez białego tła.
+     */
+    public static function seasonTrophyCover(string $trophy, string $period, string $team, string $score, ?string $icon): string
+    {
+        [$w, $h] = [self::WIDTH, self::HEIGHT];
+        $g = self::canvas($w, $h, 760);
+
+        self::brand($g, 56, 44, '#ffffff', 64);
+        $g->text(56, 196, mb_strtoupper(__('Season of the year trophy')), 26, self::GOLD, 'Black');
+
+        $size = $g->fitSize($trophy, 64, 'Black', 620, 40);
+        $g->text(56, 272, $trophy, $size, '#ffffff', 'Black', maxWidth: 620);
+        $g->text(56, 318, mb_strtoupper($period), 28, '#bfdbfe', 'Black', maxWidth: 620);
+        $y = 384;
+        foreach (self::wrap($g, $team, 38, 'Black', 620, 2) as $line) {
+            $g->text(56, $y, $line, 38, self::GOLD, 'Black', maxWidth: 620);
+            $y += 44;
+        }
+        $g->text(56, $y + 4, $score, 26, '#bfdbfe', 'SemiBold', maxWidth: 620);
+
+        [$cx, $cy] = [950, 300];
+        $g->glow($cx, $cy, 230, '#fbbf24', 0.22);
+        if ($icon !== null) {
+            $g->picture($icon, $cx - 220, $cy - 250, 440, 500, true);
+        } else {
+            self::themeAwards($g, $cx, $cy);
+        }
+
+        self::cta($g, 56, $h - 140, 0.8);
+        $g->text($w - 56, $h - 40, '#LECHTYPER', 30, self::GOLD, 'Black', 'right');
+
+        return $g->png();
+    }
+
+    /**
      * Napis łamany na wiersze do $maxWidth (najwyżej $max wierszy, reszta trafia do ostatniego i skraca się wielokropkiem).
      *
      * @return list<string>

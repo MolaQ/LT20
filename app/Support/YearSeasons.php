@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Trofea pór roku (25.12.2026): kto w danej porze roku zbierze najwięcej punktów z samych typów (0–3 za mecz: rezultat,
@@ -43,6 +44,9 @@ final class YearSeasons
 
     /** Pierwszy miesiąc pory roku. */
     private const START_MONTH = ['spring' => 3, 'summer' => 6, 'autumn' => 9, 'winter' => 12];
+
+    /** Początek nazwy pliku rysowanej okładki artykułu (po nim artykuły rozpoznają, że okładka jest już nowa). */
+    private const COVER_NAME = 'trofeum-pory-roku';
 
     /** @return array<string, string> klucz trofeum => nazwa */
     public static function labels(): array
@@ -339,7 +343,7 @@ final class YearSeasons
 
     /**
      * Artykuł o zdobywcy (27.12.2026): news na stronie głównej dla każdej zapisanej pory roku, raz na porę (news.kind
-     * SEASON_TROPHY i tytuł z porą roku). Okładka z ikony trofeum z panelu, jeśli jest. Pisany w głównym języku serwisu.
+     * SEASON_TROPHY i tytuł z porą roku). Okładka rysowana (granat, grafika trofeum z panelu bez białego tła). Pisany w głównym języku serwisu.
      *
      * @return int liczba nowych artykułów
      */
@@ -354,16 +358,22 @@ final class YearSeasons
                 $title = __(':trophy for :period goes to :team', ['trophy' => $honour['name'], 'period' => $honour['label'],
                     'team' => implode(', ', array_column($honour['winners'], 'name'))]);
                 $marker = self::periodKey($honour['period']);
-                $exists = News::where('kind', News::SEASON_TROPHY)->get(['body'])
-                    ->contains(fn (News $news) => str_contains((string) $news->body, 'data-season="'.$marker.'"'));
-                if ($exists) {
+                $existing = News::where('kind', News::SEASON_TROPHY)->get()
+                    ->first(fn (News $news) => str_contains((string) $news->body, 'data-season="'.$marker.'"'));
+                if ($existing) {
+                    // Stara okładka z samej ikony trofeum (przycięta, białe tło): raz na nową, rysowaną.
+                    if (! str_contains((string) $existing->cover, self::COVER_NAME) && ($cover = self::articleCover($honour))) {
+                        NewsCover::delete($existing->cover);
+                        $existing->update(['cover' => $cover]);
+                    }
+
                     continue;
                 }
                 News::create([
                     'kind' => News::SEASON_TROPHY,
                     'title' => $title,
                     'lead' => self::articleLead($honour),
-                    'cover' => self::articleCover($honour['trophy']),
+                    'cover' => self::articleCover($honour),
                     'body' => self::articleBody($honour, $marker),
                     'published_at' => now(),
                 ]);
@@ -423,12 +433,30 @@ final class YearSeasons
         return $html;
     }
 
-    /** Okładka artykułu z ikony trofeum wgranej w panelu (bez ikony brak okładki). */
-    private static function articleCover(string $trophy): ?string
+    /**
+     * Okładka artykułu rysowana na serwerze (27.12.2026): granat, nazwa trofeum, pora roku, zdobywca i grafika trofeum
+     * z panelu bez białego tła. Bez GD albo przy błędzie brak okładki.
+     *
+     * @param  array{trophy: string, name: string, label: string, winners: list<array{name: string, points: int, tips: int}>}  $honour
+     */
+    private static function articleCover(array $honour): ?string
     {
-        $path = TrophyIcon::where('key', $trophy)->value('path');
+        if (! Graphic::available()) {
+            return null;
+        }
+        $path = TrophyIcon::where('key', $honour['trophy'])->value('path');
+        $icon = $path ? Storage::disk('public')->path((string) $path) : null;
+        $winner = $honour['winners'][0];
+        try {
+            $png = OgImage::seasonTrophyCover($honour['name'], $honour['label'], implode(', ', array_column($honour['winners'], 'name')),
+                __(':points pts in :tips tips', ['points' => $winner['points'], 'tips' => $winner['tips']]), $icon && is_file($icon) ? $icon : null);
+        } catch (\Throwable $e) {
+            report($e);
 
-        return $path ? NewsCover::fromStored((string) $path) : null;
+            return null;
+        }
+
+        return NewsCover::fromPng($png, self::COVER_NAME);
     }
 
     /**

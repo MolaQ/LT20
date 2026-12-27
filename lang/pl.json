@@ -5370,5 +5370,7 @@
     "Correct goal differences (not exact), 2 pts each": "Trafiona różnica bramek (bez dokładnego wyniku), po 2 pkt",
     "Outcome · 1": "Rozstrz. · 1",
     "Only the outcome right, 1 pt each": "Tylko trafione rozstrzygnięcie, po 1 pkt",
-    ":tips tips · 3×:exact 2×:diff 1×:outcome": ":tips typów · 3×:exact 2×:diff 1×:outcome"
+    ":tips tips · 3×:exact 2×:diff 1×:outcome": ":tips typów · 3×:exact 2×:diff 1×:outcome",
+    "Season of the year trophy": "Trofeum pory roku",
+    ":points pts in :tips tips": ":points pkt w :tips typach"
 }
