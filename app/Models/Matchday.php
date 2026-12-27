@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\MatchCompetition;
 use App\Enums\MatchdayStatus;
 use App\Support\Audit;
+use App\Support\Pennant;
 use App\Support\ScheduleChange;
 use App\Support\ScoreLine;
 use App\Support\Squad;
@@ -73,6 +74,15 @@ class Matchday extends Model
      */
     protected static function booted(): void
     {
+        // Zmiana w kalendarzu gry (27.12.2026): mecz o Niebieski proporzec najbliższej kolejki losuje się od nowa
+        // przy najbliższym odczycie (App\Support\Pennant sprawdza klucz losowania, tu tylko czyścimy zapamiętany stan).
+        static::saved(function (Matchday $matchday) {
+            if ($matchday->wasRecentlyCreated || $matchday->wasChanged(['lech_match_id', 'number', 'season_id', 'is_draft', 'status'])) {
+                Pennant::forget();
+            }
+        });
+        static::deleted(fn () => Pennant::forget());
+
         static::saved(function (Matchday $matchday) {
             if ($matchday->wasChanged('kickoff_at') && $matchday->status === MatchdayStatus::Planned) {
                 Squad::dropResting();

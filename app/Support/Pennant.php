@@ -26,8 +26,10 @@ use Throwable;
  *  - Start: proporzec ma drużyna gracza o id 1 (albo ostatni posiadacz z poprzedniego sezonu, bo proporzec przechodzi
  *    z sezonu na sezon). W 1. kolejce sezonu broni go w meczu ligowym, jeśli gra w lidze z człowiekiem.
  *  - Każda kolejka: losujemy jeden mecz posiadacza z tej kolejki ze wszystkich rozgrywek (liga, puchary, Liga Legend),
- *    bez meczów z botami i bez wolnego losu. Losowanie jest powtarzalne (ziarno: sezon, kolejka, posiadacz), więc
- *    przeliczenie wstecz zawsze daje ten sam mecz. Bez meczu z człowiekiem: kolejka bez obrony (rest).
+ *    bez meczów z botami i bez wolnego losu, z wagami rozgrywek z panelu (domyślnie puchary i Liga Legend
+ *    ×4, liga ×1). W Lidze Legend tylko mecz z rywalem bezpośrednio niżej w tabeli, ostatni gra z liderem. Losowanie jest powtarzalne (ziarno: sezon, kolejka, posiadacz, mecz Lecha w kolejce) i zapisane, więc
+ *    przeliczenie wstecz nie zmienia meczów rozegranych kolejek. Zmiana w kalendarzu gry (inny mecz Lecha w kolejce)
+ *    losuje mecz najbliższej kolejki od nowa. Bez meczu z człowiekiem: kolejka bez obrony (rest).
  *  - Wygrana albo remis = obrona (defended), porażka = proporzec bierze zwycięzca (captured). W pucharze rozstrzygniętym
  *    czasem typu decyduje zwycięzca meczu (winner_entry_id).
  *  - Posiadacz przestał grać miejscem (Inactive, ban, odejście, bot przejął miejsce): walkower (walkover), proporzec
@@ -58,6 +60,9 @@ final class Pennant
 
     /** Gracz, który ma proporzec na start pierwszego sezonu. */
     public const FIRST_HOLDER_USER_ID = 1;
+
+    /** Domyślne wagi losowania meczu o proporzec (MolaQ, 27.12.2026: liga ×1, puchary i Liga Legend ×4). */
+    public const DEFAULT_WEIGHTS = ['league' => 1, 'cup' => 4, 'european' => 4, 'legends' => 4];
 
     /** Domyślne barwy fany: niebieski klubu i biały. */
     public const DEFAULT_COLORS = ['#0b4ea2', '#ffffff'];
@@ -187,7 +192,7 @@ final class Pennant
         $rows = self::history($season->id);
         $last = $rows->last();
         $stale = $rows->isEmpty()
-            || ($next !== null && ! $rows->contains(fn ($r) => (int) $r->matchday_id === (int) $next->id && $r->outcome === self::PENDING))
+            || ($next !== null && ! $rows->contains(fn ($r) => (int) $r->matchday_id === (int) $next->id && $r->outcome === self::PENDING && $r->draw_key === self::drawKey($next)))
             || ($next === null && $last?->outcome === self::PENDING);
         if ($stale) {
             self::rebuild($season, false);
@@ -283,7 +288,11 @@ final class Pennant
         $rows = [];
         $now = now();
 
-        $matchdays = Matchday::where('season_id', $season->id)->where('is_draft', false)->orderBy('number')->get(['id', 'number', 'status', 'kickoff_at']);
+        $matchdays = Matchday::where('season_id', $season->id)->where('is_draft', false)->orderBy('number')->get(['id', 'number', 'status', 'kickoff_at', 'lech_match_id']);
+        // Zapisane losowania: rozegrane kolejki zostają przy swoim meczu (zmiana wag czy wzoru nie przepisuje historii),
+        // przyszła kolejka tylko przy tym samym kluczu (ten sam mecz Lecha), inaczej losuje się od nowa.
+        $stored = DB::table('pennant_rounds')->where('season_id', $season->id)->get()->keyBy('matchday_id');
+        $weights = self::weights();
         $lastPlayed = (int) $matchdays->where('status', MatchdayStatus::Played)->max('number');
         $first = true;
         foreach ($matchdays as $matchday) {
@@ -320,6 +329,29 @@ final class Pennant
                 }
                 $candidates[] = ['fixture' => $fixture, 'mine' => (int) ($mine ? $fixture->home_entry_id : $fixture->away_entry_id), 'rival_entry' => $rivalEntry, 'rival_team' => $rivalTeam, 'rival_user' => $rivalUser];
             }
+            // Liga Legend (MolaQ, 27.12.2026): tylko mecz z rywalem bezpośrednio niżej w tabeli (1-2, 4-5, 8-9).
+            // Gospodarz to zespół wyżej, pary idą w kolejności 1-2, 2-3, …, (N-1)-N, 1-N (LegendsLeague::pairs),
+            // więc bierzemy pierwszy mecz, w którym posiadacz jest gospodarzem (lider: z 2., nie z ostatnim).
+            // Ostatni w tabeli nie jest nigdzie gospodarzem: gra o proporzec z liderem (mecz 1-N, ostatni w kolejności).
+            $legendIds = [];
+            $legendHome = [];
+            foreach ($candidates as $i => $c) {
+                if (($competitions[$c['fixture']->competition_id]->type ?? null) === CompetitionType::Legends) {
+                    $legendIds[$i] = (int) $c['fixture']->id;
+                    if ($c['mine'] === (int) $c['fixture']->home_entry_id) {
+                        $legendHome[$i] = (int) $c['fixture']->id;
+                    }
+                }
+            }
+            if (count($legendIds) > 1) {
+                $keep = $legendHome !== [] ? array_search(min($legendHome), $legendHome, true) : array_search(max($legendIds), $legendIds, true);
+                foreach (array_keys($legendIds) as $i) {
+                    if ($i !== $keep) {
+                        unset($candidates[$i]);
+                    }
+                }
+                $candidates = array_values($candidates);
+            }
             // 1. kolejka sezonu: mecz ligowy, jeśli posiadacz gra w lidze z człowiekiem.
             if ($first) {
                 $league = array_values(array_filter($candidates, fn ($c) => ($competitions[$c['fixture']->competition_id]->type ?? null) === CompetitionType::League));
@@ -327,7 +359,34 @@ final class Pennant
                     $candidates = $league;
                 }
             }
-            $pick = $candidates === [] ? null : $candidates[crc32('pennant|'.$season->id.'|'.$matchday->number.'|'.$holderUser) % count($candidates)];
+            $key = self::drawKey($matchday);
+            $pick = null;
+            $saved = $stored->get($matchday->id);
+            if ($saved !== null && (int) $saved->holder_user_id === $holderUser && ($played || $saved->draw_key === $key)) {
+                foreach ($candidates as $candidate) {
+                    if ((int) $candidate['fixture']->id === (int) $saved->fixture_id) {
+                        $pick = $candidate;
+                    }
+                }
+            }
+            if ($pick === null && $candidates !== []) {
+                // Losowanie z wagami rozgrywek (panel): puchary europejskie i Liga Legend częściej, żeby proporzec krążył między ligami.
+                $weighted = array_map(fn ($c) => max(0, $weights[self::category($competitions[$c['fixture']->competition_id]->type ?? null)] ?? 1), $candidates);
+                $total = array_sum($weighted);
+                $roll = crc32('pennant|'.$season->id.'|'.$matchday->number.'|'.$holderUser.'|'.$key);
+                if ($total <= 0) {
+                    $pick = $candidates[$roll % count($candidates)];
+                } else {
+                    $roll %= $total;
+                    foreach ($candidates as $i => $candidate) {
+                        $roll -= $weighted[$i];
+                        if ($roll < 0) {
+                            $pick = $candidate;
+                            break;
+                        }
+                    }
+                }
+            }
 
             $first = false;
             $row = [
@@ -337,6 +396,7 @@ final class Pennant
                 'holder_team_id' => $holderTeam,
                 'holder_user_id' => $holderUser,
                 'fixture_id' => $pick ? $pick['fixture']->id : null,
+                'draw_key' => $key,
                 'challenger_team_id' => $pick['rival_team'] ?? null,
                 'challenger_user_id' => $pick['rival_user'] ?? null,
                 'outcome' => self::PENDING,
@@ -393,13 +453,66 @@ final class Pennant
         return $rows;
     }
 
+    /** Klucz losowania kolejki: mecz Lecha w tej kolejce (inny mecz po zmianie w kalendarzu = nowe losowanie). */
+    private static function drawKey(Matchday $matchday): string
+    {
+        return $matchday->lech_match_id ? 'l'.$matchday->lech_match_id : 'm'.$matchday->id;
+    }
+
+    /** Grupa rozgrywek do wag losowania: league, cup, european, legends. */
+    public static function category(?CompetitionType $type): string
+    {
+        return match (true) {
+            $type === CompetitionType::Cup => 'cup',
+            $type === CompetitionType::Legends => 'legends',
+            $type !== null && $type->isEuropean() => 'european',
+            default => 'league',
+        };
+    }
+
+    /**
+     * Wagi losowania meczu o proporzec z panelu (0–5; 0 = te rozgrywki tylko, gdy nie ma innych meczów).
+     *
+     * @return array{league: int, cup: int, european: int, legends: int}
+     */
+    public static function weights(): array
+    {
+        $saved = null;
+        try {
+            $saved = Schema::hasTable('pennant_settings') ? DB::table('pennant_settings')->where('key', 'weights')->value('value') : null;
+        } catch (Throwable) {
+        }
+        $list = is_string($saved) ? json_decode($saved, true) : null;
+        $out = self::DEFAULT_WEIGHTS;
+        foreach (array_keys($out) as $k) {
+            if (is_array($list) && is_numeric($list[$k] ?? null)) {
+                $out[$k] = max(0, min(5, (int) $list[$k]));
+            }
+        }
+
+        return $out;
+    }
+
+    /** @param  array<string, int>  $weights */
+    public static function saveWeights(array $weights): void
+    {
+        $clean = [];
+        foreach (array_keys(self::DEFAULT_WEIGHTS) as $k) {
+            $clean[$k] = max(0, min(5, (int) ($weights[$k] ?? self::DEFAULT_WEIGHTS[$k])));
+        }
+        DB::table('pennant_settings')->updateOrInsert(['key' => 'weights'], ['value' => json_encode($clean), 'updated_at' => now(), 'created_at' => now()]);
+        // Nowe wagi dotyczą tylko meczu najbliższej kolejki: kasujemy jej losowanie, rozegrane zostają.
+        DB::table('pennant_rounds')->where('outcome', self::PENDING)->update(['draw_key' => null]);
+        self::forget();
+    }
+
     /** Najbliższa kolejka do rozegrania (pierwsza nierozegrana po ostatniej rozegranej). */
     private static function nextMatchday(Season $season): ?Matchday
     {
         $lastPlayed = (int) Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played->value)->max('number');
 
         return Matchday::where('season_id', $season->id)->where('is_draft', false)->where('number', '>', $lastPlayed)
-            ->where('status', '!=', MatchdayStatus::Played->value)->orderBy('number')->first(['id', 'number']);
+            ->where('status', '!=', MatchdayStatus::Played->value)->orderBy('number')->first(['id', 'number', 'lech_match_id']);
     }
 
     /**
