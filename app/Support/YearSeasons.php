@@ -134,7 +134,7 @@ final class YearSeasons
             'icon' => 'calendar-days',
             'grad' => $grad,
             'short' => __('Points for the tip: :period', ['period' => self::periodLabel($period)]),
-            'rule' => __('The most points for the tip (0–3 per match: outcome, goal difference, exact score) in the matches of :period (:months). Every season of the year is counted from zero. On a tie fewer tips win; if still level, everyone tied gets the trophy. Players only, without bots. The trophy goes to the trophy cabinet when the season of the year ends, without Hall of Fame points.', ['period' => self::periodLabel($period), 'months' => $months]),
+            'rule' => __('The most points for the tip (0–3 per match: outcome, goal difference, exact score) in the matches of :period (:months). Every season of the year is counted from zero. On a tie more exact scores win, then more goal differences, then fewer tips; if still level, everyone tied gets the trophy. Players only, without bots. The trophy goes to the trophy cabinet when the season of the year ends, without Hall of Fame points.', ['period' => self::periodLabel($period), 'months' => $months]),
             'unit' => __('Pts'),
         ];
     }
@@ -176,12 +176,12 @@ final class YearSeasons
         }
 
         $rows = array_values($users);
-        // Remis (27.12.2026, MolaQ): mniej typów wygrywa (te same punkty w mniejszej liczbie meczów), dalej wspólne miejsce.
-        usort($rows, fn ($a, $b) => [$b['points'], $a['tips'], $a['user_id']] <=> [$a['points'], $b['tips'], $b['user_id']]);
+        // Remis (27.12.2026, MolaQ): więcej dokładnych, potem więcej różnic, potem mniej typów, dalej wspólne miejsce.
+        usort($rows, fn ($a, $b) => [$b['points'], $b['exact'], $b['diff'], $a['tips'], $a['user_id']] <=> [$a['points'], $a['exact'], $a['diff'], $b['tips'], $b['user_id']]);
 
         $previous = null;
         foreach ($rows as $i => &$row) {
-            $key = [$row['points'], $row['tips']];
+            $key = [$row['points'], $row['exact'], $row['diff'], $row['tips']];
             $row['rank'] = $key === $previous ? $rows[$i - 1]['rank'] : $i + 1;
             $previous = $key;
         }
@@ -415,7 +415,7 @@ final class YearSeasons
             $html .= '</ol>';
         }
 
-        $html .= '<p>'.$e(__('Every season of the year has its own trophy and is counted from zero: only the points for the tip (0–3 per match) count. On a tie fewer tips win; if still level, everyone tied gets the trophy.')).'</p>';
+        $html .= '<p>'.$e(__('Every season of the year has its own trophy and is counted from zero: only the points for the tip (0–3 per match) count. On a tie more exact scores win, then more goal differences, then fewer tips; if still level, everyone tied gets the trophy.')).'</p>';
         $next = self::current();
         $html .= '<p><a href="'.e(route('awards', ['award_slug' => str_replace('_', '-', $next['trophy'])])).'">'
             .$e(__('The race for the :trophy is on: see the table', ['trophy' => self::labels()[$next['trophy']]])).'</a></p>';

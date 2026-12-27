@@ -734,7 +734,7 @@ new #[Layout('layouts::public')] class extends Component {
                     // Trofeum bieżącej pory roku (27.12.2026): typy (remis: mniej typów wygrywa) i rozbicie punktów, które się sumuje:
                     // dokładny wynik 3 pkt, różnica bramek 2 pkt, samo rozstrzygnięcie 1 pkt.
                     default => \App\Support\YearSeasons::isTrophy($award) ? [
-                        'tips' => [__('Tips'), __('Settled tips in this season of the year. On a tie fewer tips win.')],
+                        'tips' => [__('Tips'), __('Settled tips in this season of the year. On a tie more exact scores win, then more goal differences, then fewer tips.')],
                         'exact_hits' => [__('Exact · 3'), __('Exact scores, 3 pts each')],
                         'diff_hits' => [__('Diff. · 2'), __('Correct goal differences (not exact), 2 pts each')],
                         'outcome_hits' => [__('Outcome · 1'), __('Only the outcome right, 1 pt each')],
