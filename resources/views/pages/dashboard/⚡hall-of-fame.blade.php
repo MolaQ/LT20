@@ -365,7 +365,10 @@ new class extends Component {
     }
 }; ?>
 
-<div class="flex h-full w-full flex-1 flex-col gap-6">
+{{-- Zakładki (27.12.2026): ikony trofeów, gablota, punktacja i pory roku zamiast jednej długiej strony; zakładka w adresie (#gablota). --}}
+<div class="flex h-full w-full flex-1 flex-col gap-6"
+    x-data="{ tabs: ['trofea', 'gablota', 'punktacja', 'pory-roku'], tab: 'trofea', go(t) { this.tab = t; history.replaceState(null, '', '#' + t) } }"
+    x-init="const h = location.hash.slice(1); if (tabs.includes(h)) tab = h">
     @php
         $summary = $this->summary;
         $trophyCount = count(\App\Support\HallOfFame::trophies());
@@ -392,6 +395,17 @@ new class extends Component {
         </div>
     </x-admin-hero>
 
+    <div class="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist">
+        @foreach (['trofea' => [__('Trophy icons'), 'trophy'], 'gablota' => [__('Trophy cabinet'), 'archive-box'], 'punktacja' => [__('Point values'), 'calculator'], 'pory-roku' => [__('Seasons of the year trophies'), 'calendar-days']] as $tabKey => [$tabLabel, $tabIcon])
+            <button type="button" role="tab" x-on:click="go('{{ $tabKey }}')" :aria-selected="tab === '{{ $tabKey }}'"
+                :class="tab === '{{ $tabKey }}' ? 'bg-club text-club-ink shadow-sm' : 'bg-ui-surface text-ui-ink ring-1 ring-ui-line hover:ring-club/50'"
+                class="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-bold whitespace-nowrap transition">
+                <x-ui.icon :name="$tabIcon" variant="mini" class="size-4" />{{ $tabLabel }}
+            </button>
+        @endforeach
+    </div>
+
+    <div x-show="tab === 'pory-roku'" x-cloak class="flex flex-col gap-6">
     {{-- Trofea pór roku (27.12.2026): stan każdej pory roku i ręczne rozliczenie (bez konsoli na serwerze) --}}
     <x-ui.card class="space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -440,7 +454,9 @@ new class extends Component {
             </div>
         @endif
     </x-ui.card>
+    </div>
 
+    <div x-show="tab === 'punktacja'" x-cloak class="flex flex-col gap-6">
     {{-- Punktacja --}}
     <x-ui.card class="space-y-6">
         <div class="space-y-1">
@@ -472,7 +488,9 @@ new class extends Component {
             </div>
         @endcan
     </x-ui.card>
+    </div>
 
+    <div x-show="tab === 'trofea'" x-cloak class="flex flex-col gap-6">
     {{-- Ikony trofeów (wyszukiwarka po nazwie po stronie przeglądarki) --}}
     <x-ui.card class="space-y-4" x-data="{ tq: '' }">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -547,7 +565,9 @@ new class extends Component {
             </div>
         @endcan
     </x-ui.card>
+    </div>
 
+    <div x-show="tab === 'gablota'" x-cloak class="flex flex-col gap-6">
     {{-- Gablota (16.12.2026, wcześniej osobna strona): trofeum zastępcze i podgląd gabloty w trzech stanach na telefonie
          i komputerze, z wielkościami pucharów z formularza powyżej (przed zapisem). --}}
     @php($cabStates = $this->cabinetStates())
@@ -619,6 +639,7 @@ new class extends Component {
                 @endforeach
             </div>
         </x-ui.card>
+    </div>
     </div>
 
     <x-ui.modal name="confirm-recalculate" class="w-full md:w-[28rem]">
