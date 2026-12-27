@@ -37,6 +37,9 @@ class News extends Model
     /** Rodzaj newsa pisanego automatycznie: szkic „Nowości w grze” (App\Support\GameUpdates). */
     public const UPDATES = 'updates';
 
+    /** Rodzaj newsa pisanego automatycznie: zdobywca trofeum pory roku (App\Support\YearSeasons::articles). */
+    public const SEASON_TROPHY = 'season_trophy';
+
     protected function casts(): array
     {
         return ['published_at' => 'datetime'];

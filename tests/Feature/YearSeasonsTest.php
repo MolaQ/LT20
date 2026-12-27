@@ -2,6 +2,7 @@
 
 use App\Enums\SeasonStatus;
 use App\Models\HallOfFameAward;
+use App\Models\News;
 use App\Models\Season;
 use App\Models\SystemEvent;
 use App\Models\User;
@@ -62,5 +63,8 @@ test('a seasons of the year winner is listed and announced once in the game news
         ->and($honours[0]['winners'][0]['points'])->toBe(21)
         ->and(YearSeasons::announce())->toBe(1)
         ->and(YearSeasons::announce())->toBe(0)
-        ->and(SystemEvent::where('message', YearSeasons::FEED_MESSAGE)->count())->toBe(1);
+        ->and(SystemEvent::where('message', YearSeasons::FEED_MESSAGE)->count())->toBe(1)
+        ->and(YearSeasons::articles())->toBe(1)
+        ->and(YearSeasons::articles())->toBe(0)
+        ->and(News::where('kind', News::SEASON_TROPHY)->value('title'))->toContain('Kolejorz Team');
 });

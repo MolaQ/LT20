@@ -5344,11 +5344,19 @@
     "Different seasons of the year trophies (Spring Bud, Summer Sun, Golden Leaf, Winter Crystal)": "Różne trofea pór roku (Wiosenny Pąk, Letnie Słońce, Złoty Liść, Zimowy Kryształ)",
     "Seasons of the year settled.": "Pory roku rozliczone.",
     "Seasons of the year trophies": "Trofea pór roku",
-    "The most points for the tips in a season of the year. Settling awards the trophies of the seasons that ended, posts them in the game news and notifies the winners (push and e-mail). The schedule does it every night at 0:30.": "Najwięcej punktów za typy w porze roku. Rozliczenie przyznaje trofea za zakończone pory roku, dodaje wpis w aktualnościach i powiadamia zdobywców (push i e-mail). Harmonogram robi to co noc o 0:30.",
+    "The most points for the tips in a season of the year. Settling awards the trophies of the seasons that ended, posts them in the game news and notifies the winners (push and e-mail). The schedule does it every night at 0:30.": "Najwięcej punktów za typy w porze roku. Rozliczenie przyznaje trofea za zakończone pory roku, dodaje wpis w aktualnościach i artykuł na stronie głównej oraz powiadamia zdobywców (push i e-mail). Harmonogram robi to co noc o 0:30.",
     "Settle seasons of the year": "Rozlicz pory roku",
     "Season of the year": "Pora roku",
     "Leader / winner": "Lider / zdobywca",
     "Trophy awarded": "Trofeum przyznane",
     "No winner": "Bez zdobywcy",
-    "Waiting for settling": "Czeka na rozliczenie"
+    "Waiting for settling": "Czeka na rozliczenie",
+    ":trophy for :period goes to :team": ":trophy za porę roku :period dla: :team",
+    "The :trophy trophy for :period is shared: :teams finished level with :points pts for the tips.": "Trofeum :trophy za porę roku :period trafia do kilku drużyn: :teams skończyły z równym dorobkiem :points pkt za typy.",
+    ":team scored the most points for the tips in :period (:points pts in :tips matches) and wins the :trophy trophy.": ":team zdobywa najwięcej punktów za typy w porze roku :period (:points pkt w :tips meczach) i sięga po trofeum :trophy.",
+    ":team: :points pts, exact scores: :exact, correct goal differences: :diff, tips: :tips.": ":team: :points pkt, dokładne wyniki: :exact, trafione różnice bramek: :diff, typy: :tips.",
+    "Top of :period": "Czołówka: :period",
+    ":points pts (exact: :exact, differences: :diff)": ":points pkt (dokładne: :exact, różnice: :diff)",
+    "Every season of the year has its own trophy and is counted from zero: only the points for the tip (0–3 per match) count. On a tie more exact scores win, then more correct goal differences.": "Każda pora roku ma własne trofeum i liczy się od zera: liczą się tylko punkty za typ (0–3 za mecz). Przy remisie decyduje więcej dokładnych wyników, potem więcej trafionych różnic bramek.",
+    "The race for the :trophy is on: see the table": "Trwa walka o :trophy: zobacz tabelę"
 }
