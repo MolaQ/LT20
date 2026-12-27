@@ -10,6 +10,7 @@ use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\SystemEvent;
 use App\Models\User;
+use App\Notifications\SeasonTrophyWon;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -296,7 +297,7 @@ final class YearSeasons
      * Dla polecenia „trophies:year-seasons”: wszystkie zakończone pory roku od pierwszej rozegranej kolejki gry (także te
      * sprzed wgrania trofeów). Jeśli pora miała zdobywcę, a jej trofeum nie jest jeszcze zapisane w sezonie ostatniej
      * kolejki, przelicza Hall of Fame tego sezonu (raz na sezon, przeliczenie obejmuje wszystkie jego pory). Potem ogłasza
-     * zdobywców w aktualnościach gry (SystemFeed, kategoria trofeów), raz na porę roku.
+     * zdobywców w aktualnościach gry (SystemFeed, kategoria trofeów) i powiadamia ich pushem i mailem, raz na porę roku.
      *
      * @return int liczba przeliczonych sezonów
      */
@@ -328,6 +329,66 @@ final class YearSeasons
         return count($done);
     }
 
+    /**
+     * Powiadomienie zdobywcy (27.12.2026): push, jeśli go włączył, i mail na potwierdzony adres. Błąd wysyłki tylko do logów,
+     * żeby nie zatrzymał ogłoszeń pozostałych pór roku.
+     *
+     * @param  array{user_id: int, name: string, points: int, exact: int, diff: int, tips: int}  $winner
+     * @param  array{name: string, label: string}  $honour
+     */
+    private static function notifyWinner(array $winner, array $honour, string $key): void
+    {
+        $user = User::find($winner['user_id']);
+        if (! $user) {
+            return;
+        }
+        try {
+            Push::seasonTrophy($user, $honour['name'], $honour['label'], $winner['points'], $key);
+            if ($user->email_verified_at !== null) {
+                $user->notify((new SeasonTrophyWon($honour['name'], $honour['label'], $winner['points'], $winner['exact'], $winner['diff']))
+                    ->locale($user->locale ?: config('app.locale')));
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * Stan wszystkich pór roku od pierwszej rozegranej kolejki (polecenie „trophies:year-seasons --report”): pora, liczba
+     * rozegranych kolejek, czy się skończyła, zdobywcy z klasyfikacji i czy trofeum jest zapisane w Hall of Fame.
+     *
+     * @return list<array{period: string, matchdays: int, ended: bool, winners: string, saved: bool}>
+     */
+    public static function report(?CarbonInterface $now = null): array
+    {
+        $now = CarbonImmutable::instance($now ?? now());
+        $first = Matchday::whereNotNull('season_id')->where('status', MatchdayStatus::Played)->whereNotNull('kickoff_at')->min('kickoff_at');
+        if ($first === null) {
+            return [];
+        }
+
+        $saved = collect(self::honours())->keyBy(fn (array $h) => self::periodKey($h['period']));
+        $out = [];
+        $period = self::periodAt(CarbonImmutable::parse((string) $first, config('app.timezone')));
+        while ($period['start']->lessThanOrEqualTo($now)) {
+            $matchdays = Matchday::whereNotNull('season_id')->where('status', MatchdayStatus::Played)
+                ->where('kickoff_at', '>=', $period['start'])->where('kickoff_at', '<', $period['end'])->count();
+            $names = User::whereIn('id', array_column(self::winners($period), 'user_id'))->get()
+                ->map(fn (User $u) => (string) ($u->team_name ?: $u->name))->implode(', ');
+            $points = self::winners($period)[0]['points'] ?? null;
+            $out[] = [
+                'period' => self::labels()[$period['trophy']].' · '.self::periodLabel($period),
+                'matchdays' => $matchdays,
+                'ended' => $period['end']->lessThanOrEqualTo($now),
+                'winners' => $names === '' ? '–' : $names.' ('.$points.' pkt)',
+                'saved' => $saved->has(self::periodKey($period)),
+            ];
+            $period = self::periodAt($period['end']);
+        }
+
+        return $out;
+    }
+
     /** Wpis w aktualnościach: „:team zdobywa trofeum :trophy (:period)”. */
     public const FEED_MESSAGE = ':team won the :trophy trophy (:period)';
 
@@ -351,6 +412,7 @@ final class YearSeasons
                 SystemFeed::record('trophies', self::FEED_MESSAGE,
                     ['team' => $winner['name'], 'trophy' => $honour['name'], 'period' => $honour['label'], 'key' => $key],
                     'team.show', ['user' => $winner['user_id']], $winner['user_id']);
+                self::notifyWinner($winner, $honour, $key);
                 $count++;
             }
         }

@@ -371,11 +371,12 @@ new #[Layout('layouts::public')] class extends Component {
                     <span class="min-w-0 flex-1">{{ __('Your places: :team', ['team' => $race['rows'][$myTeam]['name']]) }}</span>
                     <x-share-image :title="__('My places in the race for the awards')" />
                 </div>
-                {{-- Wszystkie nagrody w jednym rzędzie na komputerze, na telefonie po dwie (ostatnia na całą szerokość) --}}
-                <div class="flex flex-wrap gap-2">
+                {{-- Siatka (27.12.2026, po dodaniu trofeum pory roku 10 nagród nie mieściło się w jednym rzędzie): na telefonie po dwie,
+                     na tablecie po trzy, na komputerze po pięć w rzędzie, karty równej szerokości. --}}
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                     @foreach ($this->mine as $key => $row)
                         <button type="button" wire:click="show('{{ $key }}')" wire:key="mine-{{ $key }}"
-                            class="flex min-w-0 flex-[1_1_calc(50%-0.5rem)] flex-col items-stretch justify-start lg:flex-[1_1_0] rounded-xl bg-ui-surface p-3 text-left shadow-sm ring-1 ring-amber-200 transition hover:ring-amber-400 dark:ring-amber-400/20">
+                            class="flex min-w-0 flex-col items-stretch justify-start rounded-xl bg-ui-surface p-3 text-left shadow-sm ring-1 ring-amber-200 transition hover:ring-amber-400 dark:ring-amber-400/20">
                             {{-- Karty wyrównane do góry (11.12.2026): ikona, miejsce i opis w tej samej linii w każdej karcie --}}
                             <span class="flex min-h-8 items-center gap-2">
                                 @if (isset($this->icons[$key]))

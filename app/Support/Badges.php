@@ -63,6 +63,8 @@ final class Badges
 
             'first_trophy' => ['group' => 'seasons', 'icon' => 'trophy', 'label' => __('First trophy'), 'rule' => __('The first trophy in your cabinet'), 'tiers' => [1]],
             'collector' => ['group' => 'seasons', 'icon' => 'archive-box', 'label' => __('Collector'), 'rule' => __('Different kinds of trophies'), 'tiers' => [3, 6, 10]],
+            // Cztery pory roku (27.12.2026): różne trofea pór roku (YearSeasons), ta sama pora kilka razy liczy się raz.
+            'four_seasons' => ['group' => 'seasons', 'icon' => 'sun', 'label' => __('Four seasons'), 'rule' => __('Different seasons of the year trophies (Spring Bud, Summer Sun, Golden Leaf, Winter Crystal)'), 'tiers' => [1, 2, 4]],
             'climber' => ['group' => 'seasons', 'icon' => 'arrow-trending-up', 'label' => __('Climber'), 'rule' => __('Promotions in a row'), 'tiers' => [1, 2, 3]],
             'giant_killer' => ['group' => 'seasons', 'icon' => 'battle', 'label' => __('Giant killer'), 'rule' => __('A cup win against a team from a higher league'), 'tiers' => [1, 3, 5]],
             'legend' => ['group' => 'seasons', 'icon' => 'sparkles', 'label' => __('Legend'), 'rule' => __('The whole Legends League season without being knocked out'), 'tiers' => [1]],
@@ -662,6 +664,12 @@ final class Badges
         foreach ($trophies as $row) {
             $put((int) $row->user_id, 'first_trophy', (int) ((int) $row->total > 0));
             $put((int) $row->user_id, 'collector', (int) $row->kinds);
+        }
+
+        $seasons = DB::table('hall_of_fame_awards')->whereNotNull('user_id')->whereIn('trophy', array_values(YearSeasons::TROPHIES))
+            ->selectRaw('user_id, COUNT(DISTINCT trophy) as kinds')->groupBy('user_id')->get();
+        foreach ($seasons as $row) {
+            $put((int) $row->user_id, 'four_seasons', (int) $row->kinds);
         }
 
         $teams = DB::table('season_teams')
