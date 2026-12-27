@@ -340,7 +340,7 @@ final class AwardRace
         foreach ($ranking as $row) {
             if (isset($teams[$row['user_id']])) {
                 $out[] = ['rank' => $row['rank'], 'value' => $row['points'], 'move' => null,
-                    'exact_hits' => $row['exact'], 'diff_hits' => $row['diff'], 'tips' => $row['tips']] + $teams[$row['user_id']];
+                    'exact_hits' => $row['exact'], 'diff_hits' => $row['diff'], 'outcome_hits' => $row['outcome'], 'tips' => $row['tips']] + $teams[$row['user_id']];
             }
         }
 

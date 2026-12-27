@@ -52,7 +52,7 @@ new #[Layout('layouts::public')] class extends Component {
     public int $dir = 1;
 
     /** Kolumny, po których można sortować tabelę. */
-    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'won', 'drawn', 'lost', 'diff', 'answered', 'hits', 'tip', 'players_att', 'q_att', 'players_def', 'q_def', 'singles', 'doubles', 'red', 'exact_hits', 'diff_hits', 'tips', 'value'];
+    private const SORTS = ['rank', 'name', 'move', 'outcomes', 'attack', 'defense', 'minutes', 'cards', 'place', 'played', 'won', 'drawn', 'lost', 'diff', 'answered', 'hits', 'tip', 'players_att', 'q_att', 'players_def', 'q_def', 'singles', 'doubles', 'red', 'exact_hits', 'diff_hits', 'outcome_hits', 'tips', 'value'];
 
     public function mount(?string $award_slug = null): void
     {
@@ -515,7 +515,7 @@ new #[Layout('layouts::public')] class extends Component {
                                     <div class="pg-poster pg-rank">1</div>
                                     <x-crest :user-id="$winner['user_id']" :size="44" class="mt-[0.8cqw] [&>svg]:h-auto [&>svg]:w-[5cqw]" />
                                     <div class="pg-poster pg-name" style="margin-top: 2cqw">{{ $winner['name'] }}</div>
-                                    <div class="pg-club">{{ __(':exact exact, :diff differences', ['exact' => $winner['exact'], 'diff' => $winner['diff']]) }}</div>
+                                    <div class="pg-club">{{ __(':tips tips · 3×:exact 2×:diff 1×:outcome', ['tips' => $winner['tips'], 'exact' => $winner['exact'], 'diff' => $winner['diff'], 'outcome' => $winner['outcome']]) }}</div>
                                     <div class="pg-poster pg-value">{{ $winner['points'] }} <span class="pg-unit">{{ __('Pts') }}</span></div>
                                 </div>
                             </div>
@@ -731,11 +731,13 @@ new #[Layout('layouts::public')] class extends Component {
                         'lost' => [__('L'), __('Lost')],
                         'diff' => [__('Goals'), __('Goals scored and conceded')],
                     ],
-                    // Trofeum bieżącej pory roku (25.12.2026): typy, dokładne wyniki i różnice (kolejność remisu).
+                    // Trofeum bieżącej pory roku (27.12.2026): typy (remis: mniej typów wygrywa) i rozbicie punktów, które się sumuje:
+                    // dokładny wynik 3 pkt, różnica bramek 2 pkt, samo rozstrzygnięcie 1 pkt.
                     default => \App\Support\YearSeasons::isTrophy($award) ? [
-                        'tips' => [__('Tips'), __('Settled tips in this season of the year')],
-                        'exact_hits' => [__('Exact'), __('Exact scores')],
-                        'diff_hits' => [__('Diff.'), __('Correct goal differences')],
+                        'tips' => [__('Tips'), __('Settled tips in this season of the year. On a tie fewer tips win.')],
+                        'exact_hits' => [__('Exact · 3'), __('Exact scores, 3 pts each')],
+                        'diff_hits' => [__('Diff. · 2'), __('Correct goal differences (not exact), 2 pts each')],
+                        'outcome_hits' => [__('Outcome · 1'), __('Only the outcome right, 1 pt each')],
                     ] : [],
                 };
                 $partValue = fn (array $row, string $key) => match ($key) {
