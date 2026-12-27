@@ -212,7 +212,7 @@ final class HallOfFame
         // Trofea pór roku (25.12.2026): najwięcej punktów z typów w porze roku (YearSeasons), bez punktów Hall of Fame.
         $out += YearSeasons::labels();
         // Niebieski proporzec (27.12.2026, App\Support\Pennant): trofeum przechodnie i pamiątka, liczone na żywo z historii proporca.
-        $out[Pennant::TROPHY] = __('Blue pennant');
+        $out[Pennant::TROPHY] = __('Blue pennant record holder');
         $out[Pennant::KEEPSAKE] = __('Blue pennant keepsake');
 
         return $out;

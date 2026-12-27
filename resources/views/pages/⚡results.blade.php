@@ -1309,7 +1309,7 @@ new #[Layout('layouts::public')] class extends Component {
                     <div class="overflow-x-auto">
                         {{-- Odstępy zerowe: linie między wierszami rysują komórki (ciągłe na całą szerokość) --}}
                         <table class="w-full border-separate border-spacing-0 text-sm">
-                            <thead class="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+                            <thead class="comp-thead text-[11px] uppercase">
                                 <tr>
                                     {{--
                                         Miejsce, herb i nazwa stoją w miejscu przy przewijaniu w bok (24.12.2026). „#” ma tę samą
@@ -1358,9 +1358,11 @@ new #[Layout('layouts::public')] class extends Component {
                                         $move = $this->tableMoves[$row['entry_id']] ?? 0;
                                         // Tło przyklejonych komórek (miejsce, drużyna): pełne, z barwą wiersza jako warstwą.
                                         $pinTone = $outRound !== null ? 'pin-out' : ($this->highlighted($row['team']->id) ? 'pin-hl' : '');
+                                        // Niebieski proporzec (27.12.2026): posiadacz od razu widoczny, wiersz w barwach fany i znaczek przy nazwie.
+                                        $pennantRow = !$row['team']->is_bot && \App\Support\Pennant::holds($row['team']);
                                     @endphp
                                     <tr wire:key="row-{{ $row['entry_id'] }}"
-                                        class="{{ $zoneClass }} transition-colors hover:bg-black/[.03] dark:hover:bg-white/[.04] [&>td]:border-b [&>td]:border-zinc-200/80 last:[&>td]:border-b-0 dark:[&>td]:border-white/10 {{ $this->highlighted($row['team']->id) ? 'bg-club/10 font-bold' : '' }}">
+                                        class="{{ $zoneClass }} {{ $pennantRow ? 'pennant-row' : '' }} transition-colors hover:bg-black/[.03] dark:hover:bg-white/[.04] [&>td]:border-b [&>td]:border-zinc-200/80 last:[&>td]:border-b-0 dark:[&>td]:border-white/10 {{ $this->highlighted($row['team']->id) ? 'bg-club/10 font-bold' : '' }}">
                                         {{-- Miejsce, a po prawej zmiana po kolejce: zielony trójkąt w górę, czerwony w dół (liczba miejsc w podpowiedzi) --}}
                                         <td class="{{ $zoneBar }} pin-cell {{ $pinTone }} sticky start-0 z-10 {{ $placeWidth }} py-1.5 ps-2 pe-0 text-left tabular-nums text-ui-muted">
                                             <span class="flex items-center gap-0.5">
@@ -1379,6 +1381,9 @@ new #[Layout('layouts::public')] class extends Component {
                                             <span class="flex min-w-0 items-center gap-1.5">
                                                 <x-crest :team="$row['team']" :size="18" />
                                                 <button type="button" wire:click="showTeam({{ $row['team']->id }})" class="min-w-0 truncate text-left hover:text-club hover:underline {{ $row['team']->is_bot ? 'italic' : '' }}"><x-supporter-name :user-id="$row['team']->user_id">{{ $row['team']->name }}</x-supporter-name></button>
+                                                @if ($pennantRow)
+                                                    <a href="{{ route('pennant') }}" wire:navigate class="pennant-chip" title="{{ __('Blue pennant holder') }}">{!! \App\Support\Pennant::flag(false) !!}<span class="hidden sm:inline">{{ __('Pennant') }}</span></a>
+                                                @endif
                                                 <x-champion-trophies :team="$row['team']" />
                                             </span>
                                         </td>

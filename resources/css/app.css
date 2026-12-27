@@ -2382,6 +2382,64 @@
 .dark .pennant-stake::before {
     opacity: 0.14;
 }
+/* Karta „Pojedynek o proporzec” (strona główna) i nagłówek strony proporca: granat z kratą w barwach fany. */
+.pennant-banner {
+    isolation: isolate;
+    color: #fff;
+    border: 3px solid color-mix(in srgb, var(--pennant-1, #0b4ea2) 55%, #fff);
+    background: linear-gradient(130deg, #061634, color-mix(in srgb, var(--pennant-1, #0b4ea2) 85%, #061634));
+}
+.pennant-banner::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.16;
+    background: conic-gradient(var(--pennant-1, #0b4ea2) 25%, var(--pennant-2, #ffffff) 0 50%, var(--pennant-1, #0b4ea2) 0 75%, var(--pennant-2, #ffffff) 0) 0 0 / 28px 28px;
+    -webkit-mask-image: radial-gradient(120% 140% at 50% 0%, #000 10%, transparent 75%);
+    mask-image: radial-gradient(120% 140% at 50% 0%, #000 10%, transparent 75%);
+}
+/* Posiadacz proporca w tabeli rozgrywek: wiersz w delikatnej kracie i niebieski pasek, widoczny od razu. */
+.pennant-row > td {
+    background-image: linear-gradient(color-mix(in srgb, var(--pennant-1, #0b4ea2) 12%, transparent), color-mix(in srgb, var(--pennant-1, #0b4ea2) 12%, transparent));
+}
+.pennant-row > td.pin-cell {
+    --pin-tint: color-mix(in srgb, var(--pennant-1, #0b4ea2) 12%, transparent);
+}
+.dark .pennant-row > td {
+    background-image: linear-gradient(color-mix(in srgb, #60a5fa 18%, transparent), color-mix(in srgb, #60a5fa 18%, transparent));
+}
+.dark .pennant-row > td.pin-cell {
+    --pin-tint: color-mix(in srgb, #60a5fa 18%, transparent);
+}
+.pennant-chip {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.3rem;
+    border-radius: 9999px;
+    padding: 0.1rem 0.45rem 0.1rem 0.3rem;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #fff;
+    background: linear-gradient(120deg, #0a2a66, var(--pennant-1, #0b4ea2));
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35), 0 2px 6px -2px rgb(11 78 162 / 0.6);
+}
+.pennant-chip svg {
+    display: block;
+    width: 16px;
+    height: auto;
+}
+/* Nagłówek tabeli rozgrywek: pełny pasek w barwach karty (bez prześwitujących ukośnych pasów), wyraźniejsze napisy. */
+.comp-thead th {
+    background-color: color-mix(in srgb, var(--c-bg1) 75%, var(--c-bg2));
+    border-bottom: 2px solid color-mix(in srgb, var(--c-accent) 70%, transparent);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+}
 @media (prefers-reduced-motion: reduce) {
     .pennant-holder > svg.crest {
         animation: none;
