@@ -6,13 +6,16 @@ use App\Actions\Seasons\AwardHallOfFame;
 use App\Enums\MatchdayStatus;
 use App\Models\HallOfFameAward;
 use App\Models\Matchday;
+use App\Models\News;
 use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\SystemEvent;
+use App\Models\TrophyIcon;
 use App\Models\User;
 use App\Notifications\SeasonTrophyWon;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -325,8 +328,103 @@ final class YearSeasons
         }
 
         self::announce();
+        self::articles();
 
         return count($done);
+    }
+
+    /**
+     * Artykuł o zdobywcy (27.12.2026): news na stronie głównej dla każdej zapisanej pory roku, raz na porę (news.kind
+     * SEASON_TROPHY i tytuł z porą roku). Okładka z ikony trofeum z panelu, jeśli jest. Pisany w głównym języku serwisu.
+     *
+     * @return int liczba nowych artykułów
+     */
+    public static function articles(): int
+    {
+        $previous = App::getLocale();
+        App::setLocale((string) (array_key_first(config('club.locales', [])) ?: 'pl'));
+
+        $count = 0;
+        try {
+            foreach (array_reverse(self::honours()) as $honour) {
+                $title = __(':trophy for :period goes to :team', ['trophy' => $honour['name'], 'period' => $honour['label'],
+                    'team' => implode(', ', array_column($honour['winners'], 'name'))]);
+                $marker = self::periodKey($honour['period']);
+                $exists = News::where('kind', News::SEASON_TROPHY)->get(['body'])
+                    ->contains(fn (News $news) => str_contains((string) $news->body, 'data-season="'.$marker.'"'));
+                if ($exists) {
+                    continue;
+                }
+                News::create([
+                    'kind' => News::SEASON_TROPHY,
+                    'title' => $title,
+                    'lead' => self::articleLead($honour),
+                    'cover' => self::articleCover($honour['trophy']),
+                    'body' => self::articleBody($honour, $marker),
+                    'published_at' => now(),
+                ]);
+                $count++;
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        } finally {
+            App::setLocale($previous);
+        }
+
+        return $count;
+    }
+
+    /** @param  array{name: string, label: string, winners: list<array{name: string, points: int, tips: int}>}  $honour */
+    private static function articleLead(array $honour): string
+    {
+        $winner = $honour['winners'][0];
+
+        return count($honour['winners']) > 1
+            ? __('The :trophy trophy for :period is shared: :teams finished level with :points pts for the tips.', [
+                'trophy' => $honour['name'], 'period' => $honour['label'], 'teams' => implode(', ', array_column($honour['winners'], 'name')), 'points' => $winner['points']])
+            : __(':team scored the most points for the tips in :period (:points pts in :tips matches) and wins the :trophy trophy.', [
+                'team' => $winner['name'], 'period' => $honour['label'], 'points' => $winner['points'], 'tips' => $winner['tips'], 'trophy' => $honour['name']]);
+    }
+
+    /**
+     * Treść: zdobywca z dokładnymi wynikami i różnicami, podium klasyfikacji pory roku, zasady i odsyłacz do wyścigu.
+     *
+     * @param  array{period: array{season: string, year: int, trophy: string, start: CarbonImmutable, end: CarbonImmutable}, name: string, label: string, winners: list<array{user_id: int, name: string, points: int, exact: int, diff: int, tips: int}>}  $honour
+     */
+    private static function articleBody(array $honour, string $marker): string
+    {
+        $e = fn (string $text) => e($text);
+        $html = '<p data-season="'.$e($marker).'">';
+        foreach ($honour['winners'] as $winner) {
+            $html .= $e(__(':team: :points pts, exact scores: :exact, correct goal differences: :diff, tips: :tips.', [
+                'team' => $winner['name'], 'points' => $winner['points'], 'exact' => $winner['exact'], 'diff' => $winner['diff'], 'tips' => $winner['tips']])).' ';
+        }
+        $html .= '</p>';
+
+        $ranking = array_slice(self::ranking($honour['period']), 0, 5);
+        $names = User::whereIn('id', array_column($ranking, 'user_id'))->get()->mapWithKeys(fn (User $u) => [$u->id => (string) ($u->team_name ?: $u->name)]);
+        if ($ranking !== []) {
+            $html .= '<h3>'.$e(__('Top of :period', ['period' => $honour['label']])).'</h3><ol>';
+            foreach ($ranking as $row) {
+                $html .= '<li>'.$e(($names[$row['user_id']] ?? '?').' · '.__(':points pts (exact: :exact, differences: :diff)', ['points' => $row['points'], 'exact' => $row['exact'], 'diff' => $row['diff']])).'</li>';
+            }
+            $html .= '</ol>';
+        }
+
+        $html .= '<p>'.$e(__('Every season of the year has its own trophy and is counted from zero: only the points for the tip (0–3 per match) count. On a tie more exact scores win, then more correct goal differences.')).'</p>';
+        $next = self::current();
+        $html .= '<p><a href="'.e(route('awards', ['award_slug' => str_replace('_', '-', $next['trophy'])])).'">'
+            .$e(__('The race for the :trophy is on: see the table', ['trophy' => self::labels()[$next['trophy']]])).'</a></p>';
+
+        return $html;
+    }
+
+    /** Okładka artykułu z ikony trofeum wgranej w panelu (bez ikony brak okładki). */
+    private static function articleCover(string $trophy): ?string
+    {
+        $path = TrophyIcon::where('key', $trophy)->value('path');
+
+        return $path ? NewsCover::fromStored((string) $path) : null;
     }
 
     /**
