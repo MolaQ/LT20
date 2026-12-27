@@ -211,6 +211,9 @@ final class HallOfFame
         $out[self::FRIENDLIES] = __('Friendlies champion');
         // Trofea pór roku (25.12.2026): najwięcej punktów z typów w porze roku (YearSeasons), bez punktów Hall of Fame.
         $out += YearSeasons::labels();
+        // Niebieski proporzec (27.12.2026, App\Support\Pennant): trofeum przechodnie i pamiątka, liczone na żywo z historii proporca.
+        $out[Pennant::TROPHY] = __('Blue pennant');
+        $out[Pennant::KEEPSAKE] = __('Blue pennant keepsake');
 
         return $out;
     }
@@ -292,6 +295,7 @@ final class HallOfFame
         return match (true) {
             // Król Sparingów (11.12.2026): malutka statuetka, pół wielkości najważniejszych trofeów.
             $key === self::FRIENDLIES => 50,
+            $key === Pennant::TROPHY => 85,
             in_array($key, [CompetitionType::Legends->value, 'league_1', CompetitionType::Champions->value], true) => 100,
             in_array($key, [CompetitionType::Cup->value, CompetitionType::Europa->value, 'mvp'], true) => 85,
             $key === CompetitionType::Conference->value, str_starts_with($key, 'league_') => 75,

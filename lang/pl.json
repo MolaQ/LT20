@@ -5386,5 +5386,8 @@
     "Colour :number": "Barwa :number",
     "Blue pennant: match draw": "Niebieski proporzec: losowanie meczu",
     "Every matchday one match of the holder against a human is drawn. A higher weight makes a competition come up more often (2 = twice as often as 1), 0 = only when there is no other match. A new setting changes only the draw of the next matchday.": "W każdej kolejce losujemy jeden mecz posiadacza z człowiekiem. Większa waga = te rozgrywki wypadają częściej (2 = dwa razy częściej niż 1), 0 = tylko gdy nie ma innego meczu. Nowe ustawienie zmienia tylko losowanie najbliższej kolejki.",
-    "Example: a holder with one match in every competition has these chances: :chances.": "Przykład: posiadacz z jednym meczem w każdych rozgrywkach ma takie szanse: :chances."
+    "Example: a holder with one match in every competition has these chances: :chances.": "Przykład: posiadacz z jednym meczem w każdych rozgrywkach ma takie szanse: :chances.",
+    "Blue pennant keepsake": "Pamiątka Niebieskiego proporca",
+    "Challenge trophy · :count matchday|Challenge trophy · :count matchdays": "Przechodnie · :count kolejka|Przechodnie · :count kolejki|Przechodnie · :count kolejek",
+    "The counter is running": "Licznik trwa"
 }

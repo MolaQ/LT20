@@ -342,6 +342,9 @@ new #[Layout('layouts::public')] class extends Component {
                 // Sezony rosnąco po numerze (sortowanie zapisu rzymskiego alfabetycznie dawało I, II, IV, IX, V).
                 'seasons' => $rows->sortBy(fn ($a) => $a->season?->number)->map(fn ($a) => $a->season?->roman_number)->filter()->unique()->values()->all(),
             ])
+            // Niebieski proporzec (27.12.2026): trofeum przechodnie i pamiątka z liczbą na wyświetlaczu, liczone na żywo.
+            ->values()
+            ->concat(\App\Support\Pennant::cabinet((int) $this->user->id))
             // Kolejność trofeów z panelu Hall of Fame (HallOfFame::trophyRank), domyślnie według ważności.
             ->sortBy(fn($item) => HallOfFame::trophyRank($item['key']))
             ->values()
