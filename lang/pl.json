@@ -5423,5 +5423,18 @@
     "The holder no longer runs the team, so the pennant changed hands without a match.": "Posiadacz nie prowadzi już drużyny, więc proporzec przeszedł bez meczu.",
     "Pennant holders": "Posiadacze proporca",
     "Matchdays with the pennant in this season": "Kolejki z proporcem w tym sezonie",
-    "Days with the pennant in all seasons": "Dni z proporcem we wszystkich sezonach"
+    "Days with the pennant in all seasons": "Dni z proporcem we wszystkich sezonach",
+    "The pennant changes colours": "Proporzec zmienia barwy",
+    "The pennant changes colours!": "Proporzec zmienia barwy!",
+    "The pennant defended": "Proporzec obroniony",
+    "The pennant defended!": "Proporzec obroniony!",
+    "Match for the pennant": "Mecz o proporzec",
+    "The pennant changes colours! :new beat :old :score (:competition) and takes the Blue pennant. Who will take it next matchday? :site": "Proporzec zmienia barwy! :new pokonał :old :score (:competition) i przejmuje Niebieski proporzec. Kto odbierze go w następnej kolejce? :site",
+    ":holder defended the Blue pennant against :rival :score (:competition). :count with the pennant this season. :site": ":holder obronił Niebieski proporzec w meczu z :rival :score (:competition). Już :count z proporcem w tym sezonie. :site",
+    "Match for the Blue pennant in matchday :n: :holder defends it against :rival (:competition). Who will hold it after the matchday? :site": "Mecz o Niebieski proporzec w :n. kolejce: :holder broni go w starciu z :rival (:competition). Kto będzie go miał po kolejce? :site",
+    ":team takes the Blue pennant": ":team przejmuje Niebieski proporzec",
+    ":team: :count with the pennant": ":team: :count z proporcem",
+    ":team defends the pennant": ":team broni proporca",
+    "Blue pennant: announcement article": "Niebieski proporzec: artykuł zapowiadający",
+    "A ready article that explains the rules, how to spot the holder, both trophies and where to follow the pennant. It lands in News as a draft with a cover, so you can edit it before publishing.": "Gotowy artykuł z zasadami zabawy, tym, jak rozpoznać posiadacza, opisem obu trofeów i tym, gdzie śledzić proporzec. Trafia do Aktualności jako szkic z okładką, więc przed publikacją możesz go poprawić."
 }

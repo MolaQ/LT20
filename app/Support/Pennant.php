@@ -680,6 +680,13 @@ final class Pennant
         return $out;
     }
 
+    /** Kolejki z proporcem gracza w sezonie do danej kolejki włącznie (grafika po meczu o proporzec). */
+    public static function roundsUntil(int $seasonId, int $number, int $userId): int
+    {
+        return self::history($seasonId)->filter(fn ($row) => (int) $row->number <= $number && in_array($row->outcome, self::COUNTED, true)
+            && (int) $row->new_holder_user_id === $userId)->count();
+    }
+
     /**
      * Mecz o proporzec danej kolejki bieżącego sezonu do karty „Pojedynek o proporzec” na stronie głównej, albo null
      * (moduł wyłączony, w tej kolejce nie ma meczu o proporzec).

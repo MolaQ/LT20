@@ -176,6 +176,11 @@ new class extends Component {
                         </div>
                     </x-graphic-card>
 
+                    {{-- Niebieski proporzec (27.12.2026): zmiana barw albo obrona w tej kolejce --}}
+                    @if ($pennantMatch = \App\Support\Pennant::matchOf($md))
+                        @include('partials.pennant-graphic', ['match' => $pennantMatch, 'after' => true])
+                    @endif
+
                     {{-- Pod prąd: zwycięzcę typowała mniejszość, a ktoś trafił --}}
                     @php $against = MatchdayGraphics::against($md); @endphp
                     @if ($against)

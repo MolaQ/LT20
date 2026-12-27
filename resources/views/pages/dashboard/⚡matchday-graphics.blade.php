@@ -170,6 +170,11 @@ new class extends Component
                     </div>
                 </x-graphic-card>
 
+                {{-- Mecz o Niebieski proporzec w tej kolejce (27.12.2026): posiadacz i rywal, przy publikacji na X oznaczeni --}}
+                @if ($pennantMatch = \App\Support\Pennant::matchOf($md))
+                    @include('partials.pennant-graphic', ['match' => $pennantMatch, 'after' => false])
+                @endif
+
                 {{-- Zmiana w kolejce (23.12.2026): w kolejce wskoczył inny mecz (np. sparing zamiast meczu z Torreense).
                      Było (przekreślone) i jest (w barwach drużyn), a pod spodem, dokąd przeszedł poprzedni mecz. --}}
                 @php $change = MatchdayGraphics::change($md); @endphp

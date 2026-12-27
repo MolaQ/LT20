@@ -44,6 +44,15 @@ new class extends Component {
         $this->dispatch('ui-toast', variant: 'success', text: __('Settings saved.'));
     }
 
+    /** Szkic artykułu zapowiadającego Niebieski proporzec (27.12.2026, App\Support\PennantArticle) i przejście do szkiców. */
+    public function createPennantArticle(): void
+    {
+        abort_unless(auth()->user()?->can(Permission::NewsCreate->value), 403);
+        $news = \App\Support\PennantArticle::draft();
+        Audit::log('news.created', null, [], $news->only(['title', 'published_at']), $news->title);
+        $this->redirectRoute('dashboard.news', ['status' => 'draft'], navigate: true);
+    }
+
     public function savePennantColors(): void
     {
         abort_unless(auth()->user()?->can(Permission::SeasonEdit->value), 403);
@@ -162,5 +171,16 @@ new class extends Component {
                 <x-ui.button wire:click="savePennantWeights" variant="primary">{{ __('Save') }}</x-ui.button>
             @endif
         </x-ui.card>
+
+        {{-- Artykuł zapowiadający zabawę (27.12.2026): szkic w Aktualnościach do poprawienia i publikacji --}}
+        @if (auth()->user()?->can(Permission::NewsCreate->value))
+            <x-ui.card class="max-w-2xl space-y-3">
+                <div>
+                    <h3 class="font-semibold">{{ __('Blue pennant: announcement article') }}</h3>
+                    <p class="text-sm text-ui-muted">{{ __('A ready article that explains the rules, how to spot the holder, both trophies and where to follow the pennant. It lands in News as a draft with a cover, so you can edit it before publishing.') }}</p>
+                </div>
+                <x-ui.button wire:click="createPennantArticle" wire:loading.attr="disabled" icon="newspaper">{{ __('Create a news draft') }}</x-ui.button>
+            </x-ui.card>
+        @endif
     @endif
 </div>
