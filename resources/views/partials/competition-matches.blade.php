@@ -79,7 +79,7 @@
                         @if ($match)
                             {{-- Kliknięcie otwiera uniwersalne okno pojedynku (pages::home.duel-modal) --}}
                             <button type="button" wire:click="$dispatch('show-duel', { id: {{ $match['fixture_id'] }} })" title="{{ __('Match details') }}"
-                                class="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-surface text-center text-sm transition hover:shadow-md">
+                                class="{{ \App\Support\Pennant::stakeClass((int) $match['fixture_id']) }} relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-surface text-center text-sm transition hover:shadow-md">
                                 @if (! empty($match['rival_team']))
                                     <x-crest :team="$match['rival_team']" :size="56" class="pointer-events-none absolute -bottom-3 -right-2.5 opacity-15" />
                                 @endif

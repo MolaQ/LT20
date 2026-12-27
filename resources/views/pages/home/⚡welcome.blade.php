@@ -833,7 +833,7 @@ new #[Layout('layouts::public')] class extends Component {
         @if ($duel = $this->duel)
             @php $duelPlayed = $duel['home_goals'] !== null && $duel['away_goals'] !== null; @endphp
             <button type="button" wire:click="$dispatch('show-duel', { id: {{ $duel['fixture_id'] }} })" title="{{ __('Match details') }}"
-                class="comp-banner group relative block w-full overflow-hidden rounded-2xl px-4 py-4 text-left shadow-md transition hover:-translate-y-px hover:shadow-lg sm:px-6 sm:py-5"
+                class="comp-banner {{ \App\Support\Pennant::stakeClass((int) $duel['fixture_id']) }} group relative block w-full overflow-hidden rounded-2xl px-4 py-4 text-left shadow-md transition hover:-translate-y-px hover:shadow-lg sm:px-6 sm:py-5"
                 style="{{ \App\Support\CompetitionColors::style($duel['key']) }}">
                 {{-- Duże herby w tle po bokach, jak w kafelkach meczów (18.12.2026) --}}
                 <x-crest :user-id="$duel['home_user']" :bot="$duel['home_bot']" :size="200" class="pointer-events-none absolute -bottom-12 -left-8 -rotate-12 opacity-20 sm:-bottom-20 sm:left-[3%] sm:origin-bottom-left sm:scale-150" />

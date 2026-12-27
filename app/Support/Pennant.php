@@ -1,0 +1,628 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\CompetitionType;
+use App\Enums\MatchdayStatus;
+use App\Enums\RoleName;
+use App\Models\Competition;
+use App\Models\CompetitionEntry;
+use App\Models\Fixture;
+use App\Models\Matchday;
+use App\Models\Season;
+use App\Models\SeasonTeam;
+use App\Models\TeamScore;
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
+
+/**
+ * Niebieski proporzec (27.12.2026, moduł Modules::PENNANT): kibicowska fana w kratę, która wędruje między drużynami.
+ *
+ * Zasady (decyzje MolaQ, 27.12.2026):
+ *  - Start: proporzec ma drużyna gracza o id 1 (albo ostatni posiadacz z poprzedniego sezonu, bo proporzec przechodzi
+ *    z sezonu na sezon). W 1. kolejce sezonu broni go w meczu ligowym, jeśli gra w lidze z człowiekiem.
+ *  - Każda kolejka: losujemy jeden mecz posiadacza z tej kolejki ze wszystkich rozgrywek (liga, puchary, Liga Legend),
+ *    bez meczów z botami i bez wolnego losu. Losowanie jest powtarzalne (ziarno: sezon, kolejka, posiadacz), więc
+ *    przeliczenie wstecz zawsze daje ten sam mecz. Bez meczu z człowiekiem: kolejka bez obrony (rest).
+ *  - Wygrana albo remis = obrona (defended), porażka = proporzec bierze zwycięzca (captured). W pucharze rozstrzygniętym
+ *    czasem typu decyduje zwycięzca meczu (winner_entry_id).
+ *  - Posiadacz przestał grać miejscem (Inactive, ban, odejście, bot przejął miejsce): walkower (walkover), proporzec
+ *    bierze rywal z wylosowanego meczu. Bez rywala-człowieka wraca do poprzedniego posiadacza.
+ *  - Kolejka z proporcem = kolejka zakończona jako posiadacz po obronie, przejęciu albo walkowerze (bez „rest”).
+ *    Trofeum przechodnie ma gracz z największą łączną liczbą kolejek w sezonie; remis zostaje u tego, kto był pierwszy.
+ *    Kolejki zbanowanych się nie liczą.
+ *
+ * Historia leży w pennant_rounds i liczy się od nowa w całości (rebuild) po każdym przeliczeniu kolejki
+ * (RecalcSteps), poleceniem pennant:rebuild albo sama przy pierwszym odczycie (np. zaraz po wdrożeniu).
+ *
+ * @phpstan-type PennantState array{season_id: int, holder_team_id: int, holder_user_id: int, since: int, rounds: int, stake_fixture_id: int|null, stake_number: int|null, record_user_id: int|null, record_rounds: int}
+ */
+final class Pennant
+{
+    public const PENDING = 'pending';
+
+    public const DEFENDED = 'defended';
+
+    public const CAPTURED = 'captured';
+
+    public const WALKOVER = 'walkover';
+
+    public const REST = 'rest';
+
+    /** Wyniki, po których posiadacz kończy kolejkę z proporcem (liczą się do trofeum przechodniego). */
+    public const COUNTED = [self::DEFENDED, self::CAPTURED, self::WALKOVER];
+
+    /** Gracz, który ma proporzec na start pierwszego sezonu. */
+    public const FIRST_HOLDER_USER_ID = 1;
+
+    /** Domyślne barwy fany: niebieski klubu i biały. */
+    public const DEFAULT_COLORS = ['#0b4ea2', '#ffffff'];
+
+    private const CACHE = 'pennant.state';
+
+    /** @var PennantState|false|null stan w pamięci na czas żądania (false = brak) */
+    private static array|false|null $state = null;
+
+    /** @var list<string>|null */
+    private static ?array $colors = null;
+
+    /** @var array<string, string> gotowe SVG fany (rozmiar => kod) */
+    private static array $svg = [];
+
+    public static function enabled(): bool
+    {
+        return Modules::enabled(Modules::PENNANT);
+    }
+
+    /* ------------------------------------------------------------------
+     | Odczyt
+     * ----------------------------------------------------------------*/
+
+    /**
+     * Stan bieżącego sezonu albo null (moduł wyłączony, brak sezonu albo posiadacza).
+     *
+     * @return PennantState|null
+     */
+    public static function state(): ?array
+    {
+        if (! self::enabled()) {
+            return null;
+        }
+        if (self::$state === null) {
+            try {
+                /** @var PennantState|false $value */
+                $value = Cache::remember(self::CACHE, 600, fn () => self::compute() ?? false);
+                self::$state = $value;
+            } catch (Throwable $e) {
+                report($e);
+                self::$state = false;
+            }
+        }
+
+        return self::$state ?: null;
+    }
+
+    /** Id gracza, który ma teraz proporzec, albo null. */
+    public static function holderUserId(): ?int
+    {
+        return self::state()['holder_user_id'] ?? null;
+    }
+
+    /**
+     * Czy ten zespół (SeasonTeam, User albo samo id gracza) ma teraz proporzec? Bot nigdy go nie ma.
+     */
+    public static function holds(mixed $team, ?int $userId = null, bool $bot = false): bool
+    {
+        $holder = self::holderUserId();
+        if ($holder === null || $bot) {
+            return false;
+        }
+        $id = match (true) {
+            $team instanceof SeasonTeam => $team->user_id,
+            $team instanceof User => (int) $team->getKey(),
+            default => $userId,
+        };
+
+        return $id !== null && (int) $id === $holder;
+    }
+
+    /** Czy to mecz o proporzec (wylosowany mecz posiadacza w najbliższej kolejce)? */
+    public static function isStake(?int $fixtureId): bool
+    {
+        $stake = self::state()['stake_fixture_id'] ?? null;
+
+        return $fixtureId !== null && $stake !== null && $fixtureId === $stake;
+    }
+
+    /** Klasa CSS meczu o proporzec (krata w tle) albo pusty tekst. */
+    public static function stakeClass(?int $fixtureId): string
+    {
+        return self::isStake($fixtureId) ? 'pennant-stake' : '';
+    }
+
+    /**
+     * Historia sezonu po kolejkach (do strony proporca i profilu drużyny).
+     *
+     * @return Collection<int, \stdClass>
+     */
+    public static function history(int $seasonId): Collection
+    {
+        return DB::table('pennant_rounds')->where('season_id', $seasonId)->orderBy('number')->get();
+    }
+
+    /**
+     * Kolejki z proporcem w sezonie: gracz => liczba, od najwięcej (zbanowani pominięci).
+     *
+     * @return array<int, int>
+     */
+    public static function ranking(int $seasonId): array
+    {
+        return self::tally(self::history($seasonId), self::bannedIds())['counts'];
+    }
+
+    /* ------------------------------------------------------------------
+     | Przeliczenie
+     * ----------------------------------------------------------------*/
+
+    /**
+     * Stan z bazy; brakujące losowanie najbliższej kolejki (albo brak historii po wdrożeniu) liczy przy okazji.
+     *
+     * @return PennantState|null
+     */
+    private static function compute(): ?array
+    {
+        if (! Schema::hasTable('pennant_rounds')) {
+            return null;
+        }
+        $season = Season::current();
+        if ($season === null) {
+            return null;
+        }
+
+        $next = self::nextMatchday($season);
+        $rows = self::history($season->id);
+        $last = $rows->last();
+        $stale = $rows->isEmpty()
+            || ($next !== null && ! $rows->contains(fn ($r) => (int) $r->matchday_id === (int) $next->id && $r->outcome === self::PENDING))
+            || ($next === null && $last?->outcome === self::PENDING);
+        if ($stale) {
+            self::rebuild($season, false);
+            $rows = self::history($season->id);
+            $last = $rows->last();
+        }
+        if ($last === null) {
+            return null;
+        }
+
+        $pending = $last->outcome === self::PENDING;
+        $holderUser = (int) ($pending ? $last->holder_user_id : $last->new_holder_user_id);
+        $holderTeam = (int) ($pending ? $last->holder_team_id : $last->new_holder_team_id);
+        if (! $holderUser) {
+            return null;
+        }
+
+        // Od której kolejki trwa obecne panowanie i ile kolejek posiadacz zebrał w sezonie.
+        $since = (int) $rows->first()->number;
+        foreach ($rows as $row) {
+            if (in_array($row->outcome, [self::CAPTURED, self::WALKOVER], true) && (int) $row->new_holder_user_id === $holderUser) {
+                $since = (int) $row->number;
+            }
+        }
+        $tally = self::tally($rows, self::bannedIds());
+
+        return [
+            'season_id' => (int) $season->id,
+            'holder_team_id' => $holderTeam,
+            'holder_user_id' => $holderUser,
+            'since' => $since,
+            'rounds' => $tally['counts'][$holderUser] ?? 0,
+            'stake_fixture_id' => $pending && $last->fixture_id ? (int) $last->fixture_id : null,
+            'stake_number' => $pending ? (int) $last->number : null,
+            'record_user_id' => $tally['record_user_id'],
+            'record_rounds' => $tally['record_rounds'],
+        ];
+    }
+
+    /**
+     * Liczy całą historię sezonu od 1. kolejki: rozegrane kolejki dostają wynik, pierwsza nierozegrana losowanie.
+     * Zwraca liczbę zapisanych kolejek.
+     */
+    public static function rebuild(Season $season, bool $flush = true): int
+    {
+        $lock = Cache::lock('pennant.rebuild.'.$season->id, 60);
+        if (! $lock->get()) {
+            return 0;
+        }
+
+        try {
+            $rows = self::replay($season);
+            DB::transaction(function () use ($season, $rows): void {
+                DB::table('pennant_rounds')->where('season_id', $season->id)->delete();
+                foreach (array_chunk($rows, 200) as $chunk) {
+                    DB::table('pennant_rounds')->insert($chunk);
+                }
+            });
+        } finally {
+            $lock->release();
+        }
+
+        if ($flush) {
+            self::forget();
+        }
+
+        return count($rows);
+    }
+
+    /** Czyści stan w pamięci podręcznej i policzone bloki stron (herby z proporcem w tabelach). */
+    public static function forget(): void
+    {
+        Cache::forget(self::CACHE);
+        self::$state = null;
+        PageCache::flush();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function replay(Season $season): array
+    {
+        [$holderTeam, $holderUser] = self::initialHolder($season);
+        if (! $holderUser) {
+            return [];
+        }
+
+        $competitions = Competition::where('season_id', $season->id)->get(['id', 'type'])->keyBy('id');
+        /** @var array<int, int> $entryTeam wpis w rozgrywkach => miejsce na liście */
+        $entryTeam = CompetitionEntry::whereIn('competition_id', $competitions->keys())->pluck('season_team_id', 'id')->map(fn ($v) => (int) $v)->all();
+        $teams = SeasonTeam::where('season_id', $season->id)->get(['id', 'user_id'])->keyBy('id');
+        $previous = [];
+        $rows = [];
+        $now = now();
+
+        $matchdays = Matchday::where('season_id', $season->id)->where('is_draft', false)->orderBy('number')->get(['id', 'number', 'status', 'kickoff_at']);
+        $lastPlayed = (int) $matchdays->where('status', MatchdayStatus::Played)->max('number');
+        $first = true;
+        foreach ($matchdays as $matchday) {
+            $played = $matchday->status === MatchdayStatus::Played;
+            if (! $played && $matchday->number < $lastPlayed) {
+                continue; // przełożony mecz: liczy się w swojej kolejności dopiero po rozegraniu
+            }
+            // Kto grał miejscem w rozegranej kolejce (Ownership), w przyszłej obecny właściciel.
+            $owners = $played
+                ? TeamScore::where('matchday_id', $matchday->id)->get(['season_team_id', 'user_id'])->unique('season_team_id')->pluck('user_id', 'season_team_id')->all()
+                : [];
+            $ownerOf = fn (int $teamId): ?int => array_key_exists($teamId, $owners)
+                ? ($owners[$teamId] ? (int) $owners[$teamId] : null)
+                : (($u = $teams[$teamId]->user_id ?? null) ? (int) $u : null);
+
+            $entries = array_map('intval', array_keys($entryTeam, $holderTeam, true));
+            $fixtures = Fixture::whereIn('competition_id', $competitions->keys())
+                ->where('round', $matchday->number)
+                ->where(fn ($q) => $q->whereIn('home_entry_id', $entries)->orWhereIn('away_entry_id', $entries))
+                ->orderBy('id')
+                ->get(['id', 'competition_id', 'home_entry_id', 'away_entry_id', 'home_goals', 'away_goals', 'winner_entry_id']);
+
+            // Mecze z człowiekiem (bez wolnego losu i bez botów).
+            $candidates = [];
+            foreach ($fixtures as $fixture) {
+                if ($fixture->away_entry_id === null) {
+                    continue;
+                }
+                $mine = in_array((int) $fixture->home_entry_id, $entries, true);
+                $rivalEntry = (int) ($mine ? $fixture->away_entry_id : $fixture->home_entry_id);
+                $rivalTeam = $entryTeam[$rivalEntry] ?? null;
+                if ($rivalTeam === null || $rivalTeam === $holderTeam || ($rivalUser = $ownerOf($rivalTeam)) === null) {
+                    continue;
+                }
+                $candidates[] = ['fixture' => $fixture, 'mine' => (int) ($mine ? $fixture->home_entry_id : $fixture->away_entry_id), 'rival_entry' => $rivalEntry, 'rival_team' => $rivalTeam, 'rival_user' => $rivalUser];
+            }
+            // 1. kolejka sezonu: mecz ligowy, jeśli posiadacz gra w lidze z człowiekiem.
+            if ($first) {
+                $league = array_values(array_filter($candidates, fn ($c) => ($competitions[$c['fixture']->competition_id]->type ?? null) === CompetitionType::League));
+                if ($league !== []) {
+                    $candidates = $league;
+                }
+            }
+            $pick = $candidates === [] ? null : $candidates[crc32('pennant|'.$season->id.'|'.$matchday->number.'|'.$holderUser) % count($candidates)];
+
+            $first = false;
+            $row = [
+                'season_id' => $season->id,
+                'matchday_id' => $matchday->id,
+                'number' => $matchday->number,
+                'holder_team_id' => $holderTeam,
+                'holder_user_id' => $holderUser,
+                'fixture_id' => $pick ? $pick['fixture']->id : null,
+                'challenger_team_id' => $pick['rival_team'] ?? null,
+                'challenger_user_id' => $pick['rival_user'] ?? null,
+                'outcome' => self::PENDING,
+                'new_holder_team_id' => null,
+                'new_holder_user_id' => null,
+                'played_at' => $matchday->kickoff_at,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+
+            if (! $played) {
+                $rows[] = $row;
+                break;
+            }
+
+            [$newTeam, $newUser] = [$holderTeam, $holderUser];
+            if ($ownerOf($holderTeam) !== $holderUser) {
+                // Posiadacz nie grał już tym miejscem: walkower dla rywala albo powrót do poprzedniego posiadacza.
+                $row['outcome'] = self::WALKOVER;
+                if ($pick) {
+                    [$newTeam, $newUser] = [$pick['rival_team'], $pick['rival_user']];
+                } else {
+                    [$newTeam, $newUser] = [0, 0];
+                    foreach (array_reverse($previous) as [$t, $u]) {
+                        if ($u !== $holderUser && $ownerOf($t) === $u) {
+                            [$newTeam, $newUser] = [$t, $u];
+                            break;
+                        }
+                    }
+                    if (! $newUser) {
+                        $row['outcome'] = self::REST; // nikt nie może go przejąć: czeka do następnej kolejki
+                        [$newTeam, $newUser] = [$holderTeam, $holderUser];
+                    }
+                }
+            } elseif ($pick === null || $pick['fixture']->home_goals === null || $pick['fixture']->away_goals === null) {
+                $row['outcome'] = self::REST;
+            } elseif ((int) $pick['fixture']->winner_entry_id === $pick['rival_entry']) {
+                $row['outcome'] = self::CAPTURED;
+                [$newTeam, $newUser] = [$pick['rival_team'], $pick['rival_user']];
+            } else {
+                $row['outcome'] = self::DEFENDED;
+            }
+
+            $row['new_holder_team_id'] = $newTeam;
+            $row['new_holder_user_id'] = $newUser;
+            $rows[] = $row;
+
+            if ($newUser !== $holderUser) {
+                $previous[] = [$holderTeam, $holderUser];
+            }
+            [$holderTeam, $holderUser] = [$newTeam, $newUser];
+        }
+
+        return $rows;
+    }
+
+    /** Najbliższa kolejka do rozegrania (pierwsza nierozegrana po ostatniej rozegranej). */
+    private static function nextMatchday(Season $season): ?Matchday
+    {
+        $lastPlayed = (int) Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played->value)->max('number');
+
+        return Matchday::where('season_id', $season->id)->where('is_draft', false)->where('number', '>', $lastPlayed)
+            ->where('status', '!=', MatchdayStatus::Played->value)->orderBy('number')->first(['id', 'number']);
+    }
+
+    /**
+     * Posiadacz na start sezonu: ostatni posiadacz z poprzedniego sezonu (jego miejsce w tym sezonie), a bez niego
+     * drużyna gracza o id 1 albo pierwsza drużyna gracza na liście.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private static function initialHolder(Season $season): array
+    {
+        $teams = SeasonTeam::where('season_id', $season->id)->whereNotNull('user_id');
+        $prevSeason = Season::where('number', '<', $season->number)->orderByDesc('number')->first(['id']);
+        $prevUser = $prevSeason ? DB::table('pennant_rounds')->where('season_id', $prevSeason->id)->where('outcome', '!=', self::PENDING)
+            ->orderByDesc('number')->value('new_holder_user_id') : null;
+
+        foreach (array_filter([$prevUser, self::FIRST_HOLDER_USER_ID]) as $userId) {
+            $team = (clone $teams)->where('user_id', $userId)->first(['id', 'user_id']);
+            if ($team) {
+                return [(int) $team->id, (int) $team->user_id];
+            }
+        }
+        $team = (clone $teams)->orderBy('position')->first(['id', 'user_id']);
+
+        return $team ? [(int) $team->id, (int) $team->user_id] : [0, 0];
+    }
+
+    /**
+     * Kolejki z proporcem i rekordzista (trofeum przechodnie) z historii sezonu.
+     *
+     * @param  Collection<int, \stdClass>  $rows
+     * @param  array<int, true>  $banned
+     * @return array{counts: array<int, int>, record_user_id: int|null, record_rounds: int}
+     */
+    private static function tally(Collection $rows, array $banned): array
+    {
+        $counts = [];
+        $record = null;
+        $best = 0;
+        foreach ($rows as $row) {
+            if (! in_array($row->outcome, self::COUNTED, true) || ! $row->new_holder_user_id) {
+                continue;
+            }
+            $user = (int) $row->new_holder_user_id;
+            if (isset($banned[$user])) {
+                continue;
+            }
+            $counts[$user] = ($counts[$user] ?? 0) + 1;
+            if ($counts[$user] > $best) {
+                $best = $counts[$user];
+                $record = $user;
+            }
+        }
+        arsort($counts);
+
+        return ['counts' => $counts, 'record_user_id' => $record, 'record_rounds' => $best];
+    }
+
+    /** @return array<int, true> */
+    private static function bannedIds(): array
+    {
+        $ids = User::whereHas('roles', fn ($q) => $q->where('name', RoleName::Banned->value))->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return array_fill_keys($ids, true);
+    }
+
+    /* ------------------------------------------------------------------
+     | Barwy i fana
+     * ----------------------------------------------------------------*/
+
+    /**
+     * Barwy fany z panelu (1–4): 1. i 2. krata, 3. pasy u góry i u dołu, 4. obwódka.
+     *
+     * @return list<string>
+     */
+    public static function colors(): array
+    {
+        if (self::$colors === null) {
+            $saved = null;
+            try {
+                $saved = Schema::hasTable('pennant_settings') ? DB::table('pennant_settings')->where('key', 'colors')->value('value') : null;
+            } catch (Throwable) {
+            }
+            $list = is_string($saved) ? json_decode($saved, true) : null;
+            $list = is_array($list) ? array_values(array_filter($list, fn ($c) => is_string($c) && preg_match('/^#[0-9a-f]{6}$/i', $c))) : [];
+            self::$colors = $list !== [] ? array_slice($list, 0, 4) : self::DEFAULT_COLORS;
+        }
+
+        return self::$colors;
+    }
+
+    /** @param  list<string>  $colors */
+    public static function saveColors(array $colors): void
+    {
+        $clean = array_values(array_filter($colors, fn (string $c) => preg_match('/^#[0-9a-f]{6}$/i', $c) === 1));
+        DB::table('pennant_settings')->updateOrInsert(['key' => 'colors'], ['value' => json_encode(array_slice($clean, 0, 4)), 'updated_at' => now(), 'created_at' => now()]);
+        self::$colors = null;
+        self::$svg = [];
+        PageCache::flush();
+    }
+
+    /**
+     * Fana posiadacza przy herbie (naszywka zachodząca na prawy dolny róg). Fala biegnie od krawędzi przypięcia
+     * do wolnego końca jak na wietrze (SVG, bez skryptów). Herb mniejszy niż 20 px: fana bez ruchu.
+     */
+    public static function badge(int $crestSize): string
+    {
+        $title = e(__('Blue pennant holder'));
+
+        return '<span class="pennant-flag" title="'.$title.'">'.self::flag($crestSize >= 20).'</span>';
+    }
+
+    /** Krata do tła meczu o proporzec: zmienne CSS z barwami fany. */
+    public static function cssVars(): string
+    {
+        [$c1, $c2] = self::checker();
+
+        return '--pennant-1:'.$c1.';--pennant-2:'.$c2.';';
+    }
+
+    /** @return array{0: string, 1: string} */
+    private static function checker(): array
+    {
+        $colors = self::colors();
+        $c1 = $colors[0];
+
+        return [$c1, $colors[1] ?? self::mix($c1, '#ffffff', 0.55)];
+    }
+
+    /** SVG fany: siatka 6 × 4 pól odkształcana falą biegnącą. */
+    public static function flag(bool $animate = true): string
+    {
+        $key = $animate ? 'a' : 's';
+        if (isset(self::$svg[$key])) {
+            return self::$svg[$key];
+        }
+
+        [$c1, $c2] = self::checker();
+        $colors = self::colors();
+        $band = $colors[2] ?? null;
+        $edge = $colors[3] ?? 'rgba(11,47,116,.45)';
+
+        $fw = 60;
+        $fh = 40;
+        $nx = 6;
+        $ny = 4;
+        $frames = $animate ? 8 : 1;
+        $dur = '1.8s';
+        $k = 2 * M_PI / ($fw * 0.95);
+        $phases = [];
+        for ($i = 0; $i <= $frames; $i++) {
+            $phases[] = $frames === 1 ? 0.9 : $i / $frames * 2 * M_PI;
+        }
+
+        $pt = function (float $x, float $y, float $ph) use ($fw, $fh, $k): string {
+            $t = $x / $fw;
+            $e = $t ** 1.15;
+            $dy = 5.5 * $e * sin($k * $x - $ph) + 1.6 * $t * $t;
+            $dx = -2.2 * $t * (0.5 + 0.5 * cos($k * $x - $ph));
+
+            return round($x + $dx, 1).' '.round($y + $dy * (0.85 + 0.3 * $y / $fh), 1);
+        };
+        $quad = fn (float $x0, float $y0, float $x1, float $y1, float $ph): string => 'M'.$pt($x0, $y0, $ph).'L'.$pt($x1, $y0, $ph).'L'.$pt($x1, $y1, $ph).'L'.$pt($x0, $y1, $ph).'Z';
+        $path = function (callable $shape, string $attrs, string $extra = '') use ($phases, $dur, $animate): string {
+            $values = array_map($shape, $phases);
+            $anim = $animate ? '<animate attributeName="d" dur="'.$dur.'" repeatCount="indefinite" values="'.implode(';', $values).'"/>' : '';
+
+            return '<path d="'.$values[0].'" '.$attrs.'>'.$anim.$extra.'</path>';
+        };
+
+        $out = '';
+        $cw = $fw / $nx;
+        $ch = $fh / $ny;
+        for ($i = 0; $i < $nx; $i++) {
+            for ($j = 0; $j < $ny; $j++) {
+                $out .= $path(fn ($ph) => $quad($i * $cw, $j * $ch, ($i + 1) * $cw, ($j + 1) * $ch, $ph), 'fill="'.(($i + $j) % 2 ? $c2 : $c1).'"');
+            }
+        }
+        if ($band) {
+            foreach ([[0, $fh * 0.12], [$fh * 0.88, $fh]] as [$y0, $y1]) {
+                for ($i = 0; $i < $nx; $i++) {
+                    $out .= $path(fn ($ph) => $quad($i * $cw, $y0, ($i + 1) * $cw, $y1, $ph), 'fill="'.$band.'"');
+                }
+            }
+        }
+        // Cieniowanie: pionowe pasy, jaśniej i ciemniej według nachylenia fali.
+        $strips = 6;
+        for ($s = 0; $s < $strips; $s++) {
+            $x0 = $s * $fw / $strips;
+            $x1 = ($s + 1) * $fw / $strips;
+            $xm = ($x0 + $x1) / 2;
+            $slopes = array_map(fn ($ph) => (($xm / $fw) ** 1.15) * cos($k * $xm - $ph), $phases);
+            $fills = array_map(fn ($v) => $v > 0 ? '#000' : '#fff', $slopes);
+            $ops = array_map(fn ($v) => round(min(0.3, abs($v) * 0.32), 2), $slopes);
+            $extra = $animate
+                ? '<animate attributeName="fill" dur="'.$dur.'" repeatCount="indefinite" calcMode="discrete" values="'.implode(';', $fills).'"/><animate attributeName="fill-opacity" dur="'.$dur.'" repeatCount="indefinite" values="'.implode(';', $ops).'"/>'
+                : '';
+            $out .= $path(fn ($ph) => $quad($x0, 0, $x1, $fh, $ph), 'fill="'.$fills[0].'" fill-opacity="'.$ops[0].'"', $extra);
+        }
+        // Obrys całej fany (krawędzie z punktów kolumn, żeby szły za falą).
+        $outline = function (float $ph) use ($pt, $fw, $fh, $nx): string {
+            $top = [];
+            $bottom = [];
+            for ($i = 0; $i <= $nx; $i++) {
+                $top[] = $pt($i * $fw / $nx, 0, $ph);
+                $bottom[] = $pt(($nx - $i) * $fw / $nx, $fh, $ph);
+            }
+
+            return 'M'.implode('L', $top).'L'.implode('L', $bottom).'Z';
+        };
+        $out .= $path($outline, 'fill="none" stroke="'.$edge.'" stroke-width="'.(isset($colors[3]) ? '1.6' : '1').'"');
+
+        return self::$svg[$key] = '<svg viewBox="-3 -8 66 56" overflow="visible" aria-hidden="true">'.$out.'</svg>';
+    }
+
+    private static function mix(string $hex, string $to, float $t): string
+    {
+        $a = sscanf($hex, '#%02x%02x%02x');
+        $b = sscanf($to, '#%02x%02x%02x');
+        $out = '#';
+        foreach ([0, 1, 2] as $i) {
+            $out .= str_pad(dechex((int) round($a[$i] + ($b[$i] - $a[$i]) * $t)), 2, '0', STR_PAD_LEFT);
+        }
+
+        return $out;
+    }
+}

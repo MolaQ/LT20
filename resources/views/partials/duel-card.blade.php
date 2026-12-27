@@ -57,14 +57,15 @@
 
     {{-- Tablica wyników: nazwy zespołów to przyciski do profili --}}
     {{-- Herby i nazwy od góry (items-start): puchary albo dopisek tylko po jednej stronie nie przesuwają drugiej --}}
-    <div class="lech-banner grid grid-cols-[1fr_auto_1fr] items-start gap-3 rounded-xl px-4 py-5">
+    {{-- Mecz o Niebieski proporzec (27.12.2026): blada krata w tle, bez podpisu --}}
+    <div class="lech-banner {{ \App\Support\Pennant::stakeClass(isset($card['stake_fixture_id']) ? (int) $card['stake_fixture_id'] : null) }} grid grid-cols-[1fr_auto_1fr] items-start gap-3 rounded-xl px-4 py-5">
         @foreach ([$home, null, $away] as $side)
             @if ($side === null)
                 <div class="self-center text-center font-display text-2xl font-bold tabular-nums">{{ $card['score'] ?? '–' }}</div>
             @else
                 <div class="min-w-0 space-y-1 {{ $loop->first ? 'text-right' : '' }}">
                     @if ($side['crest'] ?? null)
-                        <div class="flex px-2.5 {{ $loop->first ? 'justify-end' : '' }}"><x-crest :spec="$side['crest']" :size="44" /></div>
+                        <div class="flex px-2.5 {{ $loop->first ? 'justify-end' : '' }}"><x-crest :spec="$side['crest']" :size="44" :user-id="$side['user_id'] ?? null" :bot="(bool) ($side['bot'] ?? false)" /></div>
                     @endif
                     @if ($side['profile'] ?? null)
                         <a href="{{ $side['profile'] }}" wire:navigate

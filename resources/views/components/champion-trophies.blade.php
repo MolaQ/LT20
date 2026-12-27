@@ -14,11 +14,16 @@
     $isLegend = $team?->bot_id && isset(\App\Models\Bot::legendIds()[(int) $team->bot_id]);
     $mobileLimit = $framed ? null : 2;
     $hiddenOnMobile = $mobileLimit === null ? 0 : max(0, count($trophyKeys) - $mobileLimit);
+    // Niebieski proporzec (27.12.2026): bez herbów (moduł wyłączony) mała fana przy nazwie posiadacza zamiast fany na herbie.
+    $pennantMark = $team !== null && ! \App\Support\Crests::enabled() && \App\Support\Pennant::holds($team);
 @endphp
-@if ($trophyKeys !== [] || $isLegend)
+@if ($trophyKeys !== [] || $isLegend || $pennantMark)
     <span {{ $attributes->class('inline-flex shrink-0 items-center gap-0.5 align-middle') }}>
         @if ($isLegend)
             <x-legend-mark />
+        @endif
+        @if ($pennantMark)
+            <span title="{{ __('Blue pennant holder') }}" class="pennant-mini inline-flex" style="width: {{ (int) round($size * 1.25) }}px">{!! \App\Support\Pennant::flag(false) !!}</span>
         @endif
         @foreach (array_values($trophyKeys) as $trophyIndex => $trophyKey)
             @php
