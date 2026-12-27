@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\CompetitionType;
 use App\Enums\MatchdayStatus;
 use App\Enums\RoleName;
+use App\Enums\SeasonStatus;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\Fixture;
@@ -60,6 +61,20 @@ final class Pennant
 
     /** Gracz, który ma proporzec na start pierwszego sezonu. */
     public const FIRST_HOLDER_USER_ID = 1;
+
+    /** Trofeum przechodnie (złote koziołki, na wyświetlaczu liczba kolejek) i pamiątka (srebrne, liczba dni). */
+    public const TROPHY = 'pennant';
+
+    public const KEEPSAKE = 'pennant_keepsake';
+
+    /**
+     * Okienko wyświetlacza na domyślnych grafikach trofeów (database/seeders/trophies): lewo, góra, szerokość, wysokość
+     * w procentach obrazka. Inna grafika wgrana w panelu Hall of Fame potrzebuje tych samych proporcji.
+     */
+    public const DISPLAY = [
+        self::TROPHY => [27.1, 78.0, 45.9, 10.4],
+        self::KEEPSAKE => [26.9, 82.0, 46.3, 9.6],
+    ];
 
     /** Domyślne wagi losowania meczu o proporzec (MolaQ, 27.12.2026: liga ×1, puchary i Liga Legend ×4). */
     public const DEFAULT_WEIGHTS = ['league' => 1, 'cup' => 4, 'european' => 4, 'legends' => 4];
@@ -576,6 +591,120 @@ final class Pennant
         $ids = User::whereHas('roles', fn ($q) => $q->where('name', RoleName::Banned->value))->pluck('id')->map(fn ($id) => (int) $id)->all();
 
         return array_fill_keys($ids, true);
+    }
+
+    /* ------------------------------------------------------------------
+     | Gablota: trofeum przechodnie i pamiątka
+     * ----------------------------------------------------------------*/
+
+    /**
+     * Trofea proporca do gabloty gracza (x-trophy-cabinet): trofeum przechodnie (rekordzista bieżącego sezonu,
+     * a po zakończonym sezonie na stałe) z liczbą kolejek i pamiątka z liczbą dni z proporcem (także w przerwie
+     * między sezonami; u obecnego posiadacza licznik rośnie). Zbanowany nie ma ani jednego, ani drugiego.
+     *
+     * @return list<array{key: string, label: string, count: int, seasons: list<string>, note?: string, display: int}>
+     */
+    public static function cabinet(int $userId): array
+    {
+        if (! self::enabled() || ! Schema::hasTable('pennant_rounds')) {
+            return [];
+        }
+        $banned = self::bannedIds();
+        if (isset($banned[$userId])) {
+            return [];
+        }
+
+        $rows = DB::table('pennant_rounds')->join('seasons', 'seasons.id', '=', 'pennant_rounds.season_id')
+            ->orderBy('seasons.number')->orderBy('pennant_rounds.number')
+            ->get(['pennant_rounds.*', 'seasons.number as season_number', 'seasons.status as season_status']);
+        if ($rows->isEmpty()) {
+            return [];
+        }
+        $names = HallOfFame::trophies();
+        $items = [];
+
+        // Trofeum przechodnie: rekordzista każdego sezonu.
+        $won = [];
+        $current = null;
+        foreach ($rows->groupBy('season_id') as $seasonRows) {
+            $tally = self::tally($seasonRows, $banned);
+            if ($tally['record_user_id'] === $userId) {
+                $first = $seasonRows->first();
+                $won[] = Roman::toRoman((int) $first->season_number);
+                $current = ['rounds' => $tally['record_rounds'], 'active' => $first->season_status === SeasonStatus::Active->value];
+            }
+        }
+        if ($current !== null) {
+            $item = ['key' => self::TROPHY, 'label' => $names[self::TROPHY] ?? self::TROPHY, 'count' => count($won), 'seasons' => $won, 'display' => $current['rounds']];
+            if ($current['active']) {
+                $item['note'] = trans_choice('Challenge trophy · :count matchday|Challenge trophy · :count matchdays', $current['rounds'], ['count' => $current['rounds']]);
+            }
+            $items[] = $item;
+        }
+
+        // Pamiątka: dni z proporcem ze wszystkich panowań (od meczu zdobycia do meczu utraty albo do dziś).
+        $days = 0;
+        $seasons = [];
+        $holder = null;
+        $since = null;
+        $close = function (?int $who, ?string $from, ?string $to) use ($userId, &$days): void {
+            if ($who === $userId && $from !== null) {
+                $days += max(0, (int) floor((strtotime($to ?? 'now') - strtotime($from)) / 86400));
+            }
+        };
+        foreach ($rows as $row) {
+            $at = $row->played_at ? (string) $row->played_at : null;
+            if ((int) $row->holder_user_id !== $holder) {
+                $close($holder, $since, $at);
+                $holder = (int) $row->holder_user_id;
+                $since = $at;
+            }
+            if ($holder === $userId) {
+                $seasons[(int) $row->season_number] = Roman::toRoman((int) $row->season_number);
+            }
+            if ($row->outcome !== self::PENDING && $row->new_holder_user_id && (int) $row->new_holder_user_id !== $holder) {
+                $close($holder, $since, $at);
+                $holder = (int) $row->new_holder_user_id;
+                $since = $at;
+                if ($holder === $userId) {
+                    $seasons[(int) $row->season_number] = Roman::toRoman((int) $row->season_number);
+                }
+            }
+        }
+        $live = $holder === $userId;
+        $close($holder, $since, null);
+        if ($days > 0 || $live) {
+            $item = ['key' => self::KEEPSAKE, 'label' => $names[self::KEEPSAKE] ?? self::KEEPSAKE, 'count' => 1, 'seasons' => array_values($seasons), 'display' => min(999, $days)];
+            if ($live) {
+                $item['note'] = __('The counter is running');
+            }
+            $items[] = $item;
+        }
+
+        return $items;
+    }
+
+    /**
+     * Wyświetlacz siedmiosegmentowy (SVG): niebieskie cyfry LED, wygaszone segmenty ledwo widoczne.
+     */
+    public static function sevenSegment(int $value, int $digits = 3): string
+    {
+        $text = str_pad((string) max(0, min((10 ** $digits) - 1, $value)), $digits, ' ', STR_PAD_LEFT);
+        $segments = ['0' => 'abcdef', '1' => 'bc', '2' => 'abged', '3' => 'abgcd', '4' => 'fgbc', '5' => 'afgcd', '6' => 'afgedc', '7' => 'abc', '8' => 'abcdefg', '9' => 'abcdfg', ' ' => ''];
+        $paths = ['a' => 'M4 1h16l-3 3H7z', 'b' => 'M21 2v16l-3-2.5V5z', 'c' => 'M21 22v16l-3-3V24.5z', 'd' => 'M4 39h16l-3-3H7z', 'e' => 'M3 22v16l3-3V24.5z', 'f' => 'M3 2v16l3-2.5V5z', 'g' => 'M4 20l3-2.5h10l3 2.5-3 2.5H7z'];
+        $width = $digits * 24 + ($digits - 1) * 7;
+        $out = '';
+        foreach (str_split($text) as $i => $char) {
+            $lit = $segments[$char] ?? '';
+            $out .= '<g transform="translate('.($i * 31).' 0) skewX(-6)">';
+            foreach ($paths as $segment => $d) {
+                $on = str_contains($lit, $segment);
+                $out .= '<path d="'.$d.'" fill="'.($on ? '#38bdf8' : 'rgba(56,189,248,.10)').'"'.($on ? ' filter="url(#pennant-led)"' : '').'/>';
+            }
+            $out .= '</g>';
+        }
+
+        return '<svg viewBox="-3 -1 '.($width + 6).' 42" class="h-full w-auto" aria-hidden="true"><defs><filter id="pennant-led" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>'.$out.'</svg>';
     }
 
     /* ------------------------------------------------------------------

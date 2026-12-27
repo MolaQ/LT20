@@ -27,7 +27,14 @@
             <div class="relative flex h-24 w-full items-end justify-center pb-1">
                 <span class="absolute bottom-0 left-1/2 h-1.5 w-16 -translate-x-1/2 rounded-full bg-black/15 blur-[3px] dark:bg-black/40" aria-hidden="true"></span>
                 <div @class(['relative transition group-hover:-translate-y-0.5']) style="height: {{ $height }}px">
-                    @if (isset($icons[$item['key']]))
+                    @if (isset($icons[$item['key']], $item['display'], \App\Support\Pennant::DISPLAY[$item['key']]))
+                        {{-- Trofea Niebieskiego proporca (27.12.2026): liczba kolejek albo dni na wyświetlaczu wbudowanym w podstawę --}}
+                        @php [$dl, $dt, $dw, $dh] = \App\Support\Pennant::DISPLAY[$item['key']]; @endphp
+                        <span class="relative block h-full">
+                            <img loading="lazy" decoding="async" src="{{ $icons[$item['key']] }}" alt="{{ $item['label'] }}" title="{{ $item['label'] }}" class="h-full w-auto object-contain drop-shadow-md">
+                            <span class="absolute flex items-center justify-center py-[1.5%]" style="left: {{ $dl }}%; top: {{ $dt }}%; width: {{ $dw }}%; height: {{ $dh }}%">{!! \App\Support\Pennant::sevenSegment((int) $item['display']) !!}</span>
+                        </span>
+                    @elseif (isset($icons[$item['key']]))
                         <img loading="lazy" decoding="async" src="{{ $icons[$item['key']] }}" alt="{{ $item['label'] }}" title="{{ $item['label'] }}" class="h-full w-auto object-contain drop-shadow-md">
                     @else
                         <x-ui.icon name="trophy" class="h-full w-auto text-amber-500" />
