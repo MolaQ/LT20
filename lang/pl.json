@@ -5329,5 +5329,9 @@
     "Points for the tip: :period": "Punkty za typy: :period",
     "The most points for the tip (0–3 per match: outcome, goal difference, exact score) in the matches of :period (:months). Every season of the year is counted from zero. On a tie more exact scores win, then more correct goal differences; if still level, everyone tied gets the trophy. Players only, without bots. The trophy goes to the trophy cabinet when the season of the year ends, without Hall of Fame points.": "Najwięcej punktów za typy (0–3 za mecz: rezultat, różnica bramek, dokładny wynik) w meczach pory roku: :period (:months). Każda pora roku liczy się od zera. Przy remisie wygrywa więcej dokładnych wyników, potem więcej trafionych różnic bramek, a jeśli dalej jest remis, trofeum dostają wszyscy ex aequo. Tylko gracze, bez botów. Trofeum trafia do gabloty po końcu pory roku, bez punktów Hall of Fame.",
     "Settled tips in this season of the year": "Rozliczone typy w tej porze roku",
-    "Diff.": "Różn."
+    "Diff.": "Różn.",
+    "Seasons of the year winners": "Zdobywcy pór roku",
+    "Trophy winner|Trophy winners": "Zdobywca trofeum|Zdobywcy trofeum",
+    ":exact exact, :diff differences": "dokładne: :exact, różnice: :diff",
+    ":team won the :trophy trophy (:period)": ":team zdobywa trofeum :trophy (:period)"
 }

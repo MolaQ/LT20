@@ -1,5 +1,10 @@
 <?php
 
+use App\Enums\SeasonStatus;
+use App\Models\HallOfFameAward;
+use App\Models\Season;
+use App\Models\SystemEvent;
+use App\Models\User;
 use App\Support\AwardRace;
 use App\Support\HallOfFame;
 use App\Support\YearSeasons;
@@ -41,4 +46,21 @@ test('the race for the awards has a tab for the current season of the year', fun
     expect(AwardRace::keys())->toContain($trophy)
         ->and(AwardRace::meta())->toHaveKey($trophy)
         ->and(YearSeasons::periodLabel(YearSeasons::period('winter', 2026)))->toBe(__('winter').' 2026/27');
+});
+
+test('a seasons of the year winner is listed and announced once in the game news', function () {
+    $season = Season::create(['number' => 1, 'status' => SeasonStatus::Active->value]);
+    $user = User::factory()->create(['team_name' => 'Kolejorz Team']);
+    HallOfFameAward::create(['season_id' => $season->id, 'user_id' => $user->id, 'kind' => 'season_autumn', 'trophy' => 'season_autumn', 'points' => 0,
+        'meta' => ['period' => 'autumn 2026', 'points' => 21, 'exact' => 3, 'diff' => 5, 'tips' => 9]]);
+
+    $honours = YearSeasons::honours();
+
+    expect($honours)->toHaveCount(1)
+        ->and($honours[0]['trophy'])->toBe('season_autumn')
+        ->and($honours[0]['winners'][0]['name'])->toBe('Kolejorz Team')
+        ->and($honours[0]['winners'][0]['points'])->toBe(21)
+        ->and(YearSeasons::announce())->toBe(1)
+        ->and(YearSeasons::announce())->toBe(0)
+        ->and(SystemEvent::where('message', YearSeasons::FEED_MESSAGE)->count())->toBe(1);
 });

@@ -8,6 +8,7 @@ use App\Models\HallOfFameAward;
 use App\Models\Matchday;
 use App\Models\Season;
 use App\Models\SeasonTeam;
+use App\Models\SystemEvent;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -222,7 +223,7 @@ final class YearSeasons
         $kickoffs = Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played)->whereNotNull('kickoff_at')->pluck('kickoff_at');
         foreach ($kickoffs as $kickoff) {
             $period = self::periodAt($kickoff instanceof CarbonInterface ? $kickoff : CarbonImmutable::parse((string) $kickoff));
-            $periods[$period['season'].$period['year']] = $period;
+            $periods[self::periodKey($period)] = $period;
         }
 
         $out = [];
@@ -237,7 +238,7 @@ final class YearSeasons
                     'user_id' => $winner['user_id'],
                     'team_id' => $teamId === null ? null : (int) $teamId,
                     'meta' => [
-                        'period' => $period['season'].' '.$period['year'],
+                        'period' => self::periodKey($period),
                         'points' => $winner['points'], 'exact' => $winner['exact'], 'diff' => $winner['diff'], 'tips' => $winner['tips'],
                     ],
                 ];
@@ -248,9 +249,52 @@ final class YearSeasons
     }
 
     /**
+     * Klucz pory roku zapisywany w opisie trofeum (meta.period) i we wpisie aktualności, np. „autumn 2026”.
+     *
+     * @param  array{season: string, year: int}  $period
+     */
+    public static function periodKey(array $period): string
+    {
+        return $period['season'].' '.$period['year'];
+    }
+
+    /**
+     * Zdobywcy trofeów pór roku zapisani w Hall of Fame, od najnowszej pory (sekcja na stronie nagród i grafika).
+     *
+     * @return list<array{period: array{season: string, year: int, trophy: string, start: CarbonImmutable, end: CarbonImmutable}, label: string, trophy: string, name: string, winners: list<array{user_id: int, name: string, points: int, exact: int, diff: int, tips: int}>}>
+     */
+    public static function honours(): array
+    {
+        $out = [];
+        $awards = HallOfFameAward::with('user')->whereIn('trophy', array_values(self::TROPHIES))->whereNotNull('user_id')->orderBy('id')->get();
+        foreach ($awards as $award) {
+            [$season, $year] = array_pad(explode(' ', (string) ($award->meta['period'] ?? '')), 2, null);
+            if (! isset(self::START_MONTH[$season]) || $year === null || ! $award->user) {
+                continue;
+            }
+            $key = $season.' '.$year;
+            if (! isset($out[$key])) {
+                $period = self::period($season, (int) $year);
+                $out[$key] = ['period' => $period, 'label' => self::periodLabel($period), 'trophy' => $period['trophy'], 'name' => self::labels()[$period['trophy']], 'winners' => []];
+            }
+            $out[$key]['winners'][] = [
+                'user_id' => (int) $award->user_id,
+                'name' => (string) ($award->user->team_name ?: $award->user->name),
+                'points' => (int) ($award->meta['points'] ?? 0), 'exact' => (int) ($award->meta['exact'] ?? 0),
+                'diff' => (int) ($award->meta['diff'] ?? 0), 'tips' => (int) ($award->meta['tips'] ?? 0),
+            ];
+        }
+
+        usort($out, fn (array $a, array $b) => $b['period']['start'] <=> $a['period']['start']);
+
+        return array_values($out);
+    }
+
+    /**
      * Dla polecenia „trophies:year-seasons”: wszystkie zakończone pory roku od pierwszej rozegranej kolejki gry (także te
      * sprzed wgrania trofeów). Jeśli pora miała zdobywcę, a jej trofeum nie jest jeszcze zapisane w sezonie ostatniej
-     * kolejki, przelicza Hall of Fame tego sezonu (raz na sezon, przeliczenie obejmuje wszystkie jego pory).
+     * kolejki, przelicza Hall of Fame tego sezonu (raz na sezon, przeliczenie obejmuje wszystkie jego pory). Potem ogłasza
+     * zdobywców w aktualnościach gry (SystemFeed, kategoria trofeów), raz na porę roku.
      *
      * @return int liczba przeliczonych sezonów
      */
@@ -268,7 +312,7 @@ final class YearSeasons
             $seasonId = self::homeSeasonId($period);
             if ($seasonId !== null && ! isset($done[$seasonId]) && self::winners($period) !== []) {
                 $saved = HallOfFameAward::where('season_id', $seasonId)->where('trophy', $period['trophy'])->get()
-                    ->contains(fn (HallOfFameAward $award) => ($award->meta['period'] ?? null) === $period['season'].' '.$period['year']);
+                    ->contains(fn (HallOfFameAward $award) => ($award->meta['period'] ?? null) === self::periodKey($period));
                 if (! $saved && ($season = Season::find($seasonId))) {
                     app(AwardHallOfFame::class)->handle($season);
                     $done[$seasonId] = true;
@@ -277,6 +321,38 @@ final class YearSeasons
             $period = self::periodAt($period['end']);
         }
 
+        self::announce();
+
         return count($done);
+    }
+
+    /** Wpis w aktualnościach: „:team zdobywa trofeum :trophy (:period)”. */
+    public const FEED_MESSAGE = ':team won the :trophy trophy (:period)';
+
+    /**
+     * Ogłasza w aktualnościach zdobywców pór roku, których jeszcze nie ogłoszono (po jednym wpisie na zdobywcę).
+     *
+     * @return int liczba nowych wpisów
+     */
+    public static function announce(): int
+    {
+        $announced = SystemEvent::where('category', 'trophies')->where('message', self::FEED_MESSAGE)->get()
+            ->map(fn (SystemEvent $event) => ($event->params['key'] ?? '').'#'.($event->user_id ?? ''))->flip();
+
+        $count = 0;
+        foreach (array_reverse(self::honours()) as $honour) {
+            foreach ($honour['winners'] as $winner) {
+                $key = self::periodKey($honour['period']);
+                if (isset($announced[$key.'#'.$winner['user_id']])) {
+                    continue;
+                }
+                SystemFeed::record('trophies', self::FEED_MESSAGE,
+                    ['team' => $winner['name'], 'trophy' => $honour['name'], 'period' => $honour['label'], 'key' => $key],
+                    'team.show', ['user' => $winner['user_id']], $winner['user_id']);
+                $count++;
+            }
+        }
+
+        return $count;
     }
 }

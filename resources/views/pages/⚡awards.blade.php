@@ -458,6 +458,77 @@ new #[Layout('layouts::public')] class extends Component {
         </div>
         </section>
 
+        {{-- Zdobywcy pór roku (27.12.2026): ostatnie zakończone pory roku z trofeum i zwycięzcą (YearSeasons::honours),
+             obok grafika najnowszego zdobywcy na sociale (poza ekranem, trafia też do galerii grafik w panelu). --}}
+        @php
+            $honours = array_slice(\App\Support\YearSeasons::honours(), 0, 4);
+        @endphp
+        @if ($honours !== [])
+            <section class="space-y-2">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-ui-muted">{{ __('Seasons of the year winners') }}</h2>
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    @foreach ($honours as $honour)
+                        <div class="flex items-start gap-3 rounded-2xl border border-ui-line bg-ui-surface p-3 shadow-sm" wire:key="honour-{{ $honour['trophy'] }}-{{ $honour['period']['year'] }}">
+                            @if (isset($this->icons[$honour['trophy']]))
+                                <img loading="lazy" decoding="async" src="{{ $this->icons[$honour['trophy']] }}" alt="{{ __('Trophy') }}" class="size-14 shrink-0 object-contain drop-shadow">
+                            @else
+                                <span class="grid size-14 shrink-0 place-items-center rounded-xl bg-ui-raised text-ui-muted"><x-ui.icon name="trophy" /></span>
+                            @endif
+                            <span class="min-w-0 flex-1">
+                                <span class="block font-bold leading-tight text-ui-ink">{{ $honour['name'] }}</span>
+                                <span class="block text-xs text-ui-muted">{{ $honour['label'] }}</span>
+                                @foreach ($honour['winners'] as $winner)
+                                    <a href="{{ route('team.show', ['user' => $winner['user_id']]) }}" wire:navigate class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-ui-ink hover:text-club">
+                                        <x-crest :user-id="$winner['user_id']" :size="18" />
+                                        <span class="min-w-0 flex-1 truncate">{{ $winner['name'] }}</span>
+                                        <span class="shrink-0 tabular-nums text-club">{{ trans_choice(':count pt|:count pts', $winner['points'], ['count' => $winner['points']]) }}</span>
+                                    </a>
+                                @endforeach
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+
+            @php
+                $latest = $honours[0];
+                $latestIcon = $this->icons[$latest['trophy']] ?? null;
+            @endphp
+            <div class="pointer-events-none fixed top-0 -left-[20000px] w-[540px]" aria-hidden="true">
+                <div id="award-graphic-season-winner" class="pg" data-share-target data-share-size="1080" wire:key="award-graphic-season-winner-{{ $latest['trophy'] }}-{{ $latest['period']['year'] }}">
+                    <div class="pg-head">
+                        <span class="pg-tag">{{ $latest['label'] }}</span>
+                        <x-app-logo-icon class="pg-logo" />
+                    </div>
+                    @if ($latestIcon)
+                        <img src="{{ $latestIcon }}" alt="" class="pg-trophy">
+                    @endif
+                    <div class="pg-title {{ $latestIcon ? 'pg-with-trophy' : '' }}">
+                        <div class="pg-eyebrow">{{ trans_choice('Trophy winner|Trophy winners', count($latest['winners'])) }}</div>
+                        <div class="pg-poster {{ mb_strlen($latest['name']) > ($latestIcon ? 11 : 16) ? 'pg-long' : '' }}">{{ $latest['name'] }}</div>
+                    </div>
+                    <div class="pg-cards">
+                        @foreach (array_slice($latest['winners'], 0, 3) as $winner)
+                            <div class="pg-card pg-gold" style="flex: 0 1 32cqw">
+                                <div class="pg-card-in">
+                                    <div class="pg-poster pg-rank">1</div>
+                                    <x-crest :user-id="$winner['user_id']" :size="44" class="mt-[0.8cqw] [&>svg]:h-auto [&>svg]:w-[5cqw]" />
+                                    <div class="pg-poster pg-name" style="margin-top: 2cqw">{{ $winner['name'] }}</div>
+                                    <div class="pg-club">{{ __(':exact exact, :diff differences', ['exact' => $winner['exact'], 'diff' => $winner['diff']]) }}</div>
+                                    <div class="pg-poster pg-value">{{ $winner['points'] }} <span class="pg-unit">{{ __('Pts') }}</span></div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="pg-foot">
+                        <span>{{ config('club.hashtag') ? '#' . config('club.hashtag') : '' }}</span>
+                        <span class="pg-site">{{ parse_url((string) config('app.url'), PHP_URL_HOST) ?: config('app.name') }}</span>
+                    </div>
+                    <div data-share-hide><x-share-image :title="$latest['name'].' · '.$latest['label']" /></div>
+                </div>
+            </div>
+        @endif
+
         {{-- Obrazek na sociale tabeli (03.12.2026): zamiast zdjęcia tabeli grafika 4:5 w stylu kart (podium i miejsca 4–9),
              leży poza ekranem; przycisk w belce panelu wskazuje ją przez data-share-for. Od 07.12.2026 poza ekranem są grafiki
              wszystkich nagród (galeria w panelu mediów pokazuje każdą), a strzelcy tylko wybranej ligi. --}}
