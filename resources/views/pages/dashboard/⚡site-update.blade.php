@@ -186,7 +186,7 @@ new class extends Component {
             x-data="{ busy: false, done: 0, total: 0, error: '', name: '',
                 async send(file) {
                     if (! file) { return; }
-                    if (! /\.zip$/i.test(file.name)) { this.error = @js(__('Choose the typer-kod.zip file.')); return; }
+                    if (! /\.zip$/i.test(file.name)) { this.error = @js(__('Choose the typer package .zip file.')); return; }
                     this.busy = true; this.error = ''; this.name = file.name;
                     const size = {{ SiteUpdate::CHUNK_BYTES }}; const upload = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
                     this.total = Math.max(1, Math.ceil(file.size / size)); this.done = 0;
@@ -212,7 +212,7 @@ new class extends Component {
             <label class="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-ui-line px-4 py-8 text-center transition hover:border-club hover:bg-ui-raised"
                 :class="busy && 'pointer-events-none opacity-60'" x-on:dragover.prevent x-on:drop.prevent="send($event.dataTransfer.files[0])">
                 <x-ui.icon name="arrow-up-tray" class="size-8 text-ui-muted" />
-                <span class="text-sm font-semibold">{{ __('Choose or drop the typer-kod.zip file here') }}</span>
+                <span class="text-sm font-semibold">{{ __('Choose or drop the typer package (typer-X-Y-Z.zip) here') }}</span>
                 <span class="text-xs text-ui-muted">{{ __('Uploading changes nothing on the site. You approve the install in the next step.') }}</span>
                 <input type="file" accept=".zip" class="sr-only" x-on:change="send($event.target.files[0]); $event.target.value = ''">
             </label>

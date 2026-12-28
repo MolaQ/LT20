@@ -1,6 +1,6 @@
 @echo off
 rem Paczka strony Typera na hosting bez SSH (cyber_Folks). Robi w wybranym folderze trzy pliki:
-rem   typer-kod.zip      - strona z bibliotekami (composer --no-dev) i zbudowanym wygladem, bez .env
+rem   typer-2-4-172.zip  - strona z bibliotekami (composer --no-dev) i zbudowanym wygladem, bez .env (w nazwie wersja strony)
 rem   typer-pliki.zip    - wgrane pliki (loga sponsorow, ikony trofeow) (storage\app\public), tylko gdy odpowiesz T na pytanie
 rem   typer.sql          - zrzut bazy (tylko przy pierwszym wgraniu albo przenosinach) do importu w phpMyAdmin na serwerze
 rem Uruchom dwuklikiem z folderu narzedzia strony (w pracy, gdzie jest aktualna baza).
@@ -41,6 +41,11 @@ for %%P in (composer npm tar) do (
         exit /b 1
     )
 )
+
+rem Nazwa paczki z wersja strony (Engine::VERSION), np. typer-2-4-172.zip, zeby bylo widac, co sie wgrywa.
+set "WERSJA="
+for /f "tokens=2 delims='" %%V in ('findstr /c:"const VERSION" "%ZRODLO%\app\Support\Engine.php"') do if not defined WERSJA set "WERSJA=%%V"
+if defined WERSJA (set "PACZKA=typer-!WERSJA:.=-!.zip") else set "PACZKA=typer-kod.zip"
 
 set "ROBOCZY=%TEMP%\typer-paczka"
 if exist "%ROBOCZY%" rmdir /s /q "%ROBOCZY%"
@@ -88,12 +93,13 @@ if errorlevel 1 (
 )
 popd
 
-echo [4/5] Pakuje strone do %CEL%\typer-kod.zip (kilka tysiecy plikow, zwykle 1-3 minuty) ...
-del /q "%CEL%\typer-kod.zip" "%CEL%\typer-pliki.zip" 2>nul
+echo [4/5] Pakuje strone do %CEL%\!PACZKA! (kilka tysiecy plikow, zwykle 1-3 minuty) ...
+rem Starsze paczki z tego folderu znikaja, zeby nie wgrac przez pomylke poprzedniej wersji.
+del /q "%CEL%\typer-kod.zip" "%CEL%\typer-*-*-*.zip" "%CEL%\typer-pliki.zip" 2>nul
 rem Zip bez folderu typer w srodku: rozpakuj go w folderze typer na serwerze.
 rem Zip z uprawnieniami 755/644, zeby po rozpakowaniu w DirectAdminie strona od razu dzialala (bez 403).
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0zip-linux.ps1" -Root "%ROBOCZY%" -Folder typer -Out "%CEL%\typer-kod.zip" -BezFolderu
-if errorlevel 1 tar -a -c -f "%CEL%\typer-kod.zip" -C "%ROBOCZY%\typer" .
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0zip-linux.ps1" -Root "%ROBOCZY%" -Folder typer -Out "%CEL%\!PACZKA!" -BezFolderu
+if errorlevel 1 tar -a -c -f "%CEL%\!PACZKA!" -C "%ROBOCZY%\typer" .
 if errorlevel 1 (
     echo Pakowanie strony nie powiodlo sie.
     pause
@@ -138,7 +144,7 @@ if not defined MYSQLDUMP for /f "delims=" %%P in ('where mysqldump 2^>nul') do i
 if not defined MYSQLDUMP (
     echo Nie znalazlem mysqldump.exe. Wpisz jego sciezke w linii set "MYSQLDUMP_RECZNIE=..." na gorze pliku
     echo albo wyeksportuj baze !DB_NAZWA! w phpMyAdmin do pliku %CEL%\typer.sql.
-    echo Do zwyklej aktualizacji strony zrzut bazy NIE jest potrzebny - typer-kod.zip jest gotowy.
+    echo Do zwyklej aktualizacji strony zrzut bazy NIE jest potrzebny - !PACZKA! jest gotowy.
     goto koniec
 )
 set "HASLO="
@@ -146,7 +152,7 @@ if defined DB_HASLO set "HASLO=-p!DB_HASLO!"
 "!MYSQLDUMP!" -h 127.0.0.1 -P !DB_PORT! -u "!DB_UZYTKOWNIK!" !HASLO! --default-character-set=utf8mb4 --single-transaction --skip-lock-tables --result-file="%CEL%\typer.sql" "!DB_NAZWA!"
 if errorlevel 1 (
     echo Zrzut bazy nie powiodl sie ^(komunikat MySQL powyzej^).
-    echo Do zwyklej aktualizacji strony zrzut bazy NIE jest potrzebny - typer-kod.zip jest gotowy.
+    echo Do zwyklej aktualizacji strony zrzut bazy NIE jest potrzebny - !PACZKA! jest gotowy.
     goto koniec
 )
 rem Nowsze MariaDB dopisuja linie i porownania znakow, ktorych starszy MySQL/MariaDB na serwerze nie zna.
@@ -156,7 +162,7 @@ powershell -NoProfile -Command "$p='%CEL%\typer.sql'; $t=[IO.File]::ReadAllText(
 echo.
 echo Gotowe. Paczka jest w folderze:
 echo   %CEL%
-echo Do aktualizacji strony wgraj tylko typer-kod.zip i rozpakuj go w folderze typer na serwerze.
+echo Do aktualizacji strony wgraj tylko !PACZKA! i rozpakuj go w folderze typer na serwerze.
 echo typer.sql NIE importuj na serwer przy aktualizacji - nadpisalby typy i wyniki graczy.
 start "" explorer "%CEL%"
 pause
