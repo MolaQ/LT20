@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Enums\Permission;
 use App\Enums\RoleName;
+use App\Models\Matchday;
+use App\Models\Season;
 use App\Models\SeasonTeam;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -119,6 +121,46 @@ final class XAccounts
         };
 
         return $id ? (self::teams()[(int) $id] ?? null) : null;
+    }
+
+    /**
+     * Spis do oznaczeń po nazwie drużyny (2.4.165): grafiki z panelu, na których drużyna stoi samą nazwą (bez herbu,
+     * np. „Pod prąd”, „Odznaki kolejki”, pary 1/8 finału), też oznaczają graczy. resources/js/x-mentions.js szuka
+     * tych nazw w tekście grafiki. Tylko dla Admina (forViewer). Bez nazw krótszych niż 3 znaki i nazw klubu
+     * oraz rywali Lecha z sezonu, które stoją na wielu grafikach i oznaczałyby gracza bez powodu.
+     *
+     * @return list<array{team: string, handle: string}>
+     */
+    public static function directory(): array
+    {
+        if (! self::forViewer()) {
+            return [];
+        }
+
+        return once(function (): array {
+            $skip = collect(['name', 'short_name', 'name_genitive', 'short_name_genitive', 'nickname', 'nickname_genitive'])
+                ->map(fn (string $key) => mb_strtolower(trim((string) config('club.'.$key))))->filter();
+            try {
+                $season = Season::current();
+                if ($season) {
+                    $skip = $skip->merge(Matchday::query()->where('season_id', $season->id)->pluck('opponent')
+                        ->map(fn ($name) => mb_strtolower(trim((string) $name)))->filter());
+                }
+            } catch (Throwable) {
+                // Bez listy rywali spis dalej działa (pomija tylko nazwy klubu).
+            }
+            $skip = $skip->unique()->flip();
+            $teams = self::teams();
+            $out = [];
+            foreach (self::map() as $id => $handle) {
+                $team = trim((string) ($teams[$id] ?? ''));
+                if (mb_strlen($team) >= 3 && ! $skip->has(mb_strtolower($team))) {
+                    $out[] = ['team' => $team, 'handle' => $handle];
+                }
+            }
+
+            return $out;
+        });
     }
 
     /** Czy oglądający publikuje na X (tylko wtedy strona dostaje loginy). */
