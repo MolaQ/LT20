@@ -11,11 +11,13 @@ use App\Models\SeasonTeam;
 /**
  * „Twoje składy w tej kolejce” na stronie głównej (18.11.2026): rozgrywki gracza w kolejce (nazwa i barwy jak w systemie),
  * limit zawodników i wystawieni z numerem, wychowankiem, formą (MatchReport) i doświadczeniem w klubie gracza.
+ * Od 28.12.2026 (MolaQ): rywale w tle kart (SquadRivals), sparing w nagłówku jako „Sparing”, miejsce z puli bez rywala
+ * (kind soon) z losowaniem i wyborem rywala; wolne miejsca na sparing osobno (freeSlots).
  */
 final class MySquads
 {
     /**
-     * @return list<array{set: string, name: string, key: string, max: int, players: list<array{number: int|null, name: string, academy: bool, form: float, experience: float}>}>
+     * @return list<array{set: string, name: string, key: string, max: int, kind: string, rivals: list<array<string, mixed>>, players: list<array{number: int|null, name: string, academy: bool, form: float, experience: float}>}>
      */
     public static function for(int $userId, Matchday $matchday): array
     {
@@ -34,14 +36,21 @@ final class MySquads
         }
 
         // Sparingi: karta nazywa się od rywala, a miejsce w puli bez rywala „Sparing · rywal wkrótce” (barwy sparingów).
+        // Rywal stoi w tle karty, więc nagłówek sparingu to samo „Sparing” (28.12.2026).
+        $kinds = [];
         foreach (Friendlies::acceptedIn($userId, $matchday) as $set => $friendly) {
-            $names[$set] = Friendlies::label($friendly, $userId);
+            $names[$set] = __('Friendly');
             $colors[$set] = Friendlies::COLORS;
+            $kinds[$set] = 'friendly';
         }
         foreach (Friendlies::reservedInRound($userId, $matchday->season_id, $matchday->number) as $set) {
-            $names[$set] ??= Friendlies::waitingLabel();
+            if (! isset($kinds[$set])) {
+                $names[$set] = __('Friendly');
+                $kinds[$set] = 'soon';
+            }
             $colors[$set] = Friendlies::COLORS;
         }
+        $rivals = SquadRivals::for($userId, $matchday);
 
         $picks = Squad::picks($userId, null, $matchday);
         $players = LechPlayer::whereIn('id', collect($picks)->flatten()->all())->get()->keyBy('id');
@@ -69,11 +78,30 @@ final class MySquads
                 'name' => $names[$set->value] ?? (string) $set->scoreSetLabel(),
                 'key' => $colors[$set->value] ?? 'league_1',
                 'max' => $max,
+                'kind' => $kinds[$set->value] ?? 'competition',
+                'rivals' => $rivals[$set->value] ?? [],
                 'players' => $list,
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * Wolne miejsca na sparing w kolejce (28.12.2026): typy rozgrywek bez rozgrywek, sparingu i miejsca z puli, tylko
+     * w kolejce, na którą można umawiać sparingi (Friendlies::arrangeable). Kafelek z dopisaniem do puli, losowaniem i listą.
+     *
+     * @return list<string>
+     */
+    public static function freeSlots(int $userId, Matchday $matchday): array
+    {
+        $user = \App\Models\User::with('roles')->find($userId);
+        if (! $user || ! Friendlies::arrangeable($matchday) || Friendlies::blocker($user, $matchday) !== null) {
+            return [];
+        }
+        $taken = array_map(fn ($t) => $t->value, PlayerCompetitions::types($userId, $matchday->season_id, $matchday->number));
+
+        return array_values(array_diff(Friendlies::openSets($userId, $matchday), $taken));
     }
 
     /** „Bartosz Mrozek” => „B. Mrozek”, żeby nazwisko mieściło się w wąskiej kolumnie. */

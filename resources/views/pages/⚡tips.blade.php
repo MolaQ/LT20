@@ -604,12 +604,19 @@ new #[Layout('layouts::public')] class extends Component {
     #[Computed]
     public function freeFriendlySets(): array
     {
-        $next = \App\Support\Friendlies::on() && auth()->check() ? \App\Support\Friendlies::nextMatchday() : null;
-        if (! $this->matchday || ! $next || $next->id !== $this->matchday->id) {
+        // Sparingi na każdą opublikowaną, otwartą kolejkę sezonu (28.12.2026), nie tylko na najbliższą.
+        if (! auth()->check() || ! \App\Support\Friendlies::arrangeable($this->matchday)) {
             return [];
         }
 
         return array_values(array_diff(\App\Support\Friendlies::openSets((int) auth()->id(), $this->matchday), $this->waitingFriendlies));
+    }
+
+    /** Sparing umówiony w oknie wyboru rywala (pages::home.friendly-picker): kafelki od nowa. */
+    #[\Livewire\Attributes\On('friendly-arranged')]
+    public function friendlyArranged(): void
+    {
+        unset($this->waitingFriendlies, $this->friendlies, $this->competitionTiles, $this->freeFriendlySets);
     }
 
     /** „Umów sparing” na wolnym kafelku: dołącza do puli, więc wolne miejsca od razu są pewnymi sparingami. */
