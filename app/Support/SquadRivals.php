@@ -38,7 +38,9 @@ final class SquadRivals
                 ->get();
 
             foreach ($entries as $entry) {
-                $type = $entry->competition->type;
+                /** @var \App\Models\Competition $competition */
+                $competition = $entry->competition;
+                $type = $competition->type;
                 $set = $type->scoreSet()->value;
                 $fixtures = Fixture::with(['home.seasonTeam', 'away.seasonTeam'])->where('competition_id', $entry->competition_id)->where('round', $round)
                     ->where(fn ($q) => $q->where('home_entry_id', $entry->id)->orWhere('away_entry_id', $entry->id))
@@ -51,15 +53,15 @@ final class SquadRivals
 
                         continue;
                     }
-                    $rival = (int) $fixture->home_entry_id === (int) $entry->id ? $fixture->away : $fixture->home;
-                    $zones[] = $rival?->seasonTeam
-                        ? ['teams' => [self::team($rival->seasonTeam)], 'label' => null]
+                    $rival = self::seasonTeam((int) $fixture->home_entry_id === (int) $entry->id ? $fixture->away : $fixture->home);
+                    $zones[] = $rival
+                        ? ['teams' => [self::team($rival)], 'label' => null]
                         : self::bracketZone($entry, $round);
                 }
 
                 if ($zones === []) {
                     $zones = $type === CompetitionType::Legends
-                        ? array_fill(0, 2, ['teams' => [], 'label' => __('Rival after matchday :number', ['number' => $round - 1])])
+                        ? array_fill(0, 2, ['teams' => [], 'label' => (string) __('Rival after matchday :number', ['number' => $round - 1])])
                         : [self::bracketZone($entry, $round)];
                 }
 
@@ -72,7 +74,7 @@ final class SquadRivals
                 $out[$set] = [self::friendlyZone($friendly, $userId)];
             }
             foreach (Friendlies::reservedInRound($userId, (int) $matchday->season_id, $round) as $set) {
-                $out[$set] ??= [['teams' => [], 'label' => __('Rival soon')]];
+                $out[$set] ??= [['teams' => [], 'label' => (string) __('Rival soon')]];
             }
         }
 
@@ -93,7 +95,7 @@ final class SquadRivals
 
         return $rival
             ? ['teams' => [['name' => Friendlies::teamName($rival), 'team' => null, 'user_id' => $rival->id, 'bot' => false]], 'label' => null]
-            : ['teams' => [], 'label' => __('Rival soon')];
+            : ['teams' => [], 'label' => (string) __('Rival soon')];
     }
 
     /**
@@ -104,7 +106,7 @@ final class SquadRivals
      */
     private static function bracketZone(CompetitionEntry $entry, int $round): array
     {
-        $unknown = ['teams' => [], 'label' => __('Rival not known yet')];
+        $unknown = ['teams' => [], 'label' => (string) __('Rival not known yet')];
         $last = Fixture::where('competition_id', $entry->competition_id)->where('round', '<', $round)
             ->where(fn ($q) => $q->where('home_entry_id', $entry->id)->orWhere('away_entry_id', $entry->id))
             ->whereNotNull('home_seat')->whereNotNull('away_seat')
@@ -133,7 +135,7 @@ final class SquadRivals
             return $unknown;
         }
 
-        return ['teams' => $teams, 'label' => count($teams) > 2 ? __('One of :n', ['n' => count($teams)]) : null];
+        return ['teams' => $teams, 'label' => count($teams) > 2 ? (string) __('One of :n', ['n' => count($teams)]) : null];
     }
 
     private static function bySeat(int $competitionId, int $round, int $seat): ?Fixture
@@ -151,9 +153,9 @@ final class SquadRivals
     private static function candidates(int $competitionId, int $round, int $seat): ?array
     {
         $fixture = self::bySeat($competitionId, $round, $seat);
-        $entry = $fixture ? ((int) $fixture->home_seat === $seat ? $fixture->home : $fixture->away) : null;
-        if ($entry?->seasonTeam) {
-            return [self::team($entry->seasonTeam)];
+        $holder = $fixture ? self::seasonTeam((int) $fixture->home_seat === $seat ? $fixture->home : $fixture->away) : null;
+        if ($holder) {
+            return [self::team($holder)];
         }
         if ($round <= 1) {
             return null;
@@ -167,9 +169,9 @@ final class SquadRivals
             return null;
         }
         if ($previous->winner_entry_id !== null) {
-            $winner = (int) $previous->winner_entry_id === (int) $previous->home_entry_id ? $previous->home : $previous->away;
+            $winner = self::seasonTeam((int) $previous->winner_entry_id === (int) $previous->home_entry_id ? $previous->home : $previous->away);
 
-            return $winner?->seasonTeam ? [self::team($winner->seasonTeam)] : null;
+            return $winner ? [self::team($winner)] : null;
         }
 
         $out = [];
@@ -185,6 +187,14 @@ final class SquadRivals
         }
 
         return $out;
+    }
+
+    /** Zespół wpisu w rozgrywkach (null: miejsce jeszcze puste). */
+    private static function seasonTeam(mixed $entry): ?SeasonTeam
+    {
+        $team = $entry instanceof CompetitionEntry ? $entry->seasonTeam : null;
+
+        return $team instanceof SeasonTeam ? $team : null;
     }
 
     /** @return array{name: string, team: SeasonTeam, user_id: ?int, bot: bool} */
