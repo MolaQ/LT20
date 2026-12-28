@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Enums\League;
 use App\Models\Competition;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Barwy rozgrywek: tło (gradient bg1 -> bg2), akcent (obwódki, litery, korona, ramka trofeum) i tekst na tle.
@@ -114,7 +113,7 @@ class CompetitionColors
 
         $colors = self::defaults();
 
-        if (Schema::hasTable('competition_colors')) {
+        if (Tables::has('competition_colors')) {
             foreach (DB::table('competition_colors')->get() as $row) {
                 $key = (string) $row->key;
                 if (isset($colors[$key])) {

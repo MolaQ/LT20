@@ -3,8 +3,8 @@
 use App\Models\DesignatedPlayer;
 use App\Models\QuestionAnswer;
 use App\Models\Tip;
+use App\Support\Tables;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
 
 /**
@@ -25,7 +25,7 @@ new class extends Component
         $user = auth()->user();
         // Ukryta lista wraca tylko na żądanie z menu „Więcej” (?kroki=1); „Ukryj” zapisuje ukrycie na stałe.
         $asked = request()->boolean('kroki');
-        if ($user === null || ($user->first_steps_hidden_at !== null && ! $asked) || ! Schema::hasColumn('users', 'first_steps_hidden_at')) {
+        if ($user === null || ($user->first_steps_hidden_at !== null && ! $asked) || ! Tables::hasColumn('users', 'first_steps_hidden_at')) {
             return;
         }
         $this->done = [

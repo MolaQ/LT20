@@ -2,8 +2,8 @@
 
 use App\Models\SystemEvent;
 use App\Support\SystemFeed;
+use App\Support\Tables;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Schema;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -28,7 +28,7 @@ new #[Layout('layouts::public')] class extends Component {
     #[Computed]
     public function events()
     {
-        if (!Schema::hasTable('system_events')) {
+        if (!Tables::has('system_events')) {
             return collect();
         }
 

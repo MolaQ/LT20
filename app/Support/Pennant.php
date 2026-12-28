@@ -17,7 +17,6 @@ use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
@@ -222,7 +221,7 @@ final class Pennant
      */
     private static function compute(): ?array
     {
-        if (! Schema::hasTable('pennant_rounds')) {
+        if (! Tables::has('pennant_rounds')) {
             return null;
         }
         $season = Season::current();
@@ -527,7 +526,7 @@ final class Pennant
     {
         $saved = null;
         try {
-            $saved = Schema::hasTable('pennant_settings') ? DB::table('pennant_settings')->where('key', 'weights')->value('value') : null;
+            $saved = Tables::has('pennant_settings') ? DB::table('pennant_settings')->where('key', 'weights')->value('value') : null;
         } catch (Throwable) {
         }
         $list = is_string($saved) ? json_decode($saved, true) : null;
@@ -640,7 +639,7 @@ final class Pennant
      */
     public static function matches(int $seasonId): array
     {
-        if (! self::enabled() || ! Schema::hasTable('pennant_rounds')) {
+        if (! self::enabled() || ! Tables::has('pennant_rounds')) {
             return [];
         }
         $rows = self::history($seasonId);
@@ -722,7 +721,7 @@ final class Pennant
      */
     public static function cabinet(int $userId): array
     {
-        if (! self::enabled() || ! Schema::hasTable('pennant_rounds')) {
+        if (! self::enabled() || ! Tables::has('pennant_rounds')) {
             return [];
         }
         $banned = self::bannedIds();
@@ -791,7 +790,7 @@ final class Pennant
             return self::$days;
         }
         $result = ['days' => [], 'seasons' => [], 'live' => null];
-        if (! self::enabled() || ! Schema::hasTable('pennant_rounds')) {
+        if (! self::enabled() || ! Tables::has('pennant_rounds')) {
             return self::$days = $result;
         }
 
@@ -875,7 +874,7 @@ final class Pennant
         if (self::$colors === null) {
             $saved = null;
             try {
-                $saved = Schema::hasTable('pennant_settings') ? DB::table('pennant_settings')->where('key', 'colors')->value('value') : null;
+                $saved = Tables::has('pennant_settings') ? DB::table('pennant_settings')->where('key', 'colors')->value('value') : null;
             } catch (Throwable) {
             }
             $list = is_string($saved) ? json_decode($saved, true) : null;

@@ -8,7 +8,6 @@ use App\Models\HallOfFameAward;
 use App\Models\Season;
 use App\Models\TrophyIcon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Hall of Fame (regulamin, punkt 12): punktacja wszech czasów za sukcesy w zakończonych sezonach.
@@ -81,7 +80,7 @@ final class HallOfFame
     public static function values(): array
     {
         if (self::$values === null) {
-            $saved = Schema::hasTable('hall_of_fame_settings')
+            $saved = Tables::has('hall_of_fame_settings')
                 ? DB::table('hall_of_fame_settings')->pluck('value', 'key')->map(fn ($v) => (float) $v)->all()
                 : [];
 
@@ -233,7 +232,7 @@ final class HallOfFame
     public static function trophyOrder(): array
     {
         if (self::$order === null) {
-            $saved = Schema::hasTable('hall_of_fame_settings')
+            $saved = Tables::has('hall_of_fame_settings')
                 ? DB::table('hall_of_fame_settings')->where('key', 'like', self::ORDER_PREFIX.'%')->pluck('value', 'key')->all()
                 : [];
             $keys = array_keys(self::trophies());
@@ -317,7 +316,7 @@ final class HallOfFame
     public static function trophyScales(): array
     {
         if (self::$scales === null) {
-            $saved = Schema::hasTable('hall_of_fame_settings')
+            $saved = Tables::has('hall_of_fame_settings')
                 ? DB::table('hall_of_fame_settings')->where('key', 'like', self::SCALE_PREFIX.'%')->pluck('value', 'key')->all()
                 : [];
 
@@ -369,7 +368,7 @@ final class HallOfFame
     /** @return array<int, float> */
     private static function sumBefore(Season $season, string $column): array
     {
-        if (! Schema::hasTable('hall_of_fame_awards')) {
+        if (! Tables::has('hall_of_fame_awards')) {
             return [];
         }
 

@@ -12,7 +12,7 @@
     <x-banner-panel />
     {{-- 3 najnowsze newsy: miniatura (pierwszy obrazek z treści albo data), tytuł, kiedy i początek treści. --}}
     @php
-        $latestNews = \Illuminate\Support\Facades\Schema::hasTable('news')
+        $latestNews = \App\Support\Tables::has('news')
             ? \App\Models\News::published()->latest('published_at')->limit(3)->get(['id', 'title', 'body', 'cover', 'published_at'])
             : collect();
     @endphp

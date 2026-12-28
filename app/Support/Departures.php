@@ -13,7 +13,6 @@ use App\Notifications\PushMessage;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
@@ -41,7 +40,7 @@ final class Departures
         if (self::$dates === null) {
             self::$dates = [];
 
-            if (Schema::hasTable('lech_player_departures')) {
+            if (Tables::has('lech_player_departures')) {
                 foreach (LechPlayerDeparture::orderBy('departed_at')->get(['lech_player_id', 'departed_at']) as $row) {
                     self::$dates[$row->lech_player_id][] = $row->departed_at;
                 }
@@ -126,7 +125,7 @@ final class Departures
      */
     public static function awards(Season $season): array
     {
-        if (! Schema::hasTable('lech_player_departures')) {
+        if (! Tables::has('lech_player_departures')) {
             return [];
         }
 

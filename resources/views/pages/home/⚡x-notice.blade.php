@@ -14,7 +14,7 @@ new class extends Component
     public function mount(): void
     {
         $user = auth()->user();
-        $this->show = $user !== null && $user->x_notice_seen_at === null && \Illuminate\Support\Facades\Schema::hasColumn('users', 'x_notice_seen_at');
+        $this->show = $user !== null && $user->x_notice_seen_at === null && \App\Support\Tables::hasColumn('users', 'x_notice_seen_at');
     }
 
     public function dismiss(): void
