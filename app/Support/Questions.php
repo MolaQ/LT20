@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\CompetitionType;
 use App\Enums\MatchCompetition;
+use App\Enums\MatchdayStatus;
 use App\Models\Matchday;
 use App\Models\MatchdayQuestion;
 use App\Models\QuestionAnswer;
@@ -455,7 +456,7 @@ final class Questions
             ->join('matchdays as md', 'md.id', '=', 'matchday_questions.matchday_id')
             ->where('md.id', '!=', $matchday->id)
             ->whereNotNull('md.opponent')->whereNotNull('md.kickoff_at')
-            ->where(fn ($q) => $q->where('md.is_draft', false)->orWhere('md.status', \App\Enums\MatchdayStatus::Played->value))
+            ->where(fn ($q) => $q->where('md.is_draft', false)->orWhere('md.status', MatchdayStatus::Played->value))
             ->whereNotNull('matchday_questions.question_template_id')
             ->toBase()
             ->get(['matchday_questions.question_template_id as template', 'matchday_questions.score_set as score_set', 'md.competition as competition'])
