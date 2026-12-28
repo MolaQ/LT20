@@ -47,7 +47,8 @@
 </div>
 {{--
     Wolne miejsca bez sparingu na telefonie (2.4.125): kafelki „Twoje rozgrywki” są tylko na komputerze, więc tutaj
-    zwarty pasek z „Umów sparing”, żeby nowy układ nie zabierał tej funkcji na telefonie.
+    zwarty pasek z „Umów sparing”, żeby nowy układ nie zabierał tej funkcji na telefonie. Od 28.12.2026: „Dołącz do puli”
+    tylko dla gracza spoza puli, a gracz z puli (np. w dalszej kolejce, gdzie pula jeszcze nie dobiera) losuje albo wybiera z listy.
 --}}
 @foreach (collect($this->competitionTiles)->filter(fn ($entry) => ! empty($entry['free'])) as $entry)
     <div wire:key="tip-free-{{ $entry['competition_id'] }}"
@@ -56,11 +57,22 @@
             <span class="block truncate text-sm font-semibold" title="{{ $entry['name'] }}">{{ $entry['name'] }}</span>
             <span class="block truncate text-[11px] font-bold uppercase tracking-wide">{{ __('Free slot') }}</span>
         </span>
-        <a href="{{ route('friendlies') }}" wire:navigate class="shrink-0 text-xs font-semibold underline-offset-2 hover:text-club hover:underline">{{ __('or pick a rival') }}</a>
-        <button type="button" wire:click="joinFriendlyPool" wire:loading.attr="disabled"
-            class="comp-chip ui-shimmer inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold shadow-sm"
-            style="{{ \App\Support\CompetitionColors::style(\App\Support\Friendlies::COLORS) }}">
-            <x-ui.icon name="sparkles" variant="micro" class="size-3.5" />{{ __('Arrange a friendly') }}
-        </button>
+        {{-- 28.12.2026: dołączenie do puli tylko dla gracza spoza puli; losowanie i lista zawsze, bez strony sparingów --}}
+        <span class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            <button type="button" x-on:click="$dispatch('friendly-pick', { matchday: {{ (int) $this->matchday?->id }} })" class="text-xs font-semibold underline-offset-2 hover:text-club hover:underline">{{ __('Pick from the list') }}</button>
+            @if (! auth()->user()?->friendly_pool)
+                <button type="button" wire:click="joinFriendlyPool" wire:loading.attr="disabled"
+                    class="comp-chip ui-shimmer inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold shadow-sm"
+                    style="{{ \App\Support\CompetitionColors::style(\App\Support\Friendlies::COLORS) }}">
+                    <x-ui.icon name="sparkles" variant="micro" class="size-3.5" />{{ __('Join the friendly pool') }}
+                </button>
+            @else
+                <button type="button" x-on:click="$dispatch('friendly-draw', { matchday: {{ (int) $this->matchday?->id }} })"
+                    class="comp-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold shadow-sm"
+                    style="{{ \App\Support\CompetitionColors::style(\App\Support\Friendlies::COLORS) }}">
+                    <x-ui.icon name="sparkles" variant="micro" class="size-3.5" />{{ __('Draw a rival now') }}
+                </button>
+            @endif
+        </span>
     </div>
 @endforeach
