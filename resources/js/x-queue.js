@@ -11,6 +11,10 @@ import { bestWithMentions, handlesIn, postOnX } from './x-mentions';
 
 const ALL = '*';
 
+// Tekst posta z oznaczeniami (2.4.165): liczony raz na grafikę, tekst i limit oznaczeń, bo kolejność oznaczeń jest losowa,
+// a pole tekstu przelicza się przy każdym odświeżeniu. Dzięki temu oznaczenia widać w polu, zanim padnie „Opublikuj na X”.
+const mentioned = new Map();
+
 const toast = (text, variant = 'success') => window.dispatchEvent(new CustomEvent('ui-toast', { detail: { text, variant } }));
 
 document.addEventListener('alpine:init', () => {
@@ -23,7 +27,10 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             // Nowa liczba oznaczeń zapisana w panelu działa od razu, bez przeładowania strony (23.12.2026).
-            window.addEventListener('x-max-mentions', (e) => (config.maxMentions = e.detail?.value ?? config.maxMentions));
+            window.addEventListener('x-max-mentions', (e) => {
+                config.maxMentions = e.detail?.value ?? config.maxMentions;
+                mentioned.clear();
+            });
             // Chwila na Livewire, zanim lista będzie gotowa (11.12.2026: bez tego obrazki robiły się dopiero po kliknięciu).
             setTimeout(() => this.load(), 400);
             document.addEventListener('livewire:navigated', () => setTimeout(() => this.load(), 400), { once: true });
@@ -116,15 +123,39 @@ document.addEventListener('alpine:init', () => {
             this.progress = '';
         },
 
+        // Gotowy tekst posta z @loginami graczy z grafiki. Gdy pełny tekst z oznaczeniami przekracza limit X,
+        // a tytuł z podpisem się mieści, idzie tytuł (bestWithMentions).
+        withTags(shot, base) {
+            if (!shot?.handles?.length) {
+                return base;
+            }
+            const max = config.maxMentions ?? 50;
+            const cacheKey = (shot.url || '') + '|' + max + '|' + base;
+            if (!mentioned.has(cacheKey)) {
+                const short = shot.title ? shot.title + '\n\n' + config.signature : '';
+                mentioned.set(cacheKey, bestWithMentions([base, short], shot.handles, max));
+            }
+            return mentioned.get(cacheKey);
+        },
+
+        // Pole tekstu: wpisany tekst albo gotowy tekst grafiki już z oznaczeniami (2.4.165).
         text(key, typed, fallback) {
-            return typed ?? (this.shot(key)?.text || fallback);
+            if (typed !== null && typed !== undefined) {
+                return typed;
+            }
+            const shot = this.shot(key);
+            return this.withTags(shot, shot?.text || fallback);
+        },
+
+        // Loginy oznaczone na grafice (podpis pod polem tekstu): od razu widać, czy grafika kogoś oznacza.
+        tags(shot) {
+            return (shot?.handles || []).map((h) => '@' + h.handle).join(' ');
         },
 
         // Obrazek do schowka, nowy post na X w nowej karcie; bez schowka obrazek się pobiera.
+        // Tekst idzie tak, jak stoi w polu: oznaczenia są w nim już dopisane (text, withTags).
         async share(shot, text) {
-            // Gdy pełny tekst z oznaczeniami przekracza limit X, a tytuł z podpisem się mieści, idzie tytuł.
-            const short = shot?.title ? shot.title + '\n\n' + config.signature : '';
-            const copied = await postOnX(shot?.blob, shot?.url, bestWithMentions([text, short], shot?.handles, config.maxMentions ?? 50));
+            const copied = await postOnX(shot?.blob, shot?.url, text);
             toast(copied ? config.copied : config.downloaded, copied ? 'success' : 'warning');
         },
 
@@ -140,7 +171,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
             if (publish) {
-                await this.share(item, item.text || item.title + '\n\n' + config.signature);
+                await this.share(item, this.withTags(item, item.text || item.title + '\n\n' + config.signature));
             }
             item.done = true;
             if (this.many(key).every((g) => g.done)) {

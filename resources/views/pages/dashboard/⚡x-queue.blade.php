@@ -242,6 +242,8 @@ new class extends Component
                                             <div class="flex flex-col overflow-hidden rounded-lg border border-ui-line" x-bind:class="g.done && 'opacity-40'">
                                                 <a x-bind:href="g.url" target="_blank" rel="noopener" class="grid aspect-[4/5] place-items-center overflow-hidden bg-ui-raised"><img x-bind:src="g.url" alt="" class="size-full object-contain" /></a>
                                                 <p class="truncate px-2 pt-1 text-[11px] font-semibold" x-text="g.title" x-bind:title="g.title"></p>
+                                                {{-- Oznaczeni gracze (2.4.165) --}}
+                                                <p class="truncate px-2 text-[10px] text-club" x-show="tags(g)" x-text="tags(g)" x-bind:title="tags(g)"></p>
                                                 <div class="mt-1 grid grid-cols-2 border-t border-ui-line text-[11px] font-semibold">
                                                     <button type="button" x-on:click="postOne(k, id, n)" x-bind:disabled="g.done" class="py-1.5 text-club hover:bg-ui-raised disabled:opacity-40">{{ __('Post on X') }}</button>
                                                     <button type="button" x-on:click="postOne(k, id, n, false)" x-bind:disabled="g.done" class="border-s border-ui-line py-1.5 hover:bg-ui-raised disabled:opacity-40">{{ __('Skip') }}</button>
@@ -265,8 +267,12 @@ new class extends Component
                                     <span x-show="shot(k)?.missing" x-cloak class="px-3 text-center text-xs text-ui-muted">{{ __('This graphic is not on its page right now (no data yet). Skip it or try again later.') }}</span>
                                 </a>
                                 <div class="space-y-2 p-2.5">
-                                    <textarea rows="3" maxlength="280" x-bind:value="text(k, typed, fb)" x-on:input="typed = $event.target.value"
+                                    {{-- Bez maxlength (2.4.165): tekst z oznaczeniami bywa dłuższy niż 280 znaków, nadmiar admin usuwa w X --}}
+                                    <textarea rows="3" x-bind:value="text(k, typed, fb)" x-on:input="typed = $event.target.value"
                                         class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
+                                    {{-- Kogo grafika oznacza (2.4.165): pusto, gdy nikt z grafiki nie ma zweryfikowanego konta X ze zgodą --}}
+                                    <p x-show="shot(k)?.url" x-cloak class="text-[11px]" x-bind:class="tags(shot(k)) ? 'text-club' : 'text-ui-muted'"
+                                        x-text="tags(shot(k)) ? @js(__('Tagged on X:')) + ' ' + tags(shot(k)) : @js(__('Nobody to tag: no player on this graphic has a verified X account with tagging on.'))"></p>
                                     <div class="flex flex-wrap items-center gap-1.5">
                                         <x-ui.btn size="xs" variant="primary" icon="paper-airplane" x-on:click="post(k, id, text(k, typed, fb))">{{ __('Post on X') }}</x-ui.btn>
                                         <x-ui.btn size="xs" variant="ghost" wire:click="published({{ $item->id }})">{{ __('Skip') }}</x-ui.btn>

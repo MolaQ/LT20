@@ -73,6 +73,10 @@
 @if (\App\Support\Pennant::enabled())
     <style>:root { {{ \App\Support\Pennant::cssVars() }} }</style>
 @endif
+{{-- Oznaczenia graczy na X po nazwie drużyny (2.4.165, App\Support\XAccounts::directory): tylko dla Admina, czyta resources/js/x-mentions.js --}}
+@if (\App\Support\XAccounts::forViewer() && ($xDirectory = \App\Support\XAccounts::directory()) !== [])
+    <script type="application/json" id="x-handles">@json($xDirectory)</script>
+@endif
 {{-- Motyw przed pierwszym malowaniem (bez mrugnięcia): zapisany wybór albo ustawienie telefonu, ten sam klucz co w app.js. --}}
 <script>
     (() => {

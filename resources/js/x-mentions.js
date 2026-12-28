@@ -4,7 +4,28 @@
 const X_LIMIT = 280;
 const xLength = (text) => text.replace(/(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?/gi, 'x'.repeat(23)).length;
 
-// Gracze do oznaczenia z grafiki: login i nazwa drużyny (data-x-team), bez powtórzeń.
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Spis „nazwa drużyny → login” ze strony grafiki (2.4.165, App\Support\XAccounts::directory, tylko u Admina).
+const directories = new WeakMap();
+const directoryOf = (doc) => {
+    if (!doc) {
+        return [];
+    }
+    if (!directories.has(doc)) {
+        let list = [];
+        try {
+            list = JSON.parse(doc.getElementById('x-handles')?.textContent || '[]');
+        } catch (e) {
+            console.warn('x-handles', e);
+        }
+        directories.set(doc, Array.isArray(list) ? list : []);
+    }
+    return directories.get(doc);
+};
+
+// Gracze do oznaczenia z grafiki: login i nazwa drużyny, bez powtórzeń. Najpierw herby i ukryte oznaczenia
+// ([data-x-handle]), potem drużyny stojące na grafice samą nazwą (2.4.165: np. „Pod prąd”, „Odznaki kolejki”).
 export const handlesIn = (target) => {
     const seen = new Map();
     target.querySelectorAll('[data-x-handle]').forEach((el) => {
@@ -12,10 +33,23 @@ export const handlesIn = (target) => {
             seen.set(el.dataset.xHandle, { handle: el.dataset.xHandle, team: el.dataset.xTeam || '' });
         }
     });
+    const list = directoryOf(target.ownerDocument);
+    if (list.length > 0) {
+        // Tekst grafiki bez przycisków udostępniania (data-share-hide) i skryptów.
+        const copy = target.cloneNode(true);
+        copy.querySelectorAll('[data-share-hide], template, script, style').forEach((node) => node.remove());
+        const text = (copy.textContent || '') + '\n' + (target.dataset.shareText || '');
+        for (const { team, handle } of list) {
+            if (!team || !handle || seen.has(handle)) {
+                continue;
+            }
+            if (new RegExp('(?<![\\p{L}\\p{N}_@])' + escape(team) + '(?![\\p{L}\\p{N}_])', 'u').test(text)) {
+                seen.set(handle, { handle, team });
+            }
+        }
+    }
     return [...seen.values()];
 };
-
-const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Nazwa drużyny w tekście zamienia się na @login (14.12.2026: tak mieści się więcej oznaczeń); gracz, którego
 // drużyny w tekście nie ma, dostaje @login na końcu. Najwyżej `max` oznaczeń, także ponad limit znaków X (23.12.2026).
