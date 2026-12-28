@@ -2,15 +2,15 @@
     „Twoje składy w tej kolejce” (prawa część karty kolejki na stronie głównej, App\Support\MySquads): kafelek na rozgrywki
     z nagłówkiem w ich barwach i licznikiem, wiersze zawodników równej szerokości (numer, inicjał i nazwisko, wychowanek,
     płomień formy, doświadczenie w klubie gracza). Parametry: $squads, $tipUrl (wybór składu na /tips),
-    $freeSlots i $matchdayId (wolne miejsca na sparing, 28.12.2026).
+    $freeSlots i $matchdayNumber (wolne miejsca na sparing, 28.12.2026).
     28.12.2026 (MolaQ): za polami zawodników herb i nazwa rywala (SquadRivals, przygaszone), w Lidze Legend dwie strefy
     po trzy pola; sparing w nagłówku jako „Sparing”, miejsce z puli bez rywala z losowaniem i wyborem rywala od razu,
-    wolne miejsce z dopisaniem do puli (pages::home.friendly-picker otwiera okno i losuje).
+    wolne miejsce z dopisaniem do puli; losowanie (z animacją bębna) i lista rywali na stronie sparingów tej kolejki.
 --}}
 @php
     $fmtExp = fn ($v) => \App\Support\ClubStats::experience($v);
     $freeSlots ??= [];
-    $matchdayId = (int) ($matchdayId ?? 0);
+    $matchdayNumber = (int) ($matchdayNumber ?? 0);
     $purple = \App\Support\CompetitionColors::style(\App\Support\Friendlies::COLORS);
 @endphp
 <div data-share-target class="flex flex-col gap-3 bg-ui-surface px-4 py-4 sm:px-5">
@@ -39,12 +39,12 @@
                     <div data-share-hide class="flex flex-col gap-2 border-b border-ui-line bg-ui-raised/60 px-3 py-2.5 text-xs">
                         <span>{{ __('The pool assigns a rival 3 hours before kick-off. Do not want to wait?') }}</span>
                         <span class="flex flex-wrap gap-2">
-                            <button type="button" x-on:click="$dispatch('friendly-draw', { matchday: {{ $matchdayId }} })" class="comp-chip inline-flex items-center gap-1 rounded-full px-3 py-1.5 font-bold shadow-sm" style="{{ $purple }}">
+                            <a href="{{ route('friendlies', ['kolejka' => $matchdayNumber, 'losuj' => 1]) }}#losowanie" class="comp-chip inline-flex items-center gap-1 rounded-full px-3 py-1.5 font-bold shadow-sm" style="{{ $purple }}">
                                 <x-ui.icon name="sparkles" variant="micro" class="size-3.5" />{{ __('Draw a rival now') }}
-                            </button>
-                            <button type="button" x-on:click="$dispatch('friendly-pick', { matchday: {{ $matchdayId }} })" class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 font-bold ring-1 ring-ui-line hover:bg-ui-raised">
+                            </a>
+                            <a href="{{ route('friendlies', ['kolejka' => $matchdayNumber]) }}#rywale" class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 font-bold ring-1 ring-ui-line hover:bg-ui-raised">
                                 <x-ui.icon name="list-bullet" variant="micro" class="size-3.5" />{{ __('Pick from the list') }}
-                            </button>
+                            </a>
                         </span>
                     </div>
                 @endif
@@ -127,7 +127,7 @@
                     <span class="font-bold">{{ __('Free slot for a friendly') }}</span>
                     <span class="rounded-full bg-ui-surface px-2 text-[11px] font-bold uppercase tracking-wide text-ui-muted">{{ \App\Enums\CompetitionType::from($set)->label() }}</span>
                 </span>
-                <span class="text-xs text-ui-muted">{{ __('Play a friendly in this matchday. Only for the record, no table points.') }}</span>
+                <span class="text-xs text-ui-muted">{{ __('Play a friendly in this matchday.') }}</span>
                 @if (! auth()->user()?->friendly_pool)
                     <button type="button" wire:click="joinFriendlyPool" wire:loading.attr="disabled" class="comp-chip ui-shimmer inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold shadow-sm" style="{{ $purple }}">
                         <x-ui.icon name="sparkles" variant="micro" class="size-3.5" />{{ __('Join the friendly pool') }}
@@ -136,8 +136,8 @@
                     <span class="text-xs text-ui-muted">{{ __('You are in the pool: it assigns a rival when this is the next matchday.') }}</span>
                 @endif
                 <span class="flex flex-wrap gap-3 text-xs font-semibold text-club">
-                    <button type="button" x-on:click="$dispatch('friendly-draw', { matchday: {{ $matchdayId }} })" class="hover:underline">{{ __('Draw a rival now') }}</button>
-                    <button type="button" x-on:click="$dispatch('friendly-pick', { matchday: {{ $matchdayId }} })" class="hover:underline">{{ __('Pick from the list') }}</button>
+                    <a href="{{ route('friendlies', ['kolejka' => $matchdayNumber, 'losuj' => 1]) }}#losowanie" class="hover:underline">{{ __('Draw a rival now') }}</a>
+                    <a href="{{ route('friendlies', ['kolejka' => $matchdayNumber]) }}#rywale" class="hover:underline">{{ __('Pick from the list') }}</a>
                 </span>
             </div>
         @endforeach

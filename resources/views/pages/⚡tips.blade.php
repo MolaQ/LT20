@@ -521,6 +521,22 @@ new #[Layout('layouts::public')] class extends Component {
             : collect();
     }
 
+    /** Miejsce gracza w tabeli sparingów sezonu (Friendlies::ranking), null: jeszcze bez sparingu w tabeli. */
+    #[Computed]
+    public function friendlyPlace(): ?int
+    {
+        if (! $this->season || ! auth()->check() || $this->friendlies->isEmpty()) {
+            return null;
+        }
+        foreach (\App\Support\Friendlies::ranking($this->season->id, null) as $i => $row) {
+            if ($row['user']->id === (int) auth()->id()) {
+                return $i + 1;
+            }
+        }
+
+        return null;
+    }
+
     /**
      * Kafelki „Twoje rozgrywki”: rozgrywki sezonu i sparing (osobny kafelek w swoim wolnym typie).
      *
@@ -549,7 +565,10 @@ new #[Layout('layouts::public')] class extends Component {
                 'type' => \App\Enums\CompetitionType::from($set),
                 'competition_id' => 'friendly-'.$friendly->id,
                 'trophy' => \App\Support\Friendlies::COLORS,
-                'status' => __('Friendly: only for the record, no table points'),
+                // Miejsce w tabeli sparingów (28.12.2026, zamiast „tylko do bilansu”: sparingi mają swoją tabelę).
+                'status' => $this->friendlyPlace !== null
+                    ? __('Friendlies table: :place. place', ['place' => $this->friendlyPlace])
+                    : __('Friendlies table: no match yet'),
                 'friendly' => true,
             ];
         }
@@ -610,13 +629,6 @@ new #[Layout('layouts::public')] class extends Component {
         }
 
         return array_values(array_diff(\App\Support\Friendlies::openSets((int) auth()->id(), $this->matchday), $this->waitingFriendlies));
-    }
-
-    /** Sparing umówiony w oknie wyboru rywala (pages::home.friendly-picker): kafelki od nowa. */
-    #[\Livewire\Attributes\On('friendly-arranged')]
-    public function friendlyArranged(): void
-    {
-        unset($this->waitingFriendlies, $this->friendlies, $this->competitionTiles, $this->freeFriendlySets);
     }
 
     /** „Umów sparing” na wolnym kafelku: dołącza do puli, więc wolne miejsca od razu są pewnymi sparingami. */

@@ -65,8 +65,8 @@
                         @else
                             <span class="w-full text-xs">{{ __('You are in the pool: it assigns a rival when this is the next matchday.') }}</span>
                         @endif
-                        <button type="button" x-on:click="$dispatch('friendly-draw', { matchday: {{ (int) $this->matchday?->id }} })" class="text-xs font-semibold text-club underline-offset-2 hover:underline">{{ __('Draw a rival now') }}</button>
-                        <button type="button" x-on:click="$dispatch('friendly-pick', { matchday: {{ (int) $this->matchday?->id }} })" class="text-xs font-semibold text-club underline-offset-2 hover:underline">{{ __('Pick from the list') }}</button>
+                        <a href="{{ route('friendlies', ['kolejka' => (int) $this->matchday?->number, 'losuj' => 1]) }}#losowanie" class="text-xs font-semibold text-club underline-offset-2 hover:underline">{{ __('Draw a rival now') }}</a>
+                        <a href="{{ route('friendlies', ['kolejka' => (int) $this->matchday?->number]) }}#rywale" class="text-xs font-semibold text-club underline-offset-2 hover:underline">{{ __('Pick from the list') }}</a>
                     </span>
                 </div>
                 @continue
@@ -172,12 +172,12 @@
             </button>
             @if ($soon)
                     <span class="flex flex-wrap items-center gap-2 px-1">
-                        <button type="button" x-on:click="$dispatch('friendly-draw', { matchday: {{ (int) $this->matchday?->id }} })"
+                        <a href="{{ route('friendlies', ['kolejka' => (int) $this->matchday?->number, 'losuj' => 1]) }}#losowanie"
                             class="comp-chip inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold shadow-sm"
                             style="{{ \App\Support\CompetitionColors::style(\App\Support\Friendlies::COLORS) }}">
                             <x-ui.icon name="sparkles" variant="micro" class="size-3.5" />{{ __('Draw a rival now') }}
-                        </button>
-                        <button type="button" x-on:click="$dispatch('friendly-pick', { matchday: {{ (int) $this->matchday?->id }} })" class="text-xs font-semibold text-club underline-offset-2 hover:underline">{{ __('Pick from the list') }}</button>
+                        </a>
+                        <a href="{{ route('friendlies', ['kolejka' => (int) $this->matchday?->number]) }}#rywale" class="text-xs font-semibold text-club underline-offset-2 hover:underline">{{ __('Pick from the list') }}</a>
                     </span>
                 </div>
             @endif
