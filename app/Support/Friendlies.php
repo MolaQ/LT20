@@ -791,7 +791,7 @@ final class Friendlies
      */
     public static function revalidate(Matchday $matchday): int
     {
-        if ($matchday->season_id === null) {
+        if (! $matchday->season_id) {
             return 0;
         }
 
@@ -854,7 +854,11 @@ final class Friendlies
         return $cancelled;
     }
 
-    /** Wolne typy rozgrywek bota w kolejce (bez rozgrywek sezonu), bez względu na jego sparingi. */
+    /**
+     * Wolne typy rozgrywek bota w kolejce (bez rozgrywek sezonu), bez względu na jego sparingi.
+     *
+     * @return list<string>
+     */
     private static function botFreeSets(int $botId, Matchday $matchday): array
     {
         $teamId = SeasonTeam::where('season_id', $matchday->season_id)->where('bot_id', $botId)->value('id');
