@@ -291,6 +291,38 @@ new #[Layout('layouts::public')] class extends Component {
     }
 
     /**
+     * Wolne miejsca na sparing na planszy składów (28.12.2026, MySquads::freeSlots).
+     *
+     * @return list<string>
+     */
+    #[Computed]
+    public function freeFriendlySlots(): array
+    {
+        return auth()->check() && $this->matchday && $this->matchday->status !== MatchdayStatus::Played
+            ? \App\Support\MySquads::freeSlots((int) auth()->id(), $this->matchday)
+            : [];
+    }
+
+    /** „Dodaj do puli sparingowej” na wolnym miejscu planszy składów. */
+    public function joinFriendlyPool(): void
+    {
+        $user = auth()->user();
+        if (! $user || ! \App\Support\Friendlies::on()) {
+            return;
+        }
+        \App\Support\FriendlyPairing::join($user);
+        $this->friendlyArranged();
+        $this->dispatch('ui-toast', variant: 'success', text: __('You are in the friendly pool. Set your squad, the rival comes soon.'));
+    }
+
+    /** Sparing umówiony w oknie wyboru rywala albo dopisanie do puli: plansza składów od nowa. */
+    #[\Livewire\Attributes\On('friendly-arranged')]
+    public function friendlyArranged(): void
+    {
+        unset($this->mySquads, $this->freeFriendlySlots);
+    }
+
+    /**
      * „Twój tydzień” (16.12.2026): cztery kafelki dla zalogowanego gracza na górze strony głównej: typ na najbliższą
      * kolejkę, punkty z ostatniej rozliczonej kolejki na tle średniej, miejsce w lidze ze zmianą i forma z pięciu meczów.
      *
@@ -605,8 +637,9 @@ new #[Layout('layouts::public')] class extends Component {
 
                 @php
                     $squads = $this->mySquads;
+                    $freeSlots = $this->freeFriendlySlots;
                 @endphp
-                <div @class(['grid', 'lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]' => $squads !== []])>
+                <div @class(['grid', 'lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]' => $squads !== [] || $freeSlots !== []])>
                 {{-- Lewa część: mecz na niebieskim tle Lecha --}}
                 {{-- Kolumna na całą wysokość karty: tablica i odliczanie na środku, stan typu przy dolnej krawędzi --}}
                 <div class="relative flex flex-col justify-between gap-6 overflow-hidden bg-linear-to-br from-lech-900 via-lech-800 to-lech-600 px-5 py-6 text-white sm:px-8 sm:py-8">
@@ -768,8 +801,8 @@ new #[Layout('layouts::public')] class extends Component {
                 </div>
 
                 {{-- Prawa część: składy gracza w tej kolejce (tylko zalogowany z rozgrywkami, przed rozliczeniem) --}}
-                @if ($squads !== [])
-                    @include('partials.my-squads', ['squads' => $squads, 'tipUrl' => route('tips', ['matchday_slug' => 'kolejka-' . $matchday->number])])
+                @if ($squads !== [] || $freeSlots !== [])
+                    @include('partials.my-squads', ['squads' => $squads, 'freeSlots' => $freeSlots, 'matchdayId' => $matchday->id, 'tipUrl' => route('tips', ['matchday_slug' => 'kolejka-' . $matchday->number])])
                 @endif
                 </div>
             </section>

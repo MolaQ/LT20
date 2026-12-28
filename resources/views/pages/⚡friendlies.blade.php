@@ -44,10 +44,31 @@ new #[Layout('layouts::shell')] class extends Component {
         return $user;
     }
 
+    /** Wybrana kolejka sparingów (28.12.2026): każda opublikowana, otwarta kolejka sezonu; null = najbliższa. */
+    #[\Livewire\Attributes\Url(as: 'kolejka')]
+    public ?int $number = null;
+
+    /**
+     * Kolejki, na które można umawiać sparingi (Friendlies::openMatchdays).
+     *
+     * @return Collection<int, Matchday>
+     */
+    #[Computed]
+    public function openMatchdays(): Collection
+    {
+        return Friendlies::openMatchdays();
+    }
+
     #[Computed]
     public function matchday(): ?Matchday
     {
-        return Friendlies::nextMatchday();
+        return $this->openMatchdays->firstWhere('number', $this->number) ?? $this->openMatchdays->first();
+    }
+
+    public function updatedNumber(): void
+    {
+        unset($this->matchday);
+        $this->refresh();
     }
 
     /** Dlaczego nie mogę teraz umówić sparingu (null: mogę). */
@@ -408,7 +429,7 @@ new #[Layout('layouts::shell')] class extends Component {
 
     private function refresh(): void
     {
-        unset($this->active, $this->room, $this->blocker, $this->invite, $this->mySet, $this->results, $this->available, $this->seasonRank, $this->places, $this->drawPool, $this->meetings, $this->grudges);
+        unset($this->matchday, $this->active, $this->room, $this->blocker, $this->invite, $this->mySet, $this->results, $this->available, $this->seasonRank, $this->places, $this->drawPool, $this->meetings, $this->grudges);
     }
 }; ?>
 
@@ -440,6 +461,17 @@ new #[Layout('layouts::shell')] class extends Component {
                         {{ $md ? __('Matchday :number', ['number' => $md->number]).' · '.$md->fixture.' · '.$md->kickoff_at?->translatedFormat('D j M, H:i') : __('Next matchday') }}
                     </p>
                     <h1 class="font-display text-4xl font-semibold uppercase leading-none sm:text-5xl">{{ __('Friendlies') }}</h1>
+                    @if ($this->openMatchdays->count() > 1)
+                        {{-- Sparingi na kilka kolejek naprzód (28.12.2026): wybór kolejki --}}
+                        <div class="mt-3 flex flex-wrap gap-1.5" role="tablist">
+                            @foreach ($this->openMatchdays as $option)
+                                <button type="button" wire:key="md-{{ $option->id }}" wire:click="$set('number', {{ $option->number }})" role="tab" aria-selected="{{ $md?->id === $option->id ? 'true' : 'false' }}"
+                                    @class(['rounded-full px-3 py-1 text-xs font-bold transition', 'bg-[var(--c-accent)] text-[var(--c-bg2)]' => $md?->id === $option->id, 'bg-black/25 ring-1 ring-white/15 hover:bg-black/35' => $md?->id !== $option->id])>
+                                    {{ __('Matchday :number', ['number' => $option->number]) }} · {{ $option->opponent }}
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
                     <p class="mt-2 max-w-xl text-sm opacity-90">{{ __('Draw a rival or point at one in the next matchday. A friendly counts only for prestige: tip and squad, no questions, no table or Hall of Fame points.') }}</p>
                 </div>
                 <div class="grid grid-cols-3 gap-2 text-center">

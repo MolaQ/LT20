@@ -54,13 +54,19 @@
                             </span>
                         @endforeach
                     </span>
+                    {{-- 28.12.2026: dopisanie do puli (tylko gracz spoza puli) oraz losowanie i wybór rywala od razu, bez strony sparingów --}}
                     <span class="flex w-full flex-wrap items-center gap-2">
-                        <button type="button" wire:click="joinFriendlyPool" wire:loading.attr="disabled"
-                            class="comp-chip ui-shimmer inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold shadow-sm transition hover:-translate-y-0.5"
-                            style="{{ \App\Support\CompetitionColors::style(\App\Support\Friendlies::COLORS) }}">
-                            <x-ui.icon name="sparkles" variant="micro" class="size-3.5" />{{ __('Arrange a friendly') }}
-                        </button>
-                        <a href="{{ route('friendlies') }}" wire:navigate class="text-xs font-semibold underline-offset-2 hover:text-club hover:underline">{{ __('or pick a rival') }}</a>
+                        @if (! auth()->user()?->friendly_pool)
+                            <button type="button" wire:click="joinFriendlyPool" wire:loading.attr="disabled"
+                                class="comp-chip ui-shimmer inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold shadow-sm transition hover:-translate-y-0.5"
+                                style="{{ \App\Support\CompetitionColors::style(\App\Support\Friendlies::COLORS) }}">
+                                <x-ui.icon name="sparkles" variant="micro" class="size-3.5" />{{ __('Join the friendly pool') }}
+                            </button>
+                        @else
+                            <span class="w-full text-xs">{{ __('You are in the pool: it assigns a rival when this is the next matchday.') }}</span>
+                        @endif
+                        <button type="button" x-on:click="$dispatch('friendly-draw', { matchday: {{ (int) $this->matchday?->id }} })" class="text-xs font-semibold text-club underline-offset-2 hover:underline">{{ __('Draw a rival now') }}</button>
+                        <button type="button" x-on:click="$dispatch('friendly-pick', { matchday: {{ (int) $this->matchday?->id }} })" class="text-xs font-semibold text-club underline-offset-2 hover:underline">{{ __('Pick from the list') }}</button>
                     </span>
                 </div>
                 @continue
@@ -73,6 +79,11 @@
                 // W sparingach pytania nie są aktywne (13.12.2026).
                 $questions = ($entry['friendly'] ?? false) ? 0 : count($line['questions'] ?? []);
             @endphp
+            @php $soon = str_starts_with((string) $entry['competition_id'], 'friendly-soon-'); @endphp
+            @if ($soon)
+                {{-- Miejsce z puli bez rywala (28.12.2026): pod kafelkiem losowanie i wybór rywala od razu --}}
+                <div wire:key="tip-soon-{{ $setValue }}" class="flex min-w-0 flex-col gap-1.5">
+            @endif
             <button type="button" @if ($playing) wire:click="pickSet('{{ $setValue }}')" @else disabled @endif wire:key="tip-comp-{{ $entry['competition_id'] }}"
                 style="{{ \App\Support\CompetitionColors::style($entry['trophy']) }}" @if ($isActive) aria-current="true" @endif
                 @class([
@@ -80,6 +91,7 @@
                     'shadow-md ring-2 ring-club/70' => $isActive,
                     'cursor-pointer opacity-90 ring-1 ring-black/10 hover:-translate-y-0.5 hover:opacity-100 hover:shadow-md active:scale-[.98] dark:ring-white/15' => $playing && !$isActive,
                     'cursor-default opacity-40 grayscale' => !$playing,
+                    'flex-1' => $soon,
                 ])>
                 @php
                     $ready = count($line['players'] ?? []) > 0;
@@ -157,6 +169,17 @@
                     <span class="rounded-full bg-black/25 px-2 py-px text-[11px] font-semibold">{{ __('You are out') }}</span>
                 @endif
             </button>
+            @if ($soon)
+                    <span class="flex flex-wrap items-center gap-2 px-1">
+                        <button type="button" x-on:click="$dispatch('friendly-draw', { matchday: {{ (int) $this->matchday?->id }} })"
+                            class="comp-chip inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold shadow-sm"
+                            style="{{ \App\Support\CompetitionColors::style(\App\Support\Friendlies::COLORS) }}">
+                            <x-ui.icon name="sparkles" variant="micro" class="size-3.5" />{{ __('Draw a rival now') }}
+                        </button>
+                        <button type="button" x-on:click="$dispatch('friendly-pick', { matchday: {{ (int) $this->matchday?->id }} })" class="text-xs font-semibold text-club underline-offset-2 hover:underline">{{ __('Pick from the list') }}</button>
+                    </span>
+                </div>
+            @endif
         @endforeach
     </div>
 </div>

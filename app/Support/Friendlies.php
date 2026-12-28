@@ -72,6 +72,65 @@ final class Friendlies
     }
 
     /**
+     * Kolejki, na które można umawiać sparingi (MolaQ, 28.12.2026): każda opublikowana i otwarta do typowania kolejka
+     * bieżącego sezonu, od najbliższej, a nie tylko najbliższa. Pula dobiera rywali tylko w najbliższej (nextMatchday).
+     *
+     * @return Collection<int, Matchday>
+     */
+    public static function openMatchdays(): Collection
+    {
+        $season = Season::current();
+
+        return $season ? Matchday::where('season_id', $season->id)
+            ->where('status', MatchdayStatus::Planned->value)
+            ->where('is_draft', false)
+            ->whereNotNull('kickoff_at')
+            ->where('kickoff_at', '>', now())
+            ->orderBy('kickoff_at')
+            ->get()
+            ->filter(fn (Matchday $m) => $m->isOpenForTips() && $m->isFilled())
+            ->values() : collect();
+    }
+
+    /** Czy na tę kolejkę można umawiać sparingi (opublikowana, otwarta, w bieżącym sezonie). */
+    public static function arrangeable(?Matchday $matchday): bool
+    {
+        return $matchday !== null && self::on() && self::openMatchdays()->contains('id', $matchday->id);
+    }
+
+    /**
+     * Losowanie rywala (13.12.2026, ze strony sparingów; od 28.12.2026 także z planszy składów i z „Twoich rozgrywek”):
+     * losowo spośród drużyn, które same przyjmują wyzwania (pula i automaty, najpierw ludzie), z którymi gracz grał najmniej
+     * razy w sezonie. Sparing jest umówiony od razu i nie można go cofnąć.
+     *
+     * @throws DomainException
+     */
+    public static function draw(User $me, Matchday $matchday): Friendly
+    {
+        if ($reason = self::blocker($me, $matchday)) {
+            throw new DomainException($reason);
+        }
+
+        $rivals = self::activeFor($me->id, $matchday)->map(fn (Friendly $friendly) => $friendly->rivalOf($me->id)?->id)->filter()->all();
+        $pool = array_values(array_filter(self::available($matchday, $me->id), fn (array $row) => $row['auto'] && ! in_array($row['user']->id, $rivals, true)));
+        if ($pool === []) {
+            throw new DomainException(__('There is no team to draw right now. Point at a rival or send a link to a friend.'));
+        }
+
+        // Najpierw ludzie (16.12.2026): automat tylko wtedy, gdy w bębnie nie ma żadnego gracza z wolnym miejscem.
+        $automatIds = Automat::where('active', true)->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+        $humans = array_values(array_filter($pool, fn (array $row) => ! in_array($row['user']->id, $automatIds, true)));
+        $pool = $humans !== [] ? $humans : $pool;
+
+        $met = self::meetings($me->id, $matchday->season_id);
+        $fewest = min(array_map(fn (array $row) => $met[$row['user']->id] ?? 0, $pool));
+        $best = array_values(array_filter($pool, fn (array $row) => ($met[$row['user']->id] ?? 0) === $fewest));
+        $winner = $best[random_int(0, count($best) - 1)]['user'];
+
+        return self::challenge($me, $matchday, $winner, Friendly::ORIGIN_DRAW);
+    }
+
+    /**
      * Wolne typy rozgrywek gracza w kolejce (bez tych, w których gra w rozgrywkach sezonu).
      *
      * @return list<string>
