@@ -5440,5 +5440,15 @@
     ":fixture is matchday :number with new questions to publish. :dropped left the season with its tips, questions and answers and waits as a matchday of the next season.": ":fixture to kolejka :number z nowymi pytaniami do publikacji. :dropped wyszedł z sezonu razem z typami, pytaniami i odpowiedziami i czeka jako kolejka następnego sezonu.",
     "Tips, questions and answers stay in this matchday": "Typy, pytania i odpowiedzi zostają w tej kolejce",
     "Turn on only when it is the same match with a new date (e.g. a postponed match added again).": "Włącz tylko wtedy, gdy to ten sam mecz w nowym terminie (np. przełożony mecz dodany ponownie).",
-    ":fixture leaves the season with its tips, squads, questions and answers and waits as a matchday of the next season. The chosen match gets a new matchday with new questions to publish.": ":fixture wyjdzie z sezonu razem z typami, składami, pytaniami i odpowiedziami i poczeka jako kolejka następnego sezonu. Wybrany mecz dostanie nową kolejkę z nowymi pytaniami do publikacji."
+    ":fixture leaves the season with its tips, squads, questions and answers and waits as a matchday of the next season. The chosen match gets a new matchday with new questions to publish.": ":fixture wyjdzie z sezonu razem z typami, składami, pytaniami i odpowiedziami i poczeka jako kolejka następnego sezonu. Wybrany mecz dostanie nową kolejkę z nowymi pytaniami do publikacji.",
+    "Copy from the last similar match": "Kopiuj z ostatniego podobnego meczu",
+    "Copy the questions of all sets from :match? The current questions of this matchday will be replaced (sets with players' answers stay unchanged).": "Skopiować pytania wszystkich zestawów z meczu :match? Obecne pytania tej kolejki zostaną zastąpione (zestawy, w których gracze już odpowiedzieli, zostają bez zmian).",
+    "Questions copied from matchday :number (:fixture).": "Skopiowano pytania z kolejki :number (:fixture).",
+    "Left unchanged (players already answered): :sets.": "Bez zmian (gracze już odpowiedzieli): :sets.",
+    "Nothing copied: players already answered in: :sets.": "Nic nie skopiowano: gracze już odpowiedzieli w zestawach: :sets.",
+    "Nothing to copy.": "Nie ma czego kopiować.",
+    "New matches get questions automatically.": "Nowe mecze dostaną pytania automatycznie.",
+    "New matches get no questions automatically.": "Nowe mecze nie dostaną pytań automatycznie.",
+    "Pick questions for a new match automatically": "Dobieraj pytania do nowego meczu automatycznie",
+    "The questions used most often in matches of the same type (Legends League: the hardest ones). Too little history leaves empty places.": "Pytania najczęściej używane w meczach tego samego typu (w Lidze Legend najtrudniejsze). Przy zbyt małej historii miejsca zostają puste."
 }
