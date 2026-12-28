@@ -620,20 +620,22 @@ new class extends Component {
                         <button type="button" x-on:click="$wire.addToX('summary', section.key, '*')" class="rounded-lg border border-ui-line px-2.5 py-1.5 font-semibold hover:bg-ui-raised">{{ __('X: after matchday') }}</button>
                         <button type="button" x-on:click="$wire.addToX('promo', section.key, '*')" class="rounded-lg border border-ui-line px-2.5 py-1.5 font-semibold hover:bg-ui-raised">{{ __('X: promotion') }}</button>
                     </div>
-                    {{-- Kilka grafik sekcji (np. 4 grupy Ligi Mistrzów) jako jeden wpis: album na Facebooku i karuzela na Instagramie --}}
-                    <div x-show="facebook && isOpen(section.url) && section.items.length > 1" class="mx-3 mb-2 flex flex-col gap-2 rounded-xl bg-ui-raised p-3 sm:flex-row sm:items-start">
-                        <div class="min-w-0 flex-1 space-y-2">
-                            <p class="text-xs font-semibold">{{ __('All graphics of this section in one post (album on Facebook, carousel on Instagram)') }}</p>
-                            <textarea x-model="album(section).message" rows="2" maxlength="2000"
-                                class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2.5 py-1.5 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
-                        </div>
-                        <div class="flex flex-col gap-2">
-                            <input type="datetime-local" x-model="album(section).at"
-                                class="h-9 rounded-lg border border-ui-line bg-ui-surface px-2.5 text-xs text-ui-ink focus:border-club focus:outline-none" />
+                    {{--
+                        Kilka grafik sekcji (np. 4 grupy Ligi Mistrzów) jako jeden wpis: album na Facebooku i karuzela na Instagramie.
+                        Zawsze jedno pod drugim (28.12.2026): opis i tekst na całą szerokość, pod nimi termin i przyciski.
+                        Wcześniej obok siebie kolumna przycisków zabierała całe miejsce i tekst ściskał się do kilku liter.
+                    --}}
+                    <div x-show="facebook && isOpen(section.url) && section.items.length > 1" class="mx-3 mb-2 space-y-2 rounded-xl bg-ui-raised p-3">
+                        <p class="text-xs font-semibold">{{ __('All graphics of this section in one post (album on Facebook, carousel on Instagram)') }}</p>
+                        <textarea x-model="album(section).message" rows="3" maxlength="2000" aria-label="{{ __('Text on Facebook and Instagram') }}"
+                            class="block w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2.5 py-1.5 text-base text-ui-ink focus:border-club focus:outline-none sm:text-xs"></textarea>
+                        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                            <input type="datetime-local" x-model="album(section).at" aria-label="{{ __('Date and time') }}"
+                                class="h-10 w-full min-w-0 rounded-lg border border-ui-line bg-ui-surface px-2.5 text-base text-ui-ink focus:border-club focus:outline-none sm:h-9 sm:w-auto sm:text-xs" />
                             <div class="flex flex-wrap gap-1.5">
-                                <x-ui.btn size="xs" variant="primary" icon="plus" x-on:click="queueAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Queue together') }}</x-ui.btn>
-                                <x-ui.btn size="xs" icon="calendar" x-on:click="scheduleAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Schedule together') }}</x-ui.btn>
-                                <x-ui.btn size="xs" icon="paper-airplane" x-on:click="publishAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Publish together') }}</x-ui.btn>
+                                <x-ui.btn size="xs" variant="primary" class="max-sm:h-9 max-sm:flex-1" icon="plus" x-on:click="queueAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Queue together') }}</x-ui.btn>
+                                <x-ui.btn size="xs" class="max-sm:h-9 max-sm:flex-1" icon="calendar" x-on:click="scheduleAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Schedule together') }}</x-ui.btn>
+                                <x-ui.btn size="xs" class="max-sm:h-9 max-sm:flex-1" icon="paper-airplane" x-on:click="publishAll(section)" x-bind:disabled="album(section).busy || !section.items.some((i) => i.blob)">{{ __('Publish together') }}</x-ui.btn>
                             </div>
                         </div>
                     </div>
@@ -641,7 +643,7 @@ new class extends Component {
                         Karta grafiki (24.12.2026): miniatura, tytuł, opis i etykiety; pod spodem trzy główne przyciski
                         (Kopiuj, Pobierz, Opublikuj na X), reszta (kolejka Facebooka, zestawy X, teksty i termin) pod „Więcej”.
                     --}}
-                    <div x-show="isOpen(section.url)" class="grid grid-cols-2 gap-2.5 p-3 pt-1 sm:grid-cols-3 2xl:grid-cols-4">
+                    <div x-show="isOpen(section.url)" class="grid grid-cols-2 items-start gap-2.5 p-3 pt-1 sm:grid-cols-3 2xl:grid-cols-4">
                         <template x-for="item in section.items" :key="item.key">
                             <article class="flex flex-col overflow-hidden rounded-xl border border-ui-line" x-data="{ more: false }">
                                 <a x-bind:href="item.thumb" target="_blank" rel="noopener" class="grid aspect-[4/5] place-items-center overflow-hidden bg-ui-raised" x-bind:aria-label="item.title">
@@ -664,8 +666,8 @@ new class extends Component {
                                     </div>
                                 </div>
                                 <div class="mt-1.5 grid grid-cols-2 border-t border-ui-line text-xs font-semibold">
-                                    <button type="button" x-on:click="copy(item)" x-bind:disabled="!item.blob" class="py-2 hover:bg-ui-raised disabled:opacity-40">{{ __('Copy') }}</button>
-                                    <a x-bind:href="item.thumb || '#'" x-bind:download="fileName(item.title)" class="border-s border-ui-line py-2 text-center hover:bg-ui-raised">{{ __('Download') }}</a>
+                                    <button type="button" x-on:click="copy(item)" x-bind:disabled="!item.blob" class="py-2.5 hover:bg-ui-raised disabled:opacity-40 sm:py-2">{{ __('Copy') }}</button>
+                                    <a x-bind:href="item.thumb || '#'" x-bind:download="fileName(item.title)" class="border-s border-ui-line py-2.5 text-center hover:bg-ui-raised sm:py-2">{{ __('Download') }}</a>
                                 </div>
                                 {{-- Od razu na X: obrazek do schowka, nowy post z tekstem i oznaczeniami (14.12.2026) --}}
                                 <button type="button" x-on:click="postX(item)" x-bind:disabled="!item.blob"
@@ -673,7 +675,7 @@ new class extends Component {
                                     <svg class="size-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>
                                     {{ __('Post on X') }}
                                 </button>
-                                <button type="button" x-on:click="more = !more" x-bind:aria-expanded="more" class="border-t border-ui-line py-1.5 text-[11px] text-ui-muted hover:bg-ui-raised" x-text="more ? @js(__('Less')) : @js(__('More options'))"></button>
+                                <button type="button" x-on:click="more = !more" x-bind:aria-expanded="more" class="border-t border-ui-line py-2 text-[11px] sm:py-1.5 text-ui-muted hover:bg-ui-raised" x-text="more ? @js(__('Less')) : @js(__('More options'))"></button>
                                 <div x-show="more" x-cloak class="space-y-2 border-t border-ui-line p-2">
                                     {{-- Zestawy do ręcznej publikacji na X (App\Support\XQueue, zakładka Publikacja na X) --}}
                                     <div class="grid grid-cols-2 gap-1 text-[11px] font-semibold">
@@ -682,18 +684,18 @@ new class extends Component {
                                     </div>
                                     <p class="text-[10px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Text on X') }}</p>
                                     <textarea x-model="item.xText" rows="4" maxlength="2000"
-                                        class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
+                                        class="block w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-base text-ui-ink sm:text-xs focus:border-club focus:outline-none"></textarea>
                                     <template x-if="facebook">
                                         <div class="space-y-1.5">
                                             <p class="text-[10px] font-semibold uppercase tracking-wide text-ui-muted">{{ __('Text on Facebook and Instagram') }}</p>
                                             <textarea x-model="item.message" rows="3" maxlength="2000"
-                                                class="w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-xs text-ui-ink focus:border-club focus:outline-none"></textarea>
+                                                class="block w-full resize-y rounded-lg border border-ui-line bg-ui-surface px-2 py-1 text-base text-ui-ink sm:text-xs focus:border-club focus:outline-none"></textarea>
                                             <input type="datetime-local" x-model="item.at"
-                                                class="h-8 w-full rounded-lg border border-ui-line bg-ui-surface px-2 text-xs text-ui-ink focus:border-club focus:outline-none" />
+                                                class="h-9 w-full min-w-0 rounded-lg border border-ui-line bg-ui-surface px-2 text-xs text-ui-ink sm:h-8 focus:border-club focus:outline-none" />
                                             <div class="flex flex-wrap gap-1.5">
-                                                <x-ui.btn size="xs" variant="primary" icon="plus" x-on:click="enqueue(item)" x-bind:disabled="!item.blob || item.busy">{{ __('+ Queue') }}</x-ui.btn>
-                                                <x-ui.btn size="xs" icon="calendar" x-on:click="schedule(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Schedule') }}</x-ui.btn>
-                                                <x-ui.btn size="xs" icon="paper-airplane" x-on:click="publish(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Publish now') }}</x-ui.btn>
+                                                <x-ui.btn size="xs" variant="primary" icon="plus" class="max-sm:h-8 max-sm:flex-1" x-on:click="enqueue(item)" x-bind:disabled="!item.blob || item.busy">{{ __('+ Queue') }}</x-ui.btn>
+                                                <x-ui.btn size="xs" icon="calendar" class="max-sm:h-8 max-sm:flex-1" x-on:click="schedule(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Schedule') }}</x-ui.btn>
+                                                <x-ui.btn size="xs" icon="paper-airplane" class="max-sm:h-8 max-sm:flex-1" x-on:click="publish(item)" x-bind:disabled="!item.blob || item.busy">{{ __('Publish now') }}</x-ui.btn>
                                             </div>
                                         </div>
                                     </template>
@@ -980,7 +982,7 @@ new class extends Component {
         <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-7">
             @foreach ($calendar['days'] as $day)
                 <div wire:key="day-{{ $day['date']->format('Ymd') }}"
-                    @class(['min-h-24 space-y-1.5 rounded-xl border p-2', 'border-club' => $day['date']->isToday(), 'border-ui-line' => ! $day['date']->isToday()])>
+                    @class(['space-y-1.5 rounded-xl border p-2 sm:min-h-24', 'border-club' => $day['date']->isToday(), 'border-ui-line' => ! $day['date']->isToday()])>
                     <p class="text-xs font-semibold text-ui-muted">
                         <span class="capitalize">{{ $day['date']->translatedFormat('D') }}</span> {{ $day['date']->format('d.m') }}
                     </p>
