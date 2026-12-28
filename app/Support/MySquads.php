@@ -7,6 +7,7 @@ use App\Models\CompetitionEntry;
 use App\Models\LechPlayer;
 use App\Models\Matchday;
 use App\Models\SeasonTeam;
+use App\Models\User;
 
 /**
  * „Twoje składy w tej kolejce” na stronie głównej (18.11.2026): rozgrywki gracza w kolejce (nazwa i barwy jak w systemie),
@@ -95,7 +96,7 @@ final class MySquads
      */
     public static function freeSlots(int $userId, Matchday $matchday): array
     {
-        $user = \App\Models\User::with('roles')->find($userId);
+        $user = User::with('roles')->find($userId);
         if (! $user || ! Friendlies::arrangeable($matchday) || Friendlies::blocker($user, $matchday) !== null) {
             return [];
         }
