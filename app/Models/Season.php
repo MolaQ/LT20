@@ -6,7 +6,7 @@ use App\Enums\MatchCompetition;
 use App\Enums\MatchdayStatus;
 use App\Enums\SeasonStatus;
 use App\Support\Audit;
-use App\Support\PageCache;
+use App\Support\Pennant;
 use App\Support\Questions;
 use App\Support\Roman;
 use App\Support\ScheduleChange;
@@ -211,7 +211,9 @@ class Season extends Model
         });
 
         if ($moved !== []) {
-            PageCache::flush();
+            // Nowe numery kolejek (28.12.2026): mecz o Niebieski proporzec najbliższej kolejki losuje się od razu od nowa,
+            // bez czekania, aż wygaśnie zapamiętany stan (numery zmieniamy zapytaniem, bez zdarzeń modelu).
+            Pennant::forget();
             Squad::dropResting();
             Audit::log('matchday.reordered', null, [], ['moved' => array_values(array_map(fn ($pair) => $pair[0].' → '.$pair[1], $moved))], $this->title);
 
