@@ -529,10 +529,42 @@ new #[Layout('layouts::public')] class extends Component {
         {{-- Pasek meczów Lecha: wszystkie kolejki sezonu w równych kafelkach. Mieszczą się w jednym rzędzie na szerokim ekranie,
              węższe ekrany przesuwają je w bok bez widocznego suwaka: palcem albo strzałkami po bokach (bieżąca kolejka
              przewija się sama na środek, gdy układ jest już policzony, i ponownie po każdej zmianie rozmiaru paska lub kafelków, np. po
-             wczytaniu czcionek, dopóki gracz sam go nie przesunie; 13.12.2026). Mecze jeszcze niewpisane są wyszarzone. --}}
+             wczytaniu czcionek, dopóki gracz sam go nie przesunie; 13.12.2026). Mecze jeszcze niewpisane są wyszarzone.
+             28.12.2026: bieżąca kolejka ma być zawsze widoczna. Pasek wraca do niej też wtedy, gdy wjeżdża na ekran, po powrocie na stronę
+             i po zmianie szerokości okna. Za przesunięcie przez gracza liczy się tylko ruch w bok (przeciągnięcie, kółko z Shiftem,
+             strzałki), a nie przewijanie całej strony palcem albo kółkiem nad paskiem. Pasek przewija się przez scrollTo w poziomie,
+             więc strona nie skacze w pionie. --}}
         @if ($this->strip->isNotEmpty())
-            <div class="relative" x-data="{ left: false, right: false, touched: false, check() { const n = this.$refs.strip; this.left = n.scrollLeft > 4; this.right = n.scrollLeft + n.clientWidth < n.scrollWidth - 4 }, go(dir) { const n = this.$refs.strip; this.touched = true; n.scrollBy({ left: dir * n.clientWidth * 0.8, behavior: 'smooth' }) }, focus() { const n = this.$refs.strip, c = n.querySelector('[data-current]'); if (!c || n.scrollWidth <= n.clientWidth) return; const nr = n.getBoundingClientRect(), cr = c.getBoundingClientRect(); n.scrollLeft += cr.left - nr.left - (nr.width - cr.width) / 2 } }"
-                x-init="const n = $refs.strip, ro = new ResizeObserver(() => { if (! touched) focus(); check() }); ro.observe(n); n.querySelectorAll('a, div').forEach(el => el.parentElement === n && ro.observe(el)); ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(e => n.addEventListener(e, () => { touched = true }, { once: true, passive: true })); $nextTick(() => requestAnimationFrame(() => { focus(); check() })); [300, 1000, 2500].forEach(ms => setTimeout(() => { if (! touched) focus(); check() }, ms)); window.addEventListener('load', () => { if (! touched) focus(); check() }, { once: true })" @resize.window.debounce.150ms="check()">
+            <div class="relative"
+                x-data="{
+                    left: false, right: false, touched: false,
+                    check() { const n = this.$refs.strip; this.left = n.scrollLeft > 4; this.right = n.scrollLeft + n.clientWidth < n.scrollWidth - 4 },
+                    go(dir) { const n = this.$refs.strip; this.touched = true; n.scrollBy({ left: dir * n.clientWidth * 0.8, behavior: 'smooth' }) },
+                    focus() {
+                        const n = this.$refs.strip, c = n.querySelector('[data-current]');
+                        if (c && n.scrollWidth > n.clientWidth) {
+                            const nr = n.getBoundingClientRect(), cr = c.getBoundingClientRect();
+                            n.scrollTo({ left: n.scrollLeft + cr.left - nr.left - (nr.width - cr.width) / 2, behavior: 'instant' });
+                        }
+                        this.check();
+                    },
+                    auto() { if (! this.touched) this.focus(); else this.check() },
+                }"
+                x-init="
+                    const n = $refs.strip, ro = new ResizeObserver(() => auto());
+                    ro.observe(n); [...n.children].forEach(el => ro.observe(el));
+                    new IntersectionObserver(es => es.some(e => e.isIntersecting) && auto()).observe(n);
+                    let x0 = 0, y0 = 0;
+                    n.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') touched = true }, { passive: true });
+                    n.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY }, { passive: true });
+                    n.addEventListener('touchmove', e => { if (Math.abs(e.touches[0].clientX - x0) > Math.abs(e.touches[0].clientY - y0)) touched = true }, { passive: true });
+                    n.addEventListener('wheel', e => { if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) touched = true }, { passive: true });
+                    n.addEventListener('keydown', () => { touched = true });
+                    $nextTick(() => requestAnimationFrame(() => focus()));
+                    [300, 1000, 2500].forEach(ms => setTimeout(() => auto(), ms));
+                    ['load', 'pageshow', 'livewire:navigated'].forEach(ev => window.addEventListener(ev, () => auto(), { once: true }));
+                "
+                @resize.window.debounce.150ms="auto()">
             <nav x-ref="strip" @scroll.debounce.50ms="check()" class="-mx-4 -my-1 flex snap-x gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" aria-label="{{ __('Lech matches') }}" data-no-swipe>
                 @foreach ($this->strip as $number => $item)
                     @if ($item)
