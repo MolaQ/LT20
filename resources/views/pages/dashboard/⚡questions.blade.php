@@ -260,6 +260,42 @@ new class extends Component {
         $this->afterAutoFill($added, Questions::sets());
     }
 
+    /** Ostatni wcześniejszy mecz tego samego typu (liga, Puchar Polski, sparing, puchary europejskie) z pytaniami. */
+    #[Computed]
+    public function copySource(): ?Matchday
+    {
+        return $this->matchday ? Questions::copySource($this->matchday) : null;
+    }
+
+    /** Kopiuje pytania wszystkich zestawów z ostatniego meczu tego samego typu (zestawy z odpowiedziami zostają). */
+    public function copyPrevious(): void
+    {
+        $this->authorizeEdit();
+
+        if (!$this->matchday || !($source = $this->copySource)) {
+            return;
+        }
+
+        $result = Questions::copyFrom($this->matchday, $source);
+        unset($this->allQuestions, $this->questions, $this->visibleQuestions, $this->templates, $this->bankGroups);
+
+        $locked = implode(', ', array_map(fn ($s) => Questions::setLabel($s), $result['locked']));
+        if ($result['copied'] === []) {
+            $this->dispatch('ui-toast', variant: 'warning', text: $locked !== ''
+                ? __('Nothing copied: players already answered in: :sets.', ['sets' => $locked])
+                : __('Nothing to copy.'));
+
+            return;
+        }
+
+        Audit::log('questions.set', null, [], ['matchday' => $this->matchday->number, 'sets' => $result['copied'], 'copied_from' => $source->id], __('Matchday :number', ['number' => $this->matchday->number]));
+        $text = __('Questions copied from matchday :number (:fixture).', ['number' => $source->number, 'fixture' => $source->fixture]);
+        if ($locked !== '') {
+            $text .= ' '.__('Left unchanged (players already answered): :sets.', ['sets' => $locked]);
+        }
+        $this->dispatch('ui-toast', variant: 'success', text: $text);
+    }
+
     /** @param list<string> $sets */
     private function afterAutoFill(int $added, array $sets): void
     {
@@ -527,6 +563,13 @@ new class extends Component {
                     <div class="flex flex-wrap gap-2">
                         <x-ui.btn size="sm" variant="primary" icon="sparkles" wire:click="autoFill" :disabled="$this->questions->count() >= \App\Support\Questions::PER_SET">{{ __('Draw the rest') }}</x-ui.btn>
                         <x-ui.btn size="sm" icon="squares-2x2" wire:click="autoFillAll">{{ __('Fill all sets') }}</x-ui.btn>
+                        {{-- Kopia z ostatniego meczu tego samego typu (28.12.2026): wszystkie zestawy naraz --}}
+                        @if ($copyFrom = $this->copySource)
+                            @php($copyLabel = __('Matchday :number', ['number' => $copyFrom->number]).($copyFrom->season_id !== $this->matchday->season_id ? ' ('.$copyFrom->season?->title.')' : '').' · '.$copyFrom->fixture)
+                            <x-ui.btn size="sm" icon="clipboard-document-list" wire:click="copyPrevious"
+                                wire:confirm="{{ __('Copy the questions of all sets from :match? The current questions of this matchday will be replaced (sets with players\' answers stay unchanged).', ['match' => $copyLabel]) }}"
+                                title="{{ $copyLabel }}">{{ __('Copy from the last similar match') }}</x-ui.btn>
+                        @endif
                     </div>
                 @endif
             </div>

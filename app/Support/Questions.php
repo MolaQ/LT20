@@ -3,10 +3,12 @@
 namespace App\Support;
 
 use App\Enums\CompetitionType;
+use App\Enums\MatchCompetition;
 use App\Models\Matchday;
 use App\Models\MatchdayQuestion;
 use App\Models\QuestionAnswer;
 use App\Models\QuestionTemplate;
+use App\Models\Season;
 use App\Models\User;
 use DomainException;
 use Illuminate\Support\Collection;
@@ -385,7 +387,9 @@ final class Questions
                 }
 
                 if ($question = $existing->get($templateId)) {
-                    $question->update(['position' => $index + 1]);
+                    // Zapytaniem, nie modelem: model pamięta pozycję sprzed przesunięcia o 100, więc przy tej samej
+                    // pozycji uznałby, że nic się nie zmieniło, i pytanie zostałoby z numerem 101, 102 … (28.12.2026).
+                    MatchdayQuestion::whereKey($question->id)->update(['position' => $index + 1]);
                 } else {
                     MatchdayQuestion::create([
                         'matchday_id' => $matchday->id,
@@ -397,7 +401,100 @@ final class Questions
                     $template->increment('times_used');
                 }
             }
+
+            self::renumber($matchday, $set);
         });
+    }
+
+    /** Numeracja zestawu od 1 po kolei (np. pytanie spoza banku zostałoby po przesunięciu na pozycji 100+). */
+    public static function renumber(Matchday $matchday, string $set): void
+    {
+        $rows = MatchdayQuestion::where('matchday_id', $matchday->id)->where('score_set', $set)
+            ->orderBy('position')->get(['id', 'position']);
+
+        foreach ($rows->values() as $index => $row) {
+            if ((int) $row->position !== $index + 1) {
+                MatchdayQuestion::whereKey($row->id)->update(['position' => $index + 1]);
+            }
+        }
+    }
+
+    /**
+     * Grupa meczów do kopiowania pytań: liga, Puchar Polski, sparing albo puchary europejskie (LM, LE i LK razem).
+     * Kolejka bez wpisanych rozgrywek liczy się jak liga, a dowolny starszy tekst jest grupą sam dla siebie.
+     */
+    public static function copyGroup(?string $competition): string
+    {
+        return match ($competition) {
+            null, '' => MatchCompetition::League->value,
+            MatchCompetition::ChampionsLeague->value, MatchCompetition::EuropaLeague->value, MatchCompetition::ConferenceLeague->value => 'european',
+            default => $competition,
+        };
+    }
+
+    /**
+     * Kolejka do skopiowania pytań (28.12.2026): ostatni wcześniejszy mecz tej samej grupy rozgrywek (copyGroup),
+     * który ma jakiekolwiek pytania, także z poprzednich sezonów i także jeszcze nierozegrany (szkic).
+     * „Wcześniejszy” po terminie meczu; bez terminu decyduje sezon i numer kolejki.
+     */
+    public static function copySource(Matchday $matchday): ?Matchday
+    {
+        $group = self::copyGroup($matchday->competition);
+        $seasonNumbers = Season::pluck('number', 'id');
+        $key = fn (Matchday $m) => [$m->kickoff_at?->getTimestamp() ?? PHP_INT_MAX, (int) ($seasonNumbers[$m->season_id] ?? 0), (int) $m->number];
+        $target = $key($matchday);
+
+        return Matchday::whereKeyNot($matchday->id)
+            ->whereIn('id', MatchdayQuestion::select('matchday_id'))
+            ->get()
+            ->filter(fn (Matchday $m) => self::copyGroup($m->competition) === $group && ($key($m) <=> $target) < 0)
+            ->sort(fn (Matchday $a, Matchday $b) => $key($b) <=> $key($a))
+            ->first();
+    }
+
+    /**
+     * Kopiuje pytania ze wszystkich zestawów kolejki źródłowej (te same pytania z banku, w tej samej kolejności).
+     * Zestawy, w których ktoś już odpowiedział albo pytanie jest rozstrzygnięte, zostają bez zmian, tak samo
+     * zestawy puste w źródle. Pytania spoza banku nie są kopiowane.
+     *
+     * @return array{copied: list<string>, locked: list<string>}
+     */
+    public static function copyFrom(Matchday $target, Matchday $source): array
+    {
+        $sourceQuestions = self::for($source);
+        $targetQuestions = self::for($target)->loadCount('answers');
+        $copied = [];
+        $locked = [];
+
+        DB::transaction(function () use ($target, $sourceQuestions, $targetQuestions, &$copied, &$locked) {
+            $plan = [];
+            foreach (self::sets() as $set) {
+                $ids = $sourceQuestions->where('score_set', $set)->pluck('question_template_id')->filter()
+                    ->map(fn ($id) => (int) $id)->values()->all();
+                if ($ids === []) {
+                    continue;
+                }
+                $current = $targetQuestions->where('score_set', $set);
+                if ($current->contains(fn ($q) => $q->answers_count > 0 || $q->voided || $q->correct !== null)) {
+                    $locked[] = $set;
+
+                    continue;
+                }
+                $plan[$set] = $ids;
+            }
+
+            // Najpierw czyścimy zastępowane zestawy, żeby pytanie przechodzące z jednego zestawu do innego
+            // nie zostało odrzucone jako „już użyte w innym zestawie tej kolejki”.
+            foreach (array_keys($plan) as $set) {
+                self::setForMatchday($target, $set, []);
+            }
+            foreach ($plan as $set => $ids) {
+                self::setForMatchday($target, $set, $ids);
+                $copied[] = $set;
+            }
+        });
+
+        return ['copied' => $copied, 'locked' => $locked];
     }
 
     /**
