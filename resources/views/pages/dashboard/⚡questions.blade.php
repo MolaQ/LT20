@@ -61,8 +61,13 @@ new class extends Component {
 
     public string $newStage = Questions::DEFAULT_STAGE;
 
+    /** Automatyczny dobór pytań po dodaniu meczu do kolejki (Questions::suggestFill). */
+    public bool $autoQuestions = true;
+
     public function mount(): void
     {
+        $this->autoQuestions = Questions::autoEnabled();
+
         if (!$this->seasons->firstWhere('number', $this->seasonNumber)) {
             $this->seasonNumber = Season::current()?->number ?? $this->seasons->first()?->number ?? 0;
         }
@@ -258,6 +263,14 @@ new class extends Component {
             $added += Questions::autoFill($this->matchday, $set);
         }
         $this->afterAutoFill($added, Questions::sets());
+    }
+
+    public function updatedAutoQuestions(): void
+    {
+        $this->authorizeEdit();
+        Questions::setAutoEnabled($this->autoQuestions);
+        Audit::log('questions.auto', null, [], ['enabled' => $this->autoQuestions], __('Questions'));
+        $this->dispatch('ui-toast', variant: 'success', text: $this->autoQuestions ? __('New matches get questions automatically.') : __('New matches get no questions automatically.'));
     }
 
     /** Ostatni wcześniejszy mecz tego samego typu (liga, Puchar Polski, sparing, puchary europejskie) z pytaniami. */
@@ -630,6 +643,12 @@ new class extends Component {
                     <x-ui.text>{{ __('No questions in this set. Click questions from the bank below.') }}</x-ui.text>
                 @endif
             @endforelse
+            @if ($canEdit)
+                {{-- Dobór pytań dla nowego meczu w kolejce (28.12.2026) --}}
+                <x-ui.switch wire:model.live="autoQuestions" class="rounded-xl bg-ui-raised px-3 py-2"
+                    :label="__('Pick questions for a new match automatically')"
+                    :description="__('The questions used most often in matches of the same type (Legends League: the hardest ones). Too little history leaves empty places.')" />
+            @endif
             @if ($this->matchday?->status === \App\Enums\MatchdayStatus::Played)
                 <x-ui.callout icon="arrow-path" variant="warning">{{ __('The matchday is already settled: after changing answers recalculate it in Results.') }}</x-ui.callout>
             @endif

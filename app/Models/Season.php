@@ -7,7 +7,6 @@ use App\Enums\MatchdayStatus;
 use App\Enums\SeasonStatus;
 use App\Support\Audit;
 use App\Support\Pennant;
-use App\Support\Questions;
 use App\Support\Roman;
 use App\Support\ScheduleChange;
 use App\Support\Squad;
@@ -280,7 +279,7 @@ class Season extends Model
 
     /**
      * Odłożenie: kolejka wychodzi z sezonu razem z typami, składami, pytaniami i odpowiedziami i czeka na następny sezon
-     * (season_id = null, Season::adoptParkedMatchdays). Jej numer dostaje nowa, pusta kolejka z automatycznie dobranymi pytaniami.
+     * (season_id = null, Season::adoptParkedMatchdays). Jej numer dostaje nowa, pusta kolejka; pytania dobiera Matchday::assignMatch, gdy trafi do niej mecz (Questions::suggestFill).
      */
     private function parkMatchday(Matchday $matchday): Matchday
     {
@@ -292,10 +291,6 @@ class Season extends Model
 
             return Matchday::create(['season_id' => $this->id, 'number' => $number]);
         });
-
-        foreach (Questions::sets() as $set) {
-            Questions::autoFill($free, $set);
-        }
 
         Audit::log('matchday.parked', null, ['fixture' => $fixture], [], $this->title);
 

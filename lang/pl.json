@@ -5446,5 +5446,9 @@
     "Questions copied from matchday :number (:fixture).": "Skopiowano pytania z kolejki :number (:fixture).",
     "Left unchanged (players already answered): :sets.": "Bez zmian (gracze już odpowiedzieli): :sets.",
     "Nothing copied: players already answered in: :sets.": "Nic nie skopiowano: gracze już odpowiedzieli w zestawach: :sets.",
-    "Nothing to copy.": "Nie ma czego kopiować."
+    "Nothing to copy.": "Nie ma czego kopiować.",
+    "New matches get questions automatically.": "Nowe mecze dostaną pytania automatycznie.",
+    "New matches get no questions automatically.": "Nowe mecze nie dostaną pytań automatycznie.",
+    "Pick questions for a new match automatically": "Dobieraj pytania do nowego meczu automatycznie",
+    "The questions used most often in matches of the same type (Legends League: the hardest ones). Too little history leaves empty places.": "Pytania najczęściej używane w meczach tego samego typu (w Lidze Legend najtrudniejsze). Przy zbyt małej historii miejsca zostają puste."
 }

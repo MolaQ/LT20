@@ -419,6 +419,106 @@ final class Questions
         }
     }
 
+    /** Od tylu odpowiedzi procent trafnych uznajemy za wiarygodny (dobór najtrudniejszych do Ligi Legend). */
+    public const RELIABLE_ANSWERS = 20;
+
+    /** Klucz w club_settings: '0' wyłącza automatyczny dobór pytań po dodaniu meczu do kolejki. */
+    public const AUTO_SETTING = 'questions_autofill';
+
+    /** Czy nowy mecz w kolejce dostaje pytania automatycznie (domyślnie tak). */
+    public static function autoEnabled(): bool
+    {
+        try {
+            return DB::table('club_settings')->where('key', self::AUTO_SETTING)->value('value') !== '0';
+        } catch (\Throwable) {
+            return true;
+        }
+    }
+
+    public static function setAutoEnabled(bool $enabled): void
+    {
+        DB::table('club_settings')->upsert([['key' => self::AUTO_SETTING, 'value' => $enabled ? '1' : '0', 'created_at' => now(), 'updated_at' => now()]], ['key'], ['value', 'updated_at']);
+    }
+
+    /**
+     * Dobór pytań dla nowego meczu w kolejce (28.12.2026, zamiast losowania): każdy pusty zestaw dostaje pytania
+     * najczęściej używane w meczach tej samej grupy rozgrywek (copyGroup: liga, Puchar Polski, sparing, puchary
+     * europejskie), najpierw te z tego samego zestawu. Liga Legend dostaje z tej puli najtrudniejsze: najniższy procent
+     * trafnych przy co najmniej RELIABLE_ANSWERS odpowiedziach (dobierana pierwsza, żeby inne zestawy ich nie zabrały).
+     * Liczą się tylko kolejki opublikowane albo rozegrane, z meczem: szkice i losowe pytania pustych kolejek nie.
+     * Za mało historii: miejsca zostają puste. Zestawy, które mają już pytania, zostają bez zmian. Zwraca liczbę dodanych.
+     */
+    public static function suggestFill(Matchday $matchday): int
+    {
+        $group = self::copyGroup($matchday->competition);
+        $history = MatchdayQuestion::query()
+            ->join('matchdays as md', 'md.id', '=', 'matchday_questions.matchday_id')
+            ->where('md.id', '!=', $matchday->id)
+            ->whereNotNull('md.opponent')->whereNotNull('md.kickoff_at')
+            ->where(fn ($q) => $q->where('md.is_draft', false)->orWhere('md.status', \App\Enums\MatchdayStatus::Played->value))
+            ->whereNotNull('matchday_questions.question_template_id')
+            ->toBase()
+            ->get(['matchday_questions.question_template_id as template', 'matchday_questions.score_set as score_set', 'md.competition as competition'])
+            ->filter(fn ($row) => self::copyGroup($row->competition) === $group);
+
+        if ($history->isEmpty()) {
+            return 0;
+        }
+
+        $active = QuestionTemplate::where('is_active', true)->pluck('id')->map(fn ($id) => (int) $id)->flip();
+        $accuracy = self::templateAccuracy();
+        $all = self::for($matchday);
+        $taken = $all->pluck('question_template_id')->filter()->map(fn ($id) => (int) $id)->flip()->all();
+        $sets = self::sets();
+        $legends = CompetitionType::Legends->value;
+        usort($sets, fn ($a, $b) => ($b === $legends) <=> ($a === $legends));
+        $added = 0;
+
+        foreach ($sets as $set) {
+            if ($all->where('score_set', $set)->isNotEmpty()) {
+                continue;
+            }
+
+            /** @var array<int, array{same: int, total: int}> $stats */
+            $stats = [];
+            foreach ($history as $row) {
+                $id = (int) $row->template;
+                if (! $active->has($id) || isset($taken[$id])) {
+                    continue;
+                }
+                $stats[$id] ??= ['same' => 0, 'total' => 0];
+                $stats[$id]['total']++;
+                if ($row->score_set === $set) {
+                    $stats[$id]['same']++;
+                }
+            }
+
+            $rank = function (int $id) use ($stats, $set, $legends, $accuracy): array {
+                $often = [-$stats[$id]['same'], -$stats[$id]['total'], $id];
+                if ($set !== $legends) {
+                    return $often;
+                }
+                $right = $accuracy[$id]['right'] ?? null;
+                $reliable = $right !== null && ($accuracy[$id]['answers'] ?? 0) >= self::RELIABLE_ANSWERS;
+
+                return [$reliable ? 0 : 1, $reliable ? $right : 0, ...$often];
+            };
+            $ids = array_keys($stats);
+            usort($ids, fn ($a, $b) => $rank($a) <=> $rank($b));
+            $picked = array_slice($ids, 0, self::PER_SET);
+
+            if ($picked !== []) {
+                self::setForMatchday($matchday, $set, $picked);
+                foreach ($picked as $id) {
+                    $taken[$id] = true;
+                }
+                $added += count($picked);
+            }
+        }
+
+        return $added;
+    }
+
     /**
      * Grupa meczów do kopiowania pytań: liga, Puchar Polski, sparing albo puchary europejskie (LM, LE i LK razem).
      * Kolejka bez wpisanych rozgrywek liczy się jak liga, a dowolny starszy tekst jest grupą sam dla siebie.

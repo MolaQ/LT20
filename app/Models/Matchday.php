@@ -161,6 +161,11 @@ class Matchday extends Model
 
         $this->save();
 
+        // Nowy mecz w kolejce (28.12.2026): pytania najczęściej używane w meczach tego typu, tylko w pustych zestawach.
+        if (! $wasFilled && $this->isFilled() && \App\Support\Questions::autoEnabled()) {
+            \App\Support\Questions::suggestFill($this);
+        }
+
         if ($previous !== null && $previous !== $match->id) {
             LechMatch::placeholders()->whereKey($previous)->whereDoesntHave('matchday')->delete();
         }
