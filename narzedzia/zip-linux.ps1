@@ -1,7 +1,7 @@
 # Pakuje folder do zipa z uprawnieniami jak na serwerze Linux: foldery 755, pliki 644, skrypty .sh 755.
 # Zwykly zip z Windows rozpakowuje sie w DirectAdminie z uprawnieniami 777/666 i strona daje blad 403,
 # dopoki cron ich nie poprawi. Tu kazdy wpis dostaje uprawnienia z listy (format mtree programu tar).
-# Uzycie: powershell -NoProfile -ExecutionPolicy Bypass -File zip-linux.ps1 -Root C:\robocze -Folder typer -Out C:\cel\typer-kod.zip
+# Uzycie: powershell -NoProfile -ExecutionPolicy Bypass -File zip-linux.ps1 -Root C:\robocze -Folder typer -Out C:\cel\typer-2-4-172.zip
 # Kod wyjscia inny niz 0: wywolujacy robi zwykly zip (cron poprawi uprawnienia jak dotad).
 param(
     [Parameter(Mandatory = $true)][string]$Root,
