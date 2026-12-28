@@ -19,6 +19,8 @@ use Livewire\Component;
  * Sezon dostaje przy utworzeniu 9 kolejek z „meczami bez nazwy” w kalendarzu Lecha (Season::createPlaceholderMatches).
  * Admin uzupełnia mecz kolejki od razu tutaj (rywal, gospodarz, rozgrywki, termin) albo wybiera inny mecz z kalendarza.
  * Dane meczu są kopiowane do kolejki (Matchday::assignMatch), typy graczy zostają.
+ * Inny mecz z kalendarza w uzupełnionej kolejce (28.12.2026): typy, składy, pytania i odpowiedzi idą za meczem
+ * (Season::replaceMatch), chyba że admin zostawi je w kolejce (ten sam mecz w nowym terminie, przełożony mecz).
  * Uprawnienia: podgląd season-list, zmiany season-edit (bez nowych uprawnień w bazie).
  */
 new class extends Component {
@@ -34,6 +36,8 @@ new class extends Component {
     public bool $isHome = true;
     public string $competition = 'league';
     public string $kickoffAt = '';
+    // Tryb „pick” w uzupełnionej kolejce: typy, pytania i odpowiedzi zostają w kolejce (true) albo idą za dotychczasowym meczem (false).
+    public bool $keepData = false;
 
     /** Domyślnie pokazujemy sezon aktywny, a gdy go nie ma, ostatni z numerem. */
     public function mount(): void
@@ -204,10 +208,44 @@ new class extends Component {
         $this->isHome = $match?->is_home ?? true;
         $this->competition = \App\Enums\MatchCompetition::tryFrom((string) $match?->competition)?->value ?? \App\Enums\MatchCompetition::DEFAULT->value;
         $this->kickoffAt = $match?->kickoff_at?->format('Y-m-d\TH:i') ?? '';
+        $this->keepData = false;
         $this->resetValidation();
         unset($this->availableMatches);
 
         $this->dispatch('ui-sheet', name: 'matchday-form');
+    }
+
+    /**
+     * Wybór innego meczu w uzupełnionej kolejce: dotychczasowy mecz (z typami, pytaniami i odpowiedziami) albo null,
+     * gdy kolejka jest pusta lub wybrany jest ten sam mecz.
+     */
+    #[Computed]
+    public function replacedMatch(): ?Matchday
+    {
+        if ($this->matchdayId === null || $this->mode !== 'pick' || $this->lechMatchId === '') {
+            return null;
+        }
+
+        $matchday = Matchday::with('lechMatch')->find($this->matchdayId);
+
+        return $matchday !== null && $matchday->isFilled() && $matchday->lechMatch !== null && !$matchday->lechMatch->isPlaceholder()
+            && (int) $matchday->lech_match_id !== (int) $this->lechMatchId ? $matchday : null;
+    }
+
+    /**
+     * Domyślnie dane zostają w kolejce tylko dla meczu z tym samym rywalem albo w miejsce przełożonego meczu
+     * (np. nowy termin dodany w kalendarzu jako osobny mecz). Inny rywal: dane idą za dotychczasowym meczem.
+     */
+    public function updatedLechMatchId(): void
+    {
+        unset($this->replacedMatch);
+        $current = $this->replacedMatch;
+        $picked = $current ? LechMatch::find((int) $this->lechMatchId) : null;
+
+        $this->keepData = $current !== null && $picked !== null && (
+            $current->lechMatch->postponed
+            || mb_strtolower(trim((string) $current->opponent)) === mb_strtolower(trim((string) $picked->opponent))
+        );
     }
 
     /**
@@ -303,6 +341,15 @@ new class extends Component {
 
         $before = $this->snapshot($matchday);
 
+        // Inny mecz w uzupełnionej kolejce: dotychczasowy mecz wychodzi z sezonu razem ze swoimi typami, pytaniami
+        // i odpowiedziami, a wybrany dostaje nową kolejkę z nowymi pytaniami (Season::replaceMatch).
+        unset($this->replacedMatch);
+        if ($this->mode === 'pick' && !$this->keepData && $this->replacedMatch !== null) {
+            $this->saveReplacement($matchday, $match);
+
+            return;
+        }
+
         DB::transaction(function () use ($matchday, $match): void {
             if (!$match->exists || $match->isDirty()) {
                 $snapshot = $match->exists ? $this->matchSnapshot($match->fresh()) : [];
@@ -342,6 +389,24 @@ new class extends Component {
         $this->dispatch('ui-toast', text: isset($moved[$matchday->id])
             ? __('Matchday saved. The match moved to matchday :number (matchdays follow the match dates).', ['number' => $matchday->number])
             : __('Matchday saved.'), variant: 'success');
+    }
+
+    private function saveReplacement(Matchday $matchday, LechMatch $match): void
+    {
+        $dropped = $matchday->fixture;
+        $fresh = $this->season->replaceMatch($matchday, $match);
+
+        Audit::log('matchday.updated', null, ['fixture' => $dropped], ['fixture' => $fresh->fixture], $this->season->title . ', ' . __('matchday :n', ['n' => $fresh->number]));
+
+        $this->dispatch('ui-sheet', name: 'matchday-form', open: false);
+        $this->resetForm();
+        unset($this->matchdays, $this->stats, $this->progress, $this->accuracy);
+
+        $this->dispatch('ui-toast', variant: 'success', text: __(':fixture is matchday :number with new questions to publish. :dropped left the season with its tips, questions and answers and waits as a matchday of the next season.', [
+            'fixture' => $fresh->fixture,
+            'number' => $fresh->number,
+            'dropped' => $dropped,
+        ]));
     }
 
     /**
@@ -432,7 +497,7 @@ new class extends Component {
     /** Wywoływana także przez @close modala, więc jest publiczna. */
     public function resetForm(): void
     {
-        $this->reset('matchdayId', 'mode', 'lechMatchId', 'opponent', 'isHome', 'competition', 'kickoffAt');
+        $this->reset('matchdayId', 'mode', 'lechMatchId', 'opponent', 'isHome', 'competition', 'kickoffAt', 'keepData');
         $this->resetValidation();
     }
 
@@ -882,6 +947,16 @@ new class extends Component {
                         </x-ui.select.option>
                     @endforeach
                 </x-ui.select>
+
+                @if ($this->replacedMatch)
+                    <x-ui.switch wire:model.live="keepData" :label="__('Tips, questions and answers stay in this matchday')"
+                        :description="__('Turn on only when it is the same match with a new date (e.g. a postponed match added again).')" />
+                    @if (!$keepData)
+                        <x-ui.callout variant="warning" icon="exclamation-triangle">
+                            {{ __(':fixture leaves the season with its tips, squads, questions and answers and waits as a matchday of the next season. The chosen match gets a new matchday with new questions to publish.', ['fixture' => $this->replacedMatch->fixture]) }}
+                        </x-ui.callout>
+                    @endif
+                @endif
 
                 <x-ui.text class="text-sm">
                     {{ __('Missing match? Add it in the') }}

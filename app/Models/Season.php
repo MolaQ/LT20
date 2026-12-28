@@ -248,21 +248,8 @@ class Season extends Model
             }
 
             $before = [$last->number => $last->snapshot()];
-            $free = DB::transaction(function () use ($last, &$dropped): Matchday {
-                $dropped = $last->fixture;
-                $number = $last->number;
-                // Odłożenie: kolejka wychodzi z sezonu razem z typami, składami i odpowiedziami
-                // i czeka na następny sezon (Season::adoptParkedMatchdays).
-                Matchday::whereKey($last->id)->update(['season_id' => null]);
-
-                return Matchday::create(['season_id' => $this->id, 'number' => $number]);
-            });
-
-            foreach (Questions::sets() as $set) {
-                Questions::autoFill($free, $set);
-            }
-
-            Audit::log('matchday.parked', null, ['fixture' => $dropped], [], $this->title);
+            $dropped = $last->fixture;
+            $free = $this->parkMatchday($last);
         }
 
         $free->replaced = reset($before) ?: null;
@@ -270,6 +257,47 @@ class Season extends Model
         $this->reorderMatchdays($before);
 
         return ['matchday' => $free->fresh(), 'dropped' => $dropped];
+    }
+
+    /**
+     * Inny mecz z kalendarza w miejsce meczu uzupełnionej kolejki (28.12.2026). Typy, składy, pytania i odpowiedzi
+     * należą do meczu, nie do numeru kolejki: dotychczasowa kolejka wychodzi z sezonu razem z nimi i czeka
+     * jako kolejka następnego sezonu (jak przy Season::placeMatch), a wybrany mecz dostaje nową kolejkę
+     * z nowym zestawem pytań (szkic do publikacji). Potem kolejki układają się według dat.
+     */
+    public function replaceMatch(Matchday $matchday, LechMatch $match): Matchday
+    {
+        $before = [$matchday->number => $matchday->snapshot()];
+        $fresh = $this->parkMatchday($matchday);
+        $fresh->replaced = reset($before);
+        $fresh->assignMatch($match);
+        $this->reorderMatchdays($before);
+
+        return $fresh->fresh();
+    }
+
+    /**
+     * Odłożenie: kolejka wychodzi z sezonu razem z typami, składami, pytaniami i odpowiedziami i czeka na następny sezon
+     * (season_id = null, Season::adoptParkedMatchdays). Jej numer dostaje nowa, pusta kolejka z automatycznie dobranymi pytaniami.
+     */
+    private function parkMatchday(Matchday $matchday): Matchday
+    {
+        $fixture = $matchday->fixture;
+
+        $free = DB::transaction(function () use ($matchday): Matchday {
+            $number = $matchday->number;
+            Matchday::whereKey($matchday->id)->update(['season_id' => null]);
+
+            return Matchday::create(['season_id' => $this->id, 'number' => $number]);
+        });
+
+        foreach (Questions::sets() as $set) {
+            Questions::autoFill($free, $set);
+        }
+
+        Audit::log('matchday.parked', null, ['fixture' => $fixture], [], $this->title);
+
+        return $free;
     }
 
     /**
