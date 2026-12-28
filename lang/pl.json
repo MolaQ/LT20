@@ -5436,5 +5436,9 @@
     ":team: :count with the pennant": ":team: :count z proporcem",
     ":team defends the pennant": ":team broni proporca",
     "Blue pennant: announcement article": "Niebieski proporzec: artykuł zapowiadający",
-    "A ready article that explains the rules, how to spot the holder, both trophies and where to follow the pennant. It lands in News as a draft with a cover, so you can edit it before publishing.": "Gotowy artykuł z zasadami zabawy, tym, jak rozpoznać posiadacza, opisem obu trofeów i tym, gdzie śledzić proporzec. Trafia do Aktualności jako szkic z okładką, więc przed publikacją możesz go poprawić."
+    "A ready article that explains the rules, how to spot the holder, both trophies and where to follow the pennant. It lands in News as a draft with a cover, so you can edit it before publishing.": "Gotowy artykuł z zasadami zabawy, tym, jak rozpoznać posiadacza, opisem obu trofeów i tym, gdzie śledzić proporzec. Trafia do Aktualności jako szkic z okładką, więc przed publikacją możesz go poprawić.",
+    ":fixture is matchday :number with new questions to publish. :dropped left the season with its tips, questions and answers and waits as a matchday of the next season.": ":fixture to kolejka :number z nowymi pytaniami do publikacji. :dropped wyszedł z sezonu razem z typami, pytaniami i odpowiedziami i czeka jako kolejka następnego sezonu.",
+    "Tips, questions and answers stay in this matchday": "Typy, pytania i odpowiedzi zostają w tej kolejce",
+    "Turn on only when it is the same match with a new date (e.g. a postponed match added again).": "Włącz tylko wtedy, gdy to ten sam mecz w nowym terminie (np. przełożony mecz dodany ponownie).",
+    ":fixture leaves the season with its tips, squads, questions and answers and waits as a matchday of the next season. The chosen match gets a new matchday with new questions to publish.": ":fixture wyjdzie z sezonu razem z typami, składami, pytaniami i odpowiedziami i poczeka jako kolejka następnego sezonu. Wybrany mecz dostanie nową kolejkę z nowymi pytaniami do publikacji."
 }
