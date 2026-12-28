@@ -17,20 +17,30 @@ return new class extends Migration
             return;
         }
 
-        $broken = DB::table('matchday_questions')->where('position', '>', 100)
+        // Zestaw ma najwyżej 5 pytań: każdy numer powyżej 5 to ślad błędu (101, 102 … albo po kilku zmianach 201, 202 …).
+        $broken = DB::table('matchday_questions')->where('position', '>', 5)
             ->select('matchday_id', 'score_set')->distinct()->get();
 
         foreach ($broken as $group) {
             $inSet = fn () => DB::table('matchday_questions')
                 ->where('matchday_id', $group->matchday_id)->where('score_set', $group->score_set);
 
-            // Pozycja 101 to pierwotnie 1., 102 to 2. … (przesunięcie o 100 przed nowym ułożeniem zestawu).
+            // Pozycja 101 (albo 201) to pierwotnie 1., 102 to 2. … (przesunięcie o 100 przed nowym ułożeniem zestawu).
             $rows = $inSet()->get(['id', 'position'])
-                ->sortBy(fn ($row) => [$row->position > 100 ? $row->position - 100 : $row->position, $row->position])
+                ->sortBy(fn ($row) => [(((int) $row->position - 1) % 100) + 1, (int) $row->position])
                 ->values();
 
-            DB::transaction(function () use ($inSet, $rows) {
-                $inSet()->update(['position' => DB::raw('position + 1000')]);
+            // Kolumna position to TINYINT UNSIGNED (0-255): bez dodawania 1000. Najpierw każdy wiersz na wolny numer
+            // spoza 1..liczba pytań (unikalny indeks matchday_id + score_set + position), potem numery od 1.
+            $used = $rows->pluck('position')->map(fn ($p) => (int) $p)->all();
+            $parking = array_values(array_diff(range(6, 255), $used));
+
+            DB::transaction(function () use ($rows, $parking) {
+                foreach ($rows as $index => $row) {
+                    if ((int) $row->position <= $rows->count()) {
+                        DB::table('matchday_questions')->where('id', $row->id)->update(['position' => $parking[$index]]);
+                    }
+                }
                 foreach ($rows as $index => $row) {
                     DB::table('matchday_questions')->where('id', $row->id)->update(['position' => $index + 1]);
                 }
