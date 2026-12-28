@@ -462,11 +462,12 @@ final class Questions
     public static function copyFrom(Matchday $target, Matchday $source): array
     {
         $sourceQuestions = self::for($source);
-        $targetQuestions = self::for($target)->loadCount('answers');
+        $targetQuestions = MatchdayQuestion::where('matchday_id', $target->id)->withCount('answers')->get();
         $copied = [];
         $locked = [];
 
         DB::transaction(function () use ($target, $sourceQuestions, $targetQuestions, &$copied, &$locked) {
+            /** @var array<string, list<int>> $plan */
             $plan = [];
             foreach (self::sets() as $set) {
                 $ids = $sourceQuestions->where('score_set', $set)->pluck('question_template_id')->filter()
@@ -489,7 +490,7 @@ final class Questions
                 self::setForMatchday($target, $set, []);
             }
             foreach ($plan as $set => $ids) {
-                self::setForMatchday($target, $set, $ids);
+                self::setForMatchday($target, $set, array_values($ids));
                 $copied[] = $set;
             }
         });
