@@ -22,6 +22,17 @@ new #[Layout('layouts::public')] class extends Component
 {
     public int $seasonNumber = 0;
 
+    /** Strona wędrówki (28.12.2026): od najnowszej kolejki, po 10 na stronie. */
+    public const JOURNEY_PER_PAGE = 10;
+
+    public int $journeyPage = 1;
+
+    public function shiftJourney(int $step): void
+    {
+        $pages = max(1, (int) ceil(count($this->matches) / self::JOURNEY_PER_PAGE));
+        $this->journeyPage = max(1, min($pages, $this->journeyPage + $step));
+    }
+
     public function mount(?string $season_slug = null): void
     {
         abort_unless(Modules::enabled(Modules::PENNANT), 404);
@@ -94,6 +105,10 @@ new #[Layout('layouts::public')] class extends Component
     $held = Pennant::daysHeld();
     $isCurrent = $season && $season->status === SeasonStatus::Active;
     $holder = $isCurrent && $state ? \App\Models\SeasonTeam::find($state['holder_team_id']) : null;
+    $journeyAll = array_reverse($matches);
+    $journeyPages = max(1, (int) ceil(count($journeyAll) / $this::JOURNEY_PER_PAGE));
+    $journeyPage = min($this->journeyPage, $journeyPages);
+    $journey = array_slice($journeyAll, ($journeyPage - 1) * $this::JOURNEY_PER_PAGE, $this::JOURNEY_PER_PAGE);
     $pending = $isCurrent ? collect($matches)->last(fn ($m) => $m['outcome'] === Pennant::PENDING && $m['fixture_id'] && $m['rival']) : null;
     $ranking = $this->ranking;
     $record = $ranking[0] ?? null;
@@ -179,7 +194,7 @@ new #[Layout('layouts::public')] class extends Component
             <p class="px-4 py-4 text-sm text-ui-muted">{{ __('No pennant matches in this season yet.') }}</p>
         @else
             <ol class="divide-y divide-ui-line/70">
-                @foreach ($matches as $m)
+                @foreach ($journey as $m)
                     @php
                         [$label, $tone] = $outcomes[$m['outcome']] ?? [$m['outcome'], ''];
                         $played = $m['holder_goals'] !== null && $m['rival_goals'] !== null;
@@ -217,6 +232,19 @@ new #[Layout('layouts::public')] class extends Component
                     </li>
                 @endforeach
             </ol>
+            @if ($journeyPages > 1)
+                <div class="flex items-center justify-between gap-2 border-t border-ui-line px-4 py-2">
+                    <button type="button" wire:click="shiftJourney(-1)" @disabled($journeyPage <= 1)
+                        class="flex size-8 items-center justify-center rounded-full bg-ui-raised transition hover:bg-ui-raised/70 disabled:opacity-30" aria-label="{{ __('Previous') }}">
+                        <x-ui.icon name="chevron-left" variant="micro" />
+                    </button>
+                    <span class="text-xs tabular-nums text-ui-muted">{{ __('Page :current of :last', ['current' => $journeyPage, 'last' => $journeyPages]) }}</span>
+                    <button type="button" wire:click="shiftJourney(1)" @disabled($journeyPage >= $journeyPages)
+                        class="flex size-8 items-center justify-center rounded-full bg-ui-raised transition hover:bg-ui-raised/70 disabled:opacity-30" aria-label="{{ __('Next') }}">
+                        <x-ui.icon name="chevron-right" variant="micro" />
+                    </button>
+                </div>
+            @endif
         @endif
     </section>
 
