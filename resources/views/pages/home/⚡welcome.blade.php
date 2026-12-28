@@ -532,7 +532,9 @@ new #[Layout('layouts::public')] class extends Component {
              28.12.2026: bieżąca kolejka ma być zawsze widoczna. Pasek wraca do niej też wtedy, gdy wjeżdża na ekran, po powrocie na stronę
              i po zmianie szerokości okna. Za przesunięcie przez gracza liczy się tylko ruch w bok (przeciągnięcie, kółko z Shiftem,
              strzałki), a nie przewijanie całej strony palcem albo kółkiem nad paskiem. Pasek przewija się przez scrollTo w poziomie,
-             więc strona nie skacze w pionie. --}}
+             więc strona nie skacze w pionie. Bieżący kafelek ma znacznik data-strip-current, a nie data-current: kafelki to linki
+             wire:navigate, a Livewire sam ustawia i zdejmuje data-current na takich linkach (link do strony, na której jesteś),
+             więc po starcie skryptów znacznik znikał i pasek nie miał do czego się przewinąć. --}}
         @if ($this->strip->isNotEmpty())
             <div class="relative"
                 x-data="{
@@ -540,7 +542,7 @@ new #[Layout('layouts::public')] class extends Component {
                     check() { const n = this.$refs.strip; this.left = n.scrollLeft > 4; this.right = n.scrollLeft + n.clientWidth < n.scrollWidth - 4 },
                     go(dir) { const n = this.$refs.strip; this.touched = true; n.scrollBy({ left: dir * n.clientWidth * 0.8, behavior: 'smooth' }) },
                     focus() {
-                        const n = this.$refs.strip, c = n.querySelector('[data-current]');
+                        const n = this.$refs.strip, c = n.querySelector('[data-strip-current]');
                         if (c && n.scrollWidth > n.clientWidth) {
                             const nr = n.getBoundingClientRect(), cr = c.getBoundingClientRect();
                             n.scrollTo({ left: n.scrollLeft + cr.left - nr.left - (nr.width - cr.width) / 2, behavior: 'instant' });
@@ -575,7 +577,7 @@ new #[Layout('layouts::public')] class extends Component {
                                 : [[$item->opponent, $item->opponent_goals, false], ['Lech', $item->lech_goals, true]];
                         @endphp
                         <a href="{{ $itemPlayed ? route('results') : route('tips', ['matchday_slug' => 'kolejka-' . $item->number]) }}" wire:navigate wire:key="strip-{{ $number }}"
-                            title="{{ $item->is_home ? config('club.short_name') . ' – ' . $item->opponent : $item->opponent . ' – ' . config('club.short_name') }}" @if ($itemCurrent) data-current @endif
+                            title="{{ $item->is_home ? config('club.short_name') . ' – ' . $item->opponent : $item->opponent . ' – ' . config('club.short_name') }}" @if ($itemCurrent) data-strip-current @endif
                             @class(['group relative min-w-36 flex-1 basis-0 snap-start overflow-hidden rounded-xl px-3 py-2 transition hover:-translate-y-0.5',
                                 'bg-club text-club-ink shadow-sm' => $itemCurrent,
                                 'border border-ui-line bg-ui-surface' => !$itemCurrent])>

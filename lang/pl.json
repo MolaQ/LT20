@@ -5473,6 +5473,7 @@
     "Your tips and results are safe.": "Twoje typy i wyniki są bezpieczne.",
     "Installing the update…": "Instalujemy aktualizację…",
     "This page refreshes itself.": "Strona odświeży się sama.",
+    "The site is on a technical break while the files are replaced. This page waits and reloads itself when the install finishes.": "Strona ma teraz przerwę techniczną na podmianę plików. Ten ekran czeka i sam się przeładuje, gdy instalacja się skończy.",
     "Refresh now": "Odśwież teraz",
     "Refreshing in :seconds s.": "Odświeżenie za :seconds s."
 }
