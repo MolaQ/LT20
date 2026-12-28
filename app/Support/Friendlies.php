@@ -738,6 +738,159 @@ final class Friendlies
         return $out;
     }
 
+    /**
+     * Kolejka wychodzi z sezonu (Season::parkMatchday, MolaQ 28.12.2026): nierozliczone sparingi tej kolejki są odwoływane,
+     * bo nowy sezon ma inne rozgrywki i inne wolne miejsca, a na jego starcie wszyscy są w puli. Znikają też zawodnicy
+     * wybrani poza rozgrywkami gracza (do sparingów i na miejsca z puli „Sparing · rywal wkrótce”), żeby nie zostali
+     * w składzie bez meczu; wybory do rozgrywek zostają przy meczu. $seasonId i $round: sezon i numer kolejki
+     * przed odłożeniem. Zwraca liczbę odwołanych sparingów.
+     */
+    public static function releaseParked(Matchday $matchday, ?int $seasonId, int $round, bool $notify = true): int
+    {
+        $friendlies = Friendly::with(['challenger', 'opponent', 'opponentBot'])->where('matchday_id', $matchday->id)
+            ->whereIn('status', [Friendly::PENDING, Friendly::ACCEPTED])->whereNull('settled_at')->get();
+
+        // Zawodnicy botów w sparingach (bot gra sparing tylko w wolnym typie rozgrywek).
+        foreach ($friendlies as $friendly) {
+            if ($friendly->opponent_bot_id !== null && $friendly->opponent_set) {
+                DesignatedPlayer::where('matchday_id', $matchday->id)->where('bot_id', $friendly->opponent_bot_id)
+                    ->where('score_set', $friendly->opponent_set)->delete();
+            }
+        }
+
+        // Zawodnicy graczy poza ich rozgrywkami w tej kolejce (sparingi i miejsca z puli).
+        $userIds = DesignatedPlayer::where('matchday_id', $matchday->id)->whereNotNull('user_id')->distinct()->pluck('user_id');
+        foreach ($userIds as $userId) {
+            $competitions = $seasonId !== null
+                ? array_map(fn ($type) => $type->value, PlayerCompetitions::entryTypes((int) $userId, $seasonId, $round))
+                : [];
+            $friendlySets = $friendlies->map(fn (Friendly $friendly) => $friendly->setFor((int) $userId))->filter()->all();
+            $sets = $seasonId !== null ? array_diff(Questions::sets(), $competitions) : $friendlySets;
+            if ($sets !== []) {
+                DesignatedPlayer::where('matchday_id', $matchday->id)->where('user_id', $userId)->whereIn('score_set', array_values($sets))->delete();
+            }
+        }
+
+        foreach ($friendlies as $friendly) {
+            $friendly->update(['status' => Friendly::CANCELLED]);
+            if ($notify) {
+                foreach ([$friendly->challenger, $friendly->opponent] as $user) {
+                    self::notifyCancelled($user, $friendly, $round, __('Its match left the season and waits for the next one.'));
+                }
+            }
+        }
+
+        return $friendlies->count();
+    }
+
+    /**
+     * Kolejka dostała inny numer w tym samym sezonie (Season::reorderMatchdays, 28.12.2026): sparing zajmuje wolny typ
+     * rozgrywek z kolejki, w której go umówiono, a pod nowym numerem w tym typie może grać puchar albo Liga Legend.
+     * Strona, której typ jest teraz zajęty, przechodzi razem ze składem do innego wolnego typu; gdy takiego nie ma,
+     * sparing jest odwoływany (skład zostaje, bo w tym typie gracz ma teraz rozgrywki). Zwraca liczbę odwołanych.
+     */
+    public static function revalidate(Matchday $matchday): int
+    {
+        if ($matchday->season_id === null) {
+            return 0;
+        }
+
+        $cancelled = 0;
+        $friendlies = Friendly::with(['challenger', 'opponent', 'opponentBot'])->where('matchday_id', $matchday->id)
+            ->whereIn('status', [Friendly::PENDING, Friendly::ACCEPTED])->whereNull('settled_at')->orderBy('id')->get();
+
+        foreach ($friendlies as $friendly) {
+            $moves = [];
+            $ok = true;
+            $sides = [['challenger_set', (int) $friendly->challenger_id, null, (string) $friendly->challenger_set]];
+            if ($friendly->opponent_set) {
+                $sides[] = ['opponent_set', $friendly->opponent_id !== null ? (int) $friendly->opponent_id : null,
+                    $friendly->opponent_bot_id !== null ? (int) $friendly->opponent_bot_id : null, (string) $friendly->opponent_set];
+            }
+
+            foreach ($sides as [$column, $userId, $botId, $set]) {
+                if ($userId === null && $botId === null) {
+                    continue;
+                }
+                $free = $userId !== null ? self::freeSets($userId, $matchday) : self::botFreeSets($botId, $matchday);
+                if (in_array($set, $free, true)) {
+                    continue;
+                }
+                // Typy zajęte przez inne sparingi tej strony w kolejce.
+                $taken = Friendly::where('matchday_id', $matchday->id)->whereKeyNot($friendly->id)
+                    ->whereIn('status', [Friendly::PENDING, Friendly::ACCEPTED])
+                    ->when($userId !== null,
+                        fn ($q) => $q->where(fn ($w) => $w->where('challenger_id', $userId)->orWhere('opponent_id', $userId)),
+                        fn ($q) => $q->where('opponent_bot_id', $botId))
+                    ->get()
+                    ->map(fn (Friendly $other) => $userId !== null ? $other->setFor($userId) : $other->opponent_set)
+                    ->filter()->all();
+                $open = array_values(array_diff($free, $taken));
+                if ($open === []) {
+                    $ok = false;
+                    break;
+                }
+                $moves[] = [$column, $userId, $botId, $open[0], $set];
+            }
+
+            if (! $ok) {
+                $friendly->update(['status' => Friendly::CANCELLED]);
+                $cancelled++;
+                foreach ([$friendly->challenger, $friendly->opponent] as $user) {
+                    self::notifyCancelled($user, $friendly, (int) $matchday->number, __('After the matchday order changed, one of the teams has no free competition slot left in it.'));
+                }
+
+                continue;
+            }
+
+            foreach ($moves as [$column, $userId, $botId, $newSet, $oldSet]) {
+                $friendly->update([$column => $newSet]);
+                DesignatedPlayer::where('matchday_id', $matchday->id)->where('score_set', $oldSet)
+                    ->when($userId !== null, fn ($q) => $q->where('user_id', $userId), fn ($q) => $q->where('bot_id', $botId))
+                    ->update(['score_set' => $newSet]);
+            }
+        }
+
+        return $cancelled;
+    }
+
+    /** Wolne typy rozgrywek bota w kolejce (bez rozgrywek sezonu), bez względu na jego sparingi. */
+    private static function botFreeSets(int $botId, Matchday $matchday): array
+    {
+        $teamId = SeasonTeam::where('season_id', $matchday->season_id)->where('bot_id', $botId)->value('id');
+        if (! $teamId) {
+            return Questions::sets();
+        }
+        $alive = fn ($q) => $q->whereNull('eliminated_round')->orWhere('eliminated_round', '>=', $matchday->number);
+        $entries = CompetitionEntry::where('season_team_id', $teamId)->where($alive)->get();
+        $taken = Competition::whereIn('id', $entries->pluck('competition_id'))->get()
+            ->map(fn (Competition $competition) => $competition->type->scoreSet()->value)->unique()->values()->all();
+
+        return array_values(array_diff(Questions::sets(), $taken));
+    }
+
+    /** Push o odwołanym sparingu (bez automatów i bez maili). */
+    private static function notifyCancelled(?User $user, Friendly $friendly, int $number, string $reason): void
+    {
+        if ($user === null || Automat::where('user_id', $user->id)->exists() || ! Push::enabled() || ! $user->wantsPush('friendly')) {
+            return;
+        }
+
+        try {
+            $rival = $friendly->rivalName($user->id);
+            $user->notify(new PushMessage(
+                'Friendly cancelled',
+                ':reason Your friendly with :team in matchday :number was cancelled.',
+                route('tips'),
+                'friendly-'.$friendly->id,
+                [],
+                ['reason' => $reason, 'team' => $rival !== '' ? $rival : __('Friendly'), 'number' => $number],
+            ));
+        } catch (Throwable $e) {
+            Log::warning('Friendly '.$friendly->id.' cancel notification: '.$e->getMessage());
+        }
+    }
+
     /** Nazwa drużyny gracza (albo jego nazwa). */
     public static function teamName(?User $user): string
     {

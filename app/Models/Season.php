@@ -6,6 +6,7 @@ use App\Enums\MatchCompetition;
 use App\Enums\MatchdayStatus;
 use App\Enums\SeasonStatus;
 use App\Support\Audit;
+use App\Support\Friendlies;
 use App\Support\Pennant;
 use App\Support\Roman;
 use App\Support\ScheduleChange;
@@ -213,6 +214,10 @@ class Season extends Model
             // Nowe numery kolejek (28.12.2026): mecz o Niebieski proporzec najbliższej kolejki losuje się od razu od nowa,
             // bez czekania, aż wygaśnie zapamiętany stan (numery zmieniamy zapytaniem, bez zdarzeń modelu).
             Pennant::forget();
+            // Sparingi przesuniętych kolejek (28.12.2026): typ rozgrywek sparingu musi być wolny także pod nowym numerem.
+            foreach (Matchday::whereKey(array_keys($moved))->get() as $matchday) {
+                Friendlies::revalidate($matchday);
+            }
             Squad::dropResting();
             Audit::log('matchday.reordered', null, [], ['moved' => array_values(array_map(fn ($pair) => $pair[0].' → '.$pair[1], $moved))], $this->title);
 
@@ -284,6 +289,8 @@ class Season extends Model
     private function parkMatchday(Matchday $matchday): Matchday
     {
         $fixture = $matchday->fixture;
+        // Sparingi odkładanej kolejki są odwoływane (MolaQ, 28.12.2026): nowy sezon ma inne rozgrywki i wolne miejsca.
+        Friendlies::releaseParked($matchday, $this->id, (int) $matchday->number);
 
         $free = DB::transaction(function () use ($matchday): Matchday {
             $number = $matchday->number;
