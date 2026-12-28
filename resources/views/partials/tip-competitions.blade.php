@@ -151,8 +151,9 @@
                     @else
                         {{-- Pytania: ikona na każde (miecze atak, tarcza obrona, znak zapytania bez odpowiedzi) --}}
                         <span class="flex min-h-6 w-full items-center justify-between gap-2">
-                            <span class="text-[11px] font-bold uppercase tracking-wider opacity-75">{{ __('Questions') }}</span>
-                            <span class="flex flex-wrap justify-end gap-1">
+                            <span class="min-w-0 truncate text-[11px] font-bold uppercase tracking-wider opacity-75">{{ __('Questions') }}</span>
+                            {{-- 28.12.2026: zawsze w jednym rzędzie (pięć pytań), na wąskim kafelku mniejsze ikony i odstępy --}}
+                            <span class="flex shrink-0 flex-nowrap justify-end gap-1 @max-[16.5rem]:gap-0.5 [&>span]:shrink-0 @max-[16.5rem]:[&>span]:size-5">
                                 @foreach ($line['questions'] as $side)
                                     @if ($side === 'attack')
                                         <span class="grid size-6 place-items-center rounded-md text-white shadow-sm" style="background: var(--q-attack)" title="{{ __('Attack') }}"><x-ui.icon name="swords" variant="micro" class="size-3.5" /></span>
