@@ -65,6 +65,10 @@ new #[Layout('layouts::shell')] class extends Component {
         return $this->openMatchdays->firstWhere('number', $this->number) ?? $this->openMatchdays->first();
     }
 
+    /** Losowanie od razu po wejściu (28.12.2026): „Losuj rywala teraz” z planszy składów i „Twoich rozgrywek” (?losuj=1). */
+    #[\Livewire\Attributes\Url(as: 'losuj')]
+    public bool $autoDraw = false;
+
     public function updatedNumber(): void
     {
         unset($this->matchday);
@@ -232,6 +236,8 @@ new #[Layout('layouts::shell')] class extends Component {
     #[Renderless]
     public function drawRival(): ?int
     {
+        // Bęben kręci się po wejściu tylko raz (bez ponownego losowania po odświeżeniu strony).
+        $this->autoDraw = false;
         if (! $this->matchday || $this->blocker) {
             $this->dispatch('ui-toast', variant: 'danger', text: $this->blocker ?? __('There is no open matchday for a friendly right now.'));
 
@@ -556,8 +562,9 @@ new #[Layout('layouts::shell')] class extends Component {
         <x-ui.card class="text-sm text-ui-muted">{{ $this->blocker }}</x-ui.card>
     @else
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-            {{-- Losowanie: bęben zatrzymuje się na wylosowanej drużynie (13.12.2026) --}}
-            <section class="flex min-w-0 flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-4 sm:p-5"
+            {{-- Losowanie: bęben zatrzymuje się na wylosowanej drużynie (13.12.2026); ?losuj=1 kręci od razu (28.12.2026) --}}
+            <section id="losowanie" class="flex min-w-0 scroll-mt-24 flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-4 sm:p-5"
+                @if ($this->autoDraw) x-init="$nextTick(() => { $el.scrollIntoView({ block: 'center' }); spin(); })" @endif
                 x-data="{
                     faces: {{ \Illuminate\Support\Js::from(array_map(fn ($row) => $row['user']->id, $faces)) }},
                     idx: -1, spinning: false, done: false, winner: null,
@@ -621,7 +628,7 @@ new #[Layout('layouts::shell')] class extends Component {
             </section>
 
             {{-- Wskazanie rywala: szukanie po nazwie, bez szukania drużyny z wolnymi miejscami --}}
-            <section class="flex min-w-0 flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-4 sm:p-5" x-data="{ all: false }">
+            <section id="rywale" class="flex min-w-0 scroll-mt-24 flex-col gap-3 rounded-2xl border border-ui-line bg-ui-surface p-4 sm:p-5" x-data="{ all: false }">
                 <div>
                     <x-ui.heading size="lg">{{ __('Point at a rival') }}</x-ui.heading>
                     <p class="text-sm text-ui-muted">{{ __('The friendly is arranged at once and cannot be undone.') }}</p>

@@ -59,7 +59,7 @@
         </span>
         {{-- 28.12.2026: dołączenie do puli tylko dla gracza spoza puli; losowanie i lista zawsze, bez strony sparingów --}}
         <span class="flex shrink-0 flex-wrap items-center justify-end gap-2">
-            <button type="button" x-on:click="$dispatch('friendly-pick', { matchday: {{ (int) $this->matchday?->id }} })" class="text-xs font-semibold underline-offset-2 hover:text-club hover:underline">{{ __('Pick from the list') }}</button>
+            <a href="{{ route('friendlies', ['kolejka' => (int) $this->matchday?->number]) }}#rywale" class="text-xs font-semibold underline-offset-2 hover:text-club hover:underline">{{ __('Pick from the list') }}</a>
             @if (! auth()->user()?->friendly_pool)
                 <button type="button" wire:click="joinFriendlyPool" wire:loading.attr="disabled"
                     class="comp-chip ui-shimmer inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold shadow-sm"
@@ -67,11 +67,11 @@
                     <x-ui.icon name="sparkles" variant="micro" class="size-3.5" />{{ __('Join the friendly pool') }}
                 </button>
             @else
-                <button type="button" x-on:click="$dispatch('friendly-draw', { matchday: {{ (int) $this->matchday?->id }} })"
+                <a href="{{ route('friendlies', ['kolejka' => (int) $this->matchday?->number, 'losuj' => 1]) }}#losowanie"
                     class="comp-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold shadow-sm"
                     style="{{ \App\Support\CompetitionColors::style(\App\Support\Friendlies::COLORS) }}">
                     <x-ui.icon name="sparkles" variant="micro" class="size-3.5" />{{ __('Draw a rival now') }}
-                </button>
+                </a>
             @endif
         </span>
     </div>
