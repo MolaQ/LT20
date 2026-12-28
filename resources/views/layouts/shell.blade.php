@@ -128,10 +128,6 @@
     @auth
         {{-- Jednorazowa informacja o oznaczeniach na X (14.12.2026) --}}
         <livewire:pages::home.x-notice />
-        {{-- Wybór i losowanie rywala do sparingu z planszy składów i z „Twoich rozgrywek” (28.12.2026) --}}
-        @if (\App\Support\Friendlies::on())
-            <livewire:pages::home.friendly-picker />
-        @endif
     @endauth
 
     @if ($legacy)

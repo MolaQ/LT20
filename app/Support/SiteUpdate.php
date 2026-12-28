@@ -28,6 +28,7 @@ class SiteUpdate
         return self::$dirOverride ?? storage_path('app/aktualizacja');
     }
 
+    /** Stała nazwa na serwerze, niezależnie od nazwy wgranego pliku (paczka-na-serwer.bat daje np. typer-2-4-172.zip). */
     public static function zipPath(): string
     {
         return self::dir().'/typer-kod.zip';
