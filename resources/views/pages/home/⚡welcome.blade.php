@@ -315,8 +315,7 @@ new #[Layout('layouts::public')] class extends Component {
         $this->dispatch('ui-toast', variant: 'success', text: __('You are in the friendly pool. Set your squad, the rival comes soon.'));
     }
 
-    /** Sparing umówiony w oknie wyboru rywala albo dopisanie do puli: plansza składów od nowa. */
-    #[\Livewire\Attributes\On('friendly-arranged')]
+    /** Dopisanie do puli: plansza składów od nowa. */
     public function friendlyArranged(): void
     {
         unset($this->mySquads, $this->freeFriendlySlots);
@@ -834,7 +833,7 @@ new #[Layout('layouts::public')] class extends Component {
 
                 {{-- Prawa część: składy gracza w tej kolejce (tylko zalogowany z rozgrywkami, przed rozliczeniem) --}}
                 @if ($squads !== [] || $freeSlots !== [])
-                    @include('partials.my-squads', ['squads' => $squads, 'freeSlots' => $freeSlots, 'matchdayId' => $matchday->id, 'tipUrl' => route('tips', ['matchday_slug' => 'kolejka-' . $matchday->number])])
+                    @include('partials.my-squads', ['squads' => $squads, 'freeSlots' => $freeSlots, 'matchdayNumber' => $matchday->number, 'tipUrl' => route('tips', ['matchday_slug' => 'kolejka-' . $matchday->number])])
                 @endif
                 </div>
             </section>
