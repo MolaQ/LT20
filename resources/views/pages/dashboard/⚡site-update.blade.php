@@ -111,7 +111,27 @@ new class extends Component {
     };
 @endphp
 
-<div class="max-w-3xl space-y-6" @if ($busy) wire:poll.5s @endif>
+{{-- Na czas podmiany plików instalator robi `artisan down`, więc odświeżanie dostaje 503 z planszą przerwy. Livewire
+     pokazałby ją w oknie błędu (iframe nad panelem), a skrypt planszy przeładowywałby w nim cały panel. Zamiast tego
+     ekran po cichu czeka, a gdy serwer znów odpowie, przeładowuje się w całości: po instalacji zmieniły się pliki,
+     wersja zasobów i kod komponentu, więc stary stan strony nie nadaje się do dalszego odświeżania. --}}
+<div class="max-w-3xl space-y-6" @if ($busy) wire:poll.5s @endif
+    x-data="{
+        offline: false,
+        stop: null,
+        init() {
+            this.stop = this.$wire.$interceptRequest(({ onError, onFailure, onSuccess }) => {
+                onError(({ response, preventDefault }) => {
+                    if (response.status !== 503 && ! this.offline) { return; }
+                    preventDefault();
+                    if (response.status === 503) { this.offline = true; } else { window.location.reload(); }
+                });
+                onFailure(() => { this.offline = true; });
+                onSuccess(() => { if (this.offline) { window.location.reload(); } });
+            });
+        },
+        destroy() { this.stop?.(); },
+    }">
     <x-admin-hero :title="__('Site update')" icon="arrow-up-tray" :subtitle="__('Upload the typer-kod.zip package built with paczka-na-serwer.bat. The panel checks it, you approve the install with your password and the server cron installs it within a minute.')" />
 
     <x-ui.card class="flex flex-wrap items-center justify-between gap-3">
@@ -135,6 +155,7 @@ new class extends Component {
                     {{ $rollingBack ? __('Restoring the previous version waits for the cron.') : __('Package :version waits for the cron.', ['version' => $flag['wersja'] ?? '']) }}
                 @endif
             </p>
+            <p x-show="offline" x-cloak class="text-xs font-semibold text-ui-muted" role="status">{{ __('The site is on a technical break while the files are replaced. This page waits and reloads itself when the install finishes.') }}</p>
             @if ($flag)<x-ui.text class="text-xs">{{ __('Approved by :name · :time. While the files are replaced the site shows a technical break page. This page refreshes itself.', ['name' => $flag['kto'] ?? '—', 'time' => $flag['czas'] ?? '']) }}</x-ui.text>@endif
             @if ($flag && ! $locked)
                 <x-ui.btn variant="danger" size="sm" icon="x-mark"

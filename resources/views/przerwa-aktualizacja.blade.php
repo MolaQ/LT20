@@ -175,6 +175,9 @@
     </main>
     <script>
         (() => {
+            // Plansza wczytana w ramce (np. w oknie błędu na stronie panelu) nie przeładowuje się: przeładowanie
+            // ramki wczytałoby w niej stronę, spod której przyszła odpowiedź, czyli cały panel w panelu.
+            if (window.self !== window.top) { return; }
             const el = document.getElementById('odliczanie');
             const text = @json($t('Refreshing in :seconds s.'));
             let left = 30;
