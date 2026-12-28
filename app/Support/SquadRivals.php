@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\CompetitionType;
+use App\Models\Competition;
 use App\Models\CompetitionEntry;
 use App\Models\Fixture;
 use App\Models\Friendly;
@@ -38,7 +39,7 @@ final class SquadRivals
                 ->get();
 
             foreach ($entries as $entry) {
-                /** @var \App\Models\Competition $competition */
+                /** @var Competition $competition */
                 $competition = $entry->competition;
                 $type = $competition->type;
                 $set = $type->scoreSet()->value;
