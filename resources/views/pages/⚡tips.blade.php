@@ -351,13 +351,14 @@ new #[Layout('layouts::public')] class extends Component {
             return null;
         }
 
+        // Te same mecze, które pobrały kafelki rozgrywek (PlayerStats::entryFixtures, raz na żądanie, 28.12.2026).
+        $all = \App\Support\PlayerStats::entryFixtures($entries->pluck('competition_id')->all(), $entries->pluck('entry_id')->all());
         $path = [];
-        foreach (\App\Models\Fixture::with(['home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'])
-            ->where('competition_id', $entry['competition_id'])
-            ->where(fn ($q) => $q->where('home_entry_id', $entry['entry_id'])->orWhere('away_entry_id', $entry['entry_id']))
-            ->orderBy('round')
-            ->get() as $fixture) {
-            $path[$fixture->round][] = $fixture;
+        foreach ($all as $fixture) {
+            if ((int) $fixture->competition_id === (int) $entry['competition_id']
+                && ((int) $fixture->home_entry_id === (int) $entry['entry_id'] || (int) $fixture->away_entry_id === (int) $entry['entry_id'])) {
+                $path[$fixture->round][] = $fixture;
+            }
         }
 
         return ['entry' => $entry, 'path' => $path];

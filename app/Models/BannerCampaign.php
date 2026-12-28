@@ -3,12 +3,12 @@
 namespace App\Models;
 
 use App\Enums\BannerSlot;
+use App\Support\Tables;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -79,7 +79,7 @@ class BannerCampaign extends Model
     public static function forSlot(BannerSlot $slot): Collection
     {
         // Aktywne banery wszystkich miejsc raz na żądanie (once): strona pyta o kilka miejsc naraz (24.12.2026).
-        $live = once(fn (): Collection => Schema::hasTable('banner_campaigns') ? static::live()->get() : new Collection);
+        $live = once(fn (): Collection => Tables::has('banner_campaigns') ? static::live()->get() : new Collection);
 
         // Losowanie ważone bez powtórzeń (Efraimidis–Spirakis): klucz = u^(1/waga), sortowanie malejąco.
         return $live->filter(fn (BannerCampaign $c) => $c->slot === $slot)

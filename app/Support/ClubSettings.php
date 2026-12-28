@@ -4,7 +4,6 @@ namespace App\Support;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Throwable;
@@ -87,7 +86,7 @@ final class ClubSettings
         // Bez bazy (np. strona błędu, instalacja przed migracją) zostają wartości z config/club.php.
         try {
             return Cache::rememberForever(self::CACHE, function () {
-                if (! Schema::hasTable('club_settings')) {
+                if (! Tables::has('club_settings')) {
                     return [];
                 }
 

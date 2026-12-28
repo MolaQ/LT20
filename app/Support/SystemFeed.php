@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\SystemEvent;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Informacje systemowe: publiczne wpisy tworzone przez system przy ważnych zdarzeniach gry
@@ -39,7 +38,7 @@ final class SystemFeed
     public static function record(string $category, string $message, array $params = [], ?string $route = null, array $routeParams = [], ?int $userId = null): void
     {
         // Przed migracją (np. w seederach na starej bazie) po prostu nic nie zapisujemy.
-        if (! (self::$ready ??= Schema::hasTable('system_events'))) {
+        if (! (self::$ready ??= Tables::has('system_events'))) {
             return;
         }
 

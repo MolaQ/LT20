@@ -54,14 +54,34 @@ final class Rivals
      */
     public static function forUser(User $viewer, Matchday $matchday): array
     {
+        $phase = self::phase($matchday);
+        $premium = Premium::isActive($viewer);
+
+        // Panel rywali jest na każdej stronie zalogowanego gracza i kosztował ~70 zapytań (szybkość, 28.12.2026),
+        // więc wynik pamiętamy przez minutę. Etap kolejki i premium są w kluczu, a rozliczenie kolejki czyści
+        // wszystkie wpisy (PageCache::flush), więc najwyżej spóźnia się o minutę informacja, czy rywal już wytypował.
+        return PageCache::remember(
+            'rivals:'.$viewer->id.':'.$matchday->id.':'.$phase.':'.($premium ? 1 : 0),
+            fn (): array => self::compute($viewer, $matchday, $phase, $premium),
+            self::PANEL_TTL,
+        );
+    }
+
+    /** Ile sekund pamiętamy panel rywali gracza (forUser). */
+    public const PANEL_TTL = 60;
+
+    /**
+     * @return array<int, array{competition: string, rival: string, bot: bool, virtual: bool, tipped: ?bool,
+     *   outcome: ?string, tip: ?string, bonus: ?string, score: ?string, players: ?int, resting: ?int}>
+     */
+    private static function compute(User $viewer, Matchday $matchday, string $phase, bool $premium): array
+    {
         $team = SeasonTeam::where('season_id', $matchday->season_id)->where('user_id', $viewer->id)->first();
 
         if (! $team) {
             return [];
         }
 
-        $phase = self::phase($matchday);
-        $premium = Premium::isActive($viewer);
         $round = $matchday->number;
 
         $competitions = Competition::where('season_id', $matchday->season_id)->get()->keyBy('id');
@@ -82,8 +102,12 @@ final class Rivals
 
         $rivalUsers = $fixtures->map(fn ($f) => ($mine->contains($f->home_entry_id) ? $f->away : $f->home)?->seasonTeam?->user_id)->filter()->unique();
         $tips = Tip::where('matchday_id', $matchday->id)->whereIn('user_id', $rivalUsers)->get()->keyBy('user_id');
-        $scores = $phase === self::PLAYED
-            ? TeamScore::where('matchday_id', $matchday->id)->get()->groupBy('season_team_id')
+        // Po wynikach tylko wiersze rywali, a nie wszystkich ~1000 zespołów kolejki.
+        $rivalEntryIds = $fixtures->map(fn (Fixture $f) => $mine->contains($f->home_entry_id) ? $f->away_entry_id : $f->home_entry_id)->filter()->unique()->values();
+        $scores = $phase === self::PLAYED && $rivalEntryIds->isNotEmpty()
+            ? TeamScore::where('matchday_id', $matchday->id)
+                ->whereIn('season_team_id', CompetitionEntry::whereIn('id', $rivalEntryIds)->select('season_team_id'))
+                ->get()->groupBy('season_team_id')
             : collect();
 
         $out = [];
@@ -342,8 +366,8 @@ final class Rivals
         // Liczą się tylko kolejki, w których oba miejsca zajmowali ci właściciele (gracz za bota nie przejmuje meczów bota):
         // strony meczu z team_scores kolejki, całość w SQL (16.10.2026).
         // Wpisy rozgrywek obu stron zawężają mecze (indeksy home/away_entry_id), właściciela kolejki sprawdza team_scores.
-        $mine = CompetitionEntry::whereIn('season_team_id', PlayerStats::ownerTeamIds($viewer->id, null))->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
-        $theirs = CompetitionEntry::whereIn('season_team_id', PlayerStats::ownerTeamIds($rival->user_id, $rival->bot_id))->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+        $mine = self::ownerEntryIds($viewer->id, null);
+        $theirs = self::ownerEntryIds($rival->user_id, $rival->bot_id);
         $filter = fn (QueryBuilder $q) => $rival->user_id ? $q->where('rs.user_id', $rival->user_id) : $q->whereNull('rs.user_id')->where('rs.bot_id', $rival->bot_id);
 
         $items = $mine === [] || $theirs === [] ? [] : self::fixtureMeetings($viewer->id, $mine, $theirs, $filter);
@@ -356,6 +380,18 @@ final class Rivals
         $items = [...$items, ...self::friendlyMeetings($viewer->id, $friendlies)];
 
         return self::summary($items);
+    }
+
+    /**
+     * Wpisy rozgrywek zespołów właściciela (wszystkie sezony), raz na żądanie: panel rywali liczy bilans z każdym rywalem
+     * osobno i za każdym razem potrzebował wpisów oglądającego (28.12.2026).
+     *
+     * @return list<int>
+     */
+    private static function ownerEntryIds(?int $userId, ?int $botId): array
+    {
+        return once(fn (): array => array_values(CompetitionEntry::whereIn('season_team_id', PlayerStats::ownerTeamIds($userId, $botId))
+            ->pluck('id')->map(fn ($id) => (int) $id)->all()));
     }
 
     /**

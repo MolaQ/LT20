@@ -31,6 +31,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class PlayerStats
 {
+    /** Strony meczu z zespołami i właścicielami (gracz albo bot), do kafelków meczów. */
+    private const FIXTURE_SIDES = ['home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'];
+
     /**
      * Kolejki sezonu z typem gracza i punktami (rozliczone) albo informacją o braku typu.
      *
@@ -81,6 +84,8 @@ final class PlayerStats
             ->mapWithKeys(fn ($r) => [(int) $r->number => $r->has_tip ? (int) $r->tip_points : null])
             ->all();
         $order = array_map(fn ($t) => $t->value, CompetitionType::cases());
+        // Mecze wszystkich rozgrywek zespołu jednym zapytaniem (szybkość, 28.12.2026: wcześniej 7 zapytań na każde rozgrywki).
+        $fixtures = self::entryFixtures($entries->pluck('competition_id')->all(), $entries->pluck('id')->all());
         $out = [];
 
         foreach ($entries->sortBy(fn ($e) => [array_search($e->competition->type->value, $order, true), $e->competition->tier ?? 0]) as $entry) {
@@ -98,7 +103,7 @@ final class PlayerStats
                 'status' => '',
                 'played' => 0, 'won' => 0, 'drawn' => 0, 'lost' => 0,
                 'points' => null,
-                'matches' => self::entryMatches($entry, $team, $tipPoints),
+                'matches' => self::entryMatches($entry, $fixtures, $tipPoints),
                 // Puchar i Liga Legend: kolejka/runda, w której zespół odpadł (kafelek „odpadł z rozgrywek”).
                 'eliminated_round' => $entry->eliminated_round,
             ];
@@ -147,19 +152,43 @@ final class PlayerStats
     }
 
     /**
+     * Mecze wpisów rozgrywek (po kolejkach) z zespołami obu stron, jednym zapytaniem i raz na żądanie:
+     * kafelki rozgrywek (competitions) i ścieżka meczów na /tips (myPath) korzystają z tych samych meczów.
+     *
+     * @param  array<int, int|string>  $competitionIds
+     * @param  array<int, int|string>  $entryIds
+     * @return Collection<int, Fixture>
+     */
+    public static function entryFixtures(array $competitionIds, array $entryIds): Collection
+    {
+        $competitionIds = array_values(array_unique(array_map(intval(...), $competitionIds)));
+        $entryIds = array_values(array_unique(array_map(intval(...), $entryIds)));
+        sort($competitionIds);
+        sort($entryIds);
+
+        if ($entryIds === []) {
+            return collect();
+        }
+
+        return once(fn (): Collection => Fixture::with(self::FIXTURE_SIDES)
+            ->whereIn('competition_id', $competitionIds)
+            ->where(fn ($q) => $q->whereIn('home_entry_id', $entryIds)->orWhereIn('away_entry_id', $entryIds))
+            ->orderBy('round')
+            ->get());
+    }
+
+    /**
      * Mecze zespołu w jednych rozgrywkach (kafelki na zakładce Rozgrywki): runda, rywal, wynik, rozstrzygnięcie
      * i punkty za typ w tej kolejce (null: bez typu albo przed wynikami).
      *
+     * @param  Collection<int, Fixture>  $all  mecze wszystkich rozgrywek zespołu (competitions), po kolejkach
      * @param  array<int, ?int>  $tipPoints  numer kolejki => punkty za typ
      * @return array<int, array{fixture_id: int, round: int, rival: string, rival_team: ?SeasonTeam, score: ?string, outcome: ?string, tip_points: ?int, played: bool}>
      */
-    private static function entryMatches(CompetitionEntry $entry, SeasonTeam $team, array $tipPoints): array
+    private static function entryMatches(CompetitionEntry $entry, Collection $all, array $tipPoints): array
     {
-        $fixtures = Fixture::with(['home.seasonTeam.user:id,name,team_name', 'home.seasonTeam.bot:id,name', 'away.seasonTeam.user:id,name,team_name', 'away.seasonTeam.bot:id,name'])
-            ->where('competition_id', $entry->competition_id)
-            ->where(fn ($q) => $q->where('home_entry_id', $entry->id)->orWhere('away_entry_id', $entry->id))
-            ->orderBy('round')
-            ->get();
+        $fixtures = $all->filter(fn (Fixture $f) => (int) $f->competition_id === (int) $entry->competition_id
+            && ((int) $f->home_entry_id === (int) $entry->id || (int) $f->away_entry_id === (int) $entry->id));
 
         $out = [];
         foreach ($fixtures as $fixture) {

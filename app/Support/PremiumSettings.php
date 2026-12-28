@@ -4,7 +4,6 @@ namespace App\Support;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
@@ -29,7 +28,7 @@ final class PremiumSettings
     {
         try {
             return Cache::rememberForever(self::CACHE, function () {
-                if (! Schema::hasTable('club_settings')) {
+                if (! Tables::has('club_settings')) {
                     return [];
                 }
 

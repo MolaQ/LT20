@@ -7,7 +7,7 @@ use App\Models\Season;
 use App\Models\User;
 use App\Support\Guide;
 use App\Support\Players;
-use Illuminate\Support\Facades\Schema;
+use App\Support\Tables;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -154,7 +154,7 @@ new class extends Component {
 
     private function news(string $q): array
     {
-        if (!Schema::hasTable('news')) {
+        if (!Tables::has('news')) {
             return [];
         }
 

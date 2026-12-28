@@ -4,7 +4,6 @@ namespace App\Support;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
@@ -105,7 +104,7 @@ final class SiteColors
         // Bez bazy (np. strona błędu, cache w bazie) zostają kolory domyślne.
         try {
             return Cache::rememberForever('site-colors', function () {
-                if (! Schema::hasTable('site_colors')) {
+                if (! Tables::has('site_colors')) {
                     return [];
                 }
 

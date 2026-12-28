@@ -4,8 +4,8 @@ namespace App\Models;
 
 use App\Support\HallOfFame;
 use App\Support\ResponsiveImage;
+use App\Support\Tables;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -40,7 +40,7 @@ class CabinetPlaceholder extends Model
     public static function active(): ?self
     {
         return once(function (): ?self {
-            if (! Schema::hasTable('cabinet_placeholders')) {
+            if (! Tables::has('cabinet_placeholders')) {
                 return null;
             }
             $placeholder = self::query()->first();

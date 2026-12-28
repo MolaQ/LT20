@@ -11,7 +11,6 @@ use App\Models\User;
 use App\Models\UserBadge;
 use Closure;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Odznaki za osiągnięcia (20.11.2026): czysty prestiż, bez punktów do Hall of Fame i tabel. Tylko gracze (bez botów).
@@ -157,7 +156,7 @@ final class Badges
      */
     public static function rebuild(?Matchday $matchday = null): int
     {
-        if (! Schema::hasTable('user_badges')) {
+        if (! Tables::has('user_badges')) {
             return 0;
         }
 
@@ -247,7 +246,7 @@ final class Badges
     /** Sparingi (App\Support\Friendlies): wygrane mecze towarzyskie. */
     private static function friendlies(callable $put): void
     {
-        if (! Schema::hasTable('friendlies')) {
+        if (! Tables::has('friendlies')) {
             return;
         }
 
@@ -537,7 +536,7 @@ final class Badges
         }
 
         // Łowca talentów: gole wystawionych zawodników (Gwiazdy gry, wiersze wszystkich sezonów).
-        if (Schema::hasTable('star_stats')) {
+        if (Tables::has('star_stats')) {
             $goals = DB::table('star_stats')->where('season_id', 0)
                 ->selectRaw('user_id, SUM(goals) as goals')->groupBy('user_id')->get();
             foreach ($goals as $row) {

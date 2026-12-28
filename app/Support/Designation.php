@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Ustawienia desygnowania zawodników Lecha (regulamin: desygnowanie, reguły R1-R10 w trakcie ustalania).
@@ -77,7 +76,7 @@ class Designation
     public static function values(): array
     {
         if (self::$values === null) {
-            $saved = Schema::hasTable('designation_settings')
+            $saved = Tables::has('designation_settings')
                 ? DB::table('designation_settings')->pluck('value', 'key')->map(fn ($v) => (float) $v)->all()
                 : [];
 

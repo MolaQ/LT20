@@ -2,8 +2,8 @@
 
 use App\Models\News;
 use App\Models\NewsVote;
+use App\Support\Tables;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Schema;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -21,7 +21,7 @@ new class extends Component {
     #[Computed]
     public function items()
     {
-        if (!Schema::hasTable('news')) {
+        if (!Tables::has('news')) {
             return null;
         }
 

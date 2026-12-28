@@ -4,7 +4,6 @@ namespace App\Support;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Once;
 use Throwable;
 
@@ -108,7 +107,7 @@ final class Modules
     {
         try {
             /** @var array<string, bool> $stored */
-            $stored = Cache::rememberForever(self::CACHE, fn () => Schema::hasTable('modules')
+            $stored = Cache::rememberForever(self::CACHE, fn () => Tables::has('modules')
                 ? DB::table('modules')->pluck('enabled', 'key')->map(fn ($v) => (bool) $v)->all()
                 : []);
         } catch (Throwable) {
