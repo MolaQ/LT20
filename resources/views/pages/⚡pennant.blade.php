@@ -27,6 +27,15 @@ new #[Layout('layouts::public')] class extends Component
 
     public int $journeyPage = 1;
 
+    /** Kierunek wędrówki: domyślnie od najnowszej kolejki, przełącznik w nagłówku. */
+    public bool $journeyNewest = true;
+
+    public function flipJourney(): void
+    {
+        $this->journeyNewest = ! $this->journeyNewest;
+        $this->journeyPage = 1;
+    }
+
     public function shiftJourney(int $step): void
     {
         $pages = max(1, (int) ceil(count($this->matches) / self::JOURNEY_PER_PAGE));
@@ -105,7 +114,7 @@ new #[Layout('layouts::public')] class extends Component
     $held = Pennant::daysHeld();
     $isCurrent = $season && $season->status === SeasonStatus::Active;
     $holder = $isCurrent && $state ? \App\Models\SeasonTeam::find($state['holder_team_id']) : null;
-    $journeyAll = array_reverse($matches);
+    $journeyAll = $this->journeyNewest ? array_reverse($matches) : $matches;
     $journeyPages = max(1, (int) ceil(count($journeyAll) / $this::JOURNEY_PER_PAGE));
     $journeyPage = min($this->journeyPage, $journeyPages);
     $journey = array_slice($journeyAll, ($journeyPage - 1) * $this::JOURNEY_PER_PAGE, $this::JOURNEY_PER_PAGE);
@@ -189,7 +198,15 @@ new #[Layout('layouts::public')] class extends Component
 
     {{-- Wędrówka proporca: kolejka po kolejce --}}
     <section class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm">
-        <h2 class="border-b border-ui-line px-4 py-3 font-display text-lg font-semibold">{{ __('The pennant’s journey') }}</h2>
+        <div class="flex items-center justify-between gap-3 border-b border-ui-line px-4 py-3">
+            <h2 class="font-display text-lg font-semibold">{{ __('The pennant’s journey') }}</h2>
+            @if (count($matches) > 1)
+                <button type="button" wire:click="flipJourney" class="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-ui-muted transition hover:bg-ui-raised hover:text-ui-ink">
+                    <x-ui.icon name="arrows-up-down" variant="micro" />
+                    {{ $this->journeyNewest ? __('Newest first') : __('Oldest first') }}
+                </button>
+            @endif
+        </div>
         @if ($matches === [])
             <p class="px-4 py-4 text-sm text-ui-muted">{{ __('No pennant matches in this season yet.') }}</p>
         @else
