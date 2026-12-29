@@ -372,7 +372,7 @@ final class PremiumStats
             ->orderByDesc('points')
             ->orderBy('dp.lech_player_id')
             ->first();
-        $player = $top ? LechPlayer::find($top->id) : null;
+        $player = $top ? LechPlayer::find((int) $top->id) : null;
 
         return $player ? [
             'name' => (string) $player->name,
