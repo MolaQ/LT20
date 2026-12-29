@@ -57,7 +57,7 @@
                     <span class="font-medium">{{ $label }}</span>
                     @if ($fav)
                         <span class="justify-self-center rounded-md bg-club text-club-ink px-2 py-0.5 font-black tabular-nums">{{ $fav['score'] }}</span>
-                        <span class="text-right text-xs text-ui-muted tabular-nums">{{ __(':count of :total tips', ['count' => $fav['count'], 'total' => $fav['total']]) }}</span>
+                        <span class="whitespace-nowrap text-right text-xs text-ui-muted tabular-nums">{{ __(':count of :total tips', ['count' => $fav['count'], 'total' => $fav['total']]) }}</span>
                     @else
                         <span class="col-span-2 justify-self-end text-ui-muted">—</span>
                     @endif
@@ -83,20 +83,21 @@
                     <a href="{{ route('support') }}" wire:navigate class="font-semibold text-club underline-offset-2 hover:underline">{{ __('See premium') }}</a>
                 </x-ui.text>
             @else
-                <div class="space-y-2">
+                {{-- Siatka: wyniki i opisy w równych kolumnach, opis zawsze w jednej linii --}}
+                <div class="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
                     @forelse ($extras['competitions'] as $row)
-                        <div class="flex items-center gap-2 text-sm" wire:key="cfav-{{ $loop->index }}">
+                        <div class="contents" wire:key="cfav-{{ $loop->index }}">
                             @if (isset($trophyIcons[$row['trophy']]))
                                 <img loading="lazy" decoding="async" src="{{ $trophyIcons[$row['trophy']] }}" alt="{{ __('Trophy') }}" title="{{ __('Trophy') }}" class="size-5 object-contain">
                             @else
                                 <x-ui.icon name="trophy" variant="micro" class="text-amber-500" />
                             @endif
-                            <span class="min-w-0 flex-1 truncate" title="{{ $row['name'] }}">{{ $row['name'] }}</span>
-                            <span class="rounded-md bg-club text-club-ink px-1.5 py-0.5 text-xs font-black tabular-nums">{{ $row['score'] }}</span>
-                            <span class="w-20 text-right text-xs text-ui-muted">{{ __(':count of :total tips', ['count' => $row['count'], 'total' => $row['total']]) }}</span>
+                            <span class="min-w-0 truncate" title="{{ $row['name'] }}">{{ $row['name'] }}</span>
+                            <span class="justify-self-center rounded-md bg-club text-club-ink px-1.5 py-0.5 text-xs font-black tabular-nums">{{ $row['score'] }}</span>
+                            <span class="whitespace-nowrap text-right text-xs text-ui-muted tabular-nums">{{ __(':count of :total tips', ['count' => $row['count'], 'total' => $row['total']]) }}</span>
                         </div>
                     @empty
-                        <x-ui.text>{{ __('No tips yet.') }}</x-ui.text>
+                        <x-ui.text class="col-span-4">{{ __('No tips yet.') }}</x-ui.text>
                     @endforelse
                 </div>
             @endif
