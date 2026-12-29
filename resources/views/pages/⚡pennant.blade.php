@@ -269,11 +269,13 @@ new #[Layout('layouts::public')] class extends Component
     @if ($ranking !== [])
         <section class="overflow-hidden rounded-2xl border border-ui-line bg-ui-surface shadow-sm">
             <h2 class="border-b border-ui-line px-4 py-3 font-display text-lg font-semibold">{{ __('Pennant holders') }}</h2>
+            {{-- Na telefonie tabela przewija się w bok, a miejsce i drużyna stoją w miejscu (29.12.2026), jak w tabelach rozgrywek --}}
+            <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead class="border-b border-ui-line bg-ui-raised/60 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                     <tr>
-                        <th class="w-12 py-2.5 ps-4 pe-1 text-start">#</th>
-                        <th class="w-full px-2 py-2.5 text-start">{{ __('Team') }}</th>
+                        <th class="pin-cell award-head sticky start-0 z-10 w-12 min-w-12 max-w-12 py-2.5 ps-4 pe-1 text-start">#</th>
+                        <th class="pin-cell award-head award-sticky sticky start-12 z-10 px-2 py-2.5 text-start max-md:max-w-44">{{ __('Team') }}</th>
                         <th class="whitespace-nowrap px-2 py-2.5 text-end" title="{{ __('Matchdays with the pennant in this season') }}">{{ __('Matchdays') }}</th>
                         <th class="whitespace-nowrap py-2.5 pe-4 ps-2 text-end" title="{{ __('Days with the pennant in all seasons') }}">{{ __('Days') }}</th>
                     </tr>
@@ -281,20 +283,20 @@ new #[Layout('layouts::public')] class extends Component
                 <tbody class="divide-y divide-ui-line/70">
                     @foreach ($ranking as $i => $row)
                         <tr wire:key="pr-{{ $row['user']->id }}" @class(['pennant-row' => $row['live']])>
-                            <td class="py-2.5 ps-4 pe-1 tabular-nums text-ui-muted">{{ $i + 1 }}.</td>
-                            {{-- max-w-0 + w-full: długa nazwa skraca się wielokropkiem, a kolumny z liczbami zawsze mieszczą się na telefonie --}}
-                            <td class="w-full max-w-0 px-2 py-2.5">
+                            <td class="pin-cell sticky start-0 z-10 w-12 min-w-12 max-w-12 py-2.5 ps-4 pe-1 tabular-nums text-ui-muted">{{ $i + 1 }}.</td>
+                            <td class="pin-cell award-sticky sticky start-12 z-10 px-2 py-2.5 max-md:max-w-44">
                                 <a href="{{ route('team.show', $row['user']) }}" wire:navigate class="group flex min-w-0 items-center gap-2.5">
                                     <x-crest :team="$row['user']" :size="26" class="shrink-0" />
                                     <span class="min-w-0 truncate font-semibold group-hover:text-club group-hover:underline">{{ Friendlies::teamName($row['user']) }}</span>
                                 </a>
                             </td>
-                            <td class="px-2 py-2.5 text-end font-display text-lg font-black tabular-nums {{ $i === 0 && $row['rounds'] > 0 ? 'text-gold' : 'text-club' }}">{{ $row['rounds'] }}</td>
+                            <td class="whitespace-nowrap px-2 py-2.5 text-end font-display text-lg font-black tabular-nums {{ $i === 0 && $row['rounds'] > 0 ? 'text-gold' : 'text-club' }}">{{ $row['rounds'] }}</td>
                             <td class="whitespace-nowrap py-2.5 pe-4 ps-2 text-end tabular-nums">{{ $row['days'] }}</td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
+            </div>
         </section>
     @endif
 </div>

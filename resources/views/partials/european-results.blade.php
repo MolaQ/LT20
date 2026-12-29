@@ -57,11 +57,14 @@
                         <span class="comp-badge flex size-9 shrink-0 items-center justify-center rounded-full text-base font-black shadow">{{ $group }}</span>
                     </header>
 
+                    {{-- Na telefonie tabela przewija się w bok, a miejsce i drużyna stoją w miejscu (29.12.2026) --}}
+                    <div class="overflow-x-auto">
                     <table class="w-full text-sm">
-                        <thead class="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+                        {{-- Bez opacity na całym nagłówku: przyklejone komórki muszą mieć pełne tło (przykrywają przewijane liczby) --}}
+                        <thead class="text-[11px] font-semibold uppercase tracking-wide text-(--c-ink)/80">
                             <tr>
-                                <th class="px-3 py-1.5 text-right">#</th>
-                                <th class="px-2 py-1.5 text-left">{{ __('Team') }}</th>
+                                <th class="pin-cell pin-comp sticky start-0 z-10 w-12 min-w-12 max-w-12 px-3 py-1.5 text-right">#</th>
+                                <th class="pin-cell pin-comp award-sticky sticky start-12 z-10 px-2 py-1.5 text-left max-md:max-w-40">{{ __('Team') }}</th>
                                 <th class="px-1.5 py-1.5 text-right" title="{{ __('Matches played') }}">{{ __('P') }}</th>
                                 <th class="px-1.5 py-1.5 text-right" title="{{ __('Won') }}">{{ __('W') }}</th>
                                 <th class="px-1.5 py-1.5 text-right" title="{{ __('Drawn') }}">{{ __('D') }}</th>
@@ -79,8 +82,8 @@
                                 @endphp
                                 <tr wire:key="group-{{ $group }}-{{ $row['entry_id'] }}"
                                     class="{{ $zoneClass }} border-b border-zinc-100 last:border-b-0 dark:border-zinc-700/50 {{ $this->highlighted($row['team']->id) ? 'bg-amber-50 font-semibold dark:bg-amber-900/20' : '' }}">
-                                    <td class="{{ $zoneBar }} px-3 py-1.5 text-right tabular-nums text-ui-muted">{{ $index + 1 }}.</td>
-                                    <td class="max-w-48 px-2 py-1.5">
+                                    <td @class([$zoneBar, 'pin-cell sticky start-0 z-10 w-12 min-w-12 max-w-12 px-3 py-1.5 text-right tabular-nums text-ui-muted', 'pin-mine' => $this->highlighted($row['team']->id)])>{{ $index + 1 }}.</td>
+                                    <td @class(['pin-cell award-sticky sticky start-12 z-10 max-w-48 px-2 py-1.5 max-md:max-w-40', 'pin-mine' => $this->highlighted($row['team']->id)])>
                                         {{-- Herb, nazwa (ucinana dopiero, gdy brakuje miejsca) i trofea w jednej linii --}}
                                         <span class="flex min-w-0 items-center gap-1.5">
                                             <x-crest :team="$row['team']" :size="16" />
@@ -92,12 +95,13 @@
                                     <td class="px-1.5 py-1.5 text-right tabular-nums">{{ $row['won'] }}</td>
                                     <td class="px-1.5 py-1.5 text-right tabular-nums">{{ $row['drawn'] }}</td>
                                     <td class="px-1.5 py-1.5 text-right tabular-nums">{{ $row['lost'] }}</td>
-                                    <td class="px-1.5 py-1.5 text-right tabular-nums">{{ $row['for'] }}:{{ $row['against'] }}</td>
+                                    <td class="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums">{{ $row['for'] }}:{{ $row['against'] }}</td>
                                     <td class="px-3 py-1.5 text-right font-bold tabular-nums">{{ $row['points'] }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
+                    </div>
 
                     {{-- Stopka: mecze grupy w wybranej kolejce, wynik w wyróżnionym kafelku na środku --}}
                     <footer class="space-y-1.5 px-2 pb-2 pt-2.5">
