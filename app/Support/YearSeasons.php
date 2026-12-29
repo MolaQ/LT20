@@ -591,7 +591,7 @@ final class YearSeasons
     public static function announceYear(): int
     {
         $announced = SystemEvent::where('category', 'trophies')->where('message', self::FEED_MESSAGE)->get()
-            ->map(fn (SystemEvent $event) => ($event->params['key'] ?? '').'#'.($event->user_id ?? ''))->flip();
+            ->map(fn (SystemEvent $event) => ($event->params['key'] ?? '').'#'.($event->user_id ?? ''))->flip()->all();
 
         $count = 0;
         $awards = HallOfFameAward::with('user')->where('trophy', self::YEAR_TROPHY)->whereNotNull('user_id')->orderBy('id')->get();

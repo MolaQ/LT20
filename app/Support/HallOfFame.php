@@ -219,7 +219,11 @@ final class HallOfFame
         return $out;
     }
 
-    /** Części gabloty (2.4.179): klucz => nazwa, w kolejności wyświetlania. */
+    /**
+     * Części gabloty (2.4.179): klucz => nazwa, w kolejności wyświetlania.
+     *
+     * @return array<string, string>
+     */
     public static function cabinetSections(): array
     {
         return [
@@ -246,22 +250,25 @@ final class HallOfFame
     /**
      * Pozycje gabloty rozdzielone na części (puste części pominięte), kolejność pozycji w części bez zmian.
      *
-     * @param  iterable<array{key: string}>  $items
+     * @param  iterable<array<string, mixed>>  $items
      * @return array<string, array{label: string, items: list<array<string, mixed>>}>
      */
     public static function cabinetGroups(iterable $items): array
     {
+        $buckets = [];
+        foreach ($items as $item) {
+            $buckets[self::cabinetSection((string) ($item['key'] ?? ''))][] = $item;
+        }
+
         $out = [];
         foreach (self::cabinetSections() as $section => $label) {
-            $out[$section] = ['label' => $label, 'items' => []];
-        }
-        foreach ($items as $item) {
-            $out[self::cabinetSection((string) $item['key'])]['items'][] = $item;
+            if (isset($buckets[$section])) {
+                $out[$section] = ['label' => $label, 'items' => array_values($buckets[$section])];
+            }
         }
 
-        return array_filter($out, fn (array $group) => $group['items'] !== []);
+        return $out;
     }
-
     /** Przedrostek klucza pozycji trofeum w gablocie (kolejność z panelu Hall of Fame, 16.12.2026), np. „order:mvp”. */
     public const ORDER_PREFIX = 'order:';
 
