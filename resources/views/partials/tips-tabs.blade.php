@@ -48,22 +48,19 @@
 
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <x-lech-panel :title="__('Favourite tips (all seasons)')" icon="heart">
-            <div class="space-y-3">
+            {{-- Siatka: wyniki i opisy w równych kolumnach niezależnie od długości opisu --}}
+            <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-3 text-sm">
                 @foreach (['mine' => __('Yours'), 'all' => __('All players')] as $key => $label)
                     @php
                         $fav = $extras['favourites'][$key];
                     @endphp
-                    <div class="flex items-center justify-between gap-3 text-sm">
-                        <span class="font-medium">{{ $label }}</span>
-                        @if ($fav)
-                            <span class="flex items-center gap-2">
-                                <span class="rounded-md bg-club text-club-ink px-2 py-0.5 font-black tabular-nums">{{ $fav['score'] }}</span>
-                                <span class="text-xs text-ui-muted">{{ __(':count of :total tips', ['count' => $fav['count'], 'total' => $fav['total']]) }}</span>
-                            </span>
-                        @else
-                            <span class="text-ui-muted">—</span>
-                        @endif
-                    </div>
+                    <span class="font-medium">{{ $label }}</span>
+                    @if ($fav)
+                        <span class="justify-self-center rounded-md bg-club text-club-ink px-2 py-0.5 font-black tabular-nums">{{ $fav['score'] }}</span>
+                        <span class="text-right text-xs text-ui-muted tabular-nums">{{ __(':count of :total tips', ['count' => $fav['count'], 'total' => $fav['total']]) }}</span>
+                    @else
+                        <span class="col-span-2 justify-self-end text-ui-muted">—</span>
+                    @endif
                 @endforeach
             </div>
         </x-lech-panel>
