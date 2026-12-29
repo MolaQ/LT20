@@ -237,6 +237,19 @@ window.uiScrollLock = (key, on) => {
     }
 };
 
+// Przejście wire:navigate (29.12.2026): tuż po tym zdarzeniu Livewire odpina Alpine od starej strony, a x-show
+// przy odpinaniu zdejmuje display:none. Bez tego na ułamek sekundy (i w zdjęciu do przejścia między stronami)
+// pokazywały się wszystkie ukryte arkusze i okna: „Więcej”, „Kolejność w tabeli”, „Na pewno?”.
+// Ukryte teraz elementy dostają data-nav-hidden (app.css), który chowa je niezależnie od Alpine (x-cloak odpada:
+// Alpine zauważa nowy atrybut i od razu go zdejmuje). Stara strona i tak zaraz znika.
+document.addEventListener('livewire:navigating', () => {
+    document.querySelectorAll('[x-show]').forEach((el) => {
+        if (el.style.display === 'none') {
+            el.setAttribute('data-nav-hidden', '');
+        }
+    });
+});
+
 document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine;
 
