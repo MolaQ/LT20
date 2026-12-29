@@ -269,6 +269,7 @@ final class HallOfFame
 
         return $out;
     }
+
     /** Przedrostek klucza pozycji trofeum w gablocie (kolejność z panelu Hall of Fame, 16.12.2026), np. „order:mvp”. */
     public const ORDER_PREFIX = 'order:';
 
