@@ -263,7 +263,7 @@ final class HallOfFame
         $out = [];
         foreach (self::cabinetSections() as $section => $label) {
             if (isset($buckets[$section])) {
-                $out[$section] = ['label' => $label, 'items' => array_values($buckets[$section])];
+                $out[$section] = ['label' => $label, 'items' => $buckets[$section]];
             }
         }
 
