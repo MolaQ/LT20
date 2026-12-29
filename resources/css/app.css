@@ -2426,26 +2426,6 @@
     height: auto;
     overflow: visible;
 }
-.pennant-chip {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: 0.3rem;
-    border-radius: 9999px;
-    padding: 0.1rem 0.45rem 0.1rem 0.3rem;
-    font-size: 10px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: #fff;
-    background: linear-gradient(120deg, #0a2a66, var(--pennant-1, #0b4ea2));
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35), 0 2px 6px -2px rgb(11 78 162 / 0.6);
-}
-.pennant-chip svg {
-    display: block;
-    width: 16px;
-    height: auto;
-}
 /* Nagłówek tabeli rozgrywek: pełny pasek w barwach karty (bez prześwitujących ukośnych pasów), wyraźniejsze napisy. */
 .comp-thead th {
     background-color: color-mix(in srgb, var(--c-bg1) 75%, var(--c-bg2));
