@@ -8,7 +8,6 @@ use App\Enums\SeasonStatus;
 use App\Models\BotTip;
 use App\Models\Competition;
 use App\Models\CompetitionEntry;
-use App\Models\DesignatedPlayer;
 use App\Models\Fixture;
 use App\Models\HallOfFameAward;
 use App\Models\LechPlayer;
@@ -19,6 +18,8 @@ use App\Models\TeamScore;
 use App\Models\Tip;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Statystyki premium (przebudowa 2.0, etap I): forma, punkty w kolejkach, serie i odznaki, „co jeśli” i mapa typów.
@@ -239,7 +240,7 @@ final class PremiumStats
      * Od 25.12.2026 („Twój sezon”) także najlepszy typ sezonu (best_tip), ulubiony zawodnik (player) i porównanie
      * z innymi graczami (compare).
      *
-     * @return array{played: int, points: int, tip_points: int, bonus: int, best: array{number: int, points: int}|null, exact: int, outcome: int, favourite: array{0: int, 1: int, 2: int}|null, league: array{name: string, place: int, of: int}|null, win: array{rival: string, score: string, competition: string}|null, trophies: list<array{key: string, label: string}>, cups: list<array{name: string, key: string, status: string, won: bool}>, finished: bool, best_tip: array{score: string, fixture: string, number: int, percent: int}|null, player: array{name: string, number: int|null, matchdays: int, points: int}|null, compare: array{average: int, best: int, better_than: int, players: int}|null}|null
+     * @return array{played: int, points: int, tip_points: int, bonus: int, best: array{number: int, points: int}|null, exact: int, outcome: int, favourite: array{0: int, 1: int, 2: int}|null, league: array{name: string, place: int, of: int}|null, win: array{rival: string, score: string, competition: string}|null, trophies: list<array{key: string, label: string}>, cups: list<array{name: string, key: string, status: string, won: bool}>, finished: bool, best_tip: array{score: string, fixture: string, number: int, percent: int}|null, player: array{name: string, number: int|null, matchdays: int, wins: int, games: int, points: int}|null, compare: array{average: int, best: int, better_than: int, players: int}|null}|null
      */
     public static function wrap(User $user, Season $season): ?array
     {
@@ -343,31 +344,44 @@ final class PremiumStats
     }
 
     /**
-     * Ulubiony zawodnik sezonu (25.12.2026): najczęściej wystawiany przez gracza (liczba kolejek), przy remisie ten,
-     * który dał więcej punktów ataku i obrony w rozliczonych meczach.
+     * Ulubiony zawodnik sezonu (25.12.2026, od 2.4.176 po wygranych): zawodnik, z którym w składzie drużyna gracza
+     * wygrała najwięcej meczów (wszystkie rozgrywki, wynik jak w Gwiazdach gry: GameStars::results). Przy remisie
+     * więcej kolejek w składzie, potem więcej punktów dla drużyny (gole, asysty, czyste konta: atak + obrona
+     * razy liczba meczów). Liczą się tylko rozliczeni zawodnicy (counted), zablokowani nie.
      *
-     * @return array{name: string, number: int|null, matchdays: int, points: int}|null
+     * @return array{name: string, number: int|null, matchdays: int, wins: int, games: int, points: int}|null
      */
     private static function favouritePlayer(User $user, Season $season): ?array
     {
-        $picks = DesignatedPlayer::where('user_id', $user->id)
-            ->whereIn('matchday_id', Matchday::where('season_id', $season->id)->select('id'))
-            ->get(['matchday_id', 'lech_player_id', 'counted', 'attack', 'defense']);
-        if ($picks->isEmpty()) {
-            return null;
-        }
-
-        $top = $picks->groupBy('lech_player_id')
-            ->map(fn ($group, $id) => [
-                'id' => (int) $id,
-                'matchdays' => $group->pluck('matchday_id')->unique()->count(),
-                'points' => (int) $group->where('counted', true)->sum(fn (DesignatedPlayer $p) => (int) $p->attack + (int) $p->defense),
-            ])
-            ->sortBy([['matchdays', 'desc'], ['points', 'desc']])
+        $top = DB::table('designated_players as dp')
+            ->join('matchdays as m', 'm.id', '=', 'dp.matchday_id')
+            ->leftJoinSub(GameStars::results($season->id), 'r', function (JoinClause $join): void {
+                $join->on('r.matchday_id', '=', 'dp.matchday_id')
+                    ->on('r.score_set', '=', 'dp.score_set')
+                    ->on('r.user_id', '=', 'dp.user_id');
+            })
+            ->where('dp.user_id', $user->id)
+            ->where('m.season_id', $season->id)
+            ->where('m.status', MatchdayStatus::Played->value)
+            ->where('dp.counted', true)
+            ->groupBy('dp.lech_player_id')
+            ->selectRaw('dp.lech_player_id as id, COALESCE(SUM(r.won), 0) as wins, COALESCE(SUM(r.games), 0) as games,
+                COUNT(DISTINCT dp.matchday_id) as matchdays, SUM((dp.attack + dp.defense) * dp.matches) as points')
+            ->orderByDesc('wins')
+            ->orderByDesc('matchdays')
+            ->orderByDesc('points')
+            ->orderBy('dp.lech_player_id')
             ->first();
-        $player = $top ? LechPlayer::find($top['id']) : null;
+        $player = $top ? LechPlayer::find($top->id) : null;
 
-        return $player ? ['name' => (string) $player->name, 'number' => $player->number, 'matchdays' => $top['matchdays'], 'points' => $top['points']] : null;
+        return $player ? [
+            'name' => (string) $player->name,
+            'number' => $player->number,
+            'matchdays' => (int) $top->matchdays,
+            'wins' => (int) $top->wins,
+            'games' => (int) $top->games,
+            'points' => (int) $top->points,
+        ] : null;
     }
 
     /**
