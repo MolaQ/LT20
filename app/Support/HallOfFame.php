@@ -213,8 +213,53 @@ final class HallOfFame
         // Niebieski proporzec (27.12.2026, App\Support\Pennant): trofeum przechodnie i pamiątka, liczone na żywo z historii proporca.
         $out[Pennant::TROPHY] = __('Blue pennant record holder');
         $out[Pennant::KEEPSAKE] = __('Blue pennant keepsake');
+        // Najskuteczniejszy typer roku (2.4.179): najwięcej punktów z typów w roku kalendarzowym (YearSeasons::YEAR_TROPHY), pamiątka bez punktów Hall of Fame.
+        $out[YearSeasons::YEAR_TROPHY] = __('Best tipster of the year');
 
         return $out;
+    }
+
+    /** Części gabloty (2.4.179): klucz => nazwa, w kolejności wyświetlania. */
+    public static function cabinetSections(): array
+    {
+        return [
+            'trophies' => __('Trophies'),
+            'awards' => __('Awards and honours'),
+            'keepsakes' => __('Keepsakes'),
+        ];
+    }
+
+    /**
+     * Część gabloty dla trofeum (2.4.179): Trofea (puchary za rozgrywki: ligi, Puchar Polski, puchary europejskie, Liga Legend,
+     * sparingi), Nagrody i wyróżnienia (MVP, Złota Piłka, Złoty But, Złote Rękawice, królowie strzelców, Fair Play,
+     * chuligani, Ambasador, Wyrocznia) i Pamiątki (Niebieski proporzec, trofea pór roku, najskuteczniejszy typer roku).
+     */
+    public static function cabinetSection(string $key): string
+    {
+        return match (true) {
+            in_array($key, [Pennant::TROPHY, Pennant::KEEPSAKE, YearSeasons::YEAR_TROPHY], true), YearSeasons::isTrophy($key) => 'keepsakes',
+            in_array($key, [...self::INDIVIDUAL, 'hooligans', self::FAIR_PLAY, self::AMBASSADOR, Oracle::KEY], true), str_starts_with($key, 'top_scorer_') => 'awards',
+            default => 'trophies',
+        };
+    }
+
+    /**
+     * Pozycje gabloty rozdzielone na części (puste części pominięte), kolejność pozycji w części bez zmian.
+     *
+     * @param  iterable<array{key: string}>  $items
+     * @return array<string, array{label: string, items: list<array<string, mixed>>}>
+     */
+    public static function cabinetGroups(iterable $items): array
+    {
+        $out = [];
+        foreach (self::cabinetSections() as $section => $label) {
+            $out[$section] = ['label' => $label, 'items' => []];
+        }
+        foreach ($items as $item) {
+            $out[self::cabinetSection((string) $item['key'])]['items'][] = $item;
+        }
+
+        return array_filter($out, fn (array $group) => $group['items'] !== []);
     }
 
     /** Przedrostek klucza pozycji trofeum w gablocie (kolejność z panelu Hall of Fame, 16.12.2026), np. „order:mvp”. */

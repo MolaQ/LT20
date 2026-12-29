@@ -42,6 +42,13 @@ final class YearSeasons
         'winter' => 'season_winter',
     ];
 
+    /**
+     * Najskuteczniejszy typer roku (2.4.179): najwięcej punktów z typów w roku kalendarzowym (styczeń–grudzień, data meczu
+     * kolejki), te same zasady i remisy co w porach roku (ranking). Pamiątka do gabloty po końcu roku, bez punktów Hall of Fame;
+     * należy do sezonu gry ostatniej kolejki roku, meta.period = „year 2026”.
+     */
+    public const YEAR_TROPHY = 'year_tipster';
+
     /** Pierwszy miesiąc pory roku. */
     private const START_MONTH = ['spring' => 3, 'summer' => 6, 'autumn' => 9, 'winter' => 12];
 
@@ -96,6 +103,18 @@ final class YearSeasons
         $start = CarbonImmutable::create($year, self::START_MONTH[$season], 1, 0, 0, 0, config('app.timezone'));
 
         return ['season' => $season, 'year' => $year, 'trophy' => self::TROPHIES[$season], 'start' => $start, 'end' => $start->addMonths(3)];
+    }
+
+    /**
+     * Rok kalendarzowy jako okres klasyfikacji (najskuteczniejszy typer roku); end to 1 stycznia następnego roku.
+     *
+     * @return array{season: string, year: int, trophy: string, start: CarbonImmutable, end: CarbonImmutable}
+     */
+    public static function yearPeriod(int $year): array
+    {
+        $start = CarbonImmutable::create($year, 1, 1, 0, 0, 0, config('app.timezone'));
+
+        return ['season' => 'year', 'year' => $year, 'trophy' => self::YEAR_TROPHY, 'start' => $start, 'end' => $start->addYear()];
     }
 
     /**
@@ -235,8 +254,12 @@ final class YearSeasons
         $periods = [];
         $kickoffs = Matchday::where('season_id', $season->id)->where('status', MatchdayStatus::Played)->whereNotNull('kickoff_at')->pluck('kickoff_at');
         foreach ($kickoffs as $kickoff) {
-            $period = self::periodAt($kickoff instanceof CarbonInterface ? $kickoff : CarbonImmutable::parse((string) $kickoff));
+            $at = $kickoff instanceof CarbonInterface ? $kickoff : CarbonImmutable::parse((string) $kickoff);
+            $period = self::periodAt($at);
             $periods[self::periodKey($period)] = $period;
+            // Najskuteczniejszy typer roku (2.4.179): rok kalendarzowy kolejki, liczony tak samo jak pora roku.
+            $year = self::yearPeriod((int) CarbonImmutable::instance($at)->setTimezone(config('app.timezone'))->year);
+            $periods[self::periodKey($year)] = $year;
         }
 
         $out = [];
@@ -335,7 +358,23 @@ final class YearSeasons
             $period = self::periodAt($period['end']);
         }
 
+        // Najskuteczniejszy typer roku (2.4.179): każdy zakończony rok kalendarzowy, tak samo jak pory roku.
+        $year = self::yearPeriod((int) CarbonImmutable::parse((string) $first, config('app.timezone'))->year);
+        while ($year['end']->lessThanOrEqualTo($now)) {
+            $seasonId = self::homeSeasonId($year);
+            if ($seasonId !== null && ! isset($done[$seasonId]) && self::winners($year) !== []) {
+                $saved = HallOfFameAward::where('season_id', $seasonId)->where('trophy', self::YEAR_TROPHY)->get()
+                    ->contains(fn (HallOfFameAward $award) => ($award->meta['period'] ?? null) === self::periodKey($year));
+                if (! $saved && ($season = Season::find($seasonId))) {
+                    app(AwardHallOfFame::class)->handle($season);
+                    $done[$seasonId] = true;
+                }
+            }
+            $year = self::yearPeriod($year['year'] + 1);
+        }
+
         self::announce();
+        self::announceYear();
         self::articles();
 
         return count($done);
@@ -521,6 +560,55 @@ final class YearSeasons
         }
 
         return $out;
+    }
+
+    /**
+     * Lata, w których ktoś zdobył pamiątkę „Najskuteczniejszy typer roku” (meta.period „year 2026”), dla danego gracza
+     * albo wszystkich, rosnąco. Do gabloty (zamiast sezonów pokazujemy rok).
+     *
+     * @param  iterable<HallOfFameAward>  $awards
+     * @return list<int>
+     */
+    public static function awardYears(iterable $awards): array
+    {
+        $years = [];
+        foreach ($awards as $award) {
+            if (preg_match('/^year (\d{4})$/', (string) ($award->meta['period'] ?? ''), $m)) {
+                $years[] = (int) $m[1];
+            }
+        }
+        $years = array_values(array_unique($years));
+        sort($years);
+
+        return $years;
+    }
+
+    /**
+     * Ogłasza w aktualnościach zdobywców pamiątki „Najskuteczniejszy typer roku” (raz na rok i gracza), jak pory roku.
+     *
+     * @return int liczba nowych wpisów
+     */
+    public static function announceYear(): int
+    {
+        $announced = SystemEvent::where('category', 'trophies')->where('message', self::FEED_MESSAGE)->get()
+            ->map(fn (SystemEvent $event) => ($event->params['key'] ?? '').'#'.($event->user_id ?? ''))->flip();
+
+        $count = 0;
+        $awards = HallOfFameAward::with('user')->where('trophy', self::YEAR_TROPHY)->whereNotNull('user_id')->orderBy('id')->get();
+        foreach ($awards as $award) {
+            $key = (string) ($award->meta['period'] ?? '');
+            $user = $award->user;
+            if ($key === '' || ! $user instanceof User || isset($announced[$key.'#'.$award->user_id])) {
+                continue;
+            }
+            SystemFeed::record('trophies', self::FEED_MESSAGE,
+                ['team' => (string) ($user->team_name ?: $user->name), 'trophy' => __('Best tipster of the year'), 'period' => substr($key, 5), 'key' => $key],
+                'team.show', ['user' => (int) $award->user_id], (int) $award->user_id);
+            $announced[$key.'#'.$award->user_id] = true;
+            $count++;
+        }
+
+        return $count;
     }
 
     /** Wpis w aktualnościach: „:team zdobywa trofeum :trophy (:period)”. */

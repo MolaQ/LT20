@@ -341,6 +341,9 @@ new #[Layout('layouts::public')] class extends Component {
                 'count' => $rows->count(),
                 // Sezony rosnąco po numerze (sortowanie zapisu rzymskiego alfabetycznie dawało I, II, IV, IX, V).
                 'seasons' => $rows->sortBy(fn ($a) => $a->season?->number)->map(fn ($a) => $a->season?->roman_number)->filter()->unique()->values()->all(),
+                // Najskuteczniejszy typer roku (2.4.179): zamiast sezonów rok albo lata, np. „2026”.
+                ...($key === \App\Support\YearSeasons::YEAR_TROPHY && ($years = \App\Support\YearSeasons::awardYears($rows)) !== []
+                    ? ['note' => implode(', ', $years)] : []),
             ])
             // Niebieski proporzec (27.12.2026): trofeum przechodnie i pamiątka z liczbą na wyświetlaczu, liczone na żywo.
             ->values()
