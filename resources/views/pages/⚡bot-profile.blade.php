@@ -250,7 +250,7 @@ new #[Layout('layouts::public')] class extends Component {
         @if (count($this->cabinet) === 0)
             <x-ui.text>{{ __('No trophies yet.') }}</x-ui.text>
         @else
-            <x-trophy-cabinet :items="$this->cabinet" :icons="$this->icons" />
+            <x-trophy-cabinet-sections :items="$this->cabinet" :icons="$this->icons" />
         @endif
     </x-ui.card>
 

@@ -127,7 +127,7 @@ class FinishSeason
                 [
                     'team' => $award->user->team_name ?: $award->user->name,
                     // Nagrody indywidualne (MVP, Złota Piłka, Złote Rękawice) pod własną nazwą, nie nazwą ligi.
-                    'competition' => in_array($award->trophy, [...HallOfFame::INDIVIDUAL, 'hooligans', HallOfFame::FAIR_PLAY, HallOfFame::FRIENDLIES, ...YearSeasons::TROPHIES], true)
+                    'competition' => in_array($award->trophy, [...HallOfFame::INDIVIDUAL, 'hooligans', HallOfFame::FAIR_PLAY, HallOfFame::FRIENDLIES, ...YearSeasons::TROPHIES, YearSeasons::YEAR_TROPHY], true)
                         ? HallOfFame::trophies()[$award->trophy]
                         : ($award->competition?->name ?? $season->title),
                 ],
