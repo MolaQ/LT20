@@ -181,6 +181,11 @@
     outline-offset: 2px;
 }
 
+/* Przejście wire:navigate: elementy ukryte przez x-show na starej stronie zostają ukryte, gdy Livewire odpina Alpine (app.js). */
+[data-nav-hidden] {
+    display: none !important;
+}
+
 /* Alpine: ukryj elementy z x-cloak, zanim Alpine je pokaże (zakładki w oknach). */
 [x-cloak] {
     display: none !important;
