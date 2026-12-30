@@ -628,7 +628,7 @@ new class extends Component {
                                             @elseif ($stateKey === 'none')
                                                 <x-trophy-cabinet :items="$items" :icons="$cabIcons" :scales="[\App\Models\CabinetPlaceholder::KEY => $standInScale]" class="!grid-cols-1 justify-items-center [&>div]:w-full [&>div]:max-w-56" />
                                             @else
-                                                <x-trophy-cabinet :items="$items" :icons="$cabIcons" :scales="$scales" :class="$cols" />
+                                                <x-trophy-cabinet-sections :items="$items" :icons="$cabIcons" :scales="$scales" :class="$cols" />
                                             @endif
                                         </x-ui.card>
                                     </div>
