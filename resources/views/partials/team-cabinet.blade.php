@@ -24,6 +24,7 @@
         {{-- Samo trofeum zastępcze stoi pośrodku --}}
         <x-trophy-cabinet :items="$cabinet" :icons="$icons" :scales="[\App\Models\CabinetPlaceholder::KEY => $cabStandIn->scale ?? 100]" class="!grid-cols-1 justify-items-center [&>div]:w-full [&>div]:max-w-56" />
     @else
-        <x-trophy-cabinet :items="$cabinet" :icons="$icons" />
+        {{-- Trzy części (2.4.179): Trofea, Nagrody i wyróżnienia, Pamiątki --}}
+        <x-trophy-cabinet-sections :items="$cabinet" :icons="$icons" />
     @endif
 </x-ui.card>
