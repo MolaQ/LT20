@@ -325,8 +325,9 @@ new #[Layout('layouts::public')] class extends Component {
                     <div wire:key="leader-{{ $loop->index }}" style="--i: {{ $loop->index }}" class="lech-banner ui-rise ui-shine ui-lift relative overflow-hidden rounded-2xl p-4 text-white shadow-md ring-1 ring-white/10 {{ $loop->last ? 'col-span-2 md:col-span-1' : '' }}">
                         <span class="ui-stripes pointer-events-none absolute inset-0 opacity-40"></span>
                         <span class="pointer-events-none absolute -bottom-3 -right-1 select-none text-7xl font-black leading-none text-white/10 tabular-nums">{{ $row['number'] }}</span>
-                        <div class="relative flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-lech-200">
-                            <span class="grid size-6 place-items-center rounded-lg bg-white/15 text-(--club-accent)"><x-ui.icon :name="$leader['icon']" variant="micro" /></span>{{ $leader['label'] }}
+                        {{-- Nagłówek zawsze na dwie linie, żeby liczba, nazwisko i klub stały w kafelkach na tej samej wysokości; ikona nie daje się ścisnąć (29.12.2026) --}}
+                        <div class="relative flex min-h-8 items-center gap-1.5 text-[11px] font-semibold uppercase leading-4 tracking-wider text-lech-200">
+                            <span class="grid size-6 shrink-0 place-items-center rounded-lg bg-white/15 text-(--club-accent)"><x-ui.icon :name="$leader['icon']" variant="micro" /></span><span class="line-clamp-2 min-w-0">{{ $leader['label'] }}</span>
                         </div>
                         <div class="relative mt-2 font-display text-4xl font-bold tabular-nums text-(--club-accent)">{{ $leader['value'] }}@if ($leader['note'])<span class="ml-1.5 align-middle text-[11px] font-semibold uppercase tracking-wider text-white/60">{{ $leader['note'] }}</span>@endif</div>
                         <a href="{{ \App\Support\PlayerGraphics::url($row['player_id'], $row['name']) }}" wire:navigate class="relative mt-1 block truncate font-bold hover:underline">{{ $row['name'] }}</a>
