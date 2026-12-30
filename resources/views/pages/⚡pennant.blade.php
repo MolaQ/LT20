@@ -273,24 +273,24 @@ new #[Layout('layouts::public')] class extends Component
                 <thead class="border-b border-ui-line bg-ui-raised/60 text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                     <tr>
                         <th class="w-12 py-2.5 ps-4 pe-1 text-start">#</th>
-                        <th class="px-2 py-2.5 text-start">{{ __('Team') }}</th>
-                        <th class="px-2 py-2.5 text-end" title="{{ __('Matchdays with the pennant in this season') }}">{{ __('Matchdays') }}</th>
-                        <th class="py-2.5 pe-4 ps-2 text-end" title="{{ __('Days with the pennant in all seasons') }}">{{ __('Days') }}</th>
+                        <th class="w-full px-2 py-2.5 text-start">{{ __('Team') }}</th>
+                        <th class="whitespace-nowrap px-2 py-2.5 text-end" title="{{ __('Matchdays with the pennant in this season') }}">{{ __('Matchdays') }}</th>
+                        <th class="whitespace-nowrap py-2.5 pe-4 ps-2 text-end" title="{{ __('Days with the pennant in all seasons') }}">{{ __('Days') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-ui-line/70">
                     @foreach ($ranking as $i => $row)
                         <tr wire:key="pr-{{ $row['user']->id }}" @class(['pennant-row' => $row['live']])>
                             <td class="py-2.5 ps-4 pe-1 tabular-nums text-ui-muted">{{ $i + 1 }}.</td>
-                            <td class="px-2 py-2.5">
+                            {{-- max-w-0 + w-full: długa nazwa skraca się wielokropkiem, a kolumny z liczbami zawsze mieszczą się na telefonie --}}
+                            <td class="w-full max-w-0 px-2 py-2.5">
                                 <a href="{{ route('team.show', $row['user']) }}" wire:navigate class="group flex min-w-0 items-center gap-2.5">
                                     <x-crest :team="$row['user']" :size="26" class="shrink-0" />
                                     <span class="min-w-0 truncate font-semibold group-hover:text-club group-hover:underline">{{ Friendlies::teamName($row['user']) }}</span>
-                                    @if ($row['live'])<span class="pennant-chip">{!! Pennant::flag(false) !!}<span>{{ __('Now') }}</span></span>@endif
                                 </a>
                             </td>
                             <td class="px-2 py-2.5 text-end font-display text-lg font-black tabular-nums {{ $i === 0 && $row['rounds'] > 0 ? 'text-gold' : 'text-club' }}">{{ $row['rounds'] }}</td>
-                            <td class="py-2.5 pe-4 ps-2 text-end tabular-nums">{{ $row['days'] }}</td>
+                            <td class="whitespace-nowrap py-2.5 pe-4 ps-2 text-end tabular-nums">{{ $row['days'] }}</td>
                         </tr>
                     @endforeach
                 </tbody>
