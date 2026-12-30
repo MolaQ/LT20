@@ -30,17 +30,19 @@
                 <div class="flex items-center gap-2 text-lg font-bold"><x-ui.icon :name="$icon" variant="mini" />{{ $title }}</div>
                 <p class="mt-1 text-sm text-white/75">{{ $subtitle }}</p>
             </div>
-            <div class="grid grid-cols-3 gap-2 text-center">
-                <div class="rounded-xl bg-white/10 px-4 py-2">
+            {{-- Na telefonie kafelki dzielą szerokość banera po równo, a dłuższy bilans dostaje mniejszą czcionkę (29.12.2026, 11–3–0 wychodził poza kafelek) --}}
+            @php $record = $won.'–'.$drawn.'–'.$lost; @endphp
+            <div class="grid w-full grid-cols-3 gap-2 text-center sm:w-auto">
+                <div class="min-w-0 rounded-xl bg-white/10 px-1 py-2 sm:px-4">
                     <div class="text-2xl font-black tabular-nums">{{ count($rivals) }}</div>
                     <div class="text-[11px] font-semibold uppercase tracking-wider opacity-75">{{ __('Rivals') }}</div>
                 </div>
-                <div class="rounded-xl bg-white/10 px-4 py-2">
+                <div class="min-w-0 rounded-xl bg-white/10 px-1 py-2 sm:px-4">
                     <div class="text-2xl font-black tabular-nums">{{ $won + $drawn + $lost }}</div>
                     <div class="text-[11px] font-semibold uppercase tracking-wider opacity-75">{{ __('Matches') }}</div>
                 </div>
-                <div class="rounded-xl bg-white/10 px-4 py-2">
-                    <div class="whitespace-nowrap text-2xl font-black tabular-nums">{{ $won }}–{{ $drawn }}–{{ $lost }}</div>
+                <div class="min-w-0 rounded-xl bg-white/10 px-1 py-2 sm:px-4">
+                    <div @class(['whitespace-nowrap font-black tabular-nums sm:text-2xl', 'text-xl' => mb_strlen($record) <= 6, 'text-lg' => mb_strlen($record) === 7, 'text-base' => mb_strlen($record) > 7])>{{ $record }}</div>
                     <div class="text-[11px] font-semibold uppercase tracking-wider opacity-75">{{ __('W–D–L') }}</div>
                 </div>
             </div>
