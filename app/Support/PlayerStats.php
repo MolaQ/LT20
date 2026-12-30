@@ -112,6 +112,17 @@ final class PlayerStats
                 $row['status'] = $entry->eliminated_round
                     ? __('Knocked out in: :round', ['round' => CupBracket::roundName($entry->eliminated_round)])
                     : __('Still in the cup');
+                // Bilans pucharu z rozegranych meczów (29.12.2026: wcześniej zawsze 0–0–0). Remis rozstrzygnięty
+                // czasem typu liczy się jako wygrana albo porażka, jak w kafelkach meczów. Punktów puchar nie ma.
+                foreach ($row['matches'] as $match) {
+                    $key = match ($match['outcome']) {
+                        'W' => 'won', 'D' => 'drawn', 'L' => 'lost', default => null,
+                    };
+                    if ($key !== null) {
+                        $row['played']++;
+                        $row[$key]++;
+                    }
+                }
             } elseif ($competition->type->isEuropean() && $competition instanceof Competition) {
                 // Puchary europejskie: miejsce w grupie, a po odpadnięciu etap (faza grupowa albo runda pucharowa).
                 $group = EuropeanCup::groupOf($entry->seed);
