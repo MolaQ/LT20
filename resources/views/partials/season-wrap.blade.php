@@ -66,7 +66,7 @@
                 <div class="ui-rise flex min-w-0 flex-col gap-1.5 rounded-xl border border-ui-line bg-ui-raised/60 p-3" style="--i: {{ $loop->index }}">
                     <div class="flex min-h-7 items-center gap-2">
                         <span class="{{ $tone }} grid size-7 shrink-0 place-items-center rounded-lg ring-1"><x-ui.icon :name="$icon" variant="micro" class="size-4" /></span>
-                        <span class="line-clamp-2 text-[11px] font-bold uppercase leading-tight tracking-wide text-ui-muted">{{ $label }}</span>
+                        <span class="line-clamp-2 min-w-0 break-words text-[11px] font-bold uppercase leading-tight text-ui-muted [hyphens:auto] sm:tracking-wide" lang="pl">{{ $label }}</span>
                     </div>
                     <b class="ui-num truncate font-display text-2xl leading-tight sm:text-3xl">{{ $value }}</b>
                     @if ($bar !== null)
@@ -85,7 +85,7 @@
         $wrapExtra = count(array_filter([$wrapBestTip, $wrapPlayer, $wrapCompare]));
     @endphp
     @if ($wrapExtra > 0)
-        {{-- Najlepszy typ sezonu, ulubiony zawodnik i porównanie z innymi graczami (25.12.2026) --}}
+        {{-- Najlepszy typ sezonu, ulubiony zawodnik (najwięcej wygranych z nim w składzie) i porównanie z innymi graczami (25.12.2026) --}}
         <div @class(['grid gap-3 border-t border-ui-line p-3 sm:p-4', 'md:grid-cols-2' => $wrapExtra === 2, 'md:grid-cols-2 lg:grid-cols-3' => $wrapExtra === 3])>
             @if ($wrapBestTip)
                 <div class="ui-rise flex min-w-0 flex-col gap-2 rounded-xl border border-gold/30 bg-gold/10 p-3">
@@ -107,7 +107,13 @@
                     <div class="min-w-0">
                         <p class="text-[11px] font-bold uppercase tracking-wide text-ui-muted">{{ __('Favourite player') }}</p>
                         <p class="truncate font-display text-lg font-bold">{{ $wrapPlayer['name'] }}</p>
-                        <p class="line-clamp-2 text-xs text-ui-muted">{{ trans_choice('in the line-up :count time|in the line-up :count times', $wrapPlayer['matchdays'], ['count' => $wrapPlayer['matchdays']]) }} · {{ __(':points attack and defence pts', ['points' => $wrapPlayer['points']]) }}</p>
+                        @php
+                            // Ulubiony = najwięcej wygranych z nim w składzie; bez rozegranych meczów sama liczba kolejek w składzie.
+                            $wrapPlayerNote = ($wrapPlayer['games'] ?? 0) > 0
+                                ? trans_choice('wins: :wins of :count match|wins: :wins of :count matches', $wrapPlayer['games'], ['wins' => $wrapPlayer['wins'], 'count' => $wrapPlayer['games']])
+                                : trans_choice('in the line-up :count time|in the line-up :count times', $wrapPlayer['matchdays'], ['count' => $wrapPlayer['matchdays']]);
+                        @endphp
+                        <p class="line-clamp-2 text-xs text-ui-muted">{{ $wrapPlayerNote }} · {{ __(':points pts for the team', ['points' => $wrapPlayer['points']]) }}</p>
                     </div>
                 </div>
             @endif

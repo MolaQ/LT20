@@ -403,7 +403,7 @@ final class OgImage
             $lines[] = [__('Best tip'), __(':score in :fixture, only :percent% of the players', ['score' => $wrap['best_tip']['score'], 'fixture' => $wrap['best_tip']['fixture'], 'percent' => $wrap['best_tip']['percent']])];
         }
         if ($wrap['player']) {
-            $lines[] = [__('Favourite player'), __(':name · :count matchdays · :points pts', ['name' => $wrap['player']['name'], 'count' => $wrap['player']['matchdays'], 'points' => $wrap['player']['points']])];
+            $lines[] = [__('Favourite player'), __(':name · wins :wins of :count · :points pts', ['name' => $wrap['player']['name'], 'wins' => $wrap['player']['wins'] ?? 0, 'count' => $wrap['player']['games'] ?? 0, 'points' => $wrap['player']['points']])];
         }
         if ($wrap['compare']) {
             $lines[] = [__('Against the others'), __('Better than :percent% of the players', ['percent' => $wrap['compare']['better_than']])];
