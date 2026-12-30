@@ -146,7 +146,7 @@ class GameStars
      * Wygrane i mecze drużyny gracza w kolejce w typie rozgrywek: matchday_id, user_id, score_set, won, games.
      * Właściciel strony meczu = kto grał miejscem w tej kolejce (team_scores.user_id / bot_id).
      */
-    private static function results(int $seasonId): Builder
+    public static function results(int $seasonId): Builder
     {
         $sides = self::side($seasonId, 'home_entry_id', 'fm.id as matchday_id, ts.user_id, ts.score_set,
             CASE WHEN f.home_goals > f.away_goals OR (f.home_goals = f.away_goals AND f.winner_entry_id = f.home_entry_id) THEN 1 ELSE 0 END as won')

@@ -1119,8 +1119,9 @@ new #[Layout('layouts::public')] class extends Component {
                                 @foreach ($boards as $b => $board)
                                     <button type="button" role="tab" x-on:click="pick({{ $b }})" x-bind:aria-selected="i === {{ $b }}"
                                         x-bind:class="i === {{ $b }} ? 'border-club bg-club/15 text-ui-ink' : 'border-ui-line bg-transparent text-ui-muted hover:border-club/60 hover:text-ui-ink'"
-                                        class="flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-center text-xs font-semibold leading-tight transition-colors duration-300">
-                                        <x-ui.icon :name="$boardIcons[$board['key']] ?? 'trophy'" variant="micro" class="size-3.5 shrink-0 text-club" /><span class="min-w-0">{{ $board['title'] }}</span>
+                                        class="flex min-h-9 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1.5 text-center text-[11px] font-semibold leading-tight transition-colors duration-300 sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs">
+                                        {{-- Na telefonie ikona nad tekstem: długie słowa („rozstrzygnięcia”) mieszczą się w przycisku, a w razie czego dzielą z łącznikiem --}}
+                                        <x-ui.icon :name="$boardIcons[$board['key']] ?? 'trophy'" variant="micro" class="size-3.5 shrink-0 text-club" /><span class="min-w-0 max-w-full hyphens-auto [overflow-wrap:anywhere]">{{ $board['title'] }}</span>
                                     </button>
                                 @endforeach
                             </div>
